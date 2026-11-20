@@ -25,8 +25,8 @@
 .interaction-activity__eyebrow {
   margin: 0 0 0.35rem;
   color: var(--interaction-cyan);
-  font: 0.66rem/1.2 monospace;
-  letter-spacing: 0.2em;
+  font: 0.75rem/1.3 monospace;
+  letter-spacing: 0.16em;
 }
 
 .interaction-activity__title,
@@ -194,11 +194,11 @@
 }
 .star-map__fine-controls label {
   display: grid;
-  grid-template-columns: 4.25em minmax(0, 1fr) 3rem;
+  grid-template-columns: 4.75em minmax(0, 1fr) 3rem;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
   color: var(--interaction-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .star-map__fine-controls output {
@@ -320,7 +320,7 @@
 }
 .civilization-activity__preview > span {
   color: var(--interaction-cyan);
-  font: 0.62rem/1 monospace;
+  font: 0.75rem/1.2 monospace;
   letter-spacing: 0.16em;
 }
 .civilization-activity__preview h3 {

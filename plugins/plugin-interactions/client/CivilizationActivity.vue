@@ -87,7 +87,7 @@ function submit() {
       <aside class="civilization-activity__preview">
         <span>{{ t('civilization.preview') }}</span>
         <div class="civilization-activity__orb" />
-        <h3>{{ name || 'Seed' }}</h3>
+        <h3>{{ name || t('civilization.defaultSeed') }}</h3>
         <p>{{ t('civilization.previewDetails', { principle: principleLabel(principle), level }) }}</p>
       </aside>
     </div>

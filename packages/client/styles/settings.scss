@@ -1,5 +1,8 @@
 @use './control-button.scss' as control;
 
+$settings-hover-bg: color-mix(in srgb, var(--adv-c-text) 10%, transparent);
+$settings-pressed-bg: color-mix(in srgb, var(--adv-c-text) 18%, transparent);
+
 // The settings pane may occupy a single half of a larger game viewport.
 [data-adv-ui='game'] .modal-body:has(> .adv-settings-panel) {
   container: adv-settings / inline-size;
@@ -74,7 +77,7 @@
   }
 
   .adv-text-button[aria-pressed] {
-    @include control.feedback($selection-marker: false);
+    @include control.feedback($settings-hover-bg, $settings-pressed-bg, $selection-marker: false);
 
     min-height: var(--adv-settings-control-height);
     white-space: normal;
@@ -86,6 +89,15 @@
   }
 
   .adv-slider-control :is(.adv-slider, .adv-slider-input) {
+    min-height: var(--adv-settings-control-height);
+  }
+
+  .adv-checkbox {
+    width: var(--adv-settings-control-height);
+    height: var(--adv-settings-control-height);
+  }
+
+  .adv-select {
     min-height: var(--adv-settings-control-height);
   }
 
@@ -102,7 +114,7 @@
   }
 
   .adv-settings-action {
-    @include control.feedback;
+    @include control.feedback($settings-hover-bg, $settings-pressed-bg);
 
     display: flex;
     align-items: center;
@@ -136,6 +148,7 @@
     margin-left: auto;
 
     .game-icon-button {
+      @include control.feedback($settings-hover-bg, $settings-pressed-bg);
       font: inherit;
     }
 

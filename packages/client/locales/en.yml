@@ -92,7 +92,7 @@ settings:
   audio_level: '{bus} Volume'
 
   history:
-    empty: 暂无历史记录
+    empty: No history yet
 
 play_speed:
   slow: Slow

@@ -19,6 +19,7 @@ export const activityMessages = {
       principles: 'Core Principles',
       level: 'Starting Evolution Level',
       preview: 'SEED PREVIEW',
+      defaultSeed: 'Seed',
       previewDetails: '{principle} · Level {level}',
       initialize: 'Initialize Civilization',
       labels: {
@@ -50,6 +51,7 @@ export const activityMessages = {
       principles: '核心原则',
       level: '初始演化等级',
       preview: '预览种子',
+      defaultSeed: '种子',
       previewDetails: '{principle} · 等级 {level}',
       initialize: '执行初始化',
       labels: {

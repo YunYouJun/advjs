@@ -64,7 +64,10 @@ describe('interaction activity components', () => {
       global: { plugins: [i18n] },
     })
 
-    await wrapper.get('input[type="text"]').setValue('仓生')
+    const nameInput = wrapper.get('input[type="text"]')
+    await nameInput.setValue('')
+    expect(wrapper.get('aside h3').text()).toBe('种子')
+    await nameInput.setValue('仓生')
     await wrapper.get('input[type="number"]').setValue('2')
     const memory = wrapper.findAll('button').find(button => button.text() === '记忆')
     expect(memory?.attributes('aria-pressed')).toBe('false')
@@ -75,6 +78,9 @@ describe('interaction activity components', () => {
     expect(wrapper.get('h2').text()).toBe('Civilization Seeding Protocol')
     expect(memory?.text()).toBe('Memory')
     expect(memory?.attributes('aria-pressed')).toBe('true')
+    await nameInput.setValue('')
+    expect(wrapper.get('aside h3').text()).toBe('Seed')
+    await nameInput.setValue('仓生')
     await wrapper.get('button[type="submit"]').trigger('submit')
 
     expect(wrapper.emitted('complete')).toEqual([[

@@ -46,7 +46,10 @@ const model = defineModel<T>({ required: true })
 }
 
 .settings-radio-option {
-  @include control.feedback;
+  @include control.feedback(
+    color-mix(in srgb, var(--adv-c-text) 10%, transparent),
+    color-mix(in srgb, var(--adv-c-text) 18%, transparent)
+  );
 
   box-sizing: border-box;
   display: inline-flex;
@@ -76,8 +79,8 @@ const model = defineModel<T>({ required: true })
 }
 
 .settings-radio-option:has(:focus-visible) {
-  outline: 2px solid var(--adv-c-focus, var(--adv-c-primary));
-  outline-offset: 2px;
+  outline: calc(2px / var(--adv-screen-scale, 1)) solid var(--adv-c-focus, var(--adv-c-primary));
+  outline-offset: calc(2px / var(--adv-screen-scale, 1));
 }
 
 .settings-radio-group p {
