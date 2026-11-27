@@ -67,7 +67,7 @@ function handleGoHome() {
   justify-content: center;
   min-height: 100vh;
   padding: 24px;
-  background: var(--ion-background-color, #f4f5f8);
+  background: var(--adv-surface-page);
 }
 
 .error-boundary__card {
@@ -77,18 +77,10 @@ function handleGoHome() {
   text-align: center;
   max-width: 400px;
   padding: 40px 32px;
-  background: var(--adv-surface-card, #fff);
-  border-radius: var(--adv-radius-lg, 12px);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
-}
-
-:root.dark .error-boundary {
-  background: var(--ion-background-color, #1a1a2e);
-}
-
-:root.dark .error-boundary__card {
-  background: var(--adv-surface-card, #1e1e2e);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+  background: var(--adv-surface-card);
+  border: 1px solid var(--adv-border-subtle);
+  border-radius: var(--adv-radius-lg, 16px);
+  box-shadow: var(--adv-shadow-medium);
 }
 
 .error-boundary__icon {
@@ -99,13 +91,13 @@ function handleGoHome() {
 .error-boundary__title {
   font-size: var(--adv-font-title);
   font-weight: 700;
-  color: var(--adv-text-primary, #1e293b);
+  color: var(--adv-text-primary);
   margin: 0 0 8px;
 }
 
 .error-boundary__message {
   font-size: var(--adv-font-body-sm);
-  color: var(--adv-text-secondary, #64748b);
+  color: var(--adv-text-secondary);
   margin: 0 0 16px;
   line-height: 1.5;
 }
@@ -118,7 +110,7 @@ function handleGoHome() {
 
 .error-boundary__details summary {
   font-size: var(--adv-font-body-sm);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   cursor: pointer;
   margin-bottom: 8px;
 }
@@ -126,17 +118,13 @@ function handleGoHome() {
 .error-boundary__details code {
   display: block;
   font-size: var(--adv-font-caption);
-  color: var(--adv-danger, #ef4444);
-  background: var(--adv-surface-elevated, #f1f5f9);
+  color: var(--adv-danger);
+  background: var(--adv-surface-elevated);
   padding: 8px 12px;
-  border-radius: var(--adv-radius-md, 8px);
+  border-radius: var(--adv-radius-md, 12px);
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-all;
-}
-
-:root.dark .error-boundary__details code {
-  background: var(--adv-surface-elevated, #2a2a3e);
 }
 
 .error-boundary__actions {
@@ -146,30 +134,34 @@ function handleGoHome() {
 
 .error-boundary__btn {
   padding: 10px 24px;
-  border-radius: var(--adv-radius-lg, 12px);
+  border-radius: var(--adv-radius-lg, 16px);
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
   border: none;
   cursor: pointer;
-  transition: opacity 0.2s;
+  transition: background var(--adv-duration-fast, 150ms) var(--adv-ease-default, ease);
 }
 
-.error-boundary__btn:active {
-  opacity: 0.8;
+.error-boundary__btn:focus-visible {
+  outline: 2px solid var(--adv-primary);
+  outline-offset: 2px;
 }
 
 .error-boundary__btn--primary {
-  background: var(--ion-color-primary, #7c3aed);
-  color: #fff;
+  background: var(--adv-primary);
+  color: var(--adv-on-primary);
+}
+
+.error-boundary__btn--primary:active {
+  background: var(--adv-primary-shade);
 }
 
 .error-boundary__btn--secondary {
-  background: var(--adv-surface-elevated, #f1f5f9);
-  color: var(--adv-text-secondary, #64748b);
+  background: var(--adv-surface-elevated);
+  color: var(--adv-text-secondary);
 }
 
-:root.dark .error-boundary__btn--secondary {
-  background: var(--adv-surface-elevated, #2a2a3e);
-  color: var(--adv-text-secondary, #94a3b8);
+.error-boundary__btn--secondary:active {
+  background: var(--adv-surface-hover);
 }
 </style>

@@ -172,10 +172,10 @@ const privacyItems = [
   margin: 0 auto;
 
   --nav-icon-ai: var(--adv-primary);
-  --nav-icon-appearance: #f59e0b;
-  --nav-icon-language: #10b981;
+  --nav-icon-appearance: var(--adv-accent);
+  --nav-icon-language: var(--adv-success);
   --nav-icon-cloud: var(--adv-primary);
-  --nav-icon-privacy: #6366f1;
+  --nav-icon-privacy: var(--adv-info);
 }
 
 /* ── Danger Section ── */

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, shallowRef, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAdvContext } from '../../composables/useAdvContext'
 import { useAdvExtras } from '../../composables/useAdvExtras'
+import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
 import { useExtrasI18n } from '../../composables/useExtrasI18n'
 
 type ExtrasTab = 'endings' | 'achievements' | 'replays' | 'music'
@@ -10,6 +11,7 @@ type ExtrasTab = 'endings' | 'achievements' | 'replays' | 'music'
 const { $adv } = useAdvContext()
 const router = useRouter()
 const { t } = useExtrasI18n()
+const motion = useAdvMotionPreference()
 const { endings, achievements, replays, tracks, route, visibleRoute } = useAdvExtras()
 const idPrefix = useId()
 
@@ -81,7 +83,7 @@ function replay(id: string) {
 </script>
 
 <template>
-  <section class="adv-extras" :aria-labelledby="`${idPrefix}-title`">
+  <section class="adv-extras" :data-motion="motion" :aria-labelledby="`${idPrefix}-title`">
     <header class="adv-extras__header">
       <h1 :id="`${idPrefix}-title`">
         {{ t('extras.title') }}
@@ -179,14 +181,16 @@ function replay(id: string) {
 
 <style scoped>
 .adv-extras {
-  --extras-ink: var(--adv-theme-extras-ink, #f3eee4);
-  --extras-muted: var(--adv-theme-extras-muted, #99a7bf);
-  --extras-accent: var(--adv-theme-extras-accent, #75ddeb);
-  --extras-surface: var(--adv-theme-extras-surface, rgb(8 13 26 / 86%));
+  --extras-ink: var(--adv-theme-extras-ink, var(--adv-c-text, #f3eee4));
+  --extras-muted: var(--adv-theme-extras-muted, var(--adv-c-text-2, #99a7bf));
+  --extras-accent: var(--adv-theme-extras-accent, var(--adv-c-primary, #75ddeb));
+  --extras-surface: var(--adv-theme-extras-surface, var(--adv-c-bg-alt, rgb(8 13 26 / 86%)));
+  --extras-radius: var(--adv-control-radius, 4px);
   width: min(64rem, calc(100% - 2rem));
   margin: 0 auto;
   padding: clamp(3.5rem, 6vw, 5rem) 0;
   color: var(--extras-ink);
+  font-family: var(--adv-font-family, inherit);
   text-align: left;
 }
 
@@ -203,7 +207,10 @@ function replay(id: string) {
 
 .adv-extras__header h1 {
   margin: 0.35rem 0 0;
-  font: 600 clamp(2rem, 5vw, 4rem)/1.1 serif;
+  font-family: var(--adv-font-serif, serif);
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 600;
+  line-height: 1.1;
 }
 
 .adv-extras__links {
@@ -216,16 +223,22 @@ function replay(id: string) {
   gap: 0.2rem;
   min-width: 8.5rem;
   border: 1px solid color-mix(in srgb, var(--extras-accent), transparent 65%);
+  border-radius: var(--extras-radius);
   background: var(--extras-surface);
   padding: 0.7rem 0.9rem;
   color: var(--extras-ink);
   text-decoration: none;
+  transition: border-color var(--adv-motion-duration, 120ms) ease;
 }
 
-.adv-extras__links a:hover,
+.adv-extras__links a:hover {
+  border-color: var(--extras-accent);
+}
+
 .adv-extras__links a:focus-visible {
   border-color: var(--extras-accent);
-  outline: none;
+  outline: 2px solid var(--adv-c-focus, var(--extras-accent));
+  outline-offset: 2px;
 }
 
 .adv-extras__links small,
@@ -238,7 +251,9 @@ function replay(id: string) {
   display: flex;
   flex-wrap: wrap;
   gap: 1px;
+  overflow: hidden;
   margin-bottom: 1rem;
+  border-radius: var(--extras-radius);
   background: color-mix(in srgb, var(--extras-accent), transparent 82%);
 }
 
@@ -252,8 +267,16 @@ function replay(id: string) {
   background: var(--extras-surface);
   padding: 0.8rem 1rem;
   color: var(--extras-muted);
+  font-family: var(--adv-font-family, inherit);
   cursor: pointer;
   letter-spacing: 0.08em;
+  transition:
+    color var(--adv-motion-duration, 120ms) ease,
+    box-shadow var(--adv-motion-duration, 120ms) ease;
+}
+
+.adv-extras__tabs button:hover {
+  color: var(--extras-ink);
 }
 
 .adv-extras__tabs button[aria-selected='true'] {
@@ -262,7 +285,8 @@ function replay(id: string) {
 }
 
 .adv-extras__tabs button:focus-visible {
-  outline: 1px solid var(--extras-accent);
+  outline: 2px solid var(--adv-c-focus, var(--extras-accent));
+  outline-offset: -2px;
 }
 
 .adv-extras__note,
@@ -285,6 +309,7 @@ function replay(id: string) {
   gap: 1rem;
   align-items: center;
   border: 1px solid color-mix(in srgb, var(--extras-accent), transparent 78%);
+  border-radius: var(--extras-radius);
   background: var(--extras-surface);
   padding: 0.9rem 1.1rem;
   grid-template-columns: 2.2rem minmax(0, 1fr) auto;
@@ -292,7 +317,10 @@ function replay(id: string) {
 
 .adv-extras__entry h2 {
   margin: 0;
-  font: 600 1.05rem/1.4 serif;
+  font-family: var(--adv-font-serif, serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.4;
   letter-spacing: 0.04em;
 }
 
@@ -323,17 +351,27 @@ function replay(id: string) {
 
 .adv-extras__entry button {
   border: 1px solid color-mix(in srgb, var(--extras-accent), transparent 55%);
+  border-radius: var(--extras-radius);
   background: transparent;
   padding: 0.5rem 0.9rem;
   color: var(--extras-ink);
+  font-family: var(--adv-font-family, inherit);
   cursor: pointer;
+  transition:
+    border-color var(--adv-motion-duration, 120ms) ease,
+    color var(--adv-motion-duration, 120ms) ease;
 }
 
-.adv-extras__entry button:hover,
+.adv-extras__entry button:hover {
+  border-color: var(--extras-accent);
+  color: var(--extras-accent);
+}
+
 .adv-extras__entry button:focus-visible {
   border-color: var(--extras-accent);
   color: var(--extras-accent);
-  outline: none;
+  outline: 2px solid var(--adv-c-focus, var(--extras-accent));
+  outline-offset: 2px;
 }
 
 @media (max-width: 520px) {
@@ -351,6 +389,26 @@ function replay(id: string) {
   .adv-extras__entry button {
     grid-column: 2;
     justify-self: start;
+  }
+}
+
+.adv-extras[data-motion='reduced'] .adv-extras__links a,
+.adv-extras[data-motion='reduced'] .adv-extras__tabs button,
+.adv-extras[data-motion='reduced'] .adv-extras__entry button {
+  transition-duration: 80ms;
+}
+
+.adv-extras[data-motion='none'] .adv-extras__links a,
+.adv-extras[data-motion='none'] .adv-extras__tabs button,
+.adv-extras[data-motion='none'] .adv-extras__entry button {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adv-extras__links a,
+  .adv-extras__tabs button,
+  .adv-extras__entry button {
+    transition: none;
   }
 }
 </style>

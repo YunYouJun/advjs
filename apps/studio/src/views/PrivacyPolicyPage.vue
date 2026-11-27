@@ -168,29 +168,29 @@ import { IonContent, IonPage } from '@ionic/vue'
 .policy-page {
   min-height: 100%;
   padding: max(32px, env(safe-area-inset-top)) 20px max(48px, env(safe-area-inset-bottom));
-  color: var(--ion-text-color, #202124);
+  color: var(--adv-text-primary);
   background:
-    radial-gradient(circle at top left, rgb(124 58 237 / 10%), transparent 32rem), var(--ion-background-color, #f7f7fb);
+    radial-gradient(circle at top left, rgba(var(--adv-primary-rgb), 0.1), transparent 32rem), var(--adv-surface-page);
 }
 
 .policy-document {
   width: min(100%, 860px);
   margin: 0 auto;
   padding: clamp(28px, 5vw, 56px);
-  border: 1px solid rgb(127 127 127 / 18%);
-  border-radius: 24px;
-  background: var(--adv-surface-card, #fff);
-  box-shadow: 0 20px 60px rgb(27 20 50 / 8%);
+  border: 1px solid var(--adv-border-subtle);
+  border-radius: var(--adv-radius-xl, 20px);
+  background: var(--adv-surface-card);
+  box-shadow: var(--adv-shadow-medium);
 }
 
 .policy-header {
   padding-bottom: 28px;
-  border-bottom: 1px solid rgb(127 127 127 / 18%);
+  border-bottom: 1px solid var(--adv-border-subtle);
 }
 
 .policy-brand,
 .policy-link {
-  color: #7c3aed;
+  color: var(--adv-primary);
   text-decoration: none;
 }
 
@@ -215,7 +215,7 @@ import { IonContent, IonPage } from '@ionic/vue'
 
 .policy-meta {
   margin: 0;
-  color: var(--adv-text-secondary, #667085);
+  color: var(--adv-text-secondary);
   font-size: 14px;
 }
 
@@ -238,7 +238,7 @@ import { IonContent, IonPage } from '@ionic/vue'
 .policy-copy,
 .policy-list {
   margin: 0;
-  color: var(--adv-text-secondary, #475467);
+  color: var(--adv-text-secondary);
   font-size: 15px;
   line-height: 1.85;
 }
@@ -258,15 +258,15 @@ import { IonContent, IonPage } from '@ionic/vue'
 .policy-table-wrap {
   overflow-x: auto;
   margin-bottom: 18px;
-  border: 1px solid rgb(127 127 127 / 18%);
-  border-radius: 14px;
+  border: 1px solid var(--adv-border-subtle);
+  border-radius: var(--adv-radius-md, 12px);
 }
 
 .policy-table {
   width: 100%;
   min-width: 720px;
   border-collapse: collapse;
-  color: var(--adv-text-secondary, #475467);
+  color: var(--adv-text-secondary);
   font-size: 13px;
   line-height: 1.65;
 }
@@ -274,14 +274,14 @@ import { IonContent, IonPage } from '@ionic/vue'
 .policy-table th,
 .policy-table td {
   padding: 13px 14px;
-  border-bottom: 1px solid rgb(127 127 127 / 14%);
+  border-bottom: 1px solid var(--adv-border-subtle);
   text-align: left;
   vertical-align: top;
 }
 
 .policy-table th {
-  color: var(--ion-text-color, #202124);
-  background: rgb(124 58 237 / 7%);
+  color: var(--adv-text-primary);
+  background: var(--adv-primary-light);
   font-weight: 650;
 }
 
@@ -295,7 +295,7 @@ import { IonContent, IonPage } from '@ionic/vue'
   gap: 12px 24px;
   margin-top: 44px;
   padding-top: 24px;
-  border-top: 1px solid rgb(127 127 127 / 18%);
+  border-top: 1px solid var(--adv-border-subtle);
   font-size: 14px;
 }
 
@@ -303,7 +303,7 @@ import { IonContent, IonPage } from '@ionic/vue'
   .policy-page {
     padding-right: 0;
     padding-left: 0;
-    background: var(--ion-background-color, #fff);
+    background: var(--adv-surface-page);
   }
 
   .policy-document {
@@ -314,26 +314,8 @@ import { IonContent, IonPage } from '@ionic/vue'
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  .policy-page {
-    color: #f4f4f5;
-    background: radial-gradient(circle at top left, rgb(139 92 246 / 16%), transparent 32rem), #0f0f17;
-  }
-
-  .policy-document {
-    background: #171720;
-  }
-
-  .policy-meta,
-  .policy-copy,
-  .policy-list,
-  .policy-table {
-    color: #c3c3ce;
-  }
-
-  .policy-heading,
-  .policy-table th {
-    color: #fafafa;
-  }
+:root.dark .policy-page {
+  background:
+    radial-gradient(circle at top left, rgba(var(--adv-primary-rgb), 0.16), transparent 32rem), var(--adv-surface-page);
 }
 </style>

@@ -149,8 +149,8 @@ function formatTime(ts: number): string {
 .snapshot-tree__empty {
   text-align: center;
   padding: var(--adv-space-lg);
-  color: var(--adv-text-tertiary, #94a3b8);
-  font-size: var(--adv-font-caption, 13px);
+  color: var(--adv-text-tertiary);
+  font-size: var(--adv-font-caption);
 }
 
 .snapshot-tree__node {
@@ -173,15 +173,15 @@ function formatTime(ts: number): string {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--adv-text-tertiary, #94a3b8);
-  border: 2px solid var(--adv-surface, #fff);
+  background: var(--adv-text-tertiary);
+  border: 2px solid var(--adv-surface-card);
   flex-shrink: 0;
   z-index: 1;
 }
 
 .snapshot-tree__node--active .snapshot-tree__dot {
-  background: var(--adv-primary, #8b5cf6);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+  background: var(--adv-primary);
+  box-shadow: 0 0 0 3px rgba(var(--adv-primary-rgb), 0.2);
 }
 
 .snapshot-tree__line {
@@ -190,7 +190,7 @@ function formatTime(ts: number): string {
   left: 50%;
   width: 2px;
   height: 100%;
-  background: var(--adv-border, #e2e8f0);
+  background: var(--adv-border);
   transform: translateX(-50%);
   z-index: 0;
 }
@@ -200,14 +200,14 @@ function formatTime(ts: number): string {
   min-width: 0;
   padding: var(--adv-space-xs, 4px) var(--adv-space-sm, 8px);
   border-radius: var(--adv-radius-md, 8px);
-  background: var(--adv-surface-elevated, #f8fafc);
-  border: 1px solid var(--adv-border, #e2e8f0);
+  background: var(--adv-surface-elevated);
+  border: 1px solid var(--adv-border);
   transition: border-color 0.2s;
 }
 
 .snapshot-tree__node--active .snapshot-tree__content {
-  border-color: var(--adv-primary, #8b5cf6);
-  background: rgba(139, 92, 246, 0.04);
+  border-color: var(--adv-primary);
+  background: var(--adv-primary-light);
 }
 
 .snapshot-tree__header {
@@ -219,7 +219,7 @@ function formatTime(ts: number): string {
 .snapshot-tree__label {
   font-weight: 600;
   font-size: var(--adv-font-body-sm);
-  color: var(--adv-text-primary, #1e293b);
+  color: var(--adv-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -227,13 +227,13 @@ function formatTime(ts: number): string {
 
 .snapshot-tree__meta {
   font-size: var(--adv-font-caption);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   flex-shrink: 0;
 }
 
 .snapshot-tree__time {
   font-size: var(--adv-font-caption);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   margin-top: 2px;
 }
 
@@ -253,22 +253,22 @@ function formatTime(ts: number): string {
 }
 
 .snapshot-tree__btn--restore {
-  background: var(--adv-primary, #8b5cf6);
-  color: #fff;
+  background: var(--adv-primary);
+  color: var(--adv-on-primary);
 }
 
 .snapshot-tree__btn--restore:hover {
-  background: var(--adv-primary-dark, #7c3aed);
+  background: var(--adv-primary-shade);
 }
 
 .snapshot-tree__btn--delete {
   background: transparent;
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   font-size: var(--adv-font-body-sm);
   line-height: 1;
 }
 
 .snapshot-tree__btn--delete:hover {
-  color: var(--ion-color-danger, #ef4444);
+  color: var(--adv-danger);
 }
 </style>

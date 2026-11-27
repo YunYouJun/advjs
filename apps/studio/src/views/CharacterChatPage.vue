@@ -1432,16 +1432,11 @@ async function handleDeleteDiary(diaryId: string) {
 
 /* Snapshot Panel */
 .snapshot-panel {
-  background: var(--adv-surface-card, #fff);
-  border-top: 1px solid var(--adv-border-light, #e2e8f0);
+  background: var(--adv-surface-card);
+  border-top: 1px solid var(--adv-border-light);
   padding: var(--adv-space-sm) var(--adv-space-md);
   max-height: 240px;
   overflow-y: auto;
-}
-
-:root.dark .snapshot-panel {
-  background: var(--adv-surface-card, #1e1e2e);
-  border-top-color: var(--adv-border-light, #2a2a3e);
 }
 
 .snapshot-panel__header {
@@ -1460,9 +1455,9 @@ async function handleDeleteDiary(diaryId: string) {
 
 .snapshot-view-toggle {
   display: flex;
-  border-radius: var(--adv-radius-sm, 4px);
+  border-radius: var(--adv-radius-sm, 8px);
   overflow: hidden;
-  border: 1px solid var(--adv-border, #e2e8f0);
+  border: 1px solid var(--adv-border);
 }
 
 .snapshot-view-btn {
@@ -1471,24 +1466,24 @@ async function handleDeleteDiary(diaryId: string) {
   padding: 2px 8px;
   font-size: var(--adv-font-caption);
   cursor: pointer;
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   transition:
     background 0.2s,
     color 0.2s;
 }
 
 .snapshot-view-btn--active {
-  background: var(--adv-primary, #8b5cf6);
-  color: #fff;
+  background: var(--adv-primary);
+  color: var(--adv-on-primary);
 }
 
 .snapshot-create-btn {
   font-size: var(--adv-font-body-sm);
   padding: 3px 10px;
-  background: var(--adv-primary, #8b5cf6);
-  color: #fff;
+  background: var(--adv-primary);
+  color: var(--adv-on-primary);
   border: none;
-  border-radius: var(--adv-radius-md, 8px);
+  border-radius: var(--adv-radius-md, 12px);
   cursor: pointer;
   transition: opacity 0.2s;
 }
@@ -1500,7 +1495,7 @@ async function handleDeleteDiary(diaryId: string) {
 
 .snapshot-empty {
   font-size: var(--adv-font-caption, 11px);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   padding: var(--adv-space-xs) 0;
   text-align: center;
 }
@@ -1516,13 +1511,9 @@ async function handleDeleteDiary(diaryId: string) {
   align-items: center;
   justify-content: space-between;
   padding: 6px 8px;
-  background: var(--adv-surface-elevated, #f1f5f9);
-  border-radius: var(--adv-radius-md, 8px);
+  background: var(--adv-surface-elevated);
+  border-radius: var(--adv-radius-md, 12px);
   gap: var(--adv-space-sm, 8px);
-}
-
-:root.dark .snapshot-item {
-  background: var(--adv-surface-elevated, #2a2a3e);
 }
 
 .snapshot-item__info {
@@ -1541,7 +1532,7 @@ async function handleDeleteDiary(diaryId: string) {
 
 .snapshot-item__meta {
   font-size: var(--adv-font-caption);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
 }
 
 .snapshot-item__actions {
@@ -1554,33 +1545,32 @@ async function handleDeleteDiary(diaryId: string) {
   font-size: var(--adv-font-body-sm);
   padding: 3px 8px;
   border: none;
-  border-radius: var(--adv-radius-sm, 4px);
+  border-radius: var(--adv-radius-sm, 8px);
   cursor: pointer;
   transition: opacity 0.2s;
 }
 
 .snapshot-btn--restore {
-  background: var(--adv-primary-light, #ede9fe);
-  color: var(--adv-primary, #8b5cf6);
+  background: var(--adv-primary-light);
+  color: var(--adv-primary);
 }
 
 :root.dark .snapshot-btn--restore {
-  background: var(--adv-surface-hover, #3a3a4e);
-  color: var(--adv-primary, #a78bfa);
+  background: var(--adv-surface-hover);
 }
 
 .snapshot-btn--delete {
   background: transparent;
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
 }
 
 .snapshot-btn--delete:hover {
-  color: var(--adv-danger, #ef4444);
+  color: var(--adv-danger);
 }
 
 /* Snippet Share Preview */
 .snippet-preview-content {
-  --background: var(--ion-color-light, #f4f5f8);
+  --background: var(--adv-surface-elevated);
 }
 
 .snippet-preview-wrapper {
@@ -1593,7 +1583,7 @@ async function handleDeleteDiary(diaryId: string) {
 
 .snippet-preview-hint {
   font-size: var(--adv-font-body-sm);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   text-align: center;
   max-width: 320px;
   line-height: 1.5;
@@ -1609,7 +1599,7 @@ async function handleDeleteDiary(diaryId: string) {
 
 .archive-empty {
   text-align: center;
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   font-size: var(--adv-font-body-sm, 13px);
   padding: var(--adv-space-xl, 32px) 0;
 }
@@ -1622,13 +1612,9 @@ async function handleDeleteDiary(diaryId: string) {
 }
 
 .archive-batch {
-  background: var(--adv-surface-elevated, #f1f5f9);
-  border-radius: var(--adv-radius-lg, 12px);
+  background: var(--adv-surface-elevated);
+  border-radius: var(--adv-radius-lg, 16px);
   overflow: hidden;
-}
-
-:root.dark .archive-batch {
-  background: var(--adv-surface-elevated, #2a2a3e);
 }
 
 .archive-batch__summary {
@@ -1649,7 +1635,7 @@ async function handleDeleteDiary(diaryId: string) {
 .archive-batch__summary::before {
   content: '▶';
   font-size: var(--adv-font-caption);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   transition: transform 0.2s;
 }
 
@@ -1664,22 +1650,21 @@ async function handleDeleteDiary(diaryId: string) {
 
 .archive-batch__badge {
   font-size: var(--adv-font-caption);
-  background: var(--adv-primary-light, #ede9fe);
-  color: var(--adv-primary, #8b5cf6);
+  background: var(--adv-primary-light);
+  color: var(--adv-primary);
   padding: 1px 8px;
-  border-radius: var(--adv-radius-sm, 4px);
+  border-radius: var(--adv-radius-sm, 8px);
 }
 
 :root.dark .archive-batch__badge {
-  background: var(--adv-surface-hover, #3a3a4e);
-  color: var(--adv-primary, #a78bfa);
+  background: var(--adv-surface-hover);
 }
 
 .archive-batch__text {
   width: 100%;
   margin: 2px 0 0;
   font-size: var(--adv-font-body-sm);
-  color: var(--adv-text-secondary, #64748b);
+  color: var(--adv-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1691,11 +1676,7 @@ async function handleDeleteDiary(diaryId: string) {
 
 .archive-batch__messages {
   padding: 0 var(--adv-space-md, 16px) var(--adv-space-md, 16px);
-  border-top: 1px solid var(--adv-border-light, #e2e8f0);
-}
-
-:root.dark .archive-batch__messages {
-  border-top-color: var(--adv-border-light, #2a2a3e);
+  border-top: 1px solid var(--adv-border-light);
 }
 
 /* TTS Button */

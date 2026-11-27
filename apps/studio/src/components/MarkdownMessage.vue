@@ -354,19 +354,11 @@ function toggleDiffExpand(filename: string) {
 }
 
 .save-block__diff-added {
-  color: #16a34a;
+  color: var(--adv-success-text);
 }
 
 .save-block__diff-removed {
-  color: #dc2626;
-}
-
-:root.dark .save-block__diff-added {
-  color: #4ade80;
-}
-
-:root.dark .save-block__diff-removed {
-  color: #f87171;
+  color: var(--adv-danger-text);
 }
 
 .save-block__path {

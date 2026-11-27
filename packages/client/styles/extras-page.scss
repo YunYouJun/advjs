@@ -1,0 +1,43 @@
+@mixin page($bg-token, $height-prop: min-height) {
+  #{$height-prop}: 100%;
+  overflow: auto;
+  background: var(#{$bg-token}, var(--adv-c-bg, #f6f6f7));
+
+  &[data-adv-color-scheme='dark'] {
+    background: var(#{$bg-token}, radial-gradient(circle at 75% 10%, rgb(29 63 105 / 32%), transparent 34%), #050812);
+  }
+}
+
+@mixin back-link($theme-accent-token, $compat-accent-token) {
+  position: fixed;
+  z-index: 2;
+  top: 1rem;
+  left: 1rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--adv-control-radius, 4px);
+  color: color-mix(
+    in srgb,
+    var(#{$theme-accent-token}, var(#{$compat-accent-token}, var(--adv-c-primary, #0078e7))) 85%,
+    var(--adv-c-text, #000)
+  );
+  font-family: var(--adv-font-family, inherit);
+  text-decoration: none;
+  transition: background-color var(--adv-motion-duration, 120ms) ease;
+
+  &:hover {
+    background: color-mix(
+      in srgb,
+      var(#{$theme-accent-token}, var(#{$compat-accent-token}, var(--adv-c-primary, #0078e7))) 10%,
+      transparent
+    );
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--adv-c-focus, var(--adv-c-primary, #0078e7));
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}

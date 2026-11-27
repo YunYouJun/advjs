@@ -133,20 +133,20 @@ function onDelete() {
 
 /* Dark mode */
 :root.dark .cca {
-  border-top-color: rgba(255, 255, 255, 0.06);
+  border-top-color: var(--adv-border-subtle);
 }
 
 :root.dark .cca-btn + .cca-btn {
-  border-left-color: rgba(255, 255, 255, 0.06);
+  border-left-color: var(--adv-border-subtle);
 }
 
 :root.dark .cca-btn:hover {
-  background: rgba(139, 92, 246, 0.12);
+  background: var(--adv-primary-light);
   color: var(--adv-primary);
 }
 
 :root.dark .cca-btn--danger:hover {
-  background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  background: var(--adv-danger-light);
+  color: var(--adv-danger);
 }
 </style>

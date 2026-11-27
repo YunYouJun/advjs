@@ -21,7 +21,10 @@
   --adv-primary-tint: #8b5cf6;
   --adv-primary-light: #ede9fe;
   --adv-primary-soft: #a78bfa;
+  --adv-on-primary: #ffffff;
   --adv-danger: #ef4444;
+  --adv-danger-rgb: 239, 68, 68;
+  --adv-danger-light: rgba(239, 68, 68, 0.1);
 
   /* Brand — Accent (冒险金 Adventure Gold) */
   --adv-accent: #f59e0b;
@@ -29,6 +32,8 @@
   --adv-accent-shade: #d97706;
   --adv-accent-tint: #fbbf24;
   --adv-accent-subtle: #fef3c7;
+  --adv-accent-cyan: var(--adv-character-2);
+  --adv-accent-orange: #f97316;
 
   /* Gradients */
   --adv-gradient-primary: linear-gradient(135deg, #7c3aed, #8b5cf6, #a78bfa);
@@ -105,9 +110,12 @@
   --adv-success: #10b981;
   --adv-success-rgb: 16, 185, 129;
   --adv-success-light: rgba(16, 185, 129, 0.1);
+  --adv-success-text: #047857;
   --adv-warning: #f59e0b;
   --adv-warning-rgb: 245, 158, 11;
   --adv-warning-light: rgba(245, 158, 11, 0.1);
+  --adv-warning-text: #92400e;
+  --adv-danger-text: #b91c1c;
   --adv-info: #6366f1;
   --adv-info-rgb: 99, 102, 241;
   --adv-info-light: rgba(99, 102, 241, 0.1);
@@ -165,21 +173,30 @@
 
   --adv-primary: #a78bfa;
   --adv-primary-rgb: 167, 139, 250;
+  --adv-primary-shade: #c4b5fd;
   --adv-primary-light: rgba(124, 58, 237, 0.18);
   --adv-primary-soft: #c4b5fd;
+  --adv-on-primary: #0f0f1a;
   --adv-danger: #f87171;
+  --adv-danger-rgb: 248, 113, 113;
+  --adv-danger-light: rgba(248, 113, 113, 0.14);
+  --adv-danger-text: #fca5a5;
 
   --adv-accent: #fbbf24;
   --adv-accent-rgb: 251, 191, 36;
   --adv-accent-shade: #f59e0b;
   --adv-accent-subtle: rgba(245, 158, 11, 0.16);
+  --adv-accent-cyan: var(--adv-character-2);
+  --adv-accent-orange: #fb923c;
 
   --adv-success: #34d399;
   --adv-success-rgb: 52, 211, 153;
   --adv-success-light: rgba(52, 211, 153, 0.12);
+  --adv-success-text: #34d399;
   --adv-warning: #fbbf24;
   --adv-warning-rgb: 251, 191, 36;
   --adv-warning-light: rgba(251, 191, 36, 0.12);
+  --adv-warning-text: #fbbf24;
   --adv-info: #818cf8;
   --adv-info-rgb: 129, 140, 248;
   --adv-info-light: rgba(129, 140, 248, 0.12);

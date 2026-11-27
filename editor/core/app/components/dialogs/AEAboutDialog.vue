@@ -66,101 +66,95 @@ User-Agent: ${uaResult.ua}`
 
 <template>
   <AGUIDialog v-model:open="open" title="About" content-class="w-md">
-    <div class="p-4 flex flex-col gap-1">
-      <table class="text-center w-full" cellpadding="8">
-        <caption class="p-2">
-          <h3 class="text-2xl font-bold flex items-center justify-center">
-            ADV.JS Editor
-          </h3>
-          <div class="text-xs op-50 flex gap-2 items-center justify-center">
-            <span>{{ buildTime }}</span>
-            <a :href="githubCommitUrl" target="_blank" class="text-blue-200 underline hover:text-blue-400">
-              {{ latestCommitHash.substring(0, 7) }}
-            </a>
-          </div>
-        </caption>
+    <div class="ae-about-dialog p-4 flex flex-col gap-3">
+      <header class="ae-about-header">
+        <h3 class="ae-about-title">
+          ADV.JS Editor
+        </h3>
+        <div class="ae-about-meta">
+          <span>{{ buildTime }}</span>
+          <a :href="githubCommitUrl" target="_blank" rel="noopener noreferrer" class="ae-about-link">
+            {{ latestCommitHash.substring(0, 7) }}
+          </a>
+        </div>
+      </header>
+
+      <table class="ae-about-table w-full">
         <thead>
           <tr>
-            <th scope="col" align="right">
+            <th scope="col">
               ADV.JS Editor
             </th>
-            <th scope="col" align="left">
-              {{ pkg.version }}
-              (advjs@{{ advjsPkg.version }})
+            <th scope="col">
+              {{ pkg.version }} (advjs@{{ advjsPkg.version }})
             </th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <th scope="row" align="right">
+            <th scope="row">
               Browser
             </th>
-            <td align="left">
-              <span class="inline-flex gap-1 items-center justify-center">
-                <div v-if="browserName === 'chrome'" class="i-ri-chrome-line" />
-                <div v-else-if="browserName === 'firefox'" class="i-ri-firefox-line" />
-                <div v-else-if="browserName === 'safari'" class="i-ri-safari-line" />
-                <div v-else-if="browserName === 'edge'" class="i-ri-edge-line" />
+            <td>
+              <span class="inline-flex gap-1 items-center">
+                <div v-if="browserName === 'chrome'" class="i-ri-chrome-line" aria-hidden="true" />
+                <div v-else-if="browserName === 'firefox'" class="i-ri-firefox-line" aria-hidden="true" />
+                <div v-else-if="browserName === 'safari'" class="i-ri-safari-line" aria-hidden="true" />
+                <div v-else-if="browserName === 'edge'" class="i-ri-edge-line" aria-hidden="true" />
                 {{ uaResult.browser.name }} {{ uaResult.browser.version }}
               </span>
             </td>
           </tr>
           <tr v-if="uaResult.cpu.architecture">
-            <th scope="row" align="right">
+            <th scope="row">
               CPU
             </th>
-            <td align="left">
-              <span class="inline-flex gap-1 items-center justify-center">
-                <div class="i-ri-cpu-line" />
+            <td>
+              <span class="inline-flex gap-1 items-center">
+                <div class="i-ri-cpu-line" aria-hidden="true" />
                 {{ uaResult.cpu.architecture }}
               </span>
             </td>
           </tr>
           <tr>
-            <th scope="row" align="right">
+            <th scope="row">
               Device
             </th>
-            <td align="left">
-              <span class="inline-flex gap-1 items-center justify-center">
-                <div class="i-ri-device-line" />
+            <td>
+              <span class="inline-flex gap-1 items-center">
+                <div class="i-ri-device-line" aria-hidden="true" />
                 {{ uaResult.device.vendor }} {{ uaResult.device.model }}
                 {{ uaResult.device.type }}
               </span>
             </td>
           </tr>
           <tr>
-            <th scope="row" align="right">
+            <th scope="row">
               Engine
             </th>
-            <td align="left">
-              <span class="inline-flex gap-1 items-center justify-center">
+            <td>
+              <span class="inline-flex gap-1 items-center">
                 {{ uaResult.engine.name }} {{ uaResult.engine.version }}
               </span>
             </td>
           </tr>
           <tr>
-            <th scope="row" align="right">
+            <th scope="row">
               OS
             </th>
-            <td align="left">
-              <span class="inline-flex gap-1 items-center justify-center">
-                <div class="i-ri-terminal-line" />
+            <td>
+              <span class="inline-flex gap-1 items-center">
+                <div class="i-ri-terminal-line" aria-hidden="true" />
                 {{ uaResult.os.name }} {{ uaResult.os.version }}
               </span>
             </td>
           </tr>
         </tbody>
-
-        <tfoot>
-          <tr>
-            <th scope="row" colspan="2">
-              <code class="text-xs op-50">
-                {{ uaResult.ua }}
-              </code>
-            </th>
-          </tr>
-        </tfoot>
       </table>
+
+      <code class="ae-about-ua">
+        {{ uaResult.ua }}
+      </code>
 
       <div class="flex gap-2 items-center justify-center">
         <AGUIButton size="mini" @click="copyUA">
@@ -173,3 +167,78 @@ User-Agent: ${uaResult.ua}`
     </div>
   </AGUIDialog>
 </template>
+
+<style scoped>
+.ae-about-dialog {
+  color: var(--agui-c-text-1);
+  font-family: var(--agui-font-family-ui);
+}
+
+.ae-about-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--agui-space-1, 4px);
+  text-align: center;
+}
+
+.ae-about-title {
+  margin: 0;
+  font-size: var(--agui-font-size-heading, 14px);
+  font-weight: 600;
+}
+
+.ae-about-meta {
+  display: flex;
+  gap: var(--agui-space-2, 8px);
+  align-items: center;
+  color: var(--agui-c-text-2);
+  font-size: var(--agui-font-size-caption, 11px);
+}
+
+.ae-about-link {
+  color: var(--agui-c-link);
+  text-decoration: underline;
+}
+
+.ae-about-link:focus-visible {
+  outline: var(--agui-focus-width, 2px) solid var(--agui-c-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.ae-about-table {
+  border-collapse: collapse;
+  font-size: var(--agui-font-size-body, 12px);
+}
+
+.ae-about-table th,
+.ae-about-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--agui-c-divider-light);
+}
+
+.ae-about-table tr > :first-child {
+  width: 38%;
+  color: var(--agui-c-text-2);
+  font-weight: 500;
+  text-align: right;
+}
+
+.ae-about-table tr > :last-child {
+  color: var(--agui-c-text-1);
+  font-weight: 500;
+  text-align: left;
+}
+
+.ae-about-ua {
+  padding: 6px 8px;
+  border-radius: var(--agui-radius-sm, 5px);
+  background: var(--agui-c-bg-soft);
+  color: var(--agui-c-text-2);
+  font-size: var(--agui-font-size-caption, 11px);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+</style>

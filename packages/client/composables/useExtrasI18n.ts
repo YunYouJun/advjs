@@ -43,6 +43,15 @@ const messages = {
       horizontal: 'Horizontal layout',
       vertical: 'Vertical layout',
     },
+    gallery: {
+      eyebrow: 'CG GALLERY',
+      title: 'CG Gallery',
+      lockedLabel: 'Locked CG',
+      lockedCaption: 'Memory not yet formed',
+      close: 'Close',
+      download: 'Download original',
+      back: '← Back to title',
+    },
   },
   'zh-CN': {
     extras: {
@@ -85,7 +94,23 @@ const messages = {
       horizontal: '横向布局',
       vertical: '纵向布局',
     },
+    gallery: {
+      eyebrow: 'MEMORY CRYSTALS',
+      title: 'CG 回廊',
+      lockedLabel: '尚未解锁的 CG',
+      lockedCaption: '记忆尚未形成',
+      close: '关闭',
+      download: '下载原图',
+      back: '← 返回标题',
+    },
   },
+}
+
+let nextExtrasId = 0
+
+/** Generate a component-instance ID that remains unique across separate Vue apps. */
+export function createExtrasId(prefix = 'adv-extras') {
+  return `${prefix}-${++nextExtrasId}`
 }
 
 /** Extras screens inherit the host locale without requiring Editor-specific keys. */

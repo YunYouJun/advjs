@@ -71,7 +71,7 @@ const typeIcon = computed(() => {
 
 .location-card__icon {
   flex-shrink: 0;
-  color: #10b981;
+  color: var(--adv-success);
 }
 
 .location-card__desc {
@@ -103,8 +103,8 @@ const typeIcon = computed(() => {
   line-height: 1;
   padding: 2px 7px;
   border-radius: var(--adv-radius-full);
-  background: rgba(16, 185, 129, 0.08);
-  color: #10b981;
+  background: var(--adv-success-light);
+  color: var(--adv-success-text);
   white-space: nowrap;
 }
 

@@ -265,8 +265,8 @@ function close() {
 }
 
 .save-card__del:hover {
-  background: rgba(244, 67, 54, 0.08);
-  color: #f44336;
+  background: var(--adv-danger-light);
+  color: var(--adv-danger);
 }
 
 .save-card__title {

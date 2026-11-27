@@ -1,10 +1,19 @@
+<script setup lang="ts">
+import AdvThemeScope from '../components/internals/AdvThemeScope.vue'
+import { useAdvContext } from '../composables'
+import { useExtrasI18n } from '../composables/useExtrasI18n'
+
+const { $adv } = useAdvContext()
+const { t } = useExtrasI18n()
+</script>
+
 <template>
-  <main class="adv-gallery-page">
+  <AdvThemeScope as="div" class="adv-gallery-page" :theme="$adv.themeConfig.value">
     <RouterLink class="adv-gallery-page__back" to="/start">
-      ← 返回标题
+      {{ t('gallery.back') }}
     </RouterLink>
     <AdvGallery />
-  </main>
+  </AdvThemeScope>
 </template>
 
 <route lang="yaml">
@@ -12,19 +21,14 @@ meta:
   layout: fullscreen
 </route>
 
-<style scoped>
+<style scoped lang="scss">
+@use '../styles/extras-page.scss' as subpage;
+
 .adv-gallery-page {
-  min-height: 100%;
-  overflow: auto;
-  background: radial-gradient(circle at 75% 10%, rgb(29 63 105 / 32%), transparent 34%), #050812;
+  @include subpage.page(--adv-theme-gallery-background, min-height);
 }
 
 .adv-gallery-page__back {
-  position: fixed;
-  z-index: 2;
-  top: 1rem;
-  left: 1rem;
-  color: #75ddeb;
-  text-decoration: none;
+  @include subpage.back-link(--adv-theme-gallery-accent, --adv-gallery-accent);
 }
 </style>

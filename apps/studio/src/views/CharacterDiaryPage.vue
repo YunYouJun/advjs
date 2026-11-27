@@ -89,16 +89,11 @@ async function confirmDelete(diaryId: string) {
 }
 
 .diary-item {
-  background: var(--adv-surface-card, #fff);
-  border: 1px solid var(--adv-border-subtle, #e2e8f0);
+  background: var(--adv-surface-card);
+  border: 1px solid var(--adv-border-subtle);
   border-radius: var(--adv-radius-lg, 16px);
   padding: var(--adv-space-md, 16px);
   box-shadow: var(--adv-shadow-subtle);
-}
-
-:root.dark .diary-item {
-  background: var(--adv-surface-card, #1e1e2e);
-  border-color: rgba(255, 255, 255, 0.06);
 }
 
 .diary-item__header {
@@ -116,13 +111,13 @@ async function confirmDelete(diaryId: string) {
 
 .diary-item__period {
   font-size: var(--adv-font-caption, 11px);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
 }
 
 .diary-item__mood {
   font-size: var(--adv-font-caption, 11px);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.08);
+  background: var(--adv-primary-light);
   padding: 1px 8px;
   border-radius: var(--adv-radius-full);
 }
@@ -131,7 +126,7 @@ async function confirmDelete(diaryId: string) {
   margin-left: auto;
   border: none;
   background: none;
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   cursor: pointer;
   font-size: var(--adv-font-subtitle);
   line-height: 1;
@@ -139,7 +134,7 @@ async function confirmDelete(diaryId: string) {
 }
 
 .diary-item__delete:hover {
-  color: var(--adv-error, #ef4444);
+  color: var(--adv-danger);
 }
 
 .diary-item__content {
@@ -173,7 +168,7 @@ async function confirmDelete(diaryId: string) {
 
 .diary-empty__hint {
   font-size: var(--adv-font-body-sm, 13px);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
   margin: 0;
   max-width: 280px;
 }

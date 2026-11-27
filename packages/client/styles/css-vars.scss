@@ -1,3 +1,15 @@
+// Shared Game UI semantic defaults and color scheme tokens.
+// Defined once here and scoped to [data-adv-ui='game'] so host apps (e.g. Studio) are unaffected.
+[data-adv-ui='game'] {
+  --adv-control-radius: 4px;
+  --adv-c-focus: var(--adv-c-primary);
+  --adv-border-subtle: color-mix(in srgb, var(--adv-c-text) 10%, transparent);
+  --adv-border-color: color-mix(in srgb, var(--adv-c-text) 16%, transparent);
+  --adv-border-strong: color-mix(in srgb, var(--adv-c-text) 24%, transparent);
+  --adv-surface-hover: color-mix(in srgb, var(--adv-c-text) 10%, transparent);
+  --adv-motion-duration: 120ms;
+}
+
 // colors
 :root,
 [data-adv-ui='game'][data-adv-color-scheme='light'] {

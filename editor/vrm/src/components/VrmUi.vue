@@ -123,9 +123,9 @@ function toggleBone(bone: HumanBonesType) {
 </script>
 
 <template>
-  <AdvToolbox :default-status="true">
+  <AdvToolbox :default-status="true" class="vrm-toolbox">
     <template #icon>
-      <AdvIconButton class="bottom-5 right-35 fixed">
+      <AdvIconButton title="骨骼编辑" class="bottom-5 right-35 fixed">
         <div i-ri-edit-line />
       </AdvIconButton>
     </template>
@@ -138,7 +138,7 @@ function toggleBone(bone: HumanBonesType) {
           <details>
             <summary>
               <h3
-                text="xs" class="inline-flex cursor-pointer items-center justify-center" :class="bone === curBone ? 'font-bold text-blue-300' : ''"
+                text="xs" class="inline-flex cursor-pointer items-center justify-center" :class="bone === curBone ? 'font-bold vrm-bone-active' : ''"
                 @click="(event: any) => {
                   toggleBone(bone);event.preventDefault()
                 }"
@@ -163,9 +163,9 @@ function toggleBone(bone: HumanBonesType) {
     </div>
   </AdvToolbox>
 
-  <AdvToolbox position="right" :default-status="true">
+  <AdvToolbox position="right" :default-status="true" class="vrm-toolbox">
     <template #icon>
-      <AdvIconButton class="bottom-5 right-20 fixed">
+      <AdvIconButton title="预设编辑" class="bottom-5 right-20 fixed">
         <div i-ri-emotion-line />
       </AdvIconButton>
     </template>
@@ -177,7 +177,7 @@ function toggleBone(bone: HumanBonesType) {
         <div class="flex items-center justify-center">
           <span class="mr-2 w-16" text="sm">{{ name }}:</span>
           <div class="adv-slider-container inline-flex">
-            <input v-model="vrmMorphingList[name]" class="adv-slider w-40" type="range" min="0" :max="1" step="0.01" text="black" @input="updateMorphing(name)">
+            <input v-model="vrmMorphingList[name]" class="adv-slider w-40" type="range" min="0" :max="1" step="0.01" @input="updateMorphing(name)">
           </div>
           <input v-model="vrmMorphingList[name]" class="adv-slider-input" min="0" :max="1" step="0.1" @input="updateMorphing(name)">
         </div>
@@ -185,3 +185,24 @@ function toggleBone(bone: HumanBonesType) {
     </div>
   </AdvToolbox>
 </template>
+
+<style scoped>
+.vrm-toolbox {
+  color: var(--agui-c-text-1);
+  font-family: var(--agui-font-family-ui);
+}
+
+.vrm-toolbox :deep(.adv-toolbox-inner) {
+  background-color: var(--agui-c-bg-panel);
+  color: var(--agui-c-text-1);
+  border: 1px solid var(--agui-c-border);
+}
+
+.vrm-toolbox :deep(.adv-toolbox-inner:hover) {
+  background-color: var(--agui-c-bg-panel);
+}
+
+.vrm-bone-active {
+  color: var(--agui-c-link);
+}
+</style>

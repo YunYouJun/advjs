@@ -87,27 +87,30 @@ function openRepoUrl(repo: GitHubRepo) {
         </AGUIButton>
       </div>
 
-      <ul class="flex flex-col gap-1 overflow-auto">
+      <ul class="m-0 p-0 list-none flex flex-col gap-1 overflow-auto">
         <li
-          v-for="repo in githubStore.filteredRepos" :key="repo.id"
-          class="p-1.5 rounded bg-dark-200 flex gap-1 items-center justify-between hover:bg-dark-100"
+          v-for="repo in githubStore.filteredRepos"
+          :key="repo.id"
+          class="ae-github-repo-item flex gap-2 items-center justify-between"
         >
-          <div class="flex gap-1 w-xs items-center">
-            <img :src="repo.owner.avatar_url" class="rounded-full size-8">
+          <div class="flex flex-1 gap-2 min-w-0 items-center">
+            <img :src="repo.owner.avatar_url" alt="" class="rounded-full shrink-0 size-8">
             <div class="flex flex-col min-w-0">
-              <h3 class="text-sm font-semibold truncate">
+              <h3 class="ae-github-repo-title font-semibold m-0 truncate">
                 {{ repo.owner.login }}/{{ repo.name }}
               </h3>
-              <p class="text-xs text-gray-500 truncate">
+              <p v-if="repo.description" class="ae-github-repo-desc m-0 truncate">
                 {{ repo.description }}
               </p>
             </div>
           </div>
 
-          <div class="flex gap-1 items-center">
-            <AGUIButton size="mini" variant="outline" @click="openRepoUrl(repo)">
-              <div i-ri-external-link-line />
-            </AGUIButton>
+          <div class="flex shrink-0 gap-1 items-center">
+            <AGUIIconButton
+              title="Open repository on GitHub"
+              icon="i-ri-external-link-line"
+              @click="openRepoUrl(repo)"
+            />
             <AGUIButton v-if="githubStore.connectedRepo?.id !== repo.id" size="mini" @click="connectRepo(repo)">
               Connect
             </AGUIButton>
@@ -120,3 +123,35 @@ function openRepoUrl(repo: GitHubRepo) {
     </div>
   </AGUIDialog>
 </template>
+
+<style scoped>
+.ae-github-repo-item {
+  padding: 6px 8px;
+  border: 1px solid var(--agui-c-divider-light);
+  border-radius: var(--agui-radius-sm, 5px);
+  background: var(--agui-c-bg-soft);
+  transition: background-color var(--agui-motion-duration, 120ms) var(--agui-motion-ease, ease);
+}
+
+.ae-github-repo-item:hover {
+  background: var(--agui-c-item-hover);
+}
+
+.ae-github-repo-title {
+  color: var(--agui-c-text-1);
+  font-size: var(--agui-font-size-body, 12px);
+  line-height: 1.4;
+}
+
+.ae-github-repo-desc {
+  color: var(--agui-c-text-2);
+  font-size: var(--agui-font-size-caption, 11px);
+  line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ae-github-repo-item {
+    transition: none;
+  }
+}
+</style>

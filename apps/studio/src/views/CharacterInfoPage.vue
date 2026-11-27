@@ -334,16 +334,11 @@ function affinityClass(affinity: number): string {
 }
 
 .ci-section {
-  background: var(--adv-surface-card, #fff);
-  border: 1px solid var(--adv-border-subtle, #e2e8f0);
+  background: var(--adv-surface-card);
+  border: 1px solid var(--adv-border-subtle);
   border-radius: var(--adv-radius-lg, 16px);
   padding: var(--adv-space-md, 16px);
   box-shadow: var(--adv-shadow-subtle);
-}
-
-:root.dark .ci-section {
-  background: var(--adv-surface-card, #1e1e2e);
-  border-color: rgba(255, 255, 255, 0.06);
 }
 
 .ci-section__title {
@@ -414,36 +409,32 @@ function affinityClass(affinity: number): string {
 .ci-bar {
   flex: 1;
   height: 6px;
-  background: var(--adv-surface-elevated, #e2e8f0);
+  background: var(--adv-surface-elevated);
   border-radius: 3px;
   overflow: hidden;
-}
-
-:root.dark .ci-bar {
-  background: rgba(255, 255, 255, 0.1);
 }
 
 .ci-bar__fill {
   height: 100%;
   border-radius: 3px;
   transition: width 0.3s ease;
-  background: #94a3b8;
+  background: var(--adv-text-tertiary);
 }
 
 .ci-bar__fill--high {
   background: var(--adv-primary);
 }
 .ci-bar__fill--mid {
-  background: #06b6d4;
+  background: var(--adv-accent-cyan);
 }
 .ci-bar__fill--neutral {
-  background: #94a3b8;
+  background: var(--adv-text-tertiary);
 }
 .ci-bar__fill--low {
-  background: #f97316;
+  background: var(--adv-accent-orange);
 }
 .ci-bar__fill--trust {
-  background: #10b981;
+  background: var(--adv-success);
 }
 
 .ci-bar-value {
@@ -518,13 +509,9 @@ function affinityClass(affinity: number): string {
 }
 
 .ci-diary-item {
-  background: var(--adv-surface-elevated, #f8fafc);
+  background: var(--adv-surface-elevated);
   border-radius: var(--adv-radius-md, 8px);
   padding: var(--adv-space-sm, 8px);
-}
-
-:root.dark .ci-diary-item {
-  background: var(--adv-surface-elevated, #252536);
 }
 
 .ci-diary-meta {
@@ -536,13 +523,13 @@ function affinityClass(affinity: number): string {
 
 .ci-diary-date {
   font-size: var(--adv-font-caption, 11px);
-  color: var(--adv-text-tertiary, #94a3b8);
+  color: var(--adv-text-tertiary);
 }
 
 .ci-diary-mood {
   font-size: var(--adv-font-caption, 11px);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.08);
+  background: var(--adv-primary-light);
   padding: 1px 6px;
   border-radius: var(--adv-radius-sm, 4px);
 }

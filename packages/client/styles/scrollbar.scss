@@ -1,0 +1,39 @@
+[data-adv-ui='game'],
+.adv-screen {
+  --adv-scrollbar-thumb-bg-color: color-mix(in srgb, var(--adv-c-text, currentColor) 28%, transparent);
+  --adv-scrollbar-thumb-hover-color: color-mix(in srgb, var(--adv-c-text, currentColor) 46%, transparent);
+  --adv-scrollbar-track-bg-color: color-mix(in srgb, var(--adv-c-text, currentColor) 6%, transparent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--adv-scrollbar-thumb-bg-color) transparent;
+}
+
+.adv-screen::-webkit-scrollbar,
+.adv-screen ::-webkit-scrollbar,
+[data-adv-ui='game']::-webkit-scrollbar,
+[data-adv-ui='game'] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.adv-screen::-webkit-scrollbar-track,
+.adv-screen ::-webkit-scrollbar-track,
+[data-adv-ui='game']::-webkit-scrollbar-track,
+[data-adv-ui='game'] ::-webkit-scrollbar-track {
+  border-radius: var(--adv-control-radius, 4px);
+  background-color: var(--adv-scrollbar-track-bg-color);
+}
+
+.adv-screen::-webkit-scrollbar-thumb,
+.adv-screen ::-webkit-scrollbar-thumb,
+[data-adv-ui='game']::-webkit-scrollbar-thumb,
+[data-adv-ui='game'] ::-webkit-scrollbar-thumb {
+  border-radius: var(--adv-control-radius, 4px);
+  background-color: var(--adv-scrollbar-thumb-bg-color);
+}
+
+.adv-screen::-webkit-scrollbar-thumb:hover,
+.adv-screen ::-webkit-scrollbar-thumb:hover,
+[data-adv-ui='game']::-webkit-scrollbar-thumb:hover,
+[data-adv-ui='game'] ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--adv-scrollbar-thumb-hover-color);
+}

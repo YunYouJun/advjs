@@ -24,8 +24,8 @@ const { isOnline } = useNetworkStatus()
   justify-content: center;
   gap: 8px;
   padding: 8px 16px;
-  background: var(--adv-warning-bg, #fef3c7);
-  color: var(--adv-warning-text, #92400e);
+  background: var(--adv-accent-subtle);
+  color: var(--adv-warning-text);
   font-size: var(--adv-font-body-sm);
   font-weight: 500;
   z-index: 999;
@@ -33,8 +33,8 @@ const { isOnline } = useNetworkStatus()
 }
 
 :root.dark .offline-banner {
-  background: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
+  background: var(--adv-warning-light);
+  color: var(--adv-warning-text);
 }
 
 .offline-banner__icon {

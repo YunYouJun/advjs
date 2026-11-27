@@ -83,7 +83,7 @@ watch(
   <TreeRoot
     v-slot="{ flattenItems }"
     v-model:expanded="expanded"
-    class="text-sm font-medium list-none rounded-lg flex flex-col select-none"
+    class="ae-storyline-tree list-none flex flex-col select-none"
     :items="items"
     :get-key="(item) => item.id || ''"
     :multiple="false"
@@ -93,31 +93,92 @@ watch(
       v-slot="{ isExpanded }"
       v-bind="item.bind"
       :key="item._id"
-      :style="{ 'padding-left': `${item.level - 0.5}rem` }"
-      class="text-xs px-2 py-1 outline-none flex cursor-pointer items-center data-[selected]:bg-blue-600"
+      :style="{ 'padding-left': `${item.level * 0.75}rem` }"
+      class="ae-storyline-item flex gap-1.5 cursor-pointer items-center"
       :class="{
-        'bg-dark-600': item.value.id === activeFlowNodeId,
-        'bg-dark-700': item.value.id === `${activeFlowNodeId}-${activeDialogIndex}`,
+        'is-active-node': item.value.id === activeFlowNodeId,
+        'is-active-dialog': item.value.id === `${activeFlowNodeId}-${activeDialogIndex}`,
       }"
     >
       <template v-if="item.hasChildren">
         <div
           v-if="!isExpanded"
-          class="i-vscode-icons:folder-type-log size-4"
+          class="i-vscode-icons:folder-type-log shrink-0 size-4"
+          aria-hidden="true"
         />
         <div
           v-else
-          class="i-vscode-icons:folder-type-log-opened size-4"
+          class="i-vscode-icons:folder-type-log-opened shrink-0 size-4"
+          aria-hidden="true"
         />
       </template>
       <div
         v-else
         :class="item.value.icon || 'i-ri:file-3-line'"
-        class="size-4"
+        class="ae-storyline-icon shrink-0 size-3.5"
+        aria-hidden="true"
       />
-      <div class="pl-2 op-80">
+      <div class="ae-storyline-label truncate">
         {{ item.value.title }}
       </div>
     </TreeItem>
   </TreeRoot>
 </template>
+
+<style scoped>
+.ae-storyline-tree {
+  margin: 0;
+  padding: var(--agui-space-1, 4px);
+  color: var(--agui-c-text-1);
+  font-family: var(--agui-font-family-ui);
+  font-size: var(--agui-font-size-body, 12px);
+  line-height: 1.5;
+}
+
+.ae-storyline-item {
+  min-height: var(--agui-control-height, 24px);
+  padding-block: 2px;
+  padding-right: var(--agui-space-2, 8px);
+  border-radius: var(--agui-radius-sm, 5px);
+  color: var(--agui-c-text-1);
+  transition: background-color var(--agui-motion-duration, 120ms) var(--agui-motion-ease, ease);
+}
+
+.ae-storyline-item:hover {
+  background: var(--agui-c-item-hover);
+}
+
+.ae-storyline-item.is-active-node {
+  background: var(--agui-c-bg-soft);
+}
+
+.ae-storyline-item.is-active-dialog {
+  background: var(--agui-c-bg-soft);
+  box-shadow: inset 2px 0 0 var(--agui-c-primary);
+  font-weight: 600;
+}
+
+.ae-storyline-item[data-selected] {
+  background: var(--agui-c-selection);
+  color: var(--agui-c-selection-text);
+}
+
+.ae-storyline-item:focus-visible {
+  outline: var(--agui-focus-width, 2px) solid var(--agui-c-focus);
+  outline-offset: var(--agui-focus-offset, -2px);
+}
+
+.ae-storyline-icon {
+  color: var(--agui-c-text-2);
+}
+
+.ae-storyline-item[data-selected] .ae-storyline-icon {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ae-storyline-item {
+    transition: none;
+  }
+}
+</style>

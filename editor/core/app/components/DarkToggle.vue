@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AGUIIconButton from '@advjs/gui/components/button/AGUIIconButton.vue'
+
 const color = useColorMode()
 
 useHead({
@@ -9,13 +11,18 @@ useHead({
   }],
 })
 
+const label = computed(() => color.value === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')
+const icon = computed(() => color.value === 'dark' ? 'i-carbon-moon' : 'i-carbon-sun')
+
 function toggleDark() {
   color.preference = color.value === 'dark' ? 'light' : 'dark'
 }
 </script>
 
 <template>
-  <button class="!outline-none" @click="toggleDark">
-    <div class="i-carbon-sun dark:i-carbon-moon" />
-  </button>
+  <AGUIIconButton
+    :title="label"
+    :icon="icon"
+    @click="toggleDark"
+  />
 </template>

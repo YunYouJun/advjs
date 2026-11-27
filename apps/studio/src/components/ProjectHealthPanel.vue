@@ -231,8 +231,8 @@ function hasCategoryFixable(issues: ValidationIssue[]): boolean {
   gap: 8px;
   padding: 12px 16px;
   border-radius: var(--adv-radius-md);
-  background: rgba(16, 185, 129, 0.08);
-  color: #10b981;
+  background: var(--adv-success-light);
+  color: var(--adv-success-text);
   font-size: var(--adv-font-body-sm);
   font-weight: 500;
 }
@@ -257,12 +257,12 @@ function hasCategoryFixable(issues: ValidationIssue[]): boolean {
 
 .health-group__icon {
   font-size: var(--adv-font-body);
-  color: #f59e0b;
+  color: var(--adv-warning-text);
   flex-shrink: 0;
 }
 
 .health-group__icon--error {
-  color: #ef4444;
+  color: var(--adv-danger-text);
 }
 
 .health-group__label {
@@ -281,8 +281,8 @@ function hasCategoryFixable(issues: ValidationIssue[]): boolean {
   height: 18px;
   padding: 0 5px;
   border-radius: var(--adv-radius-sm);
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  background: var(--adv-danger-light);
+  color: var(--adv-danger-text);
   font-size: var(--adv-font-caption);
   font-weight: 700;
 }
@@ -294,9 +294,9 @@ function hasCategoryFixable(issues: ValidationIssue[]): boolean {
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--adv-radius-xs);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  background: rgba(16, 185, 129, 0.06);
-  color: #10b981;
+  border: 1px solid rgba(var(--adv-success-rgb), 0.3);
+  background: var(--adv-success-light);
+  color: var(--adv-success-text);
   font-size: var(--adv-font-caption);
   font-weight: 600;
   cursor: pointer;

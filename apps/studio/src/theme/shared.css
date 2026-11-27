@@ -166,12 +166,12 @@
 
 .adv-badge--success {
   background: var(--adv-success-light);
-  color: var(--adv-success);
+  color: var(--adv-success-text);
 }
 
 .adv-badge--warning {
   background: var(--adv-warning-light);
-  color: var(--adv-warning);
+  color: var(--adv-warning-text);
 }
 
 .adv-badge--info {
@@ -180,8 +180,8 @@
 }
 
 .adv-badge--danger {
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--adv-danger);
+  background: var(--adv-danger-light);
+  color: var(--adv-danger-text);
 }
 
 /* ── Divider ── */

@@ -310,10 +310,10 @@ const infoItems = [
   margin: 0 auto;
 
   /* Nav icon palette */
-  --nav-icon-settings: #8b8b8b;
-  --nav-icon-portfolio: #f59e0b;
-  --nav-icon-about: #10b981;
-  --nav-icon-feedback: #f97316;
+  --nav-icon-settings: var(--adv-text-secondary);
+  --nav-icon-portfolio: var(--adv-accent);
+  --nav-icon-about: var(--adv-success);
+  --nav-icon-feedback: var(--adv-accent-orange);
   --nav-icon-developer: var(--adv-primary);
 }
 

@@ -4,10 +4,12 @@ import { Background } from '@vue-flow/background'
 import { Panel, useVueFlow, VueFlow } from '@vue-flow/core'
 import { nextTick, shallowRef, watch } from 'vue'
 import { useAdvExtras } from '../../composables/useAdvExtras'
+import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
 import { useExtrasI18n } from '../../composables/useExtrasI18n'
 import { useFlowLayout } from '../../composables/useFlowLayout'
 
 const { t } = useExtrasI18n()
+const motion = useAdvMotionPreference()
 const { route, visibleRoute } = useAdvExtras()
 const nodes = shallowRef<Node[]>([])
 const edges = shallowRef<Edge[]>([])
@@ -54,7 +56,7 @@ async function layoutGraph(next: 'LR' | 'TB' = direction.value) {
 </script>
 
 <template>
-  <div class="layout-flow size-full overflow-hidden">
+  <div class="layout-flow size-full overflow-hidden" :data-motion="motion">
     <VueFlow :nodes="nodes" :edges="edges" :nodes-connectable="false" @nodes-initialized="layoutGraph()">
       <Background />
 
@@ -65,12 +67,24 @@ async function layoutGraph(next: 'LR' | 'TB' = direction.value) {
 
       <Panel class="process-panel" position="bottom-right">
         <div class="layout-panel">
-          <button :title="t('route.horizontal')" :aria-label="t('route.horizontal')" @click="layoutGraph('LR')">
-            <div class="i-ri-expand-horizontal-s-line" />
+          <button
+            type="button"
+            :title="t('route.horizontal')"
+            :aria-label="t('route.horizontal')"
+            :aria-pressed="direction === 'LR'"
+            @click="layoutGraph('LR')"
+          >
+            <div class="i-ri-expand-horizontal-s-line" aria-hidden="true" />
           </button>
 
-          <button :title="t('route.vertical')" :aria-label="t('route.vertical')" @click="layoutGraph('TB')">
-            <div class="i-ri-expand-vertical-s-line" />
+          <button
+            type="button"
+            :title="t('route.vertical')"
+            :aria-label="t('route.vertical')"
+            :aria-pressed="direction === 'TB'"
+            @click="layoutGraph('TB')"
+          >
+            <div class="i-ri-expand-vertical-s-line" aria-hidden="true" />
           </button>
         </div>
       </Panel>
@@ -80,26 +94,46 @@ async function layoutGraph(next: 'LR' | 'TB' = direction.value) {
 
 <style scoped>
 .route-summary {
-  border-radius: 8px;
-  background-color: rgb(45 55 72 / 90%);
+  border: 1px solid var(--adv-border-color, color-mix(in srgb, var(--adv-c-text, #f3eee4) 16%, transparent));
+  border-radius: var(--adv-control-radius, 4px);
+  background-color: color-mix(in srgb, var(--adv-c-bg-alt, #161618) 92%, transparent);
   padding: 8px 12px;
-  color: white;
+  color: var(--adv-c-text, #f3eee4);
+  font-family: var(--adv-font-family, inherit);
   font-size: 12px;
 }
 
 .layout-flow :deep(.adv-route-node.vue-flow__node-default) {
-  border-color: #4a5568;
-  background-color: #2d3748;
-  color: white;
+  border-color: var(--adv-border-strong, color-mix(in srgb, var(--adv-c-text, #f3eee4) 22%, transparent));
+  border-radius: var(--adv-control-radius, 4px);
+  background-color: var(--adv-c-bg-alt, #161618);
+  color: var(--adv-c-text, #f3eee4);
+  font-family: var(--adv-font-family, inherit);
 }
 
 .layout-flow :deep(.adv-route-node.is-entry.vue-flow__node-default) {
-  border-color: #75ddeb;
+  border-color: var(--adv-c-primary, #75ddeb);
   font-weight: 600;
 }
 
+.layout-flow :deep(.vue-flow__edge-path) {
+  stroke: var(--adv-c-text-2, #595959);
+  stroke-width: 1.5;
+}
+
+.layout-flow :deep(.vue-flow__edge.selected .vue-flow__edge-path),
+.layout-flow :deep(.vue-flow__edge:focus-visible .vue-flow__edge-path) {
+  stroke: var(--adv-c-primary, #0078e7);
+  stroke-width: 2.25;
+}
+
+.layout-flow :deep(.vue-flow__arrowhead polyline) {
+  stroke: var(--adv-c-text-2, #595959);
+  fill: var(--adv-c-text-2, #595959);
+}
+
 .layout-flow {
-  background-color: var(--adv-theme-route-background, #1a192b);
+  background-color: var(--adv-theme-route-background, var(--adv-c-bg-alt, #1a192b));
   height: 100%;
   width: 100%;
 }
@@ -107,35 +141,63 @@ async function layoutGraph(next: 'LR' | 'TB' = direction.value) {
 .process-panel,
 .layout-panel {
   display: flex;
-  gap: 10px;
+  gap: 6px;
 }
 
 .process-panel {
-  background-color: #2d3748;
-  padding: 10px;
-  border-radius: 8px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--adv-border-color, color-mix(in srgb, var(--adv-c-text, #f3eee4) 16%, transparent));
+  background-color: color-mix(in srgb, var(--adv-c-bg-alt, #161618) 92%, transparent);
+  padding: 6px;
+  border-radius: var(--adv-control-radius, 4px);
   display: flex;
   flex-direction: column;
 }
 
 .process-panel button {
-  border: none;
+  border: 1px solid var(--adv-border-color, color-mix(in srgb, var(--adv-c-text, #f3eee4) 18%, transparent));
   cursor: pointer;
-  background-color: #4a5568;
-  border-radius: 8px;
-  color: white;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  background-color: transparent;
+  border-radius: var(--adv-control-radius, 4px);
+  color: var(--adv-c-text, #f3eee4);
   font-size: 16px;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition:
+    background-color var(--adv-motion-duration, 120ms) ease,
+    border-color var(--adv-motion-duration, 120ms) ease,
+    color var(--adv-motion-duration, 120ms) ease;
 }
 
 .process-panel button:hover {
-  background-color: #2563eb;
-  transition: background-color 0.2s;
+  border-color: var(--adv-border-strong, color-mix(in srgb, var(--adv-c-text, #f3eee4) 36%, transparent));
+  background-color: var(--adv-surface-hover, color-mix(in srgb, var(--adv-c-text, #f3eee4) 10%, transparent));
+}
+
+.process-panel button[aria-pressed='true'] {
+  border-color: var(--adv-c-primary, #75ddeb);
+  background-color: color-mix(in srgb, var(--adv-c-primary, #75ddeb) 16%, transparent);
+  color: var(--adv-c-primary, #75ddeb);
+}
+
+.process-panel button:focus-visible {
+  outline: 2px solid var(--adv-c-focus, var(--adv-c-primary, #75ddeb));
+  outline-offset: 2px;
+}
+
+.layout-flow[data-motion='reduced'] .process-panel button {
+  transition-duration: 80ms;
+}
+
+.layout-flow[data-motion='none'] .process-panel button {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .process-panel button {
+    transition: none;
+  }
 }
 </style>
