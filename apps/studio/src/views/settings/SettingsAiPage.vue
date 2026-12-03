@@ -99,7 +99,7 @@ function formatPoints(microPoints: number): string {
 <style scoped>
 .managed-settings {
   --managed-ink: #17131f;
-  --managed-purple: #7c3aed;
+  --managed-brand: #2563eb;
   --managed-gold: #d4a853;
   display: grid;
   gap: 14px;
@@ -142,7 +142,7 @@ function formatPoints(microPoints: number): string {
   min-height: 72px;
   padding: 14px 16px;
   border: 1px solid var(--adv-border-subtle);
-  border-left: 4px solid var(--managed-purple);
+  border-left: 4px solid var(--managed-brand);
   border-radius: 8px;
   background: var(--adv-surface-card);
 }
@@ -185,7 +185,7 @@ function formatPoints(microPoints: number): string {
 }
 .managed-settings__grid ion-icon {
   grid-row: span 2;
-  color: var(--managed-purple);
+  color: var(--managed-brand);
   font-size: 22px;
 }
 .managed-settings__grid span {
@@ -210,7 +210,7 @@ function formatPoints(microPoints: number): string {
 }
 .managed-settings__card-heading > ion-icon {
   flex: 0 0 auto;
-  color: var(--managed-purple);
+  color: var(--managed-brand);
   font-size: 23px;
 }
 .managed-settings__card h2 {

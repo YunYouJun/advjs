@@ -34,10 +34,10 @@ Ionic 组件使用 `--ion-color-*` 变量，需要在 `variables.css` 中与 `--
 
 ```css
 :root {
-  --ion-color-primary: #7c3aed; /* = --adv-color-primary */
-  --ion-color-primary-rgb: 124, 58, 237; /* = --adv-color-primary-rgb */
-  --ion-color-primary-shade: #6d28d9; /* = --adv-color-primary-shade */
-  --ion-color-primary-tint: #8b5cf6; /* = --adv-color-primary-tint */
+  --ion-color-primary: #2563eb; /* = --adv-color-primary */
+  --ion-color-primary-rgb: 37, 99, 235; /* = --adv-color-primary-rgb */
+  --ion-color-primary-shade: #1d4ed8; /* = --adv-color-primary-shade */
+  --ion-color-primary-tint: #3b82f6; /* = --adv-color-primary-tint */
 }
 ```
 

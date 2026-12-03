@@ -117,8 +117,8 @@ export async function buildStandaloneBundle(
       text-decoration: none;
       transition: background 0.15s ease;
     }
-    a.primary { background: #7c3aed; color: white; }
-    a.primary:hover { background: #6d28d9; }
+    a.primary { background: #2563eb; color: white; }
+    a.primary:hover { background: #1d4ed8; }
     a.secondary { background: transparent; color: #94a3b8; border: 1px solid #334155; }
     a.secondary:hover { background: #334155; }
     footer { margin-top: 24px; font-size: 12px; color: #64748b; text-align: center; }
@@ -160,7 +160,7 @@ export async function buildStandaloneBundle(
     start_url: '/',
     display: 'standalone',
     background_color: '#0f0f1a',
-    theme_color: '#7c3aed',
+    theme_color: '#2563eb',
     icons: options.cover ? [{ src: options.cover, sizes: '512x512', type: 'image/png' }] : [],
   }, null, 2))
 

@@ -243,7 +243,7 @@ onUnmounted(() => {
   width: 40px;
   height: 40px;
   border-radius: var(--adv-radius-md);
-  background: rgba(139, 92, 246, 0.1);
+  background: rgba(59, 130, 246, 0.1);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -318,7 +318,7 @@ onUnmounted(() => {
   line-height: 1;
   padding: 2px 7px;
   border-radius: var(--adv-radius-full);
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(59, 130, 246, 0.08);
   color: var(--adv-primary);
   white-space: nowrap;
 }
