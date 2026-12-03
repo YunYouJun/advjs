@@ -847,7 +847,7 @@ async function handleStandaloneExport() {
   text-decoration: none;
   min-height: 44px;
 }
-.overview__team-entry > span {
+.overview__team-entry > span:not(.s-icon) {
   display: grid;
   gap: var(--adv-space-xs);
   flex: 1;

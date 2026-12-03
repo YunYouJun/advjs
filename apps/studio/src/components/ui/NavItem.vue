@@ -2,7 +2,7 @@
 import { studioIcons } from './icons'
 import SIcon from './SIcon.vue'
 
-defineProps<{
+withDefaults(defineProps<{
   icon?: string
   iconColor?: string
   iconVariant?: 'blue' | 'teal' | 'green' | 'red' | 'orange'
@@ -16,7 +16,9 @@ defineProps<{
   trailingIcon?: string
   /** Render as <a> instead of <button type="button"> */
   href?: string
-}>()
+}>(), {
+  chevron: true,
+})
 
 defineEmits<{
   click: []
