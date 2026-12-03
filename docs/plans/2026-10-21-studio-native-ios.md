@@ -2,7 +2,7 @@
 
 日期：2026-10-21。
 
-状态：P2 完成（2026-10-21）；P0 仍有登录端到端一项，待用户在模拟器中本人登录。本文为计划，勾选项以验收证据为准，证据记录于 `docs/reports/studio-native-ios-acceptance.md`。
+状态：P2 完成（2026-10-21）；截至 2026-12-03，P3 离线内容／音频创作（#112）与 P4 离线试玩／半折叠布局（#113）主体已合并，待在 macOS（Xcode + 模拟器）环境续做 P0 登录实测、P3／P4 尾项及 P5–P8。本文为计划，勾选项以验收证据为准，证据记录于 `docs/reports/studio-native-ios-acceptance.md`。
 
 执行交接：[执行提示词](./2026-10-21-studio-native-ios-handoff)。
 
