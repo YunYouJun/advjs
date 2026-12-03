@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import type { AdvActivityRendererEmits, AdvActivityRendererProps } from '@advjs/client'
+import type { JsonValue, RuntimePendingActivity } from '@advjs/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { activityMessages } from './messages'
 import './style.css'
 
-const props = defineProps<AdvActivityRendererProps>()
-const emit = defineEmits<AdvActivityRendererEmits>()
+const props = defineProps<{
+  activity: RuntimePendingActivity
+}>()
+const emit = defineEmits<{
+  complete: [result: JsonValue]
+  back: []
+}>()
 const { locale, t } = useI18n({ useScope: 'local', messages: activityMessages })
 
 const STAR_POINTS = [
