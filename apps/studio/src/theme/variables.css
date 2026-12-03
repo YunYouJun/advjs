@@ -1,18 +1,7 @@
-/* For information on how to create your own theme, please refer to:
-   http://ionicframework.com/docs/theming/ */
-
-/* ADV.JS Studio 「紫幕金章」design tokens.
-   Primary = Royal Purple #7c3aed (品牌主色), Accent = Adventure Gold #f59e0b.
+/* ADV.JS Studio design tokens.
    See docs/about/design/studio-design.md for Studio's visual specification. */
 
 :root {
-  /* Ionic primary — 紫幕 Royal Purple */
-  --ion-color-primary: #7c3aed;
-  --ion-color-primary-rgb: 124, 58, 237;
-  --ion-color-primary-contrast: #ffffff;
-  --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #6d28d9;
-  --ion-color-primary-tint: #8b5cf6;
 
   /* Brand — Primary (深紫) */
   --adv-primary: #7c3aed;

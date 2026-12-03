@@ -103,8 +103,8 @@
 }
 
 .group-message.character .group-bubble {
-  background: var(--adv-surface-elevated, var(--ion-color-light, #f4f5f8));
-  color: var(--adv-text-primary, var(--ion-text-color, #1e293b));
+  background: var(--adv-surface-elevated, #f4f5f8);
+  color: var(--adv-text-primary, #1e293b);
   border-bottom-left-radius: 4px;
   box-shadow: var(--adv-shadow-subtle);
 }

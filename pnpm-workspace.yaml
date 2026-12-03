@@ -59,7 +59,6 @@ peerDependencyRules:
   allowedVersions:
     # These integrations support the current runtime in practice, but their
     # published peer ranges have not caught up with the upstream major yet.
-    '@stencil/vue-output-target>vue-router': ^5.2.0
     unplugin-mockery>rollup: ^4.62.4
     vite-ssg>beasties: ^0.5.4
 
@@ -191,7 +190,6 @@ catalog:
   '@capacitor/core': 8.5.0
   '@capacitor/filesystem': 8.1.2
   '@capacitor/haptics': 8.0.2
-  '@capacitor/ios': 8.5.0
   '@capacitor/keyboard': 8.0.5
   '@capacitor/status-bar': 8.0.3
   '@cloudbase/js-sdk': 3.8.0
@@ -200,8 +198,6 @@ catalog:
   '@dagrejs/dagre': ^3.1.0
   '@devframes/service-shiki': 1.2.3
   '@devframes/vite': 1.2.3
-  '@ionic/vue': ^8.8.16
-  '@ionic/vue-router': ^8.8.16
   '@larksuiteoapi/node-sdk': ^1.72.0
   '@mozilla/readability': ^0.6.0
   '@nuxtjs/i18n': ^10.6.0
@@ -235,7 +231,6 @@ catalog:
   diff: ^9.0.0
   express: ^5.2.1
   floating-vue: ^5.2.2
-  ionicons: ^8.1.0
   jsdom: ^30.1.2
   jszip: ^3.10.1
   mermaid: ^11.16.1
