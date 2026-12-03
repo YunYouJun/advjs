@@ -76,11 +76,6 @@ defineExpose({
   padding: var(--adv-space-md);
 }
 
-.s-content--fullscreen {
-  display: flex;
-  flex-direction: column;
-}
-
 .s-content--no-scroll {
   overflow: hidden;
 }

@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { IonIcon, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/vue'
-import { globeOutline, layersOutline, personOutline, playOutline } from 'ionicons/icons'
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import ManagedAgentProposalReview from '../components/agent/ManagedAgentProposalReview.vue'
 import ManagedAgentTaskRail from '../components/agent/ManagedAgentTaskRail.vue'
+import { studioIcons } from '../components/ui/icons'
+import SIcon from '../components/ui/SIcon.vue'
+import SPage from '../components/ui/SPage.vue'
+import STabBar from '../components/ui/STabBar.vue'
 import { useCreativeTeamSession } from '../composables/useCreativeTeamSession'
 import { useResponsive } from '../composables/useResponsive'
 import { useStudioStore } from '../stores/useStudioStore'
 
+const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const studioStore = useStudioStore()
 const { isDesktop } = useResponsive()
 useCreativeTeamSession()
@@ -19,71 +26,89 @@ onMounted(() => {
 })
 
 const navItems = [
-  { tab: 'workspace', href: '/tabs/workspace', icon: layersOutline, label: 'tabs.workspace' },
-  { tab: 'world', href: '/tabs/world', icon: globeOutline, label: 'tabs.world' },
-  { tab: 'play', href: '/tabs/play', icon: playOutline, label: 'tabs.play' },
-  { tab: 'me', href: '/tabs/me', icon: personOutline, label: 'tabs.me' },
+  { tab: 'workspace', href: '/tabs/workspace', icon: studioIcons.layers, label: 'tabs.workspace' },
+  { tab: 'world', href: '/tabs/world', icon: studioIcons.globe, label: 'tabs.world' },
+  { tab: 'play', href: '/tabs/play', icon: studioIcons.play, label: 'tabs.play' },
+  { tab: 'me', href: '/tabs/me', icon: studioIcons.person, label: 'tabs.me' },
 ]
+
+const activeTab = computed(() => {
+  const path = route.path
+  if (path.startsWith('/tabs/world'))
+    return 'world'
+  if (path.startsWith('/tabs/play'))
+    return 'play'
+  if (path.startsWith('/tabs/me'))
+    return 'me'
+  return 'workspace'
+})
+
+const mobileTabItems = computed(() =>
+  navItems.map(item => ({
+    key: item.tab,
+    label: t(item.label),
+    icon: item.icon,
+  })),
+)
+
+function handleTabChange(tabKey: string) {
+  const target = navItems.find(item => item.tab === tabKey)
+  if (target && route.path !== target.href)
+    void router.push(target.href)
+}
 </script>
 
 <template>
-  <IonPage>
+  <SPage>
     <div class="tabs-layout" :class="[{ 'tabs-layout--desktop': isDesktop }]">
       <!-- Desktop sidebar navigation -->
-      <nav v-if="isDesktop" class="sidebar-nav">
+      <nav v-if="isDesktop" class="sidebar-nav" aria-label="Primary navigation">
         <router-link
           v-for="item in navItems"
           :key="item.tab"
           :to="item.href"
+          :data-tab="item.tab"
           class="sidebar-nav__item"
-          active-class="sidebar-nav__item--active"
+          :class="{ 'sidebar-nav__item--active': activeTab === item.tab }"
         >
-          <IonIcon :icon="item.icon" class="sidebar-nav__icon" />
-          <span class="sidebar-nav__label">{{ $t(item.label) }}</span>
+          <SIcon :icon="item.icon" class="sidebar-nav__icon" />
+          <span class="sidebar-nav__label">{{ t(item.label) }}</span>
         </router-link>
       </nav>
 
       <!-- Main content area -->
       <div class="tabs-layout__main">
-        <IonTabs>
-          <IonRouterOutlet />
-          <!-- Mobile bottom tab bar (hidden on desktop via CSS) -->
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonTabBar slot="bottom" :class="{ 'tab-bar--hidden': isDesktop }">
-            <IonTabButton tab="workspace" href="/tabs/workspace">
-              <IonIcon aria-hidden="true" :icon="layersOutline" />
-              <IonLabel>{{ $t('tabs.workspace') }}</IonLabel>
-            </IonTabButton>
+        <div class="tabs-layout__outlet">
+          <RouterView />
+        </div>
 
-            <IonTabButton tab="world" href="/tabs/world">
-              <IonIcon aria-hidden="true" :icon="globeOutline" />
-              <IonLabel>{{ $t('tabs.world') }}</IonLabel>
-            </IonTabButton>
-
-            <IonTabButton tab="play" href="/tabs/play">
-              <IonIcon aria-hidden="true" :icon="playOutline" />
-              <IonLabel>{{ $t('tabs.play') }}</IonLabel>
-            </IonTabButton>
-
-            <IonTabButton tab="me" href="/tabs/me">
-              <IonIcon aria-hidden="true" :icon="personOutline" />
-              <IonLabel>{{ $t('tabs.me') }}</IonLabel>
-            </IonTabButton>
-          </IonTabBar>
-        </IonTabs>
+        <!-- Mobile bottom tab bar -->
+        <STabBar
+          v-if="!isDesktop"
+          :model-value="activeTab"
+          :items="mobileTabItems"
+          class="tabs-layout__tabbar"
+          @update:model-value="handleTabChange"
+        >
+          <template #icon="{ item }">
+            <SIcon :icon="item.icon" />
+          </template>
+        </STabBar>
       </div>
 
       <ManagedAgentProposalReview />
       <ManagedAgentTaskRail />
     </div>
-  </IonPage>
+  </SPage>
 </template>
 
 <style scoped>
 .tabs-layout {
   display: flex;
   flex-direction: column;
+  width: 100%;
   height: 100%;
+  min-height: 0;
 }
 
 .tabs-layout--desktop {
@@ -92,15 +117,24 @@ const navItems = [
 
 .tabs-layout__main {
   position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
 
-/* Hide bottom tabs on desktop */
-.tab-bar--hidden {
-  display: none !important;
+.tabs-layout__outlet {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tabs-layout__tabbar {
+  flex-shrink: 0;
 }
 
 /* ── Desktop Sidebar ── */

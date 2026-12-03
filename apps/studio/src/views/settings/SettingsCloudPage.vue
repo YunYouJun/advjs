@@ -1,28 +1,10 @@
 <script setup lang="ts">
-import {
-  IonBackButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonPage,
-  IonSpinner,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import {
-  checkmarkCircleOutline,
-  closeCircleOutline,
-  cloudOutline,
-  folderOutline,
-  lockClosedOutline,
-  refreshOutline,
-  serverOutline,
-  shieldCheckmarkOutline,
-  timeOutline,
-} from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SIcon from '../../components/ui/SIcon.vue'
+import SSpinner from '../../components/ui/SSpinner.vue'
 import { useCloudSync } from '../../composables/useCloudSync'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useSettingsStore } from '../../stores/useSettingsStore'
@@ -72,210 +54,195 @@ const syncIntervalOptions = [5, 10, 15, 30]
 </script>
 
 <template>
-  <IonPage>
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonBackButton :text="t('common.back')" default-href="/tabs/me/settings" />
-        </IonButtons>
-        <IonTitle>{{ t('settings.cloudSync') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent :fullscreen="true">
-      <IonHeader collapse="condense">
-        <IonToolbar>
-          <IonTitle size="large">
-            {{ t('settings.cloudSync') }}
-          </IonTitle>
-        </IonToolbar>
-      </IonHeader>
-
-      <div class="page-container">
-        <!-- Hero Banner -->
-        <div class="hero-banner">
-          <div class="hero-banner__icon">
-            <IonIcon :icon="cloudOutline" />
-          </div>
-          <p class="hero-banner__desc">
-            {{ t('settings.cloudSyncDesc') }}
-          </p>
+  <LayoutPage
+    :title="t('settings.cloudSync')"
+    show-back-button
+    default-href="/tabs/me/settings"
+  >
+    <div class="page-container">
+      <!-- Hero Banner -->
+      <div class="hero-banner">
+        <div class="hero-banner__icon">
+          <SIcon :icon="studioIcons.cloud" />
         </div>
+        <p class="hero-banner__desc">
+          {{ t('settings.cloudSyncDesc') }}
+        </p>
+      </div>
 
-        <!-- Managed Storage Card -->
-        <div class="section-card">
-          <div class="section-card__header">
-            <div class="section-card__icon section-card__icon--key">
-              <IonIcon :icon="lockClosedOutline" />
-            </div>
-            <div class="section-card__header-text">
-              <h3 class="section-card__title">
-                {{ t('settings.managedStorage') }}
-              </h3>
-              <p class="section-card__subtitle">
-                {{ isManagedStorageReady ? t('settings.managedStorageReady') : t('settings.managedStorageLogin') }}
-              </p>
-            </div>
+      <!-- Managed Storage Card -->
+      <div class="section-card">
+        <div class="section-card__header">
+          <div class="section-card__icon section-card__icon--key">
+            <SIcon :icon="studioIcons.lockClosed" />
           </div>
-
-          <div class="form-group">
-            <div class="input-field">
-              <label class="input-field__label">
-                <IonIcon :icon="serverOutline" class="input-field__label-icon" />
-                {{ t('settings.bucket') }}
-              </label>
-              <div class="managed-value">
-                {{ settingsStore.cos.bucket }}
-              </div>
-            </div>
-
-            <div class="input-field">
-              <label class="input-field__label">
-                <IonIcon :icon="serverOutline" class="input-field__label-icon" />
-                {{ t('settings.region') }}
-              </label>
-              <div class="managed-value">
-                {{ settingsStore.cos.region }} · Shanghai
-              </div>
-            </div>
-
-            <div class="input-field">
-              <label class="input-field__label">
-                <IonIcon :icon="folderOutline" class="input-field__label-icon" />
-                {{ t('settings.projectRoot') }}
-              </label>
-              <input
-                v-model.trim="settingsStore.cos.projectRoot"
-                class="input-field__input"
-                type="text"
-                placeholder="adv-projects/"
-                autocomplete="off"
-              >
-              <span class="input-field__hint">{{ t('settings.projectRootDesc') }}</span>
-            </div>
-
-            <p class="managed-security-note">
-              <IonIcon :icon="shieldCheckmarkOutline" />
-              {{ t('settings.managedStorageSecurity') }}
+          <div class="section-card__header-text">
+            <h3 class="section-card__title">
+              {{ t('settings.managedStorage') }}
+            </h3>
+            <p class="section-card__subtitle">
+              {{ isManagedStorageReady ? t('settings.managedStorageReady') : t('settings.managedStorageLogin') }}
             </p>
           </div>
+        </div>
 
-          <!-- Test Connection -->
+        <div class="form-group">
+          <div class="input-field">
+            <label class="input-field__label">
+              <SIcon :icon="studioIcons.server" class="input-field__label-icon" />
+              {{ t('settings.bucket') }}
+            </label>
+            <div class="managed-value">
+              {{ settingsStore.cos.bucket }}
+            </div>
+          </div>
+
+          <div class="input-field">
+            <label class="input-field__label">
+              <SIcon :icon="studioIcons.server" class="input-field__label-icon" />
+              {{ t('settings.region') }}
+            </label>
+            <div class="managed-value">
+              {{ settingsStore.cos.region }} · Shanghai
+            </div>
+          </div>
+
+          <div class="input-field">
+            <label class="input-field__label">
+              <SIcon :icon="studioIcons.folder" class="input-field__label-icon" />
+              {{ t('settings.projectRoot') }}
+            </label>
+            <input
+              v-model.trim="settingsStore.cos.projectRoot"
+              class="input-field__input"
+              type="text"
+              placeholder="adv-projects/"
+              autocomplete="off"
+            >
+            <span class="input-field__hint">{{ t('settings.projectRootDesc') }}</span>
+          </div>
+
+          <p class="managed-security-note">
+            <SIcon :icon="studioIcons.shieldCheckmark" class="managed-security-note__icon" />
+            {{ t('settings.managedStorageSecurity') }}
+          </p>
+        </div>
+
+        <!-- Test Connection -->
+        <button
+          type="button"
+          class="test-btn"
+          :class="{
+            'test-btn--success': testResult === 'success',
+            'test-btn--failed': testResult === 'failed',
+            'test-btn--loading': isTesting,
+          }"
+          :disabled="isTesting || !isManagedStorageReady"
+          @click="handleTestConnection"
+        >
+          <SSpinner v-if="isTesting" size="sm" class="test-btn__spinner" />
+          <SIcon v-else-if="testResult === 'success'" :icon="studioIcons.checkmarkCircle" />
+          <SIcon v-else-if="testResult === 'failed'" :icon="studioIcons.closeCircle" />
+          <SIcon v-else :icon="studioIcons.shieldCheckmark" />
+          <span>
+            {{ isTesting
+              ? t('settings.testing')
+              : testResult === 'success'
+                ? t('settings.testSuccess')
+                : testResult === 'failed'
+                  ? t('settings.testConnection')
+                  : t('settings.testConnection')
+            }}
+          </span>
+        </button>
+
+        <p v-if="testResult === 'failed'" class="test-error">
+          {{ testError }}
+        </p>
+
+        <p v-if="!authStore.isLoggedIn" class="cors-hint">
+          <SIcon :icon="studioIcons.shieldCheckmark" class="cors-hint__icon" />
+          {{ t('settings.managedStorageLogin') }}
+        </p>
+      </div>
+
+      <!-- Sync Options Card -->
+      <div class="section-card">
+        <div class="section-card__header">
+          <div class="section-card__icon section-card__icon--sync">
+            <SIcon :icon="studioIcons.refresh" />
+          </div>
+          <h3 class="section-card__title">
+            {{ t('settings.syncOptions') }}
+          </h3>
+        </div>
+
+        <!-- Auto Save Toggle -->
+        <label class="toggle-row">
+          <div class="toggle-row__text">
+            <span class="toggle-row__label">{{ t('settings.autoSave') }}</span>
+            <span class="toggle-row__desc">{{ t('settings.autoSaveDesc') }}</span>
+          </div>
           <button
             type="button"
-            class="test-btn"
-            :class="{
-              'test-btn--success': testResult === 'success',
-              'test-btn--failed': testResult === 'failed',
-              'test-btn--loading': isTesting,
-            }"
-            :disabled="isTesting || !isManagedStorageReady"
-            @click="handleTestConnection"
+            class="toggle-switch"
+            :class="{ 'toggle-switch--active': settingsStore.cos.autoSave }"
+            role="switch"
+            :aria-checked="settingsStore.cos.autoSave"
+            @click="settingsStore.cos.autoSave = !settingsStore.cos.autoSave"
           >
-            <IonSpinner v-if="isTesting" name="crescent" class="test-btn__spinner" />
-            <IonIcon v-else-if="testResult === 'success'" :icon="checkmarkCircleOutline" />
-            <IonIcon v-else-if="testResult === 'failed'" :icon="closeCircleOutline" />
-            <IonIcon v-else :icon="shieldCheckmarkOutline" />
-            <span>
-              {{ isTesting
-                ? t('settings.testing')
-                : testResult === 'success'
-                  ? t('settings.testSuccess')
-                  : testResult === 'failed'
-                    ? t('settings.testConnection')
-                    : t('settings.testConnection')
-              }}
-            </span>
+            <span class="toggle-switch__thumb" />
           </button>
+        </label>
 
-          <p v-if="testResult === 'failed'" class="test-error">
-            {{ testError }}
-          </p>
+        <!-- Auto Sync Toggle -->
+        <label class="toggle-row">
+          <div class="toggle-row__text">
+            <span class="toggle-row__label">{{ t('settings.autoSync') }}</span>
+            <span class="toggle-row__desc">{{ t('settings.autoSyncDesc') }}</span>
+          </div>
+          <button
+            type="button"
+            class="toggle-switch"
+            :class="{ 'toggle-switch--active': settingsStore.cos.autoSync }"
+            role="switch"
+            :aria-checked="settingsStore.cos.autoSync"
+            @click="settingsStore.cos.autoSync = !settingsStore.cos.autoSync"
+          >
+            <span class="toggle-switch__thumb" />
+          </button>
+        </label>
 
-          <p v-if="!authStore.isLoggedIn" class="cors-hint">
-            <IonIcon :icon="shieldCheckmarkOutline" class="cors-hint__icon" />
-            {{ t('settings.managedStorageLogin') }}
-          </p>
+        <!-- Sync Interval Selector -->
+        <div class="interval-section">
+          <div class="interval-section__label">
+            <SIcon :icon="studioIcons.time" class="interval-section__icon" />
+            <span>{{ t('settings.syncInterval') }}</span>
+          </div>
+          <div class="interval-chips">
+            <button
+              v-for="n in syncIntervalOptions"
+              :key="n"
+              type="button"
+              class="interval-chip"
+              :class="{ 'interval-chip--active': settingsStore.cos.syncInterval === n }"
+              @click="settingsStore.cos.syncInterval = n"
+            >
+              {{ t('settings.syncIntervalMinutes', { n }) }}
+            </button>
+          </div>
         </div>
 
-        <!-- Sync Options Card -->
-        <div class="section-card">
-          <div class="section-card__header">
-            <div class="section-card__icon section-card__icon--sync">
-              <IonIcon :icon="refreshOutline" />
-            </div>
-            <h3 class="section-card__title">
-              {{ t('settings.syncOptions') }}
-            </h3>
-          </div>
-
-          <!-- Auto Save Toggle -->
-          <label class="toggle-row">
-            <div class="toggle-row__text">
-              <span class="toggle-row__label">{{ t('settings.autoSave') }}</span>
-              <span class="toggle-row__desc">{{ t('settings.autoSaveDesc') }}</span>
-            </div>
-            <button
-              type="button"
-              class="toggle-switch"
-              :class="{ 'toggle-switch--active': settingsStore.cos.autoSave }"
-              role="switch"
-              :aria-checked="settingsStore.cos.autoSave"
-              @click="settingsStore.cos.autoSave = !settingsStore.cos.autoSave"
-            >
-              <span class="toggle-switch__thumb" />
-            </button>
-          </label>
-
-          <!-- Auto Sync Toggle -->
-          <label class="toggle-row">
-            <div class="toggle-row__text">
-              <span class="toggle-row__label">{{ t('settings.autoSync') }}</span>
-              <span class="toggle-row__desc">{{ t('settings.autoSyncDesc') }}</span>
-            </div>
-            <button
-              type="button"
-              class="toggle-switch"
-              :class="{ 'toggle-switch--active': settingsStore.cos.autoSync }"
-              role="switch"
-              :aria-checked="settingsStore.cos.autoSync"
-              @click="settingsStore.cos.autoSync = !settingsStore.cos.autoSync"
-            >
-              <span class="toggle-switch__thumb" />
-            </button>
-          </label>
-
-          <!-- Sync Interval Selector -->
-          <div class="interval-section">
-            <div class="interval-section__label">
-              <IonIcon :icon="timeOutline" class="interval-section__icon" />
-              <span>{{ t('settings.syncInterval') }}</span>
-            </div>
-            <div class="interval-chips">
-              <button
-                v-for="n in syncIntervalOptions"
-                :key="n"
-                type="button"
-                class="interval-chip"
-                :class="{ 'interval-chip--active': settingsStore.cos.syncInterval === n }"
-                @click="settingsStore.cos.syncInterval = n"
-              >
-                {{ t('settings.syncIntervalMinutes', { n }) }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Last Sync Time -->
-          <div class="sync-time-row">
-            <IonIcon :icon="timeOutline" class="sync-time-row__icon" />
-            <span class="sync-time-row__text">
-              {{ lastSyncTime ? t('settings.lastSync', { time: formatSyncTime() }) : t('settings.neverSynced') }}
-            </span>
-          </div>
+        <!-- Last Sync Time -->
+        <div class="sync-time-row">
+          <SIcon :icon="studioIcons.time" class="sync-time-row__icon" />
+          <span class="sync-time-row__text">
+            {{ lastSyncTime ? t('settings.lastSync', { time: formatSyncTime() }) : t('settings.neverSynced') }}
+          </span>
         </div>
       </div>
-    </IonContent>
-  </IonPage>
+    </div>
+  </LayoutPage>
 </template>
 
 <style scoped>
@@ -331,7 +298,7 @@ const syncIntervalOptions = [5, 10, 15, 30]
   border: 1px dashed var(--adv-border-subtle);
   background: transparent;
   cursor: pointer;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-body-sm);
   font-weight: 500;
   transition: background var(--adv-duration-fast) var(--adv-ease-default);
@@ -415,7 +382,7 @@ const syncIntervalOptions = [5, 10, 15, 30]
 }
 
 .guide-link {
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   text-decoration: none;
   font-weight: 500;
   display: inline-flex;
@@ -468,8 +435,8 @@ const syncIntervalOptions = [5, 10, 15, 30]
 }
 
 .section-card__icon--key {
-  background: rgba(99, 102, 241, 0.1);
-  color: var(--ion-color-primary);
+  background: rgba(var(--adv-primary-rgb), 0.1);
+  color: var(--adv-primary);
 }
 
 .section-card__icon--sync {
@@ -542,8 +509,8 @@ const syncIntervalOptions = [5, 10, 15, 30]
 }
 
 .input-field__input:focus {
-  border-color: var(--ion-color-primary);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+  border-color: var(--adv-primary);
+  box-shadow: 0 0 0 3px rgba(var(--adv-primary-rgb), 0.12);
 }
 
 .input-field__hint {
@@ -576,7 +543,7 @@ const syncIntervalOptions = [5, 10, 15, 30]
   line-height: 1.45;
 }
 
-.managed-security-note ion-icon {
+.managed-security-note__icon {
   flex: 0 0 auto;
   margin-top: 2px;
   color: var(--adv-success);
@@ -591,9 +558,9 @@ const syncIntervalOptions = [5, 10, 15, 30]
   width: 100%;
   height: 44px;
   border-radius: var(--adv-radius-md);
-  border: 1.5px solid var(--ion-color-primary);
+  border: 1.5px solid var(--adv-primary);
   background: transparent;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-body);
   font-weight: 600;
   cursor: pointer;
@@ -606,7 +573,7 @@ const syncIntervalOptions = [5, 10, 15, 30]
 }
 
 .test-btn:not(:disabled):hover {
-  background: rgba(99, 102, 241, 0.06);
+  background: rgba(var(--adv-primary-rgb), 0.06);
 }
 
 .test-btn:not(:disabled):active {
@@ -619,14 +586,14 @@ const syncIntervalOptions = [5, 10, 15, 30]
 }
 
 .test-btn--success {
-  border-color: var(--ion-color-success);
-  color: var(--ion-color-success);
+  border-color: var(--adv-success);
+  color: var(--adv-success);
   background: rgba(16, 185, 129, 0.06);
 }
 
 .test-btn--failed {
-  border-color: var(--ion-color-danger);
-  color: var(--ion-color-danger);
+  border-color: var(--adv-danger);
+  color: var(--adv-danger);
   background: rgba(239, 68, 68, 0.06);
 }
 
@@ -646,7 +613,7 @@ const syncIntervalOptions = [5, 10, 15, 30]
   border-radius: var(--adv-radius-sm);
   background: rgba(239, 68, 68, 0.06);
   border: 1px solid rgba(239, 68, 68, 0.15);
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
   font-size: var(--adv-font-caption);
   line-height: 1.4;
   word-break: break-word;
@@ -718,7 +685,7 @@ const syncIntervalOptions = [5, 10, 15, 30]
 }
 
 .toggle-switch--active {
-  background: var(--ion-color-primary);
+  background: var(--adv-primary);
 }
 
 .toggle-switch__thumb {
@@ -784,13 +751,13 @@ const syncIntervalOptions = [5, 10, 15, 30]
 }
 
 .interval-chip:hover {
-  border-color: var(--ion-color-primary-tint);
+  border-color: var(--adv-primary-tint);
 }
 
 .interval-chip--active {
-  border-color: var(--ion-color-primary);
-  background: rgba(99, 102, 241, 0.08);
-  color: var(--ion-color-primary);
+  border-color: var(--adv-primary);
+  background: rgba(var(--adv-primary-rgb), 0.08);
+  color: var(--adv-primary);
   font-weight: 600;
 }
 
