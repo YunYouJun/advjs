@@ -10,7 +10,8 @@ import {
   SelectValue,
   SelectViewport,
 } from 'reka-ui'
-import { computed, useAttrs } from 'vue'
+import { computed, inject, useAttrs } from 'vue'
+import { STUDIO_FORM_FIELD_KEY } from './formFieldContext'
 
 defineOptions({ inheritAttrs: false })
 
@@ -30,6 +31,15 @@ defineEmits<{
   'update:modelValue': [value: string]
 }>()
 const attrs = useAttrs()
+const formField = inject(STUDIO_FORM_FIELD_KEY, null)
+const resolvedId = computed(() => (typeof attrs.id === 'string' ? attrs.id : formField?.controlId))
+const resolvedAriaLabelledby = computed(() => {
+  if (typeof attrs['aria-labelledby'] === 'string')
+    return attrs['aria-labelledby']
+  if (typeof attrs['aria-label'] === 'string')
+    return undefined
+  return formField?.labelId
+})
 const selectedLabel = computed(() => props.options.find(option => option.value === props.modelValue)?.label ?? props.placeholder)
 </script>
 
@@ -41,6 +51,8 @@ const selectedLabel = computed(() => props.options.find(option => option.value =
   >
     <SelectTrigger
       v-bind="attrs"
+      :id="resolvedId"
+      :aria-labelledby="resolvedAriaLabelledby"
       class="s-select-trigger"
       :class="[`s-select-trigger--${size}`]"
     >

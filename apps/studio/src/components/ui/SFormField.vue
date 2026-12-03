@@ -1,14 +1,25 @@
 <script setup lang="ts">
+import { provide, useId } from 'vue'
+import { STUDIO_FORM_FIELD_KEY } from './formFieldContext'
+
 defineProps<{
   label?: string
   error?: string
   hint?: string
 }>()
+
+const controlId = useId()
+const labelId = `${controlId}-label`
+
+provide(STUDIO_FORM_FIELD_KEY, {
+  controlId,
+  labelId,
+})
 </script>
 
 <template>
   <div class="s-form-field" :class="{ 's-form-field--error': error }">
-    <label v-if="label" class="s-form-field__label">{{ label }}</label>
+    <label v-if="label" :id="labelId" :for="controlId" class="s-form-field__label">{{ label }}</label>
     <div class="s-form-field__control">
       <slot />
     </div>

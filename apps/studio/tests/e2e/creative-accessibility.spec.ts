@@ -131,5 +131,5 @@ test('names the real nested creative dialog and preserves keyboard focus and the
   expect(errors).toEqual([])
   expect(warnings).toEqual([])
   expect(mutations).toEqual([])
-  await writeFile(info.outputPath('keyboard-dialog-evidence.json'), JSON.stringify({ scope: 'Real local product entry, nested Ionic dialog, accessible names/descriptions and keyboard actions. No configured service, paid calls, model output or actual screen-reader speech certification.', browserPath: 'Playwright', browserFallbackReason: 'Browser plugin not available', url: page.url(), title: await page.title(), buttonTab, aria, viewports, errors, warnings, mutations }, null, 2))
+  await writeFile(info.outputPath('keyboard-dialog-evidence.json'), JSON.stringify({ scope: 'Real local product entry, nested Studio dialog, accessible names/descriptions and keyboard actions. No configured service, paid calls, model output or actual screen-reader speech certification.', browserPath: 'Playwright', browserFallbackReason: 'Browser plugin not available', url: page.url(), title: await page.title(), buttonTab, aria, viewports, errors, warnings, mutations }, null, 2))
 })

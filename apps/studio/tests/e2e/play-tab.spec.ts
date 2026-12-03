@@ -21,9 +21,10 @@ test.describe('Play Tab — Phase 17a', () => {
 
     if (!hasProject) {
       const quickStartBtn = page.getByRole('button', { name: /立即体验|一键体验|Quick Start|quick-start/ })
-      if (await quickStartBtn.isVisible({ timeout: 3000 })) {
+      const visible = await quickStartBtn.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)
+      if (visible) {
         await quickStartBtn.click()
-        await page.waitForTimeout(2500)
+        await page.waitForURL(/\/tabs\/world/, { timeout: 10000 })
       }
       else {
         test.skip()
@@ -85,9 +86,9 @@ test.describe('Play Tab — Phase 17a', () => {
     await expect(firstNode).toBeVisible({ timeout: 5000 })
     await firstNode.click()
 
-    await expect(page.getByText(/创作跳转预览中|Authoring seek preview/)).toBeVisible()
+    await expect(page.getByText(/节点预览|Node preview|创作跳转预览中|Authoring seek preview/)).toBeVisible()
     await page.getByRole('button', { name: /返回游玩|Return to play/ }).click()
-    await expect(page.getByText(/创作跳转预览中|Authoring seek preview/)).toBeHidden()
+    await expect(page.getByText(/节点预览|Node preview|创作跳转预览中|Authoring seek preview/)).toBeHidden()
   })
 
   test('Play progress persists in localStorage across reload', async ({ page }) => {

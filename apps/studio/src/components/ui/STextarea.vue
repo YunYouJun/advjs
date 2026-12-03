@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, ref, useAttrs, watch } from 'vue'
+import { STUDIO_FORM_FIELD_KEY } from './formFieldContext'
 
 const props = withDefaults(defineProps<{
   modelValue?: string
@@ -9,6 +10,7 @@ const props = withDefaults(defineProps<{
   rows?: number
   maxlength?: number
   autoGrow?: boolean
+  id?: string
 }>(), {
   modelValue: '',
   placeholder: '',
@@ -17,11 +19,16 @@ const props = withDefaults(defineProps<{
   rows: 3,
   maxlength: undefined,
   autoGrow: false,
+  id: undefined,
 })
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
+
+const attrs = useAttrs()
+const formField = inject(STUDIO_FORM_FIELD_KEY, null)
+const resolvedId = computed(() => props.id ?? (typeof attrs.id === 'string' ? attrs.id : formField?.controlId))
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 
@@ -48,6 +55,7 @@ defineExpose({ textareaRef })
 
 <template>
   <textarea
+    :id="resolvedId"
     ref="textareaRef"
     class="s-textarea"
     :class="{ 's-textarea--autogrow': autoGrow }"

@@ -18,11 +18,6 @@ test.describe('Tab navigation', () => {
   test('navigates between all main tabs', async ({ page }) => {
     await page.goto('/tabs/workspace')
 
-    // Navigate to Chat tab
-    await page.click('[data-tab="chat"]')
-    await page.waitForURL(/\/tabs\/chat/)
-    await expect(page.locator('.s-content').first()).toBeVisible()
-
     // Navigate to World tab
     await page.click('[data-tab="world"]')
     await page.waitForURL(/\/tabs\/world/)
@@ -46,14 +41,16 @@ test.describe('Tab navigation', () => {
 })
 
 test.describe('Tab bar visibility', () => {
-  test('tab bar is present in the DOM', async ({ page }) => {
+  test('mobile tab bar is rendered on mobile viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/tabs/workspace')
-    await expect(page.locator('[role="tablist"]')).toBeAttached()
+    await expect(page.locator('[role="tablist"]')).toBeVisible()
+    await expect(page.locator('[role="tablist"] [data-tab]')).toHaveCount(4)
   })
 
-  test('all five tab buttons are rendered', async ({ page }) => {
+  test('all four desktop navigation buttons are rendered on desktop viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/tabs/workspace')
-    const tabs = page.locator('[data-tab]')
-    await expect(tabs).toHaveCount(5)
+    await expect(page.locator('.sidebar-nav [data-tab]')).toHaveCount(4)
   })
 })

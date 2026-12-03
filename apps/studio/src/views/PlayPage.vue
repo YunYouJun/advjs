@@ -133,7 +133,8 @@ async function loadChapters() {
     }
   }
   else {
-    const { getFs } = useProjectContent()
+    const { getFs, whenReady } = useProjectContent()
+    await whenReady()
     const fs = getFs()
     if (fs)
       chapters.value = await discoverRuntimeChapterFiles(fs)

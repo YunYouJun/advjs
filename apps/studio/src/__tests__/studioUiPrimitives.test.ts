@@ -2,11 +2,15 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { resolveStudioIcon, studioIcons } from '../components/ui/icons'
+import SFormField from '../components/ui/SFormField.vue'
 import SIcon from '../components/ui/SIcon.vue'
+import SInput from '../components/ui/SInput.vue'
 import SModal from '../components/ui/SModal.vue'
 import SRadioGroup from '../components/ui/SRadioGroup.vue'
 import SSearchbar from '../components/ui/SSearchbar.vue'
+import SSelect from '../components/ui/SSelect.vue'
 import SSpinner from '../components/ui/SSpinner.vue'
+import STextarea from '../components/ui/STextarea.vue'
 import SToggle from '../components/ui/SToggle.vue'
 import StudioOverlayHost from '../components/ui/StudioOverlayHost.vue'
 import {
@@ -135,5 +139,30 @@ describe('studio UI primitives (de-Ionic M1)', () => {
       role: 'selected',
       data: { slug: 'md' },
     })
+  })
+
+  it('associates SFormField labels with SInput, STextarea, and SSelect controls', () => {
+    const inputField = mount({
+      components: { SFormField, SInput },
+      template: '<SFormField label="Character Name"><SInput model-value="Alice" /></SFormField>',
+    })
+    const labelFor = inputField.find('label').attributes('for')
+    expect(labelFor).toBeTruthy()
+    expect(inputField.find('input').attributes('id')).toBe(labelFor)
+
+    const textareaField = mount({
+      components: { SFormField, STextarea },
+      template: '<SFormField label="Bio"><STextarea model-value="Hello" /></SFormField>',
+    })
+    expect(textareaField.find('textarea').attributes('id')).toBe(textareaField.find('label').attributes('for'))
+
+    const selectField = mount({
+      components: { SFormField, SSelect },
+      template: '<SFormField label="Locale"><SSelect model-value="zh" :options="[{ value: \'zh\', label: \'中文\' }]" /></SFormField>',
+    })
+    const selectLabel = selectField.find('label')
+    const trigger = selectField.find('[role="combobox"]')
+    expect(trigger.attributes('id')).toBe(selectLabel.attributes('for'))
+    expect(trigger.attributes('aria-labelledby')).toBe(selectLabel.attributes('id'))
   })
 })

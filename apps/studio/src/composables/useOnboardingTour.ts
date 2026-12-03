@@ -24,28 +24,21 @@ const defaultSteps: OnboardingStep[] = [
   },
   {
     id: 'tab-world',
-    selector: '[data-tab="world"]',
+    selector: '.s-tab-bar__item[data-tab="world"]',
     titleKey: 'onboarding.worldTitle',
     descKey: 'onboarding.worldDesc',
     placement: 'top',
   },
   {
-    id: 'tab-chat',
-    selector: '[data-tab="chat"]',
-    titleKey: 'onboarding.chatTitle',
-    descKey: 'onboarding.chatDesc',
-    placement: 'top',
-  },
-  {
     id: 'tab-play',
-    selector: '[data-tab="play"]',
+    selector: '.s-tab-bar__item[data-tab="play"]',
     titleKey: 'onboarding.playTitle',
     descKey: 'onboarding.playDesc',
     placement: 'top',
   },
   {
     id: 'tab-me',
-    selector: '[data-tab="me"]',
+    selector: '.s-tab-bar__item[data-tab="me"]',
     titleKey: 'onboarding.meTitle',
     descKey: 'onboarding.meDesc',
     placement: 'top',
@@ -79,7 +72,13 @@ function markCompleted() {
  * (e.g. desktop sidebar where the mobile tab bar is hidden).
  */
 function hasAnyVisibleStep(): boolean {
-  return defaultSteps.some(step => !!document.querySelector(step.selector))
+  return defaultSteps.some((step) => {
+    const el = document.querySelector(step.selector) as HTMLElement | null
+    if (!el)
+      return false
+    const rect = el.getBoundingClientRect()
+    return rect.width > 0 && rect.height > 0
+  })
 }
 
 export function useOnboardingTour() {
