@@ -63,7 +63,7 @@ export function useStudioAdvConfig() {
   }
 
   async function buildGameConfig(): Promise<Partial<AdvGameConfig>> {
-    await project.whenReady()
+    await project.whenReady?.()
     const fs = project.getFs()
     const settings = fs ? await loadStudioGameSettings(fs) : {}
     let native: AdvGameConfig | undefined

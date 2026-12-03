@@ -202,7 +202,7 @@
 
 ### Studio 图标
 
-- **主图标库**：[Ionicons](https://ionic.io/ionicons)（与 Ionic Vue 生态一致）
+- **主图标库**：[Remix Icon](https://remixicon.com/)（通过 workspace catalog 中的 `@iconify-json/ri` 与 UnoCSS `presetIcons` 按需生成纯 CSS SVG，经 `<SIcon :name="studioIcons.xxx" />` 统一封装）
 - **补充图标**：通过 UnoCSS `presetIcons` 引入 [VS Code Icons](https://github.com/vscode-icons/vscode-icons)（文件类型图标）
 
 ### 通用规范
@@ -270,25 +270,25 @@ export function useResponsive() {
 
 | 平台    | 导航方式                       | 实现                        |
 | ------- | ------------------------------ | --------------------------- |
-| Mobile  | 底部 `IonTabBar`（5 个 Tab）   | `TabsPage.vue` 默认渲染     |
+| Mobile  | 底部 `STabBar`（4 个核心 Tab） | `TabsPage.vue` 默认渲染     |
 | Desktop | 左侧 72px Sidebar（图标+标签） | `v-if="isDesktop"` 条件渲染 |
 
 #### 面板策略
 
-| 场景       | Mobile                             | Desktop                     |
-| ---------- | ---------------------------------- | --------------------------- |
-| 文件浏览   | `MobileFileTree` + IonModal 预览   | 左侧资源管理器 + 右侧编辑区 |
-| 角色详情   | Push 到新页面                      | 右侧 Inspector 面板         |
-| 聊天上下文 | 无侧栏（单列聊天）                 | 左侧上下文 Sidebar          |
-| 属性编辑   | 底部 Sheet (`IonModal breakpoint`) | 内联属性面板                |
-| 世界地图   | 全屏地图 + 底部角色列表            | 地图 + 左侧 `WorldSidebar`  |
+| 场景       | Mobile                           | Desktop                     |
+| ---------- | -------------------------------- | --------------------------- |
+| 文件浏览   | `MobileFileTree` + `SModal` 预览 | 左侧资源管理器 + 右侧编辑区 |
+| 角色详情   | Push 到新页面                    | 右侧 Inspector 面板         |
+| 聊天上下文 | 无侧栏（单列聊天）               | 左侧上下文 Sidebar          |
+| 属性编辑   | 底部 Sheet（`SModal` 抽屉变体）  | 内联属性面板                |
+| 世界地图   | 全屏地图 + 底部角色列表          | 地图 + 左侧 `WorldSidebar`  |
 
 #### 触控适配
 
 ```css
 /* 触控目标最小 44px（iOS HIG） */
-ion-item {
-  --min-height: 44px;
+.s-list-item {
+  min-height: 44px;
 }
 .s-button--lg {
   height: 48px;
@@ -309,23 +309,23 @@ ion-item {
 #### 安全区域
 
 ```css
-/* 底部安全区（已在 global.css 全局覆盖） */
-ion-tab-bar {
+/* 底部安全区（由各 S* 布局原语内置处理） */
+.s-tab-bar {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-ion-footer ion-toolbar:last-child {
+.s-footer {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-ion-fab[vertical='bottom'] {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+.s-fab-anchor--v-bottom {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
 }
 ```
 
 #### 移动端设计要点
 
 - **内容优先级分层**：核心内容必须显示 > 辅助信息按需显示 > 扩展功能折叠/隐藏
-- **列表与卡片**：全宽卡片、左右 padding 16px、卡片间距 8px、支持 `IonItemSliding` 滑动操作
-- **输入体验**：长文本编辑用全屏 Modal、指定 `inputmode` 优化键盘
+- **列表与卡片**：全宽卡片、左右 padding 16px、卡片间距 8px、支持 `SSwipeActions` 滑动操作
+- **输入体验**：长文本编辑用全屏 `SModal`、指定 `inputmode` 优化键盘
 
 ## 相关文档
 

@@ -200,7 +200,7 @@ describe('managed AI console', () => {
       props: { loggedIn: true },
       global: {
         plugins: [pinia, i18n],
-        stubs: { IonIcon: true, RouterLink: true },
+        stubs: { RouterLink: true },
       },
     })
 
@@ -230,7 +230,7 @@ describe('managed AI console', () => {
       props: { loggedIn: true },
       global: {
         plugins: [pinia, i18n],
-        stubs: { IonIcon: true, RouterLink: true },
+        stubs: { RouterLink: true },
       },
     })
 

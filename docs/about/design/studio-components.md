@@ -4,17 +4,17 @@
 
 Studio 的组件体系分为三层：
 
-1. **Ionic 基础层** — `IonPage`、`IonHeader`、`IonContent`、`IonItem` 等，提供跨平台原生体验
-2. **S-Components 自建层** — `SButton`、`SInput`、`SSelect` 等，基于 Design Token 的品牌化组件
+1. **无头与布局原语层** — Reka UI 无障碍原语（`Dialog`、`Select`、`Popover`、`Switch`、`RadioGroup`）与 `SPage`、`SHeader`、`SToolbar`、`SContent`、`SFooter`、`SList`、`StudioOverlayHost`
+2. **S-Components 自建层** — `SButton`、`SInput`、`STextarea`、`SSelect`、`SModal`、`SIcon`、`SFormField` 等，基于 Design Token 的品牌化组件
 3. **业务组件层** — 角色卡片、聊天气泡、场景编辑器等领域特定组件
 
-本文档聚焦**第 2 层**的设计规范。
+本文档聚焦**第 1–2 层**的设计规范。
 
 ---
 
 ## 设计 Token 落地
 
-所有自建组件**必须**使用 `--adv-*` CSS 变量，禁止硬编码色值：
+所有自建组件**必须**使用 `--adv-*` CSS 变量，禁止硬编码色值或引入旧 `--ion-*` 变量：
 
 ```css
 /* ✅ 正确 */
@@ -26,19 +26,6 @@ border-radius: var(--adv-radius-sm);
 background: #ffffff;
 color: #111827;
 border-radius: 8px;
-```
-
-### Ionic 变量桥接
-
-Ionic 组件使用 `--ion-color-*` 变量，需要在 `variables.css` 中与 `--adv-*` 保持同步：
-
-```css
-:root {
-  --ion-color-primary: #7c3aed; /* = --adv-color-primary */
-  --ion-color-primary-rgb: 124, 58, 237; /* = --adv-color-primary-rgb */
-  --ion-color-primary-shade: #6d28d9; /* = --adv-color-primary-shade */
-  --ion-color-primary-tint: #8b5cf6; /* = --adv-color-primary-tint */
-}
 ```
 
 ---
@@ -120,7 +107,7 @@ Ionic 组件使用 `--ion-color-*` 变量，需要在 `variables.css` 中与 `--
 <SInput v-model="name" placeholder="角色名称" clearable />
 
 <SInput v-model="search" size="sm">
-  <template #prefix><ion-icon :icon="searchOutline" /></template>
+  <template #prefix><SIcon :name="studioIcons.search" /></template>
 </SInput>
 ```
 
@@ -200,7 +187,7 @@ Ionic 组件使用 `--ion-color-*` 变量，需要在 `variables.css` 中与 `--
 
 | 元素        | 说明                                  |
 | ----------- | ------------------------------------- |
-| 左侧图标    | 32px 圆角方形背景 + ionicon           |
+| 左侧图标    | 32px 圆角方形背景 + `<SIcon>`         |
 | 标题 + 描述 | 主文本 + 灰色副文本                   |
 | 右侧        | 可选 badge（数字/文本）+ chevron 箭头 |
 | 交互        | 点击整行触发，最小高度 44px           |
@@ -211,32 +198,42 @@ Ionic 组件使用 `--ion-color-*` 变量，需要在 `variables.css` 中与 `--
 
 ---
 
-## 布局组件
+## 布局与 Overlay 组件
 
 ### LayoutPage
 
-基于 Ionic 的页面布局容器：
+基于自建 `S*` 布局原语的页面容器（位于 `src/components/common/LayoutPage.vue`）：
 
 ```
 ┌─────────────────────────┐
-│  IonHeader (IonToolbar)  │  ← 标题栏
+│  SHeader (SToolbar)     │  ← 标题栏（含 SBackButton / end 插槽）
 ├─────────────────────────┤
 │                         │
-│  IonContent             │  ← 可滚动内容区
+│  SContent               │  ← 独立可滚动内容区（含安全区 padding）
 │  (slot: default)        │
 │                         │
 ├─────────────────────────┤
-│  IonFooter (optional)   │  ← 底部操作栏
+│  SFooter (optional)     │  ← 底部操作栏（含底部安全区）
 └─────────────────────────┘
 ```
 
 ### Props
 
-| Prop         | 类型      | 说明                       |
-| ------------ | --------- | -------------------------- |
-| `title`      | `string`  | 页面标题                   |
-| `showBack`   | `boolean` | 显示返回按钮               |
-| `fullscreen` | `boolean` | 内容是否延伸到 header 下方 |
+| Prop             | 类型      | 说明                       |
+| ---------------- | --------- | -------------------------- |
+| `title`          | `string`  | 页面标题                   |
+| `subtitle`       | `string`  | 可选副标题                 |
+| `showBackButton` | `boolean` | 显示返回按钮               |
+| `defaultHref`    | `string`  | 无历史记录时的默认返回路由 |
+| `fullscreen`     | `boolean` | 内容是否延伸到 header 下方 |
+| `scrollY`        | `boolean` | 是否允许内容区纵向滚动     |
+
+### Overlay 宿主与命令式服务
+
+全应用在 `App.vue` 统一挂载 `<StudioOverlayHost />`，基于 Reka UI `Dialog` / `Popover` 与 `Teleport` 承接模态与反馈：
+
+- `SModal` / `SPopover`：声明式模态框（支持底部抽屉变体）、弹出层，提供焦点管理与 `Esc` 关闭；
+- `useStudioToast()`、`showAlert()`、`showConfirm()`、`showActionSheet()`：命令式通知、确认框（含输入与破坏性操作）与操作表。
 
 ---
 
@@ -262,13 +259,13 @@ CSS 类：`.empty-state` > `.empty-state__illustration` + `.empty-state__title` 
 
 ### 命名
 
-- 自建组件以 `S` 前缀命名（`SButton`、`SInput`、`SSelect`），区别于 Ionic 的 `Ion` 前缀
+- Studio 基础与自建组件统一以 `S` 前缀命名（`SPage`、`SButton`、`SInput`、`SSelect`、`SModal`、`SIcon` 等）
 - 文件名与组件名一致：`SButton.vue`
 
 ### 样式
 
 - 使用 `<style scoped>` 隔离样式
-- Portal 类组件（如 SSelect 下拉）的 teleport 部分使用 `<style>`（非 scoped）
+- Portal 类组件（如 SSelect 下拉、SModal、SPopover）的 teleport 部分使用 `<style>`（非 scoped）
 - BEM-like 命名：`.s-button`、`.s-button--primary`、`.s-button__spinner`
 
 ### 尺寸一致性
@@ -286,8 +283,8 @@ CSS 类：`.empty-state` > `.empty-state__illustration` + `.empty-state__title` 
 - 所有交互元素支持键盘导航
 - Focus 状态使用 `3px` 品牌色聚焦环
 - 触控目标最小 44px × 44px
-- 使用语义 HTML 元素（`<button>`、`<input>`、原生 ARIA）
-- reka-ui 原语自动处理 ARIA 属性
+- 使用语义 HTML 元素（`<button>`、`<input>`、原生 ARIA），`SFormField` 通过 `formFieldContext` 与 `useId()` 自动关联 `<label>` 与 `SInput`／`STextarea`／`SSelect`
+- reka-ui 原语自动处理 ARIA 属性与焦点陷阱
 
 ### 暗色模式
 
@@ -307,9 +304,9 @@ CSS 类：`.empty-state` > `.empty-state__illustration` + `.empty-state__title` 
 
 ## 与 Editor、游戏预览的集成回归
 
-Studio 继续使用 Ionic 与 Studio token；角色、立绘和音频的数据共享不意味着复用 AGUI 的桌面皮肤。内嵌 `AdvGame` 使用响应式画布和局部暗色默认主题，避免将 1920px 舞台整体缩成手机上的小字；通过 `AdvContainer` 保持游戏主题作用域，作者侧的工具栏、保存窗口与项目设置属于 Studio。
+Studio 使用 Reka UI、`S*` 自建组件层与 Studio token；角色、立绘和音频的数据共享不意味着复用 AGUI 的桌面皮肤。内嵌 `AdvGame` 使用响应式画布和局部暗色默认主题，避免将 1920px 舞台整体缩成手机上的小字；通过 `AdvContainer` 保持游戏主题作用域，作者侧的工具栏、保存窗口与项目设置属于 Studio。
 
-本地模式必须能够独立进入角色和音频页面。`useManagedAssetStorage` 将云服务视为可选依赖，只有执行发布时检查登录和配置；不得让云配置缺失阻断本地导入或试听。音频页离开时主动暂停预览，因为 Ionic 可能缓存页面而不卸载组件。
+本地模式必须能够独立进入角色和音频页面。`useManagedAssetStorage` 将云服务视为可选依赖，只有执行发布时检查登录和配置；不得让云配置缺失阻断本地导入或试听。音频页离开路由或卸载组件时主动暂停预览，确保切换页面后不残留播放态。
 
 ### 回归路径
 

@@ -16,7 +16,7 @@
 
 ## Studio 创作伙伴与原生 App
 
-- [Studio Web 去 Ionic 与清理 Capacitor iOS 壳实施计划](./2026-12-03-studio-web-remove-ionic)：将 `apps/studio` 迁出 `@ionic/vue`／`ionicons`，统一到 Vue 3 + Reka UI + UnoCSS + `S*` 组件层，并退役 Capacitor iOS 壳；待实施。
+- [Studio Web 去 Ionic 与清理 Capacitor iOS 壳实施计划](./2026-12-03-studio-web-remove-ionic)：将 `apps/studio` 迁出 `@ionic/vue`／`ionicons`，统一到 Vue 3 + Reka UI + UnoCSS + `S*` 组件层，并退役 Capacitor iOS 壳；已完成（[验收报告](/reports/studio-web-remove-ionic)）。
 - [Studio Web 去 Ionic 执行交接提示词](./2026-12-03-studio-web-remove-ionic-handoff)：启动执行会话；目标与验收只维护在主计划。
 - [Studio 六角色创作伙伴实施计划](./2026-10-27-studio-creative-team)：导演统筹、六角色交付、可恢复任务与单 Agent 对照评测；待实施。
 - [Studio iPhone／iPad 原生 App 实施计划](./2026-10-21-studio-native-ios)：SwiftUI 原生界面、JavaScriptCore 引擎、WKWebView 试玩与 TestFlight 发布。

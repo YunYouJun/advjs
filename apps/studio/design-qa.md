@@ -1,7 +1,7 @@
 # ADV.JS Studio App Icon Design QA
 
 - Source visual truth: the gradient speech-frame and camera mark on `https://advjs.org/`
-- Implementation: `apps/studio/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`
+- Implementation: `apps/studio-ios/StudioApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png` (native iOS; retired Capacitor `apps/studio/ios/` shell removed)
 - Family reference: `docs/public/brand/advjs-app-icon.svg`
 - Viewport: square app-icon canvas
 - Source pixels: 1254 × 1254, normalized to 1024 × 1024

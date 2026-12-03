@@ -2,7 +2,7 @@
 
 日期：2026-12-03。
 
-状态：待实施（已核实代码基线）。本文为权威实施计划，任务勾选项以实际构建、测试与截图证据为准；验收结果记录于 `docs/reports/studio-web-remove-ionic.md`。
+状态：已完成（2026-12-03，M0–M6 全阶段实施与 W1–W10 验收完成，见 `docs/reports/studio-web-remove-ionic.md`）。本文为权威实施计划，任务勾选项以实际构建、测试与截图证据为准；验收结果记录于 `docs/reports/studio-web-remove-ionic.md`。
 
 执行交接：[执行提示词](./2026-12-03-studio-web-remove-ionic-handoff)。
 
@@ -51,47 +51,47 @@
 
 ### M0：基线采集与合规保护
 
-- [ ] 在开始修改前采集并记录基线数据到 `docs/reports/studio-web-remove-ionic.md`：`pnpm -C apps/studio build` 产物总大小与主入口 chunk 大小、`vitest run` 通过数、关键 Playwright 烟雾用例结果。
-- [ ] 检查 `apps/studio/ios-templates/`（`Info.plist.patch.xml`、`PrivacyInfo.xcprivacy`），将其合规参考迁至 `apps/studio-ios/` 文档或目录后再清理旧壳，确保原生 P8 不丢参考材料。
+- [x] 在开始修改前采集并记录基线数据到 `docs/reports/studio-web-remove-ionic.md`：`pnpm -C apps/studio build` 产物总大小与主入口 chunk 大小、`vitest run` 通过数、关键 Playwright 烟雾用例结果。
+- [x] 检查 `apps/studio/ios-templates/`（`Info.plist.patch.xml`、`PrivacyInfo.xcprivacy`），将其合规参考迁至 `apps/studio-ios/` 文档或目录后再清理旧壳，确保原生 P8 不丢参考材料。
 
 ### M1：补齐 `S*` 布局、控件、图标与 Overlay 基础设施
 
-- [ ] 布局原语：新增 `SPage`、`SHeader`、`SToolbar`、`SBackButton`、`SContent`（含安全区 padding 与独立滚动）、`SList`、`SListHeader`、`SSwipeActions`、`SPullRefresh`、`SInfiniteScroll`。
-- [ ] 表单与反馈原语：补齐 `STextarea`、`SToggle`、`SRadioGroup`、`SSearchbar`、`SSpinner`、`SFab`；完善现有 `SButton`、`SInput`、`SSelect`、`SChip`、`SCard`、`SSegment`、`STabBar`，确保自身零 Ionic / `--ion-*` 依赖。
-- [ ] Overlay 原语与命令式服务：基于 `reka-ui` 实现 `SModal`、`SPopover`，并提供 `useStudioToast`（队列与自动消失）、`showAlert`／`showConfirm`（支持 inputs 与破坏性按钮）、`showActionSheet`，在 `App.vue` 挂载统一宿主（`StudioOverlayHost`）。
-- [ ] 图标系统：引入 `@iconify-json/ri`（workspace catalog）到 `apps/studio`，新增 `SIcon.vue` 与 `src/components/ui/icons.ts` 语义映射，覆盖现有 93 个文件的全部常用图标。
-- [ ] 为新增基础组件与 Overlay 服务补齐单元测试（含键盘与无障碍属性测试）。
+- [x] 布局原语：新增 `SPage`、`SHeader`、`SToolbar`、`SBackButton`、`SContent`（含安全区 padding 与独立滚动）、`SList`、`SListHeader`、`SSwipeActions`、`SPullRefresh`、`SInfiniteScroll`。
+- [x] 表单与反馈原语：补齐 `STextarea`、`SToggle`、`SRadioGroup`、`SSearchbar`、`SSpinner`、`SFab`；完善现有 `SButton`、`SInput`、`SSelect`、`SChip`、`SCard`、`SSegment`、`STabBar`，确保自身零 Ionic / `--ion-*` 依赖。
+- [x] Overlay 原语与命令式服务：基于 `reka-ui` 实现 `SModal`、`SPopover`，并提供 `useStudioToast`（队列与自动消失）、`showAlert`／`showConfirm`（支持 inputs 与破坏性按钮）、`showActionSheet`，在 `App.vue` 挂载统一宿主（`StudioOverlayHost`）。
+- [x] 图标系统：引入 `@iconify-json/ri`（workspace catalog）到 `apps/studio`，新增 `SIcon.vue` 与 `src/components/ui/icons.ts` 语义映射，覆盖现有 93 个文件的全部常用图标。
+- [x] 为新增基础组件与 Overlay 服务补齐单元测试（含键盘与无障碍属性测试）。
 
 ### M2：路由与全局应用壳去 Ionic
 
-- [ ] `src/router/index.ts` 从 `@ionic/vue-router` 切换至标准 `vue-router`。
-- [ ] `src/App.vue` 移除 `IonApp`／`IonRouterOutlet`，改用标准布局容器 + `<RouterView>` + `<StudioOverlayHost />`。
-- [ ] `src/views/TabsPage.vue` 移除 `IonPage`／`IonTabs`／`IonTabBar`／`IonTabButton`，改用响应式双导航（移动底栏 `STabBar` + 桌面左侧栏）+ `<RouterView>`。
-- [ ] 迁移 `LoginPage.vue`、`PrivacyPolicyPage.vue`、`ShortLinkRedirectPage.vue`、`ProjectSharePage.vue`、`CreatorPage.vue`、`MePage.vue` 及 `views/settings/*.vue`（6 个设置页）。
+- [x] `src/router/index.ts` 从 `@ionic/vue-router` 切换至标准 `vue-router`。
+- [x] `src/App.vue` 移除 `IonApp`／`IonRouterOutlet`，改用标准布局容器 + `<RouterView>` + `<StudioOverlayHost />`。
+- [x] `src/views/TabsPage.vue` 移除 `IonPage`／`IonTabs`／`IonTabBar`／`IonTabButton`，改用响应式双导航（移动底栏 `STabBar` + 桌面左侧栏）+ `<RouterView>`。
+- [x] 迁移 `LoginPage.vue`、`PrivacyPolicyPage.vue`、`ShortLinkRedirectPage.vue`、`ProjectSharePage.vue`、`CreatorPage.vue`、`MePage.vue` 及 `views/settings/*.vue`（6 个设置页）。
 
 ### M3：核心创作工作区与内容页去 Ionic
 
-- [ ] 迁移主工作台与编辑器页：`WorkspacePage.vue`、`EditorPage.vue`、`PlayPage.vue`、`WorldPage.vue`。
-- [ ] 迁移 `views/workspace/*.vue` 全部子页（章节、角色、场景、地点、音频、创作团队等）及 `views/me/*.vue`。
-- [ ] 迁移遗留／隐藏聊天路由页面（`ChatPage.vue`、`CharacterChatPage.vue`、`CharacterInfoPage.vue`、`CharacterDiaryPage.vue`、`GroupChatPage.vue`、`PlayerCreatorPage.vue`）或确认无入口页面的精简方案。
+- [x] 迁移主工作台与编辑器页：`WorkspacePage.vue`、`EditorPage.vue`、`PlayPage.vue`、`WorldPage.vue`。
+- [x] 迁移 `views/workspace/*.vue` 全部子页（章节、角色、场景、地点、音频、创作团队等）及 `views/me/*.vue`。
+- [x] 迁移遗留／隐藏聊天路由页面（`ChatPage.vue`、`CharacterChatPage.vue`、`CharacterInfoPage.vue`、`CharacterDiaryPage.vue`、`GroupChatPage.vue`、`PlayerCreatorPage.vue`）或确认无入口页面的精简方案。
 
 ### M4：全部业务组件与 Controller 替换
 
-- [ ] 将 `src/components/` 下的弹窗、表单、列表与面板（含 `ProjectSettingsModal.vue`、`CharacterEditorForm.vue`、`ProjectOverview.vue`、`ManagedAgent*`、`Audio*` 等）全面迁出 `Ion*` 与 `ionicons`。
-- [ ] 将全仓 `toastController`、`alertController`、`actionSheetController` 调用全部替换为 `StudioOverlayHost` 命令式服务。
-- [ ] 同步更新受影响的单元测试 mock（移除 `vi.mock('@ionic/vue', ...)`）与 Playwright E2E 选择器（替换 `ion-*` 定位器）。
+- [x] 将 `src/components/` 下的弹窗、表单、列表与面板（含 `ProjectSettingsModal.vue`、`CharacterEditorForm.vue`、`ProjectOverview.vue`、`ManagedAgent*`、`Audio*` 等）全面迁出 `Ion*` 与 `ionicons`。
+- [x] 将全仓 `toastController`、`alertController`、`actionSheetController` 调用全部替换为 `StudioOverlayHost` 命令式服务。
+- [x] 同步更新受影响的单元测试 mock（移除 `vi.mock('@ionic/vue', ...)`）与 Playwright E2E 选择器（替换 `ion-*` 定位器）。
 
 ### M5：CSS 清理、依赖移除与 Capacitor iOS 壳退役
 
-- [ ] 移除 `src/main.ts` 中的 `IonicVue` 插件注册与全部 10 份 `@ionic/vue/css/*.css` 导入；`useSettingsStore.ts` 移除 `.ion-palette-dark` 切换。
-- [ ] 清理 `src/theme/` 与全部组件样式中的 `--ion-*` 变量和 `ion-*` 元素选择器，统一使用 `--adv-*` token，确认浅色与深色模式无缺失背景或对比度回退。
-- [ ] 从 `apps/studio/package.json` 移除 `@ionic/vue`、`@ionic/vue-router`、`ionicons`、`@capacitor/ios` 及 `cap:init:ios`／`cap:open:ios`／`cap:run:ios`／`release:ios` 脚本；删除 `apps/studio/ios/` 目录并更新 `pnpm-lock.yaml`（如根仓无其他包使用 Ionic，再清理 `pnpm-workspace.yaml` catalog 条目）。
-- [ ] 核实 `apps/studio/src/utils/capacitor.ts` 与 `CapacitorFsAdapter.ts`：若明确放弃 Capacitor Android 壳则一并移除剩余 `@capacitor/*` 依赖；若保留 Android 路线则保持懒加载隔离并确保纯 Web 构建不打入 Capacitor 运行时。
+- [x] 移除 `src/main.ts` 中的 `IonicVue` 插件注册与全部 10 份 `@ionic/vue/css/*.css` 导入；`useSettingsStore.ts` 移除 `.ion-palette-dark` 切换。
+- [x] 清理 `src/theme/` 与全部组件样式中的 `--ion-*` 变量和 `ion-*` 元素选择器，统一使用 `--adv-*` token，确认浅色与深色模式无缺失背景或对比度回退。
+- [x] 从 `apps/studio/package.json` 移除 `@ionic/vue`、`@ionic/vue-router`、`ionicons`、`@capacitor/ios` 及 `cap:init:ios`／`cap:open:ios`／`cap:run:ios`／`release:ios` 脚本；删除 `apps/studio/ios/` 目录并更新 `pnpm-lock.yaml`（如根仓无其他包使用 Ionic，再清理 `pnpm-workspace.yaml` catalog 条目）。
+- [x] 核实 `apps/studio/src/utils/capacitor.ts` 与 `CapacitorFsAdapter.ts`：若明确放弃 Capacitor Android 壳则一并移除剩余 `@capacitor/*` 依赖；若保留 Android 路线则保持懒加载隔离并确保纯 Web 构建不打入 Capacitor 运行时。
 
 ### M6：全量验证、文档更新与验收报告
 
-- [ ] 更新 [Studio 设计规范](/about/design/studio-design)、[Studio 组件规范](/about/design/studio-components)、[设计体系](/about/design/design-system)、`apps/studio/CAPACITOR.md`、`apps/studio/RELEASE.md` 与 `apps/studio/design-qa.md`，移除 Ionic 三层架构与 `--ion-*` 桥接说明。
-- [ ] 运行全套验证并写入 `docs/reports/studio-web-remove-ionic.md`（对比 M0 基线的产物体积、测试通过数、移动 390 px 与桌面 1280 px 浅／深色截图核验）。
+- [x] 更新 [Studio 设计规范](/about/design/studio-design)、[Studio 组件规范](/about/design/studio-components)、[设计体系](/about/design/design-system)、`apps/studio/CAPACITOR.md`、`apps/studio/RELEASE.md` 与 `apps/studio/design-qa.md`，移除 Ionic 三层架构与 `--ion-*` 桥接说明。
+- [x] 运行全套验证并写入 `docs/reports/studio-web-remove-ionic.md`（对比 M0 基线的产物体积、测试通过数、移动 390 px 与桌面 1280 px 浅／深色截图核验）。
 
 ## 必须留下证据的验收表
 

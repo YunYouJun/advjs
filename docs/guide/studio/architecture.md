@@ -2,7 +2,7 @@
 
 ## 核心技术栈
 
-- **Ionic Vue** — 跨平台 UI 框架，提供原生级别的移动端体验
+- **Vue 3 + Reka UI + 自建 `S*` 组件层** — 无 Ionic 依赖的移动优先创作工具 UI 与无障碍 Overlay 体系，配合标准 `vue-router` 与 `@iconify-json/ri` Remix Icon
 - **AGUI** — ADV.JS GUI 组件库，提供文件树、资源管理器等专业组件
 - **Monaco Editor** — VS Code 同款编辑器，用于文件预览和编辑
 - **File System Access API** — 浏览器原生文件系统访问（桌面 Chromium）
