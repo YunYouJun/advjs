@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { ChatMessage } from '../stores/useChatStore'
-import { IonButton, IonIcon } from '@ionic/vue'
-import { copyOutline, createOutline, refreshOutline, thumbsDown, thumbsDownOutline, thumbsUp, thumbsUpOutline, trashOutline } from 'ionicons/icons'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SIcon from './ui/SIcon.vue'
 
 const props = defineProps<{
   message: ChatMessage
@@ -47,87 +48,80 @@ function onTouchStart() {
     @touchstart.passive="onTouchStart"
   >
     <!-- Copy -->
-    <IonButton
-      fill="clear"
-      size="small"
+    <SButton
+      variant="icon"
+      size="sm"
       :disabled="props.isLoading"
       :aria-label="t('chat.copyMessage')"
       class="msg-action-btn"
       @click.stop="emit('copy')"
     >
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -->
-      <IonIcon slot="icon-only" :icon="copyOutline" />
-    </IonButton>
+      <SIcon :icon="studioIcons.copy" class="msg-action-btn__icon" />
+    </SButton>
 
     <!-- Edit (user messages only, hidden when showEdit is false) -->
-    <IonButton
+    <SButton
       v-if="props.message.role === 'user' && props.showEdit !== false"
-      fill="clear"
-      size="small"
+      variant="icon"
+      size="sm"
       :disabled="props.isLoading"
       :aria-label="t('chat.editMessage')"
       class="msg-action-btn"
       @click.stop="emit('edit')"
     >
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -->
-      <IonIcon slot="icon-only" :icon="createOutline" />
-    </IonButton>
+      <SIcon :icon="studioIcons.create" class="msg-action-btn__icon" />
+    </SButton>
 
     <!-- Regenerate (last assistant message only) -->
-    <IonButton
+    <SButton
       v-if="props.message.role === 'assistant' && props.isLast"
-      fill="clear"
-      size="small"
+      variant="icon"
+      size="sm"
       :disabled="props.isLoading"
       :aria-label="t('chat.regenerate')"
       class="msg-action-btn"
       @click.stop="emit('regenerate')"
     >
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -->
-      <IonIcon slot="icon-only" :icon="refreshOutline" />
-    </IonButton>
+      <SIcon :icon="studioIcons.refresh" class="msg-action-btn__icon" />
+    </SButton>
 
     <!-- Feedback (assistant messages only) -->
-    <IonButton
+    <SButton
       v-if="props.message.role === 'assistant'"
-      fill="clear"
-      size="small"
+      variant="icon"
+      size="sm"
       :disabled="props.isLoading"
       :aria-label="t('chat.goodResponse')"
       class="msg-action-btn"
       :class="{ 'msg-action-btn--active': props.feedback === 'up' }"
       @click.stop="emit('feedbackUp')"
     >
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -->
-      <IonIcon slot="icon-only" :icon="props.feedback === 'up' ? thumbsUp : thumbsUpOutline" />
-    </IonButton>
-    <IonButton
+      <SIcon :icon="props.feedback === 'up' ? studioIcons.thumbsUpFilled : studioIcons.thumbsUp" class="msg-action-btn__icon" />
+    </SButton>
+    <SButton
       v-if="props.message.role === 'assistant'"
-      fill="clear"
-      size="small"
+      variant="icon"
+      size="sm"
       :disabled="props.isLoading"
       :aria-label="t('chat.badResponse')"
       class="msg-action-btn"
       :class="{ 'msg-action-btn--active': props.feedback === 'down' }"
       @click.stop="emit('feedbackDown')"
     >
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -->
-      <IonIcon slot="icon-only" :icon="props.feedback === 'down' ? thumbsDown : thumbsDownOutline" />
-    </IonButton>
+      <SIcon :icon="props.feedback === 'down' ? studioIcons.thumbsDownFilled : studioIcons.thumbsDown" class="msg-action-btn__icon" />
+    </SButton>
 
     <!-- Delete -->
-    <IonButton
-      fill="clear"
-      size="small"
-      color="danger"
+    <SButton
+      variant="icon"
+      size="sm"
       :disabled="props.isLoading"
       :aria-label="t('chat.deleteMessage')"
-      class="msg-action-btn"
+      class="msg-action-btn msg-action-btn--danger"
       @click.stop="emit('delete')"
     >
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -->
-      <IonIcon slot="icon-only" :icon="trashOutline" />
-    </IonButton>
+      <SIcon :icon="studioIcons.trash" class="msg-action-btn__icon" />
+    </SButton>
   </div>
 </template>
 
@@ -155,20 +149,26 @@ function onTouchStart() {
 }
 
 .msg-action-btn {
-  --padding-start: 4px;
-  --padding-end: 4px;
-  --padding-top: 4px;
-  --padding-bottom: 4px;
   width: 28px;
   height: 28px;
+  padding: 0;
   font-size: var(--adv-font-body-sm);
 }
 
-.msg-action-btn ion-icon {
+.msg-action-btn__icon {
   font-size: var(--adv-font-body-sm);
 }
 
 .msg-action-btn--active {
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
+}
+
+.msg-action-btn--danger {
+  color: var(--adv-danger);
+}
+
+.msg-action-btn--danger:hover:not(:disabled) {
+  background: var(--adv-danger-light);
+  color: var(--adv-danger);
 }
 </style>

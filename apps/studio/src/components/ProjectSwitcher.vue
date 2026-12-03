@@ -1,35 +1,16 @@
 <script setup lang="ts">
 import type { StudioProject } from '../stores/useStudioStore'
-import {
-  IonButton,
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
-  IonPopover,
-} from '@ionic/vue'
-import {
-  checkmarkOutline,
-  cloudOutline,
-  documentOutline,
-  folderOpenOutline,
-  globeOutline,
-  homeOutline,
-  swapHorizontalOutline,
-  timeOutline,
-} from 'ionicons/icons'
+import type { StudioIconKey } from './ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useStudioStore } from '../stores/useStudioStore'
 import { detectAdvProject, openProjectDirectory } from '../utils/fs'
 import { toSlug } from '../utils/slug'
+import { SButton, SIcon, SListHeader, SPopover } from './ui'
 
 const { t } = useI18n()
 const studioStore = useStudioStore()
 const popoverOpen = ref(false)
-const popoverEvent = ref<Event>()
 
 const currentProject = computed(() => studioStore.currentProject)
 const currentName = computed(() => currentProject.value?.name)
@@ -63,18 +44,13 @@ function formatRelativeTime(timestamp: number): string {
 }
 
 /** Icon per source type */
-function sourceIcon(source?: StudioProject['source']) {
+function sourceIcon(source?: StudioProject['source']): StudioIconKey {
   switch (source) {
-    case 'local': return folderOpenOutline
-    case 'cos': return cloudOutline
-    case 'url': return globeOutline
-    default: return documentOutline
+    case 'local': return 'folderOpen'
+    case 'cos': return 'cloud'
+    case 'url': return 'globe'
+    default: return 'document'
   }
-}
-
-function openPopover(e: Event) {
-  popoverEvent.value = e
-  popoverOpen.value = true
 }
 
 function selectProject(project: StudioProject) {
@@ -108,102 +84,81 @@ async function handleOpenLocal() {
 
 <template>
   <div class="project-switcher">
-    <IonButton
-      fill="clear"
-      size="small"
-      class="project-switcher__trigger"
-      :title="t('workspace.switchProject')"
-      :aria-label="t('workspace.switchProject')"
-      @click="openPopover"
-    >
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-      <IonIcon slot="icon-only" :icon="swapHorizontalOutline" />
-    </IonButton>
+    <SPopover v-model:open="popoverOpen" align="end">
+      <template #trigger>
+        <SButton
+          variant="icon"
+          size="sm"
+          class="project-switcher__trigger"
+          :title="t('workspace.switchProject')"
+          :aria-label="t('workspace.switchProject')"
+        >
+          <SIcon icon="swapHorizontal" />
+        </SButton>
+      </template>
 
-    <IonPopover
-      :is-open="popoverOpen"
-      :event="popoverEvent"
-      class="project-switcher__popover"
-      @did-dismiss="popoverOpen = false"
-    >
-      <IonList lines="none" class="project-switcher__list">
-        <IonListHeader>
-          <IonLabel class="project-switcher__header">
-            {{ t('workspace.switchProject') }}
-          </IonLabel>
-        </IonListHeader>
+      <div class="project-switcher__list">
+        <SListHeader class="project-switcher__header">
+          {{ t('workspace.switchProject') }}
+        </SListHeader>
 
         <!-- Current active project -->
-        <IonItem v-if="currentName" :detail="false" class="project-switcher__active">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="checkmarkOutline" color="primary" />
-          <IonLabel color="primary">
-            <strong>{{ currentName }}</strong>
+        <div v-if="currentName" class="project-switcher__row project-switcher__active">
+          <SIcon icon="checkmark" class="project-switcher__active-icon" />
+          <div class="project-switcher__row-body">
+            <strong class="project-switcher__active-name">{{ currentName }}</strong>
             <p v-if="currentProject?.source" class="project-switcher__meta">
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-              <IonIcon :icon="sourceIcon(currentProject.source)" class="project-switcher__meta-icon" />
+              <SIcon :icon="sourceIcon(currentProject.source)" class="project-switcher__meta-icon" />
               {{ currentProject.source }}
             </p>
-          </IonLabel>
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonNote slot="end" class="project-switcher__badge">
+          </div>
+          <span class="project-switcher__badge">
             {{ t('projects.active') }}
-          </IonNote>
-        </IonItem>
+          </span>
+        </div>
 
         <!-- Divider between active and other projects -->
         <div v-if="currentName && hasOtherProjects" class="project-switcher__divider" />
 
         <!-- Other projects -->
-        <IonItem
+        <button
           v-for="project in otherProjects"
           :key="project.name + project.lastOpened"
-          button
-          :detail="false"
-          class="project-switcher__item"
+          type="button"
+          class="project-switcher__row project-switcher__item"
           @click="selectProject(project)"
         >
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="sourceIcon(project.source)" class="project-switcher__item-icon" />
-          <IonLabel>
-            {{ project.name }}
+          <SIcon :icon="sourceIcon(project.source)" class="project-switcher__item-icon" />
+          <div class="project-switcher__row-body">
+            <span class="project-switcher__item-name">{{ project.name }}</span>
             <p v-if="project.lastOpened" class="project-switcher__time">
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-              <IonIcon :icon="timeOutline" class="project-switcher__meta-icon" />
+              <SIcon icon="time" class="project-switcher__meta-icon" />
               {{ formatRelativeTime(project.lastOpened) }}
             </p>
-          </IonLabel>
-        </IonItem>
+          </div>
+        </button>
 
         <!-- Empty state: no other projects -->
-        <IonItem v-if="!hasOtherProjects && currentName" :detail="false" class="project-switcher__empty">
-          <IonLabel color="medium" class="ion-text-center">
-            <p>{{ t('projects.noOtherProjects', 'No other projects') }}</p>
-          </IonLabel>
-        </IonItem>
+        <div v-if="!hasOtherProjects && currentName" class="project-switcher__empty">
+          <p>{{ t('projects.noOtherProjects', 'No other projects') }}</p>
+        </div>
 
         <!-- Actions divider -->
         <div class="project-switcher__divider" />
 
         <!-- Open local project -->
-        <IonItem button :detail="false" class="project-switcher__action" @click="handleOpenLocal">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="folderOpenOutline" color="primary" />
-          <IonLabel color="primary">
-            {{ t('projects.openLocal') }}
-          </IonLabel>
-        </IonItem>
+        <button type="button" class="project-switcher__row project-switcher__action project-switcher__action--primary" @click="handleOpenLocal">
+          <SIcon icon="folderOpen" />
+          <span>{{ t('projects.openLocal') }}</span>
+        </button>
 
         <!-- Back to home -->
-        <IonItem button :detail="false" lines="none" class="project-switcher__action" @click="backToHome">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="homeOutline" />
-          <IonLabel color="medium">
-            {{ t('workspace.backToHome') }}
-          </IonLabel>
-        </IonItem>
-      </IonList>
-    </IonPopover>
+        <button type="button" class="project-switcher__row project-switcher__action project-switcher__action--muted" @click="backToHome">
+          <SIcon icon="home" />
+          <span>{{ t('workspace.backToHome') }}</span>
+        </button>
+      </div>
+    </SPopover>
   </div>
 </template>
 
@@ -215,8 +170,6 @@ async function handleOpenLocal() {
 
 /* --- Trigger button --- */
 .project-switcher__trigger {
-  --padding-start: 8px;
-  --padding-end: 8px;
   font-size: var(--adv-font-subtitle);
   transition: opacity var(--adv-duration-fast, 150ms) var(--adv-ease-default, ease);
 }
@@ -225,57 +178,94 @@ async function handleOpenLocal() {
   opacity: 0.8;
 }
 
-.project-switcher__name {
-  font-size: var(--adv-font-body-sm, 13px);
-  font-weight: 500;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin-inline-start: var(--adv-space-xs, 4px);
-}
-
-/* --- Popover --- */
-.project-switcher__popover {
-  --width: 280px;
-}
-
+/* --- Popover list --- */
 .project-switcher__list {
-  padding-top: var(--adv-space-xs, 4px);
-  padding-bottom: var(--adv-space-xs, 4px);
+  width: 268px;
+  padding: var(--adv-space-xs, 4px) 0;
 }
 
 .project-switcher__header {
-  font-size: var(--adv-font-body-sm, 13px);
+  padding: 6px 12px;
+  font-size: var(--adv-font-caption, 11px);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--adv-text-tertiary, #9ca3af);
+  color: var(--adv-text-tertiary);
+}
+
+.project-switcher__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--adv-radius-sm);
+  background: transparent;
+  color: var(--adv-text-primary);
+  font: inherit;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.project-switcher__row-body {
+  flex: 1;
+  min-width: 0;
 }
 
 /* --- Active project highlight --- */
 .project-switcher__active {
-  --background: var(--adv-gradient-surface, rgba(99, 102, 241, 0.06));
+  background: var(--adv-primary-light);
+}
+
+.project-switcher__active-icon {
+  color: var(--adv-primary);
+  font-size: var(--adv-font-subtitle);
+  flex-shrink: 0;
+}
+
+.project-switcher__active-name {
+  display: block;
+  color: var(--adv-primary);
+  font-size: var(--adv-font-body-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .project-switcher__badge {
   font-size: var(--adv-font-caption, 11px);
   font-weight: 600;
-  color: var(--ion-color-primary);
-  background: rgba(var(--ion-color-primary-rgb, 99, 102, 241), 0.1);
+  color: var(--adv-primary);
+  background: rgba(var(--adv-primary-rgb), 0.12);
   border-radius: var(--adv-radius-full, 9999px);
   padding: 2px 8px;
   line-height: 1.4;
+  flex-shrink: 0;
 }
 
 /* --- Project items --- */
 .project-switcher__item {
-  --transition: background-color var(--adv-duration-fast, 150ms) var(--adv-ease-default, ease);
+  cursor: pointer;
+  transition: background-color var(--adv-duration-fast, 150ms) var(--adv-ease-default, ease);
+}
+
+.project-switcher__item:hover {
+  background: var(--adv-surface-elevated);
 }
 
 .project-switcher__item-icon {
   font-size: var(--adv-font-subtitle);
-  color: var(--adv-text-tertiary, #9ca3af);
+  color: var(--adv-text-tertiary);
+  flex-shrink: 0;
+}
+
+.project-switcher__item-name {
+  display: block;
+  font-size: var(--adv-font-body-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* --- Meta info (source type, time) --- */
@@ -285,8 +275,8 @@ async function handleOpenLocal() {
   align-items: center;
   gap: 3px;
   font-size: var(--adv-font-caption, 11px);
-  color: var(--adv-text-tertiary, #9ca3af);
-  margin-top: 2px;
+  color: var(--adv-text-tertiary);
+  margin: 2px 0 0;
 }
 
 .project-switcher__meta-icon {
@@ -295,29 +285,46 @@ async function handleOpenLocal() {
 
 /* --- Empty state --- */
 .project-switcher__empty {
-  --min-height: 48px;
+  padding: 12px;
+  text-align: center;
 }
 
 .project-switcher__empty p {
+  margin: 0;
   font-size: var(--adv-font-body-sm, 13px);
   font-style: italic;
+  color: var(--adv-text-tertiary);
 }
 
 /* --- Divider --- */
 .project-switcher__divider {
   height: 1px;
-  background: var(--adv-border-subtle, rgba(0, 0, 0, 0.06));
-  margin: var(--adv-space-xs, 4px) var(--adv-space-md, 16px);
+  background: var(--adv-border-subtle);
+  margin: var(--adv-space-xs, 4px) var(--adv-space-sm, 8px);
 }
 
 /* --- Action items (open local, back home) --- */
 .project-switcher__action {
-  --transition: background-color var(--adv-duration-fast, 150ms) var(--adv-ease-default, ease);
+  cursor: pointer;
   font-size: var(--adv-font-body-sm, 13px);
+  transition: background-color var(--adv-duration-fast, 150ms) var(--adv-ease-default, ease);
+}
+
+.project-switcher__action:hover {
+  background: var(--adv-surface-elevated);
+}
+
+.project-switcher__action--primary {
+  color: var(--adv-primary);
+  font-weight: 500;
+}
+
+.project-switcher__action--muted {
+  color: var(--adv-text-secondary);
 }
 
 /* UX: ensure sufficient contrast in dark mode */
 :root.dark .project-switcher__badge {
-  background: rgba(var(--ion-color-primary-rgb, 99, 102, 241), 0.2);
+  background: rgba(var(--adv-primary-rgb), 0.2);
 }
 </style>

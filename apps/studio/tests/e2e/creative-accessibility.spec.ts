@@ -9,7 +9,7 @@ test.afterEach(async ({ page, context, browserName }, info) => {
       chain.push({ tag: active.tagName, id: active.id, text: active.textContent?.trim().slice(0, 100), name: active.getAttribute('aria-label') })
       active = active.shadowRoot?.activeElement as HTMLElement | null
     }
-    return { chain, modals: [...document.querySelectorAll('ion-modal')].map(element => ({ shown: element.classList.contains('show-modal'), title: element.querySelector('ion-title')?.textContent?.trim() })) }
+    return { chain, modals: [...document.querySelectorAll('.s-modal-content')].map(element => ({ shown: true, title: element.querySelector('.s-toolbar__title-text')?.textContent?.trim() })) }
   })
   const observed = await focus().catch(() => ({ unavailable: true }))
   let keyboardProbe: unknown
@@ -50,27 +50,36 @@ test('names the real nested creative dialog and preserves keyboard focus and the
   await page.goto('/tabs/workspace/characters')
   await expect(page).toHaveTitle(/ADV.JS Studio/)
   await page.locator('.cc').first().click()
-  const editor = page.locator('ion-modal.show-modal').last()
+  const editor = page.locator('.s-modal-content').last()
   const name = editor.getByRole('textbox', { name: '角色名', exact: true })
   await name.fill('使用键盘编辑、尚未保存的人物草稿')
   await page.evaluate(() => {
     (window as any).creativeDialogPresentations = 0
-    document.addEventListener('ionModalDidPresent', (event) => {
-      const target = event.target as HTMLElement
-      if (target.querySelector('ion-title')?.textContent?.trim() === '创作伙伴')
-        (window as any).creativeDialogPresentations++
-    }, { capture: true })
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof HTMLElement))
+            continue
+          const dialogs = node.matches('.s-modal-content') ? [node] : [...node.querySelectorAll('.s-modal-content')]
+          for (const dialog of dialogs) {
+            if (dialog.querySelector('.s-toolbar__title-text')?.textContent?.trim() === '创作伙伴')
+              (window as any).creativeDialogPresentations++
+          }
+        }
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
   })
   const opener = editor.getByRole('button', { name: '创作伙伴', exact: true })
   await opener.focus()
   await opener.press('Enter')
   const dialog = page.getByRole('dialog', { name: '创作伙伴', exact: true })
-  const modal = page.locator('ion-modal.show-modal').last()
+  const modal = page.locator('.s-modal-content').last()
   await expect(dialog).toHaveCount(1)
   await expect(dialog).toBeVisible()
   await expect.poll(() => page.evaluate(() => (window as any).creativeDialogPresentations)).toBe(1)
   await expect(dialog).toHaveAccessibleName('创作伙伴')
-  await expect(modal.locator('ion-title')).toHaveText('创作伙伴')
+  await expect(modal.locator('.s-toolbar__title-text')).toHaveText('创作伙伴')
   await expect(modal.locator('.team-workspace')).toContainText('登录后可查看制作组服务')
   const writer = modal.getByRole('button', { name: /^编剧/ })
   await writer.focus()
@@ -99,7 +108,7 @@ test('names the real nested creative dialog and preserves keyboard focus and the
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1)
     expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.clientWidth + 1)
     viewports.push(bounds)
-    await modal.locator('.team-workspace').evaluate(element => (element.closest('ion-content') as HTMLElement & { scrollToTop: (duration: number) => Promise<void> }).scrollToTop(0))
+    await modal.locator('.team-workspace').evaluate(element => (element.closest('.s-content') as HTMLElement | null)?.scrollTo({ top: 0 }))
     await page.screenshot({ path: info.outputPath(`creative-dialog-${width}.png`), animations: 'disabled' })
   }
   const back = modal.getByRole('button', { name: '返回编辑', exact: true })

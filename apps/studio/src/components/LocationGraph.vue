@@ -243,12 +243,12 @@ function handleNodeClick(id: string) {
 }
 .loc-graph-node-circle {
   fill: var(--adv-surface-elevated, #f1f5f9);
-  stroke: var(--ion-color-tertiary, #8b5cf6);
+  stroke: var(--adv-primary-tint, #8b5cf6);
   stroke-width: 2;
   transition: fill 0.2s;
 }
 .loc-graph-node:hover .loc-graph-node-circle {
-  fill: var(--ion-color-tertiary-tint, #e0e7ff);
+  fill: var(--adv-primary-light, #ede9fe);
 }
 :root.dark .loc-graph-node-circle {
   fill: var(--adv-surface-elevated, #2a2a3e);
@@ -276,7 +276,7 @@ function handleNodeClick(id: string) {
   stroke-width: 1.5;
 }
 .loc-graph-badge--scene {
-  fill: var(--ion-color-success, #10b981);
+  fill: var(--adv-success, #10b981);
 }
 .loc-graph-badge--char {
   fill: var(--adv-primary, #8b5cf6);

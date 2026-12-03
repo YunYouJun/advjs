@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { ChatMessageError } from '../utils/chatUtils'
-import { IonIcon } from '@ionic/vue'
-import { alertCircleOutline, refreshOutline } from 'ionicons/icons'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { SIcon } from './ui'
 
 const props = defineProps<{
   error: ChatMessageError
@@ -31,7 +30,7 @@ function handleRetry() {
 <template>
   <div class="retry-container" :class="{ 'retry-container--retryable': error.retryable }">
     <div class="retry-error-info">
-      <IonIcon :icon="alertCircleOutline" class="retry-error-icon" />
+      <SIcon icon="alertCircle" class="retry-error-icon" />
       <span class="retry-error-type">
         {{ error.type === 'network' ? t('chat.errorNetwork')
           : error.type === 'timeout' ? t('chat.errorTimeout')
@@ -47,7 +46,7 @@ function handleRetry() {
       :disabled="retrying"
       @click="handleRetry"
     >
-      <IonIcon :icon="refreshOutline" class="retry-btn-icon" :class="{ spinning: retrying }" />
+      <SIcon icon="refresh" class="retry-btn-icon" :class="{ spinning: retrying }" />
       {{ retrying ? t('chat.retrying') : t('chat.tapToRetry') }}
     </button>
   </div>

@@ -5,7 +5,6 @@ import AdvGame from '@advjs/client/components/game/AdvGame.vue'
 import { injectionAdvContext } from '@advjs/client/constants'
 import { setupAdvContext } from '@advjs/client/setup/context'
 import { derivePresentationState, runtimeConditionMatches } from '@advjs/core'
-import { onIonViewDidEnter } from '@ionic/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePlayProgress } from '../composables/usePlayProgress'
@@ -234,12 +233,8 @@ async function retryInit() {
   await initGame()
 }
 
-onIonViewDidEnter(initGame)
 onMounted(() => {
-  setTimeout(() => {
-    if (!initStarted)
-      initGame()
-  }, 700)
+  void initGame()
 })
 onBeforeUnmount(() => {
   stopRuntimeTrace()
@@ -562,7 +557,7 @@ defineExpose({
   width: 32px;
   height: 32px;
   border: 3px solid rgb(255 255 255 / 20%);
-  border-top-color: var(--ion-color-primary);
+  border-top-color: var(--adv-primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

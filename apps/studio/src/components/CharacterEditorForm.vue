@@ -1,28 +1,23 @@
 <script setup lang="ts">
 import type { AdvCharacter, AdvCharacterRelationship } from '@advjs/types'
-import {
-  IonButton,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
-  IonSelect,
-  IonSelectOption,
-  IonTextarea,
-  toastController,
-} from '@ionic/vue'
-import { addOutline, closeCircleOutline, imageOutline, sparklesOutline, trashOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { showToast } from '../composables/useStudioOverlay'
 import { getCharacterInitials, getValidAvatarUrl } from '../utils/chatUtils'
 import VoiceProfileFields from './audio/VoiceProfileFields.vue'
 import CharacterAttributesPanel from './CharacterAttributesPanel.vue'
 import RelationshipEditor from './RelationshipEditor.vue'
 import TagsInput from './TagsInput.vue'
+import { studioIcons } from './ui/icons'
 import SButton from './ui/SButton.vue'
+import SFormField from './ui/SFormField.vue'
+import SIcon from './ui/SIcon.vue'
+import SInput from './ui/SInput.vue'
+import SList from './ui/SList.vue'
+import SListHeader from './ui/SListHeader.vue'
+import SListItem from './ui/SListItem.vue'
+import SSelect from './ui/SSelect.vue'
+import STextarea from './ui/STextarea.vue'
 
 defineProps<{
   characters?: AdvCharacter[]
@@ -30,8 +25,17 @@ defineProps<{
 }>()
 const emit = defineEmits<{ voiceDesign: [] }>()
 
+const AUTO_LANGUAGE = '__auto__'
+
 const { t } = useI18n()
 const model = defineModel<AdvCharacter>({ required: true })
+
+const languageOptions = computed(() => [
+  { value: AUTO_LANGUAGE, label: t('contentEditor.languageAuto') },
+  { value: 'zh', label: '中文' },
+  { value: 'en', label: 'English' },
+  { value: 'ja', label: '日本語' },
+])
 
 function updateField<K extends keyof AdvCharacter>(field: K, value: AdvCharacter[K]) {
   model.value = { ...model.value, [field]: value }
@@ -56,12 +60,12 @@ function handleAvatarFile(event: Event) {
   if (!file)
     return
   if (file.size > MAX_IMAGE_SIZE) {
-    toastController.create({
+    showToast({
       message: t('contentEditor.imageTooLarge'),
       duration: 2500,
       position: 'top',
       color: 'warning',
-    }).then(toast => toast.present())
+    })
     input.value = ''
     return
   }
@@ -103,12 +107,12 @@ function handleTachieFile(event: Event) {
   if (!file)
     return
   if (file.size > MAX_IMAGE_SIZE) {
-    toastController.create({
+    showToast({
       message: t('contentEditor.imageTooLarge'),
       duration: 2500,
       position: 'top',
       color: 'warning',
-    }).then(toast => toast.present())
+    })
     input.value = ''
     return
   }
@@ -151,25 +155,23 @@ function removeTachie(name: string) {
 async function copyImagePrompt() {
   const appearance = model.value.appearance || model.value.name || ''
   if (!appearance) {
-    const toast = await toastController.create({
+    showToast({
       message: t('contentEditor.fillAppearanceFirst'),
       duration: 2000,
       position: 'top',
       color: 'warning',
     })
-    await toast.present()
     return
   }
 
   const prompt = `character portrait of ${model.value.name}: ${appearance}, anime style, high quality, detailed`
   await navigator.clipboard.writeText(prompt)
-  const toast = await toastController.create({
+  showToast({
     message: t('contentEditor.imagePromptCopied'),
     duration: 1500,
     position: 'top',
     color: 'success',
   })
-  await toast.present()
 }
 </script>
 
@@ -182,195 +184,176 @@ async function copyImagePrompt() {
         <span v-else class="cef-avatar__initials">{{ avatarInitials }}</span>
         <!-- Camera badge -->
         <div class="cef-avatar__badge">
-          <IonIcon :icon="imageOutline" />
+          <SIcon :icon="studioIcons.image" />
         </div>
       </button>
 
       <div class="cef-hero__actions">
-        <IonButton fill="outline" size="small" class="cef-btn" @click="triggerAvatarUpload">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="imageOutline" />
+        <SButton variant="outline" size="sm" class="cef-btn" @click="triggerAvatarUpload">
+          <SIcon :icon="studioIcons.image" />
           {{ t('contentEditor.uploadAvatar') }}
-        </IonButton>
-        <IonButton fill="outline" size="small" class="cef-btn cef-btn--ai" @click="copyImagePrompt">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="sparklesOutline" />
+        </SButton>
+        <SButton variant="outline" size="sm" class="cef-btn cef-btn--ai" @click="copyImagePrompt">
+          <SIcon :icon="studioIcons.sparkles" />
           {{ t('contentEditor.aiImagePrompt') }}
-        </IonButton>
-        <IonButton v-if="model.avatar" fill="clear" size="small" color="danger" class="cef-btn--remove" :aria-label="t('common.delete')" @click="removeAvatar">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="icon-only" :icon="closeCircleOutline" />
-        </IonButton>
+        </SButton>
+        <SButton v-if="model.avatar" variant="ghost" size="sm" class="cef-btn--remove" :aria-label="t('common.delete')" @click="removeAvatar">
+          <SIcon :icon="studioIcons.closeCircle" />
+        </SButton>
       </div>
       <input ref="avatarInputRef" type="file" accept="image/*" hidden @change="handleAvatarFile">
     </div>
 
     <!-- ═══ Section: Identity ═══ -->
     <div class="cef-section">
-      <IonListHeader class="cef-section__header">
-        <IonLabel>{{ t('contentEditor.basicInfo') }}</IonLabel>
-      </IonListHeader>
-      <IonList class="cef-list">
-        <IonItem>
-          <IonInput
-            :value="model.id"
+      <SListHeader class="cef-section__header">
+        <span>{{ t('contentEditor.basicInfo') }}</span>
+      </SListHeader>
+      <SList class="cef-list">
+        <SListItem :interactive="false">
+          <SFormField
+            class="cef-field"
             :label="t('contentEditor.characterId')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.characterIdPlaceholder')"
-            :helper-text="t('contentEditor.characterIdHelper')"
-            @ion-input="updateField('id', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-        <IonItem>
-          <IonInput
-            :value="model.name"
-            :label="t('contentEditor.characterName')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.characterNamePlaceholder')"
-            @ion-input="updateField('name', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-        <IonItem>
-          <div class="cef-field">
-            <IonLabel position="stacked">
-              {{ t('contentEditor.aliases') }}
-            </IonLabel>
+            :hint="t('contentEditor.characterIdHelper')"
+          >
+            <SInput
+              :model-value="model.id"
+              :placeholder="t('contentEditor.characterIdPlaceholder')"
+              @update:model-value="updateField('id', $event)"
+            />
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.characterName')">
+            <SInput
+              :model-value="model.name"
+              :placeholder="t('contentEditor.characterNamePlaceholder')"
+              @update:model-value="updateField('name', $event)"
+            />
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.aliases')">
             <TagsInput
               :model-value="model.aliases || []"
               :placeholder="t('contentEditor.aliasesPlaceholder')"
               @update:model-value="updateField('aliases', $event)"
             />
-          </div>
-        </IonItem>
-        <IonItem>
-          <IonInput
-            :value="model.faction || ''"
-            :label="t('contentEditor.faction')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.factionPlaceholder')"
-            @ion-input="updateField('faction', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-        <IonItem>
-          <div class="cef-field">
-            <IonLabel position="stacked">
-              {{ t('contentEditor.tags') }}
-            </IonLabel>
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.faction')">
+            <SInput
+              :model-value="model.faction || ''"
+              :placeholder="t('contentEditor.factionPlaceholder')"
+              @update:model-value="updateField('faction', $event)"
+            />
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.tags')">
             <TagsInput
               :model-value="model.tags || []"
               :placeholder="t('contentEditor.tagsPlaceholder')"
               @update:model-value="updateField('tags', $event)"
             />
-          </div>
-        </IonItem>
-        <IonItem>
-          <IonSelect
-            :value="model.language || ''"
-            :label="t('contentEditor.language')"
-            label-placement="stacked"
-            interface="popover"
-            :placeholder="t('contentEditor.languageAuto')"
-            @ion-change="updateField('language', ($event.detail.value || undefined) as any)"
-          >
-            <IonSelectOption value="">
-              {{ t('contentEditor.languageAuto') }}
-            </IonSelectOption>
-            <IonSelectOption value="zh">
-              中文
-            </IonSelectOption>
-            <IonSelectOption value="en">
-              English
-            </IonSelectOption>
-            <IonSelectOption value="ja">
-              日本語
-            </IonSelectOption>
-          </IonSelect>
-        </IonItem>
-      </IonList>
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.language')">
+            <SSelect
+              :model-value="model.language || AUTO_LANGUAGE"
+              :options="languageOptions"
+              :placeholder="t('contentEditor.languageAuto')"
+              @update:model-value="updateField('language', ($event === AUTO_LANGUAGE ? undefined : $event) as any)"
+            />
+          </SFormField>
+        </SListItem>
+      </SList>
     </div>
 
     <!-- ═══ Section: Descriptions ═══ -->
     <div class="cef-section">
-      <IonListHeader class="cef-section__header">
-        <IonLabel>{{ t('contentEditor.description') }}</IonLabel>
-      </IonListHeader>
-      <IonList class="cef-list">
-        <IonItem>
-          <IonTextarea
-            :value="model.appearance || ''"
-            :label="t('contentEditor.appearance')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.appearancePlaceholder')"
-            :auto-grow="true"
-            :rows="3"
-            @ion-input="updateField('appearance', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-        <IonItem>
-          <IonTextarea
-            :value="model.personality || ''"
-            :label="t('contentEditor.personality')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.personalityPlaceholder')"
-            :auto-grow="true"
-            :rows="3"
-            @ion-input="updateField('personality', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-        <IonItem>
-          <IonTextarea
-            :value="model.background || ''"
-            :label="t('contentEditor.background')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.backgroundPlaceholder')"
-            :auto-grow="true"
-            :rows="3"
-            @ion-input="updateField('background', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-        <IonItem>
-          <IonTextarea
-            :value="model.concept || ''"
-            :label="t('contentEditor.concept')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.conceptPlaceholder')"
-            :auto-grow="true"
-            :rows="2"
-            @ion-input="updateField('concept', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-        <IonItem>
-          <IonTextarea
-            :value="model.speechStyle || ''"
-            :label="t('contentEditor.speechStyle')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.speechStylePlaceholder')"
-            :auto-grow="true"
-            :rows="2"
-            @ion-input="updateField('speechStyle', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-        <IonItem>
-          <IonInput
-            :value="model.knowledgeDomain || ''"
-            :label="t('contentEditor.knowledgeDomain')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.knowledgeDomainPlaceholder')"
-            @ion-input="updateField('knowledgeDomain', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-        <IonItem>
-          <IonTextarea
-            :value="model.expertisePrompt || ''"
-            :label="t('contentEditor.expertisePrompt')"
-            label-placement="stacked"
-            :placeholder="t('contentEditor.expertisePromptPlaceholder')"
-            :auto-grow="true"
-            :rows="3"
-            @ion-input="updateField('expertisePrompt', ($event.detail.value ?? ''))"
-          />
-        </IonItem>
-      </IonList>
+      <SListHeader class="cef-section__header">
+        <span>{{ t('contentEditor.description') }}</span>
+      </SListHeader>
+      <SList class="cef-list">
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.appearance')">
+            <STextarea
+              :model-value="model.appearance || ''"
+              :placeholder="t('contentEditor.appearancePlaceholder')"
+              :auto-grow="true"
+              :rows="3"
+              @update:model-value="updateField('appearance', $event)"
+            />
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.personality')">
+            <STextarea
+              :model-value="model.personality || ''"
+              :placeholder="t('contentEditor.personalityPlaceholder')"
+              :auto-grow="true"
+              :rows="3"
+              @update:model-value="updateField('personality', $event)"
+            />
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.background')">
+            <STextarea
+              :model-value="model.background || ''"
+              :placeholder="t('contentEditor.backgroundPlaceholder')"
+              :auto-grow="true"
+              :rows="3"
+              @update:model-value="updateField('background', $event)"
+            />
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.concept')">
+            <STextarea
+              :model-value="model.concept || ''"
+              :placeholder="t('contentEditor.conceptPlaceholder')"
+              :auto-grow="true"
+              :rows="2"
+              @update:model-value="updateField('concept', $event)"
+            />
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.speechStyle')">
+            <STextarea
+              :model-value="model.speechStyle || ''"
+              :placeholder="t('contentEditor.speechStylePlaceholder')"
+              :auto-grow="true"
+              :rows="2"
+              @update:model-value="updateField('speechStyle', $event)"
+            />
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.knowledgeDomain')">
+            <SInput
+              :model-value="model.knowledgeDomain || ''"
+              :placeholder="t('contentEditor.knowledgeDomainPlaceholder')"
+              @update:model-value="updateField('knowledgeDomain', $event)"
+            />
+          </SFormField>
+        </SListItem>
+        <SListItem :interactive="false">
+          <SFormField class="cef-field" :label="t('contentEditor.expertisePrompt')">
+            <STextarea
+              :model-value="model.expertisePrompt || ''"
+              :placeholder="t('contentEditor.expertisePromptPlaceholder')"
+              :auto-grow="true"
+              :rows="3"
+              @update:model-value="updateField('expertisePrompt', $event)"
+            />
+          </SFormField>
+        </SListItem>
+      </SList>
     </div>
 
     <!-- ═══ Section: Structured Attributes (optional) ═══ -->
@@ -378,12 +361,12 @@ async function copyImagePrompt() {
 
     <!-- ═══ Section: Sprites / Tachies ═══ -->
     <div class="cef-section">
-      <IonListHeader class="cef-section__header">
-        <IonLabel>{{ t('contentEditor.tachies') }}</IonLabel>
-        <IonButton fill="clear" size="small" :aria-label="t('contentEditor.addTachie')" @click="showAddTachie = !showAddTachie">
-          <IonIcon :icon="addOutline" />
-        </IonButton>
-      </IonListHeader>
+      <SListHeader class="cef-section__header">
+        <span>{{ t('contentEditor.tachies') }}</span>
+        <SButton variant="icon" size="sm" :aria-label="t('contentEditor.addTachie')" @click="showAddTachie = !showAddTachie">
+          <SIcon :icon="studioIcons.add" />
+        </SButton>
+      </SListHeader>
 
       <!-- Tachie grid -->
       <TransitionGroup v-if="tachieEntries.length" name="cef-card" tag="div" class="cef-tachie-grid">
@@ -395,45 +378,47 @@ async function copyImagePrompt() {
               :alt="tachie.name"
               loading="lazy"
             >
-            <IonIcon v-else :icon="imageOutline" class="cef-tachie__placeholder-icon" />
+            <SIcon v-else :icon="studioIcons.image" class="cef-tachie__placeholder-icon" />
           </div>
           <div class="cef-tachie__meta">
             <span class="cef-tachie__name">{{ tachie.name }}</span>
             <span v-if="tachie.description" class="cef-tachie__desc">{{ tachie.description }}</span>
           </div>
           <button type="button" class="cef-tachie__delete" :aria-label="`Delete ${tachie.name}`" @click="removeTachie(tachie.name)">
-            <IonIcon :icon="trashOutline" />
+            <SIcon :icon="studioIcons.trash" />
           </button>
         </div>
       </TransitionGroup>
 
       <!-- Empty state -->
       <div v-else class="cef-tachie-empty">
-        <IonIcon :icon="imageOutline" class="cef-tachie-empty__icon" />
-        <IonNote>{{ t('contentEditor.noTachies') }}</IonNote>
+        <SIcon :icon="studioIcons.image" class="cef-tachie-empty__icon" />
+        <p class="cef-tachie-empty__text">
+          {{ t('contentEditor.noTachies') }}
+        </p>
       </div>
 
       <!-- Add tachie panel (animated) -->
       <Transition name="cef-slide">
         <div v-if="showAddTachie" class="cef-tachie-add">
-          <IonList class="cef-list">
-            <IonItem>
-              <IonInput
-                v-model="newTachieName"
-                :label="t('contentEditor.tachieName')"
-                label-placement="stacked"
-                :placeholder="t('contentEditor.tachieNamePlaceholder')"
-              />
-            </IonItem>
-            <IonItem>
-              <IonInput
-                v-model="newTachieDesc"
-                :label="t('contentEditor.tachieDesc')"
-                label-placement="stacked"
-                :placeholder="t('contentEditor.tachieDescPlaceholder')"
-              />
-            </IonItem>
-          </IonList>
+          <SList class="cef-list">
+            <SListItem :interactive="false">
+              <SFormField class="cef-field" :label="t('contentEditor.tachieName')">
+                <SInput
+                  v-model="newTachieName"
+                  :placeholder="t('contentEditor.tachieNamePlaceholder')"
+                />
+              </SFormField>
+            </SListItem>
+            <SListItem :interactive="false">
+              <SFormField class="cef-field" :label="t('contentEditor.tachieDesc')">
+                <SInput
+                  v-model="newTachieDesc"
+                  :placeholder="t('contentEditor.tachieDescPlaceholder')"
+                />
+              </SFormField>
+            </SListItem>
+          </SList>
 
           <!-- Preview of pending image -->
           <div v-if="pendingTachieFile" class="cef-tachie-add__preview">
@@ -441,27 +426,25 @@ async function copyImagePrompt() {
           </div>
 
           <div class="cef-tachie-add__bar">
-            <IonButton fill="outline" size="small" class="cef-btn" @click="triggerTachieUpload">
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-              <IonIcon slot="start" :icon="imageOutline" />
+            <SButton variant="outline" size="sm" class="cef-btn" @click="triggerTachieUpload">
+              <SIcon :icon="studioIcons.image" />
               {{ pendingTachieFile ? pendingTachieFile.name : t('contentEditor.selectImage') }}
-            </IonButton>
-            <IonButton fill="solid" size="small" :disabled="!newTachieName.trim() || !pendingTachieFile" @click="addTachie">
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-              <IonIcon slot="start" :icon="addOutline" />
+            </SButton>
+            <SButton variant="primary" size="sm" :disabled="!newTachieName.trim() || !pendingTachieFile" @click="addTachie">
+              <SIcon :icon="studioIcons.add" />
               {{ t('contentEditor.addTachie') }}
-            </IonButton>
+            </SButton>
           </div>
           <input ref="tachieInputRef" type="file" accept="image/*" hidden @change="handleTachieFile">
         </div>
       </Transition>
     </div>
 
-    <!-- ═══ Section: Relationships ═══ -->
+    <!-- ═══ Section: Voice Profile ═══ -->
     <div class="cef-section">
-      <IonListHeader class="cef-section__header">
-        <IonLabel>{{ t('audioProfiles.characterTitle') }}</IonLabel>
-      </IonListHeader>
+      <SListHeader class="cef-section__header">
+        <span>{{ t('audioProfiles.characterTitle') }}</span>
+      </SListHeader>
       <div class="cef-relationships">
         <SButton size="lg" variant="outline" :disabled="voiceDesignBusy || !model.id || !model.name" @click="emit('voiceDesign')">
           {{ t('voiceWorkflow.saveAndDesign') }}
@@ -470,10 +453,11 @@ async function copyImagePrompt() {
       </div>
     </div>
 
+    <!-- ═══ Section: Relationships ═══ -->
     <div class="cef-section">
-      <IonListHeader class="cef-section__header">
-        <IonLabel>{{ t('contentEditor.relationships') }}</IonLabel>
-      </IonListHeader>
+      <SListHeader class="cef-section__header">
+        <span>{{ t('contentEditor.relationships') }}</span>
+      </SListHeader>
       <div class="cef-relationships">
         <RelationshipEditor
           :model-value="model.relationships || []"
@@ -497,7 +481,7 @@ async function copyImagePrompt() {
 }
 
 .cef-section__header {
-  --color: var(--adv-text-primary);
+  color: var(--adv-text-primary);
   font-weight: 700;
   font-size: var(--adv-font-body-sm);
   letter-spacing: 0.02em;
@@ -505,12 +489,17 @@ async function copyImagePrompt() {
 }
 
 .cef-list {
-  --ion-item-background: transparent;
+  background: transparent;
 }
 
 .cef-field {
   width: 100%;
-  padding: var(--adv-space-sm) 0;
+}
+
+.cef-field :deep(.s-form-field__control > *) {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
 }
 
 .cef-relationships {
@@ -519,20 +508,25 @@ async function copyImagePrompt() {
 
 /* ── Buttons ── */
 .cef-btn {
-  --border-radius: var(--adv-radius-md);
-  text-transform: none;
+  border-radius: var(--adv-radius-md);
   font-weight: 500;
   min-height: 36px;
 }
 
 .cef-btn--ai {
-  --color: var(--adv-primary);
-  --border-color: rgba(139, 92, 246, 0.3);
+  color: var(--adv-primary);
+  border-color: rgba(139, 92, 246, 0.3);
 }
 
 .cef-btn--remove {
+  color: var(--adv-danger);
   min-width: 44px;
   min-height: 44px;
+}
+
+.cef-btn--remove:hover:not(:disabled) {
+  background: var(--adv-danger-light);
+  color: var(--adv-danger);
 }
 
 /* ── Hero: Avatar + Actions ── */
@@ -567,8 +561,8 @@ async function copyImagePrompt() {
 }
 
 .cef-avatar:focus-visible {
-  border-color: var(--ion-color-primary);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+  border-color: var(--adv-primary);
+  box-shadow: 0 0 0 3px rgba(var(--adv-primary-rgb), 0.3);
 }
 
 .cef-avatar:active {
@@ -596,13 +590,13 @@ async function copyImagePrompt() {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--ion-color-primary);
-  color: white;
+  background: var(--adv-primary);
+  color: var(--adv-on-primary, #ffffff);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: var(--adv-font-body-sm);
-  border: 2px solid var(--ion-background-color, #fff);
+  border: 2px solid var(--adv-surface-card);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
@@ -622,6 +616,12 @@ async function copyImagePrompt() {
   gap: 6px;
   flex: 1;
   min-width: 0;
+}
+
+.cef-tachie-empty__text {
+  margin: 0;
+  font-size: var(--adv-font-body-sm);
+  color: var(--adv-text-tertiary);
 }
 
 /* ── Tachie Grid ── */

@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import type { AgentProposalFileReview } from '@advjs/agent'
-import { IonIcon, IonModal } from '@ionic/vue'
-import { alertCircleOutline, checkmarkCircleOutline, closeOutline, documentTextOutline, shieldCheckmarkOutline } from 'ionicons/icons'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,7 +7,10 @@ import { useAgentProposalSession } from '../../composables/useAgentProposalSessi
 import { useAgentProposalStore } from '../../stores/useAgentProposalStore'
 import { computeLineDiff } from '../../utils/lineDiff'
 import FileDiffPreview from '../FileDiffPreview.vue'
+import { studioIcons } from '../ui/icons'
 import SButton from '../ui/SButton.vue'
+import SIcon from '../ui/SIcon.vue'
+import SModal from '../ui/SModal.vue'
 
 const { locale } = useI18n()
 const store = useAgentProposalStore()
@@ -61,11 +62,11 @@ function formatPoints(microPoints: number): string {
 </script>
 
 <template>
-  <IonModal
-    :is-open="isOpen"
-    css-class="managed-proposal-modal"
-    :aria-label="$t('proposalReview.title')"
-    @did-dismiss="store.close"
+  <SModal
+    :open="isOpen"
+    :title="$t('proposalReview.title')"
+    size="lg"
+    @update:open="(open: boolean) => { if (!open) store.close() }"
   >
     <div class="proposal-review">
       <header class="proposal-review__header">
@@ -76,13 +77,13 @@ function formatPoints(microPoints: number): string {
           <h2>{{ $t('proposalReview.title') }}</h2>
         </div>
         <button type="button" class="proposal-review__close" :aria-label="$t('proposalReview.close')" @click="store.close">
-          <IonIcon :icon="closeOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.close" />
         </button>
       </header>
 
       <div v-if="candidate" class="proposal-review__summary">
         <div>
-          <IonIcon :icon="shieldCheckmarkOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.shieldCheckmark" class="proposal-review__summary-icon" />
           <p>
             <strong>{{ candidate.proposal.summary }}</strong>
             <span>{{ $t('proposalReview.reviewBeforeApply') }}</span>
@@ -96,7 +97,7 @@ function formatPoints(microPoints: number): string {
       </div>
 
       <div v-if="applied" class="proposal-review__success" role="status">
-        <IonIcon :icon="checkmarkCircleOutline" aria-hidden="true" />
+        <SIcon :icon="studioIcons.checkmarkCircle" />
         <div>
           <strong>{{ $t('proposalReview.appliedTitle') }}</strong>
           <p>{{ $t('proposalReview.appliedBody', { count: applied.changedPaths.length }) }}</p>
@@ -104,7 +105,7 @@ function formatPoints(microPoints: number): string {
       </div>
 
       <div v-if="error" class="proposal-review__error" role="alert">
-        <IonIcon :icon="alertCircleOutline" aria-hidden="true" />
+        <SIcon :icon="studioIcons.alertCircle" />
         <div>
           <strong>{{ $t(`proposalReview.errors.${error.code}`) }}</strong>
           <p>{{ $t('proposalReview.errorSafety') }}</p>
@@ -125,7 +126,7 @@ function formatPoints(microPoints: number): string {
             :class="{ 'proposal-review__file--active': file.path === selectedPath }"
             @click="selectedPath = file.path"
           >
-            <IonIcon :icon="documentTextOutline" aria-hidden="true" />
+            <SIcon :icon="studioIcons.documentText" />
             <span>
               {{ file.path }}
               <small>{{ file.operations.join(' · ') }}</small>
@@ -178,7 +179,7 @@ function formatPoints(microPoints: number): string {
         </div>
       </footer>
     </div>
-  </IonModal>
+  </SModal>
 </template>
 
 <style scoped>
@@ -188,6 +189,7 @@ function formatPoints(microPoints: number): string {
   --review-gold: #d4a853;
   --review-paper: #f7f5fb;
   display: flex;
+  flex: 1;
   flex-direction: column;
   height: 100%;
   min-height: 0;
@@ -253,7 +255,7 @@ function formatPoints(microPoints: number): string {
   min-width: 0;
 }
 
-.proposal-review__summary ion-icon {
+.proposal-review__summary-icon {
   flex: 0 0 auto;
   margin-top: 2px;
   color: var(--review-purple);
@@ -504,22 +506,6 @@ function formatPoints(microPoints: number): string {
   .proposal-review__footer > div,
   .proposal-review__footer :deep(.s-button) {
     width: 100%;
-  }
-}
-</style>
-
-<style>
-ion-modal.managed-proposal-modal {
-  --width: min(1040px, calc(100vw - 48px));
-  --height: min(820px, calc(100vh - 48px));
-  --border-radius: 8px;
-}
-
-@media (max-width: 767px) {
-  ion-modal.managed-proposal-modal {
-    --width: 100%;
-    --height: 100%;
-    --border-radius: 0;
   }
 }
 </style>

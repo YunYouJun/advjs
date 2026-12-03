@@ -68,6 +68,7 @@ const sheetCancelButton = computed(() =>
       class="s-toast"
       :class="`s-toast--${toast.color}`"
       role="status"
+      @studio-toast-dismiss="dismissToast(toast.id)"
     >
       <span class="s-toast__message">{{ toast.message }}</span>
       <div v-if="toast.buttons.length > 0" class="s-toast__actions">
@@ -97,6 +98,7 @@ const sheetCancelButton = computed(() =>
       class="s-toast"
       :class="`s-toast--${toast.color}`"
       role="status"
+      @studio-toast-dismiss="dismissToast(toast.id)"
     >
       <span class="s-toast__message">{{ toast.message }}</span>
       <div v-if="toast.buttons.length > 0" class="s-toast__actions">
@@ -335,10 +337,13 @@ const sheetCancelButton = computed(() =>
 
 .s-alert-dialog__message {
   margin: 0 0 16px;
+  max-height: 45dvh;
+  overflow-y: auto;
   font-size: 14px;
   line-height: 1.55;
   color: var(--adv-text-secondary);
   white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .s-alert-dialog__inputs {

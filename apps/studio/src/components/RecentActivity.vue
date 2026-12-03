@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import type { RecentItem } from '../composables/useRecentActivity'
-import { IonIcon } from '@ionic/vue'
-import { timeOutline } from 'ionicons/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useRecentActivity } from '../composables/useRecentActivity'
 import { getValidAvatarUrl } from '../utils/chatUtils'
+import { SIcon } from './ui'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -78,7 +77,7 @@ function getAvatarUrl(item: RecentItem): string {
     <!-- Recently Edited -->
     <div v-if="hasEdited" class="recent__group">
       <h3 class="section-label">
-        <IonIcon :icon="timeOutline" />
+        <SIcon icon="time" />
         {{ t('dashboard.recentEdited') }}
       </h3>
       <div class="recent__track">
@@ -104,7 +103,7 @@ function getAvatarUrl(item: RecentItem): string {
     <!-- Recently Viewed -->
     <div v-if="hasViewed" class="recent__group">
       <h3 class="section-label">
-        <IonIcon :icon="timeOutline" />
+        <SIcon icon="time" />
         {{ t('dashboard.recentViewed') }}
       </h3>
       <div class="recent__track">
@@ -155,7 +154,7 @@ function getAvatarUrl(item: RecentItem): string {
   margin: 0 0 8px;
 }
 
-.section-label ion-icon {
+.section-label :deep(.s-icon) {
   font-size: var(--adv-font-body-sm);
 }
 
@@ -193,8 +192,8 @@ function getAvatarUrl(item: RecentItem): string {
 }
 
 .recent__pill:hover {
-  border-color: rgba(99, 102, 241, 0.3);
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.08);
+  border-color: rgba(var(--adv-primary-rgb), 0.3);
+  box-shadow: 0 2px 8px rgba(var(--adv-primary-rgb), 0.08);
 }
 
 .recent__pill:active {
@@ -202,7 +201,7 @@ function getAvatarUrl(item: RecentItem): string {
 }
 
 .recent__pill:focus-visible {
-  outline: 2px solid rgb(99, 102, 241);
+  outline: 2px solid var(--adv-primary);
   outline-offset: 2px;
 }
 

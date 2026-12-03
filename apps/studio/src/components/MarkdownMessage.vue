@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import type { FileDiff } from '../utils/lineDiff'
-import { IonButton, IonIcon } from '@ionic/vue'
-import { saveOutline } from 'ionicons/icons'
 import MarkdownIt from 'markdown-it'
 import { computed, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,6 +7,9 @@ import { useProjectContent } from '../composables/useProjectContent'
 
 import { computeLineDiff } from '../utils/lineDiff'
 import FileDiffPreview from './FileDiffPreview.vue'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SIcon from './ui/SIcon.vue'
 
 const props = withDefaults(defineProps<{
   content: string
@@ -172,13 +173,13 @@ function toggleDiffExpand(filename: string) {
   <div v-if="saveableBlocks.length" class="save-blocks">
     <div v-for="(block, i) in saveableBlocks" :key="i" class="save-block">
       <div class="save-block__row">
-        <IonButton size="small" fill="outline" color="primary" class="save-block__btn" @click="handleSave(block)">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="saveOutline" />
+        <SButton size="sm" variant="outline" class="save-block__btn" @click="handleSave(block)">
+          <SIcon :icon="studioIcons.save" />
           {{ t('contentEditor.saveToProject', { type: t(`contentEditor.saveType${block.type.charAt(0).toUpperCase() + block.type.slice(1)}`), label: block.label }) }}
-        </IonButton>
+        </SButton>
         <button
           v-if="precomputedDiffs.has(block.filename)"
+          type="button"
           class="save-block__diff-toggle"
           @click="toggleDiffExpand(block.filename)"
         >
@@ -217,7 +218,7 @@ function toggleDiffExpand(filename: string) {
 }
 
 .markdown-body :deep(pre) {
-  background: var(--ion-color-step-100, rgba(0, 0, 0, 0.06));
+  background: var(--adv-surface-elevated);
   border-radius: var(--adv-radius-sm);
   padding: 0.75em 1em;
   overflow-x: auto;
@@ -238,12 +239,12 @@ function toggleDiffExpand(filename: string) {
 }
 
 .markdown-body :deep(code) {
-  font-family: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, monospace;
+  font-family: var(--adv-font-mono);
   font-size: 0.88em;
 }
 
 .markdown-body :deep(:not(pre) > code) {
-  background: var(--ion-color-step-100, rgba(0, 0, 0, 0.06));
+  background: var(--adv-surface-elevated);
   border-radius: var(--adv-radius-xs);
   padding: 0.15em 0.4em;
 }
@@ -259,14 +260,14 @@ function toggleDiffExpand(filename: string) {
 }
 
 .markdown-body :deep(blockquote) {
-  border-left: 3px solid var(--ion-color-primary, #3880ff);
+  border-left: 3px solid var(--adv-primary);
   margin: 0.5em 0;
   padding: 0.25em 0.8em;
-  color: var(--adv-text-secondary, var(--ion-color-step-600, #666));
+  color: var(--adv-text-secondary);
 }
 
 .markdown-body :deep(a) {
-  color: var(--ion-color-primary, #3880ff);
+  color: var(--adv-primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -284,18 +285,18 @@ function toggleDiffExpand(filename: string) {
 
 .markdown-body :deep(th),
 .markdown-body :deep(td) {
-  border: 1px solid var(--ion-color-step-200, rgba(0, 0, 0, 0.12));
+  border: 1px solid var(--adv-border-light);
   padding: 0.4em 0.6em;
 }
 
 .markdown-body :deep(th) {
-  background: var(--ion-color-step-50, rgba(0, 0, 0, 0.03));
+  background: var(--adv-surface-hover);
   font-weight: 600;
 }
 
 .markdown-body :deep(hr) {
   border: none;
-  border-top: 1px solid var(--ion-color-step-200, rgba(0, 0, 0, 0.12));
+  border-top: 1px solid var(--adv-border-light);
   margin: 0.8em 0;
 }
 
@@ -329,8 +330,7 @@ function toggleDiffExpand(filename: string) {
 }
 
 .save-block__btn {
-  --border-radius: var(--adv-radius-sm);
-  text-transform: none;
+  border-radius: var(--adv-radius-sm);
   font-weight: 500;
 }
 

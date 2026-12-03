@@ -12,7 +12,7 @@ test.describe('Character Management', () => {
     if (await charLink.isVisible()) {
       await charLink.click()
       await page.waitForTimeout(1000)
-      await expect(page.locator('ion-content').first()).toBeVisible()
+      await expect(page.locator('.s-content').first()).toBeVisible()
     }
   })
 
@@ -21,7 +21,7 @@ test.describe('Character Management', () => {
     await page.goto('/tabs/workspace/characters')
     await page.waitForTimeout(1000)
     // Look for create button
-    const createBtn = page.locator('ion-fab-button, button').filter({ hasText: /\+|创建|Create/ }).first()
+    const createBtn = page.locator('.s-fab, button').filter({ hasText: /\+|创建|Create/ }).first()
     if (await createBtn.isVisible()) {
       await createBtn.click()
       await page.waitForTimeout(500)
@@ -34,13 +34,13 @@ test.describe('Character Management', () => {
   test('character search filters the list', async ({ page }) => {
     await page.goto('/tabs/workspace/characters')
     await page.waitForTimeout(1000)
-    const searchInput = page.locator('ion-searchbar, input[type="search"]').first()
+    const searchInput = page.locator('.s-searchbar input, input[type="search"]').first()
     if (await searchInput.isVisible()) {
       await searchInput.click()
       await page.keyboard.type('nonexistent-character-xyz')
       await page.waitForTimeout(500)
       // Should show empty or filtered results
-      await expect(page.locator('ion-content').first()).toBeVisible()
+      await expect(page.locator('.s-content').first()).toBeVisible()
     }
   })
 

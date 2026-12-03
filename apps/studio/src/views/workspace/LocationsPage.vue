@@ -1,23 +1,6 @@
 <script setup lang="ts">
 import type { LocationFormData } from '@advjs/parser'
 import type { LocationInfo } from '../../composables/useProjectContent'
-import {
-  IonButton,
-  IonFab,
-  IonFabButton,
-  IonIcon,
-  IonInfiniteScroll,
-  IonInfiniteScrollContent,
-  IonItemOption,
-  IonItemOptions,
-  IonItemSliding,
-  IonNote,
-  IonRefresher,
-  IonRefresherContent,
-  IonSearchbar,
-  IonToolbar,
-} from '@ionic/vue'
-import { addOutline, trashOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -27,6 +10,15 @@ import ContentEditorModal from '../../components/ContentEditorModal.vue'
 import LocationCard from '../../components/LocationCard.vue'
 import LocationEditorForm from '../../components/LocationEditorForm.vue'
 import LocationGraph from '../../components/LocationGraph.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SButton from '../../components/ui/SButton.vue'
+import SFab from '../../components/ui/SFab.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SInfiniteScroll from '../../components/ui/SInfiniteScroll.vue'
+import SPullRefresh from '../../components/ui/SPullRefresh.vue'
+import SSearchbar from '../../components/ui/SSearchbar.vue'
+import SSwipeActions from '../../components/ui/SSwipeActions.vue'
+import SToolbar from '../../components/ui/SToolbar.vue'
 import { useContentDelete } from '../../composables/useContentDelete'
 import { useContentEditor } from '../../composables/useContentEditor'
 import { useContentSave } from '../../composables/useContentSave'
@@ -60,6 +52,20 @@ const filteredLocations = computed<LocationInfo[]>(() => {
 })
 
 const { visibleItems: visibleLocations, hasMore: hasMoreLocations, loadMore: loadMoreLocations } = useIncrementalList(filteredLocations, 30)
+
+async function handleRefresh(done: () => void) {
+  try {
+    await reload()
+  }
+  finally {
+    done()
+  }
+}
+
+function handleLoadMore(done: () => void) {
+  loadMoreLocations()
+  done()
+}
 
 // --- Location editor ---
 const locationEditor = useContentEditor<LocationFormData>('location', () => ({
@@ -115,94 +121,101 @@ async function handleDeleteLocation(location: LocationFormData) {
 <template>
   <LayoutPage :title="t('locations.title')" show-back-button default-href="/tabs/workspace">
     <template #header-extra>
-      <IonToolbar>
-        <IonSearchbar
+      <SToolbar>
+        <SSearchbar
           v-model="searchQuery"
+          class="search-bar"
           :placeholder="t('common.search')"
           :debounce="300"
-          animated
         />
-      </IonToolbar>
+      </SToolbar>
     </template>
 
-    <IonRefresher slot="fixed" @ion-refresh="async (e: CustomEvent) => { await reload(); (e.target as HTMLIonRefresherElement).complete() }">
-      <IonRefresherContent />
-    </IonRefresher>
-
-    <!-- Draft restore banner -->
-    <DraftRestoreBanner
-      v-if="locationEditor.hasDraft.value"
-      :message="t('contentEditor.draftFound', { type: t('locations.createLocation') })"
-      @restore="locationEditor.restoreDraft()"
-      @discard="locationEditor.clearDraft()"
-    />
-
-    <!-- Location graph toggle -->
-    <div v-if="locations.length >= 2" class="graph-toggle">
-      <IonButton
-        fill="clear"
-        size="small"
-        @click="showGraph = !showGraph"
-      >
-        {{ showGraph ? '📋' : '📊' }}
-        {{ showGraph ? t('locations.title') : t('locations.locationGraph') }}
-      </IonButton>
-    </div>
-
-    <!-- Location graph (collapsible) -->
-    <Transition name="fade">
-      <LocationGraph
-        v-if="showGraph && locations.length >= 2"
-        :locations="locations"
-        :scenes="scenes"
-        :characters="characters"
-        @select-location="(id: string) => router.push(`/tabs/workspace/locations/${encodeURIComponent(id)}`)"
+    <SPullRefresh @refresh="handleRefresh">
+      <!-- Draft restore banner -->
+      <DraftRestoreBanner
+        v-if="locationEditor.hasDraft.value"
+        :message="t('contentEditor.draftFound', { type: t('locations.createLocation') })"
+        @restore="locationEditor.restoreDraft()"
+        @discard="locationEditor.clearDraft()"
       />
-    </Transition>
 
-    <!-- Location grid -->
-    <div v-if="filteredLocations.length > 0" class="card-grid">
-      <IonItemSliding v-for="location in visibleLocations" :key="location.file">
-        <LocationCard
-          :location="location"
-          @click="handleViewLocation(location)"
-        />
-        <IonItemOptions side="end">
-          <IonItemOption color="danger" @click="handleDeleteLocation({ id: location.id || location.name, name: location.name, type: location.type || 'other', description: location.description, tags: location.tags, linkedScenes: location.linkedScenes, linkedCharacters: location.linkedCharacters })">
-            <IonIcon :icon="trashOutline" />
-          </IonItemOption>
-        </IonItemOptions>
-      </IonItemSliding>
-    </div>
-
-    <IonInfiniteScroll v-if="hasMoreLocations" @ion-infinite="(e: CustomEvent) => { loadMoreLocations(); (e.target as HTMLIonInfiniteScrollElement).complete() }">
-      <IonInfiniteScrollContent />
-    </IonInfiniteScroll>
-
-    <!-- Empty state -->
-    <div v-else-if="searchQuery" class="empty-state">
-      <IonNote>{{ t('locations.emptySearch') }}</IonNote>
-    </div>
-    <div v-else class="empty-state">
-      <div class="empty-state__illustration">
-        📍
+      <!-- Location graph toggle -->
+      <div v-if="locations.length >= 2" class="graph-toggle">
+        <SButton
+          variant="ghost"
+          size="sm"
+          @click="showGraph = !showGraph"
+        >
+          {{ showGraph ? '📋' : '📊' }}
+          {{ showGraph ? t('locations.title') : t('locations.locationGraph') }}
+        </SButton>
       </div>
-      <p class="empty-state__title">
-        {{ t('workspace.noLocations') }}
-      </p>
-      <IonButton fill="outline" size="small" @click="locationEditor.openCreate()">
-        <IonIcon :icon="addOutline" />
-        {{ t('locations.createLocation') }}
-      </IonButton>
-    </div>
+
+      <!-- Location graph (collapsible) -->
+      <Transition name="fade">
+        <LocationGraph
+          v-if="showGraph && locations.length >= 2"
+          :locations="locations"
+          :scenes="scenes"
+          :characters="characters"
+          @select-location="(id: string) => router.push(`/tabs/workspace/locations/${encodeURIComponent(id)}`)"
+        />
+      </Transition>
+
+      <!-- Location grid -->
+      <template v-if="filteredLocations.length > 0">
+        <div class="card-grid">
+          <SSwipeActions v-for="location in visibleLocations" :key="location.file" class="swipe-card">
+            <LocationCard
+              :location="location"
+              @click="handleViewLocation(location)"
+            />
+            <template #actions="{ close }">
+              <button
+                type="button"
+                class="swipe-delete-btn"
+                :aria-label="t('common.delete')"
+                @click="close(); handleDeleteLocation({ id: location.id || location.name, name: location.name, type: location.type || 'other', description: location.description, tags: location.tags, linkedScenes: location.linkedScenes, linkedCharacters: location.linkedCharacters })"
+              >
+                <SIcon :icon="studioIcons.trash" />
+              </button>
+            </template>
+          </SSwipeActions>
+        </div>
+
+        <SInfiniteScroll :disabled="!hasMoreLocations" @load="handleLoadMore" />
+      </template>
+
+      <!-- Empty state -->
+      <div v-else-if="searchQuery" class="empty-state">
+        <p class="empty-state__note">
+          {{ t('locations.emptySearch') }}
+        </p>
+      </div>
+      <div v-else class="empty-state">
+        <div class="empty-state__illustration">
+          📍
+        </div>
+        <p class="empty-state__title">
+          {{ t('workspace.noLocations') }}
+        </p>
+        <SButton variant="outline" size="sm" @click="locationEditor.openCreate()">
+          <SIcon :icon="studioIcons.add" />
+          {{ t('locations.createLocation') }}
+        </SButton>
+      </div>
+    </SPullRefresh>
 
     <!-- FAB add button -->
-    <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-    <IonFab slot="fixed" vertical="bottom" horizontal="end">
-      <IonFabButton @click="locationEditor.openCreate()">
-        <IonIcon :icon="addOutline" />
-      </IonFabButton>
-    </IonFab>
+    <SFab
+      vertical="bottom"
+      horizontal="end"
+      :aria-label="t('locations.createLocation')"
+      @click="locationEditor.openCreate()"
+    >
+      <SIcon :icon="studioIcons.add" />
+    </SFab>
 
     <!-- Location Editor Modal -->
     <ContentEditorModal
@@ -225,26 +238,57 @@ async function handleDeleteLocation(location: LocationFormData) {
         <LocationEditorForm v-model="locationEditor.formData.value" />
       </template>
       <template #header-actions>
-        <IonButton
+        <SButton
           v-if="locationEditor.mode.value === 'edit'"
-          fill="clear"
-          color="danger"
-          size="small"
+          variant="ghost"
+          size="sm"
+          class="delete-action-btn"
+          :aria-label="t('common.delete')"
           @click="handleDeleteLocation(locationEditor.formData.value)"
         >
-          <IonIcon :icon="trashOutline" />
-        </IonButton>
+          <SIcon :icon="studioIcons.trash" />
+        </SButton>
       </template>
     </ContentEditorModal>
   </LayoutPage>
 </template>
 
 <style scoped>
+.search-bar {
+  width: 100%;
+}
+
+.graph-toggle {
+  padding: var(--adv-space-sm) var(--adv-space-md) 0;
+}
+
+.delete-action-btn {
+  color: var(--adv-danger);
+}
+
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: var(--adv-space-sm);
   padding: var(--adv-space-md);
+}
+
+.swipe-card {
+  border-radius: var(--adv-radius-lg);
+}
+
+.swipe-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 0 var(--adv-radius-lg) var(--adv-radius-lg) 0;
+  background: var(--adv-danger);
+  color: #ffffff;
+  font-size: var(--adv-font-icon-sm);
+  cursor: pointer;
 }
 
 .empty-state {
@@ -264,6 +308,12 @@ async function handleDeleteLocation(location: LocationFormData) {
 
 .empty-state__title {
   font-size: var(--adv-font-body);
+  color: var(--adv-text-tertiary);
+  margin: 0;
+}
+
+.empty-state__note {
+  font-size: var(--adv-font-body-sm);
   color: var(--adv-text-tertiary);
   margin: 0;
 }

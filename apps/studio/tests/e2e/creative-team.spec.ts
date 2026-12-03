@@ -551,7 +551,7 @@ test('imports a real character image, reviews the catalog and renders the adopte
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
     const toolbar = page.getByTestId('play-toolbar-actions')
-    await expect(toolbar.locator('ion-button:visible')).toHaveCount(width === 390 ? 1 : 8)
+    await expect(toolbar.locator('button:visible')).toHaveCount(width === 390 ? 1 : 8)
     if (width === 390) {
       await toolbar.getByRole('button', { name: '设置', exact: true }).click()
       const menu = page.locator('.adv-popover-menu:visible')
@@ -885,7 +885,7 @@ test('opens creative partners, prevents unavailable generation and preserves the
   await expect(workspace).toContainText('登录后可查看制作组服务')
   await expect(workspace.locator('.partner-roster__item')).toHaveCount(6)
   await expect(page.locator('.managed-agent-dock, .managed-agent-rail')).toHaveCount(0)
-  await expect.poll(() => workspace.evaluate(element => new DOMMatrix(getComputedStyle(element.closest('.ion-page')!).transform).m41)).toBe(0)
+  await expect.poll(() => workspace.evaluate(element => new DOMMatrix(getComputedStyle(element.closest('.s-page')!).transform).m41)).toBe(0)
   const writer = workspace.getByRole('button', { name: /^编剧/ })
   await writer.focus()
   await writer.press('Enter')
@@ -895,14 +895,14 @@ test('opens creative partners, prevents unavailable generation and preserves the
   await workspace.getByLabel('本次总点数上限').blur()
   await expect(workspace.getByRole('button', { name: '建立任务并审阅' })).toBeDisabled()
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
-  await expect.poll(() => workspace.evaluate(element => new DOMMatrix(getComputedStyle(element.closest('.ion-page')!).transform).m41)).toBe(0)
-  await expect(page.locator('ion-toast')).toHaveCount(0)
-  await workspace.evaluate(async element => (element.closest('ion-content') as HTMLElement & { scrollToTop: (duration: number) => Promise<void> }).scrollToTop(0))
+  await expect.poll(() => workspace.evaluate(element => new DOMMatrix(getComputedStyle(element.closest('.s-page')!).transform).m41)).toBe(0)
+  await expect(page.locator('.s-toast')).toHaveCount(0)
+  await workspace.evaluate(element => (element.closest('.s-content') as HTMLElement | null)?.scrollTo({ top: 0 }))
   await page.screenshot({ path: info.outputPath('creative-team-desktop.png'), fullPage: true, animations: 'disabled' })
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
-    await workspace.evaluate(async element => (element.closest('ion-content') as HTMLElement & { scrollToTop: (duration: number) => Promise<void> }).scrollToTop(0))
-    // Ionic's page transition may still be running after the route and text are ready.
+    await workspace.evaluate(element => (element.closest('.s-content') as HTMLElement | null)?.scrollTo({ top: 0 }))
+    // Layout bounds check at narrow widths.
     await expect.poll(async () => {
       const bounds = await workspace.boundingBox()
       return bounds!.x + bounds!.width
@@ -914,11 +914,11 @@ test('opens creative partners, prevents unavailable generation and preserves the
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/tabs/workspace/characters')
   await page.locator('.cc').first().click()
-  const editor = page.locator('ion-modal.show-modal').last()
+  const editor = page.locator('.s-modal-content').last()
   const name = editor.getByRole('textbox', { name: '角色名', exact: true })
   await name.fill('未保存的创作草稿')
   await editor.getByRole('button', { name: '创作伙伴', exact: true }).click()
-  const team = page.locator('ion-modal.show-modal').last()
+  const team = page.locator('.s-modal-content').last()
   await expect(team.locator('.team-workspace')).toContainText('编辑器中未保存的内容不会发送')
   await team.getByRole('button', { name: '返回编辑', exact: true }).click()
   await expect(name).toHaveValue('未保存的创作草稿')
@@ -926,7 +926,7 @@ test('opens creative partners, prevents unavailable generation and preserves the
   await editor.getByRole('button', { name: '创作伙伴', exact: true }).click()
   await team.getByRole('link', { name: '打开文件编辑器', exact: true }).click()
   await expect(page).toHaveURL(/\/editor$/)
-  await expect(page.locator('ion-modal.show-modal')).toHaveCount(0)
+  await expect(page.locator('.s-modal-content')).toHaveCount(0)
   expect(await page.evaluate(() => Object.entries(localStorage).some(([key, value]) => key.startsWith('advjs-studio-draft-') && value.includes('未保存的创作草稿')))).toBe(true)
   expect(paidRequests).toEqual([])
   expect(errors).toEqual([])

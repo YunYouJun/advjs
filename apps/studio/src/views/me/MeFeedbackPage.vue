@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import {
-  logoGithub,
-  openOutline,
-} from 'ionicons/icons'
 import { useI18n } from 'vue-i18n'
 import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
 import NavGroup from '../../components/ui/NavGroup.vue'
 import NavItem from '../../components/ui/NavItem.vue'
 
@@ -16,10 +13,10 @@ const { t } = useI18n()
     <div class="page-container">
       <NavGroup>
         <NavItem
-          :icon="logoGithub"
+          :icon="studioIcons.logoGithub"
           :label="t('feedback.github')"
           :desc="t('feedback.githubDesc')"
-          :trailing-icon="openOutline"
+          :trailing-icon="studioIcons.open"
           :chevron="false"
           href="https://github.com/YunYouJun/advjs/issues/new"
         />

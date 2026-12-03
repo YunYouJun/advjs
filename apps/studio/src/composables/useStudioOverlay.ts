@@ -173,7 +173,8 @@ export async function resolveActiveAlert(button?: StudioAlertButton): Promise<vo
     if (result === false)
       return
   }
-  studioOverlayState.alert = null
+  if (studioOverlayState.alert === active)
+    studioOverlayState.alert = null
   active.resolve({
     role: button?.role ?? 'confirm',
     data: valuesCopy,
@@ -206,7 +207,8 @@ export async function resolveActiveActionSheet(button?: StudioActionSheetButton)
     if (result === false)
       return
   }
-  studioOverlayState.actionSheet = null
+  if (studioOverlayState.actionSheet === active)
+    studioOverlayState.actionSheet = null
   active.resolve({
     role: button?.role ?? (button ? 'selected' : 'cancel'),
     data: button?.data,

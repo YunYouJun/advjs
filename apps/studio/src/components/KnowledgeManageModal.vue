@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import type { KnowledgeEntry } from '../composables/useKnowledgeBase'
-import {
-  IonButton,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import { refreshOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getDomainIcon } from '../utils/chatUtils'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   isOpen: boolean
@@ -46,19 +43,25 @@ function toggleExpand(file: string) {
 </script>
 
 <template>
-  <IonModal :is-open="isOpen" :initial-breakpoint="0.75" :breakpoints="[0, 0.5, 0.75, 1]" @did-dismiss="emit('close')">
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>
-          {{ domainIcon }} {{ t('world.knowledgeBase') }}
-        </IonTitle>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButton slot="end" fill="clear" :disabled="isLoading" @click="emit('refresh')">
-          <IonIcon :icon="refreshOutline" />
-        </IonButton>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent class="ion-padding">
+  <SModal
+    :open="isOpen"
+    :title="t('world.knowledgeBase')"
+    size="sheet"
+    @update:open="(next: boolean) => { if (!next) emit('close') }"
+  >
+    <SHeader bordered>
+      <SToolbar :title="`${domainIcon} ${t('world.knowledgeBase')}`">
+        <template #end>
+          <SButton variant="icon" size="sm" :disabled="isLoading" @click="emit('refresh')">
+            <SIcon :icon="studioIcons.refresh" />
+          </SButton>
+          <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="emit('close')">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
+    <SContent padded>
       <!-- Loading state -->
       <div v-if="isLoading" class="km-loading">
         {{ t('world.loading') }}
@@ -117,8 +120,8 @@ function toggleExpand(file: string) {
           </div>
         </div>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>

@@ -1,24 +1,20 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import { addOutline, closeOutline, peopleOutline, personOutline, sparklesOutline, trashOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useProjectContent } from '../composables/useProjectContent'
+import { showToast } from '../composables/useStudioOverlay'
 import { useViewModeStore } from '../stores/useViewModeStore'
 import { getCharacterInitials, getValidAvatarUrl } from '../utils/chatUtils'
 import CharacterEditorForm from './CharacterEditorForm.vue'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 defineProps<{
   isOpen: boolean
@@ -80,14 +76,13 @@ function stopPlaying() {
   emit('close')
 }
 
-async function removeCharacter(id: string) {
+function removeCharacter(id: string) {
   viewModeStore.removeCustomCharacter(id)
-  const toast = await toastController.create({
+  showToast({
     message: t('common.ok'),
     duration: 1500,
     position: 'top',
   })
-  await toast.present()
 }
 
 function startCreate() {
@@ -104,16 +99,15 @@ function cancelCreate() {
   showCreateForm.value = false
 }
 
-async function saveNewCharacter() {
+function saveNewCharacter() {
   const char = newCharacter.value
   if (!char.id || !char.name) {
-    const toast = await toastController.create({
+    showToast({
       message: t('contentEditor.validationError', { errors: 'ID, Name' }),
       duration: 2000,
       position: 'top',
       color: 'warning',
     })
-    await toast.present()
     return
   }
   viewModeStore.addCustomCharacter({ ...char })
@@ -124,33 +118,30 @@ async function saveNewCharacter() {
 </script>
 
 <template>
-  <IonModal
-    :is-open="isOpen"
-    @did-dismiss="emit('close')"
+  <SModal
+    :open="isOpen"
+    :title="showCreateForm ? t('world.createCustomCharacter') : t('world.selectPlayerTitle')"
+    @close="emit('close')"
   >
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonButton v-if="showCreateForm" @click="cancelCreate">
+    <SHeader bordered>
+      <SToolbar :title="showCreateForm ? t('world.createCustomCharacter') : t('world.selectPlayerTitle')" centered>
+        <template #start>
+          <SButton v-if="showCreateForm" variant="ghost" size="sm" @click="cancelCreate">
             {{ t('common.back') }}
-          </IonButton>
-          <IonButton v-else @click="emit('close')">
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-            <IonIcon slot="icon-only" :icon="closeOutline" />
-          </IonButton>
-        </IonButtons>
-        <IonTitle>{{ showCreateForm ? t('world.createCustomCharacter') : t('world.selectPlayerTitle') }}</IonTitle>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons v-if="showCreateForm" slot="end">
-          <IonButton :disabled="!newCharacter.id || !newCharacter.name" @click="saveNewCharacter">
+          </SButton>
+          <SButton v-else variant="icon" size="sm" :aria-label="t('common.cancel')" @click="emit('close')">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+        <template v-if="showCreateForm" #end>
+          <SButton variant="primary" size="sm" :disabled="!newCharacter.id || !newCharacter.name" @click="saveNewCharacter">
             {{ t('common.ok') }}
-          </IonButton>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent>
+    <SContent>
       <!-- Create form view -->
       <template v-if="showCreateForm">
         <CharacterEditorForm v-model="newCharacter" />
@@ -175,7 +166,7 @@ async function saveNewCharacter() {
         <!-- Project characters section -->
         <div v-if="filteredProjectCharacters.length > 0" class="spc-section">
           <div class="spc-section__header">
-            <IonIcon :icon="peopleOutline" /> {{ t('world.projectCharacters') }}
+            <SIcon :icon="studioIcons.people" /> {{ t('world.projectCharacters') }}
           </div>
           <div class="spc-list">
             <div
@@ -206,7 +197,7 @@ async function saveNewCharacter() {
         <!-- Custom characters section -->
         <div v-if="filteredCustomCharacters.length > 0" class="spc-section">
           <div class="spc-section__header">
-            <IonIcon :icon="personOutline" /> {{ t('world.customCharacters') }}
+            <SIcon :icon="studioIcons.person" /> {{ t('world.customCharacters') }}
           </div>
           <div class="spc-list">
             <div
@@ -234,7 +225,7 @@ async function saveNewCharacter() {
                 :aria-label="t('common.clear')"
                 @click.stop="removeCharacter(char.id)"
               >
-                <IonIcon :icon="trashOutline" />
+                <SIcon :icon="studioIcons.trash" />
               </button>
             </div>
           </div>
@@ -249,7 +240,7 @@ async function saveNewCharacter() {
           <!-- AI Create button -->
           <button type="button" class="spc-create-btn spc-create-btn--ai" @click="goToAiCreate">
             <span class="spc-create-btn__icon">
-              <IonIcon :icon="sparklesOutline" />
+              <SIcon :icon="studioIcons.sparkles" />
             </span>
             <span class="spc-create-btn__text">{{ t('world.aiCreateCharacter') }}</span>
           </button>
@@ -257,7 +248,7 @@ async function saveNewCharacter() {
           <!-- Manual Create button -->
           <button type="button" class="spc-create-btn" @click="startCreate">
             <span class="spc-create-btn__icon">
-              <IonIcon :icon="addOutline" />
+              <SIcon :icon="studioIcons.add" />
             </span>
             <span class="spc-create-btn__text">{{ t('world.manualCreateCharacter') }}</span>
           </button>
@@ -266,18 +257,18 @@ async function saveNewCharacter() {
         <!-- Empty state when no characters at all and no search -->
         <div v-if="projectCharacters.length === 0 && viewModeStore.customCharacters.length === 0" class="spc-empty">
           <div class="spc-empty__icon">
-            <IonIcon :icon="personOutline" />
+            <SIcon :icon="studioIcons.person" />
           </div>
           <p>{{ t('world.selectPlayerDesc') }}</p>
         </div>
 
         <!-- Stop playing button -->
         <div v-if="viewModeStore.playerCharacterId" class="spc-footer">
-          <IonButton fill="outline" color="medium" expand="block" @click="stopPlaying">
+          <SButton variant="outline" block @click="stopPlaying">
             {{ t('world.stopPlaying') }}
-          </IonButton>
+          </SButton>
         </div>
       </template>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>

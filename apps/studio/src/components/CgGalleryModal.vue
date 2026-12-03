@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import type { AdvGalleryItem } from '@advjs/types'
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import { closeOutline, imageOutline } from 'ionicons/icons'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   open: boolean
@@ -28,7 +24,13 @@ const { t } = useI18n()
 const selected = ref<AdvGalleryItem>()
 const unlocked = (item: AdvGalleryItem) => props.unlockedCgs.includes(item.id)
 
+watch(() => props.open, (isOpen) => {
+  if (!isOpen)
+    selected.value = undefined
+})
+
 function close() {
+  selected.value = undefined
   emit('update:open', false)
 }
 
@@ -43,20 +45,25 @@ function closeLightbox() {
 </script>
 
 <template>
-  <IonModal :is-open="open" @did-dismiss="close">
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>{{ t('preview.cgGalleryTitle') }}</IonTitle>
-        <IonButtons slot="end">
-          <IonButton fill="clear" @click="close">
-            <IonIcon slot="icon-only" :icon="closeOutline" />
-          </IonButton>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent class="ion-padding">
+  <SModal
+    :open="open"
+    :title="t('preview.cgGalleryTitle')"
+    size="lg"
+    :close-on-overlay="!selected"
+    @update:open="(v: boolean) => emit('update:open', v)"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('preview.cgGalleryTitle')">
+        <template #end>
+          <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="close">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
+    <SContent padded>
       <div v-if="props.items.length === 0" class="cg-empty">
-        <IonIcon :icon="imageOutline" />
+        <SIcon :icon="studioIcons.image" class="cg-empty__icon" />
         <p>{{ t('preview.cgNoUnlocks') }}</p>
       </div>
       <div v-else class="cg-grid">
@@ -81,20 +88,22 @@ function closeLightbox() {
           <span class="cg-cell__title">{{ unlocked(item) ? item.title : 'LOCKED' }}</span>
         </button>
       </div>
-    </IonContent>
+    </SContent>
 
     <!-- Lightbox overlay -->
-    <div
-      v-if="selected"
-      class="cg-lightbox"
-      role="button"
-      tabindex="0"
-      @click="closeLightbox"
-      @keydown.escape="closeLightbox"
-    >
-      <img :src="selected.src" :alt="selected.alt || selected.title" class="cg-lightbox__img">
-    </div>
-  </IonModal>
+    <Teleport to="body">
+      <div
+        v-if="selected"
+        class="cg-lightbox"
+        role="button"
+        tabindex="0"
+        @click="closeLightbox"
+        @keydown.escape="closeLightbox"
+      >
+        <img :src="selected.src" :alt="selected.alt || selected.title" class="cg-lightbox__img">
+      </div>
+    </Teleport>
+  </SModal>
 </template>
 
 <style scoped>
@@ -107,7 +116,7 @@ function closeLightbox() {
   color: var(--adv-text-secondary);
 }
 
-.cg-empty ion-icon {
+.cg-empty__icon {
   font-size: 48px;
   color: var(--adv-text-tertiary);
 }
@@ -127,7 +136,7 @@ function closeLightbox() {
 .cg-cell {
   position: relative;
   aspect-ratio: 16 / 9;
-  border: 1px solid rgba(var(--adv-text-secondary-rgb, 100, 100, 100), 0.15);
+  border: 1px solid var(--adv-border-subtle);
   border-radius: var(--adv-radius-md);
   overflow: hidden;
   background: var(--adv-surface-elevated);
@@ -139,7 +148,7 @@ function closeLightbox() {
 }
 
 .cg-cell:hover {
-  border-color: var(--ion-color-primary);
+  border-color: var(--adv-primary);
   transform: scale(1.02);
 }
 
@@ -181,7 +190,7 @@ function closeLightbox() {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.85);
-  z-index: 9999;
+  z-index: 2200;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,16 +1,5 @@
 <script setup lang="ts">
 import {
-  alertController,
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import {
   TabsContent,
   TabsList,
   TabsRoot,
@@ -20,7 +9,15 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useProjectCover } from '../composables/useProjectCover'
+import { showAlert, showToast } from '../composables/useStudioOverlay'
 import { useStudioStore } from '../stores/useStudioStore'
+import {
+  SButton,
+  SContent,
+  SHeader,
+  SModal,
+  SToolbar,
+} from './ui'
 
 const props = defineProps<{
   open: boolean
@@ -90,13 +87,12 @@ async function copyProjectId() {
   if (!project.value?.projectId)
     return
   await navigator.clipboard.writeText(project.value.projectId)
-  const toast = await toastController.create({
+  showToast({
     message: t('projectSettings.projectIdCopied'),
     duration: 1200,
     position: 'top',
     color: 'medium',
   })
-  await toast.present()
 }
 
 async function handleSave() {
@@ -110,13 +106,12 @@ async function handleSave() {
     description: editDescription.value.trim() || undefined,
   })
 
-  const toast = await toastController.create({
+  showToast({
     message: t('projectSettings.saved'),
     duration: 1500,
     position: 'top',
     color: 'success',
   })
-  await toast.present()
   emit('close')
 }
 
@@ -128,8 +123,7 @@ async function updateCover(action: () => Promise<void>) {
     await action()
   }
   catch {
-    const toast = await toastController.create({ message: t('common.error'), duration: 2500, color: 'danger' })
-    await toast.present()
+    showToast({ message: t('common.error'), duration: 2500, color: 'danger' })
   }
   finally {
     isUpdatingCover.value = false
@@ -160,7 +154,7 @@ async function handleDelete() {
     return
 
   const projectToRemove = project.value
-  const alert = await alertController.create({
+  await showAlert({
     header: t('projectSettings.deleteTitle'),
     message: t('projectSettings.deleteMessage', { name: projectToRemove.name }),
     buttons: [
@@ -179,41 +173,37 @@ async function handleDelete() {
       },
     ],
   })
-  await alert.present()
 }
 </script>
 
 <template>
-  <IonModal
-    :is-open="open"
-    :initial-breakpoint="0.75"
-    :breakpoints="[0, 0.75, 1]"
-    @did-dismiss="emit('close')"
+  <SModal
+    :open="open"
+    size="sheet"
+    :title="t('projectSettings.title')"
+    @update:open="val => !val && emit('close')"
   >
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonButton fill="clear" @click="emit('close')">
+    <SHeader>
+      <SToolbar :title="t('projectSettings.title')">
+        <template #start>
+          <SButton variant="icon" size="sm" :aria-label="t('common.close')" @click="emit('close')">
             <div class="i-carbon-close" />
-          </IonButton>
-        </IonButtons>
-        <IonTitle>{{ t('projectSettings.title') }}</IonTitle>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="end">
-          <IonButton
-            :strong="true"
+          </SButton>
+        </template>
+        <template #end>
+          <SButton
+            variant="primary"
+            size="sm"
             :disabled="!canSave"
-            color="primary"
             @click="handleSave"
           >
             {{ t('projectSettings.save') }}
-          </IonButton>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent class="settings-content">
+    <SContent class="settings-content">
       <TabsRoot v-model="activeTab" class="tabs-root">
         <TabsList class="tabs-list">
           <TabsTrigger value="general" class="tabs-trigger">
@@ -393,14 +383,14 @@ async function handleDelete() {
           </section>
         </TabsContent>
       </TabsRoot>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
 /* ── Content ── */
 .settings-content {
-  --background: var(--ion-color-light, #f4f5f8);
+  background: var(--adv-surface-page);
 }
 
 /* ── Tabs ── */
@@ -414,8 +404,8 @@ async function handleDelete() {
   display: flex;
   gap: 2px;
   padding: 0 16px;
-  background: var(--ion-background-color, #fff);
-  border-bottom: 1px solid var(--ion-border-color, #e0e0e0);
+  background: var(--adv-surface-card);
+  border-bottom: 1px solid var(--adv-border-subtle);
 }
 
 .tabs-trigger {
@@ -427,7 +417,7 @@ async function handleDelete() {
   background: none;
   font-size: var(--adv-font-body-sm);
   font-weight: 500;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-tertiary);
   cursor: pointer;
   border-bottom: 2px solid transparent;
   transition:
@@ -437,12 +427,12 @@ async function handleDelete() {
 }
 
 .tabs-trigger:hover {
-  color: var(--ion-text-color, #1a1a1a);
+  color: var(--adv-text-primary);
 }
 
 .tabs-trigger[data-state='active'] {
-  color: var(--ion-color-primary, #3880ff);
-  border-bottom-color: var(--ion-color-primary, #3880ff);
+  color: var(--adv-primary);
+  border-bottom-color: var(--adv-primary);
 }
 
 .tabs-trigger-icon {
@@ -456,7 +446,7 @@ async function handleDelete() {
 
 /* ── Card ── */
 .card {
-  background: var(--ion-item-background, #fff);
+  background: var(--adv-surface-card);
   border-radius: var(--adv-radius-md);
   padding: 16px;
   margin-bottom: 16px;
@@ -472,12 +462,12 @@ async function handleDelete() {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-tertiary);
   margin: 0 0 16px;
 }
 
 .card-title--danger {
-  color: var(--ion-color-danger, #eb445a);
+  color: var(--adv-danger);
 }
 
 /* ── Field ── */
@@ -498,7 +488,7 @@ async function handleDelete() {
 }
 
 .field--clickable:hover {
-  background: var(--ion-color-light, #f4f5f8);
+  background: var(--adv-surface-elevated);
 }
 
 .field--clickable.field--last {
@@ -509,7 +499,7 @@ async function handleDelete() {
   display: block;
   font-size: var(--adv-font-body-sm);
   font-weight: 500;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-tertiary);
   margin-bottom: 6px;
   line-height: 1;
 }
@@ -519,11 +509,11 @@ async function handleDelete() {
   width: 100%;
   padding: 10px 12px;
   border-radius: var(--adv-radius-sm);
-  border: 1px solid var(--ion-border-color, #d7d8da);
-  background: var(--ion-background-color, #fff);
+  border: 1px solid var(--adv-border-subtle);
+  background: var(--adv-surface-card);
   font-size: var(--adv-font-body);
   line-height: 1.4;
-  color: var(--ion-text-color, #1a1a1a);
+  color: var(--adv-text-primary);
   outline: none;
   transition:
     border-color 0.15s,
@@ -532,22 +522,22 @@ async function handleDelete() {
 }
 
 .field-input:focus {
-  border-color: var(--ion-color-primary, #3880ff);
-  box-shadow: 0 0 0 3px rgba(56, 128, 255, 0.1);
+  border-color: var(--adv-primary);
+  box-shadow: 0 0 0 3px rgba(var(--adv-primary-rgb), 0.12);
 }
 
 .field-input::placeholder {
-  color: var(--ion-placeholder-color, #a2a4ab);
+  color: var(--adv-text-tertiary);
 }
 
 .field-value {
   font-size: var(--adv-font-body);
-  color: var(--ion-text-color, #1a1a1a);
+  color: var(--adv-text-primary);
   line-height: 1.5;
 }
 
 .field-value--muted {
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-tertiary);
 }
 
 .field-value--mono {
@@ -565,7 +555,7 @@ async function handleDelete() {
 .field-action-icon {
   flex-shrink: 0;
   font-size: var(--adv-font-body-sm);
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-tertiary);
   margin-top: 2px;
   margin-left: auto;
 }
@@ -579,9 +569,9 @@ async function handleDelete() {
   width: 100%;
   padding: 10px 16px;
   border-radius: var(--adv-radius-sm);
-  border: 1px solid var(--ion-color-danger, #eb445a);
+  border: 1px solid var(--adv-danger);
   background: transparent;
-  color: var(--ion-color-danger, #eb445a);
+  color: var(--adv-danger);
   font-size: var(--adv-font-body-sm);
   font-weight: 500;
   cursor: pointer;
@@ -596,7 +586,7 @@ async function handleDelete() {
 /* ── Hints ── */
 .hint {
   font-size: var(--adv-font-body-sm);
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-tertiary);
   line-height: 1.6;
   margin: 0;
   padding: 0 4px;
@@ -608,7 +598,7 @@ async function handleDelete() {
 
 .empty-state {
   text-align: center;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-tertiary);
   font-size: var(--adv-font-body-sm);
   padding: 16px 0 0;
   margin: 0;
@@ -671,9 +661,9 @@ async function handleDelete() {
   width: 100%;
   padding: 10px 16px;
   border-radius: var(--adv-radius-sm);
-  border: 1px dashed var(--ion-border-color, #d7d8da);
+  border: 1px dashed var(--adv-border-subtle);
   background: transparent;
-  color: var(--ion-color-primary, #3880ff);
+  color: var(--adv-primary);
   font-size: var(--adv-font-body-sm);
   font-weight: 500;
   cursor: pointer;
@@ -684,8 +674,8 @@ async function handleDelete() {
 }
 
 .btn-upload:hover {
-  background: rgba(56, 128, 255, 0.04);
-  border-color: var(--ion-color-primary, #3880ff);
+  background: rgba(var(--adv-primary-rgb), 0.05);
+  border-color: var(--adv-primary);
 }
 
 /* ── AI Cover Generate ── */

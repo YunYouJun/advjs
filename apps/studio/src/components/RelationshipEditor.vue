@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import type { AdvCharacter, AdvCharacterRelationship } from '@advjs/types'
-import {
-  IonButton,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonSelect,
-  IonSelectOption,
-} from '@ionic/vue'
-import { addOutline, closeOutline } from 'ionicons/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SIcon from './ui/SIcon.vue'
+import SInput from './ui/SInput.vue'
+import SList from './ui/SList.vue'
+import SListItem from './ui/SListItem.vue'
+import SSelect from './ui/SSelect.vue'
 
 const props = defineProps<{
   /** Available characters in the project (for targetId selection) */
@@ -50,69 +46,78 @@ function getCharacterLabel(id: string): string {
   const char = props.characters?.find(c => c.id === id)
   return char ? `${char.name} (${char.id})` : id
 }
+
+function getCharacterOptions(currentTargetId: string) {
+  const options = selectableCharacters.value.map(char => ({
+    value: char.id,
+    label: `${char.name} (${char.id})`,
+  }))
+  if (currentTargetId && !selectableCharacters.value.some(c => c.id === currentTargetId)) {
+    options.push({
+      value: currentTargetId,
+      label: getCharacterLabel(currentTargetId),
+    })
+  }
+  return options
+}
 </script>
 
 <template>
   <div class="relationship-editor">
-    <IonList v-if="model.length > 0" class="relationship-editor__list">
-      <IonItem v-for="(rel, index) in model" :key="index" class="relationship-editor__item">
-        <div class="relationship-editor__fields">
-          <!-- targetId: select from character library or free-text input -->
-          <template v-if="selectableCharacters.length > 0">
-            <IonSelect
-              :value="rel.targetId"
+    <SList v-if="model.length > 0" class="relationship-editor__list">
+      <SListItem v-for="(rel, index) in model" :key="index" :interactive="false" class="relationship-editor__item">
+        <div class="relationship-editor__row">
+          <div class="relationship-editor__fields">
+            <!-- targetId: select from character library or free-text input -->
+            <SSelect
+              v-if="selectableCharacters.length > 0"
+              size="sm"
+              :model-value="rel.targetId || undefined"
+              :options="getCharacterOptions(rel.targetId)"
               :placeholder="t('contentEditor.relTargetId')"
-              interface="popover"
               class="relationship-editor__field"
-              @ion-change="updateField(index, 'targetId', ($event.detail.value ?? ''))"
-            >
-              <IonSelectOption
-                v-for="char in selectableCharacters"
-                :key="char.id"
-                :value="char.id"
-              >
-                {{ char.name }} ({{ char.id }})
-              </IonSelectOption>
-              <!-- Keep a custom option if the current value isn't in the list -->
-              <IonSelectOption
-                v-if="rel.targetId && !selectableCharacters.some(c => c.id === rel.targetId)"
-                :value="rel.targetId"
-              >
-                {{ getCharacterLabel(rel.targetId) }}
-              </IonSelectOption>
-            </IonSelect>
-          </template>
-          <IonInput
-            v-else
-            :value="rel.targetId"
-            :placeholder="t('contentEditor.relTargetId')"
-            class="relationship-editor__field"
-            @ion-input="updateField(index, 'targetId', ($event.detail.value ?? ''))"
-          />
+              @update:model-value="updateField(index, 'targetId', $event)"
+            />
+            <SInput
+              v-else
+              size="sm"
+              :model-value="rel.targetId"
+              :placeholder="t('contentEditor.relTargetId')"
+              class="relationship-editor__field"
+              @update:model-value="updateField(index, 'targetId', $event)"
+            />
 
-          <IonInput
-            :value="rel.type"
-            :placeholder="t('contentEditor.relType')"
-            class="relationship-editor__field"
-            @ion-input="updateField(index, 'type', ($event.detail.value ?? ''))"
-          />
-          <IonInput
-            :value="rel.description"
-            :placeholder="t('contentEditor.relDescription')"
-            class="relationship-editor__field"
-            @ion-input="updateField(index, 'description', ($event.detail.value ?? ''))"
-          />
+            <SInput
+              size="sm"
+              :model-value="rel.type"
+              :placeholder="t('contentEditor.relType')"
+              class="relationship-editor__field"
+              @update:model-value="updateField(index, 'type', $event)"
+            />
+            <SInput
+              size="sm"
+              :model-value="rel.description"
+              :placeholder="t('contentEditor.relDescription')"
+              class="relationship-editor__field"
+              @update:model-value="updateField(index, 'description', $event)"
+            />
+          </div>
+          <SButton
+            variant="ghost"
+            size="sm"
+            class="relationship-editor__remove"
+            :aria-label="t('common.delete')"
+            @click="removeRelationship(index)"
+          >
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
         </div>
-        <IonButton fill="clear" size="small" color="danger" @click="removeRelationship(index)">
-          <IonIcon :icon="closeOutline" />
-        </IonButton>
-      </IonItem>
-    </IonList>
-    <IonButton fill="outline" size="small" @click="addRelationship">
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-      <IonIcon slot="start" :icon="addOutline" />
-      <IonLabel>{{ t('contentEditor.addRelationship') }}</IonLabel>
-    </IonButton>
+      </SListItem>
+    </SList>
+    <SButton variant="outline" size="sm" @click="addRelationship">
+      <SIcon :icon="studioIcons.add" />
+      <span>{{ t('contentEditor.addRelationship') }}</span>
+    </SButton>
   </div>
 </template>
 
@@ -120,22 +125,42 @@ function getCharacterLabel(id: string): string {
 .relationship-editor__list {
   padding: 0;
   margin-bottom: var(--adv-space-xs);
+  background: transparent;
 }
 
 .relationship-editor__item {
-  --padding-start: 0;
-  --inner-padding-end: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.relationship-editor__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--adv-space-xs);
+  width: 100%;
 }
 
 .relationship-editor__fields {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   flex: 1;
+  min-width: 0;
   padding: var(--adv-space-xs) 0;
 }
 
 .relationship-editor__field {
+  width: 100%;
   font-size: var(--adv-font-body-sm);
+}
+
+.relationship-editor__remove {
+  color: var(--adv-danger);
+  flex-shrink: 0;
+}
+
+.relationship-editor__remove:hover:not(:disabled) {
+  background: var(--adv-danger-light);
+  color: var(--adv-danger);
 }
 </style>

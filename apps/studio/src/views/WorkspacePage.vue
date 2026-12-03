@@ -2,28 +2,6 @@
 import type { FSDirItem, FSFileItem } from '@advjs/gui'
 import type { IFileSystem } from '../utils/fs'
 import { AGUIAssetsExplorer, getDirItemFromHandle, getFileTypeFromPath, getIconFromFileType } from '@advjs/gui'
-import {
-  actionSheetController,
-  alertController,
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonItemOption,
-  IonItemOptions,
-  IonItemSliding,
-  IonLabel,
-  IonList,
-  IonModal,
-  IonSegment,
-  IonSegmentButton,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import { addOutline, cloudDownloadOutline, cloudUploadOutline, downloadOutline, folderOpenOutline, libraryOutline, linkOutline, rocketOutline, storefrontOutline, trashOutline } from 'ionicons/icons'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -32,6 +10,17 @@ import CreateProjectModal from '../components/CreateProjectModal.vue'
 import MobileFileTree from '../components/MobileFileTree.vue'
 import ProjectOverview from '../components/ProjectOverview.vue'
 import ProjectSwitcher from '../components/ProjectSwitcher.vue'
+import { studioIcons } from '../components/ui/icons'
+import SButton from '../components/ui/SButton.vue'
+import SContent from '../components/ui/SContent.vue'
+import SHeader from '../components/ui/SHeader.vue'
+import SIcon from '../components/ui/SIcon.vue'
+import SList from '../components/ui/SList.vue'
+import SListItem from '../components/ui/SListItem.vue'
+import SModal from '../components/ui/SModal.vue'
+import SSegment from '../components/ui/SSegment.vue'
+import SSwipeActions from '../components/ui/SSwipeActions.vue'
+import SToolbar from '../components/ui/SToolbar.vue'
 import WorkspaceFileRecovery from '../components/workspace/WorkspaceFileRecovery.vue'
 import WorkspaceTextPreview from '../components/workspace/WorkspaceTextPreview.vue'
 import WorkspaceReconnect from '../components/WorkspaceReconnect.vue'
@@ -39,6 +28,7 @@ import { useContestDemos } from '../composables/useContestDemos'
 import { useProjectContent } from '../composables/useProjectContent'
 import { importProject } from '../composables/useProjectExport'
 import { useResponsive } from '../composables/useResponsive'
+import { showActionSheet, showAlert, showToast } from '../composables/useStudioOverlay'
 import { useWorkspaceFileMutations } from '../composables/useWorkspaceFileMutations'
 import { useWorkspaceFileTransfers } from '../composables/useWorkspaceFileTransfers'
 import { useWorkspaceTextEditor } from '../composables/useWorkspaceTextEditor'
@@ -75,13 +65,12 @@ const transferFiles = useWorkspaceFileTransfers({
   async onFailure(error) {
     const message = error instanceof Error ? error.message : String(error)
     const recovery = message.startsWith('ADV_STUDIO_TRANSFER_RECOVERY_REQUIRED: ')
-    const toast = await toastController.create({
+    showToast({
       message: t(recovery ? 'workspace.fileTransferRecovery' : /CONFLICT|SCOPE_CHANGED|OVERLAP/.test(message) ? 'workspace.fileTransferConflict' : 'workspace.fileTransferFailed', { paths: recovery ? message.slice('ADV_STUDIO_TRANSFER_RECOVERY_REQUIRED: '.length) : '' }),
       duration: recovery ? 10000 : 5000,
       position: 'top',
       color: 'warning',
     })
-    await toast.present()
   },
 })
 const fileError = computed(() => {
@@ -98,6 +87,10 @@ const showCreateModal = ref(false)
 
 // Workspace view segment: 'files' | 'overview'
 const workspaceSegment = ref<'files' | 'overview'>('overview')
+const workspaceSegmentItems = computed(() => [
+  { key: 'overview', label: t('workspace.overview') },
+  { key: 'files', label: t('workspace.files') },
+])
 
 // Workspace state
 const selectedFile = ref<FSFileItem | null>(null)
@@ -128,10 +121,7 @@ const isLoadingDemo = ref(false)
 async function handleLoadContestDemo() {
   if (isLoadingDemo.value)
     return
-  // Present an action sheet so the presenter / user can pick which demo —
-  // 3 contest demos + cancel. Native action sheet looks identical on iOS,
-  // Android, and desktop, so we don't need a custom modal.
-  const sheet = await actionSheetController.create({
+  const { data, role } = await showActionSheet<{ slug: string }>({
     header: t('contestDemo.pickerTitle'),
     buttons: [
       ...contestDemos.map(meta => ({
@@ -141,8 +131,6 @@ async function handleLoadContestDemo() {
       { text: t('common.cancel'), role: 'cancel' },
     ],
   })
-  await sheet.present()
-  const { data, role } = await sheet.onDidDismiss<{ slug: string }>()
   if (role === 'cancel' || !data?.slug)
     return
 
@@ -153,7 +141,7 @@ async function handleLoadContestDemo() {
   isLoadingDemo.value = true
   try {
     const result = await installDemo(meta)
-    const toast = await toastController.create({
+    showToast({
       message: result.installed
         ? t('contestDemo.installed', { name: meta.name, count: result.fileCount })
         : t('contestDemo.activated', { name: meta.name }),
@@ -161,16 +149,14 @@ async function handleLoadContestDemo() {
       color: 'success',
       position: 'top',
     })
-    await toast.present()
   }
   catch (err) {
-    const toast = await toastController.create({
+    showToast({
       message: t('contestDemo.failed', { message: (err as Error).message }),
       duration: 2500,
       color: 'danger',
       position: 'top',
     })
-    await toast.present()
   }
   finally {
     isLoadingDemo.value = false
@@ -197,23 +183,21 @@ async function handleQuickStart() {
       description: t('projects.quickStartDesc'),
       lastOpened: Date.now(),
     })
-    const toast = await toastController.create({
+    showToast({
       message: t('projects.quickStartReady'),
       duration: 2000,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
     router.push('/tabs/world')
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('projects.quickStartFailed'),
       duration: 2500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
   finally {
     isQuickStarting.value = false
@@ -232,13 +216,12 @@ onMounted(async () => {
         studioStore.switchProject(existing).catch(() => {})
       }
       else {
-        const toast = await toastController.create({
+        showToast({
           message: t('sharePreview.notFoundTitle') || 'Project not found on this device',
           duration: 4000,
           position: 'top',
           color: 'warning',
         })
-        await toast.present()
       }
       const url = new URL(window.location.href)
       url.searchParams.delete('import')
@@ -346,13 +329,12 @@ async function handleCreateProject(payload: { displayName: string, slug: string,
       lastOpened: Date.now(),
     })
 
-    const toast = await toastController.create({
+    showToast({
       message: t('projects.projectCreated'),
       duration: 2000,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
 
     // Auto-sync to COS if configured (non-blocking)
     if (isCosConfigured()) {
@@ -364,33 +346,30 @@ async function handleCreateProject(payload: { displayName: string, slug: string,
         }
         await uploadProjectToCloud(config, cosPrefix, files)
 
-        const syncToast = await toastController.create({
+        showToast({
           message: t('projects.projectSynced'),
           duration: 2000,
           position: 'top',
           color: 'success',
         })
-        await syncToast.present()
       }
       catch {
-        const syncToast = await toastController.create({
+        showToast({
           message: t('projects.projectSyncFailed'),
           duration: 2000,
           position: 'top',
           color: 'warning',
         })
-        await syncToast.present()
       }
     }
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('projects.createFailed'),
       duration: 2000,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -400,7 +379,7 @@ async function handleOpenLocal() {
     const detection = await detectAdvProject(dirHandle)
 
     if (!detection.isValid) {
-      const alert = await alertController.create({
+      await showAlert({
         header: t('projects.notAdvProject'),
         message: t('projects.notAdvProjectMessage'),
         buttons: [
@@ -419,7 +398,6 @@ async function handleOpenLocal() {
           },
         ],
       })
-      await alert.present()
       return
     }
 
@@ -437,7 +415,7 @@ async function handleOpenLocal() {
 }
 
 async function handleLoadUrl() {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('projects.loadFromUrl'),
     inputs: [
       {
@@ -450,7 +428,7 @@ async function handleLoadUrl() {
       { text: t('common.cancel'), role: 'cancel' },
       {
         text: t('common.load'),
-        handler: (data: { url: string }) => {
+        handler: (data) => {
           if (data.url) {
             const name = data.url.split('/').pop() || 'Online Project'
             studioStore.switchProject({
@@ -465,23 +443,21 @@ async function handleLoadUrl() {
       },
     ],
   })
-  await alert.present()
 }
 
 async function handleLoadCloud() {
   const { cos } = settingsStore
   if (!cos.bucket || !cos.region) {
-    const toast = await toastController.create({
+    showToast({
       message: t('projects.cosNotConfigured'),
       duration: 2500,
       position: 'top',
       color: 'warning',
     })
-    await toast.present()
     return
   }
 
-  const alert = await alertController.create({
+  await showAlert({
     header: t('projects.cosLoadTitle'),
     message: t('projects.cosLoadMessage'),
     inputs: [
@@ -495,18 +471,17 @@ async function handleLoadCloud() {
       { text: t('common.cancel'), role: 'cancel' },
       {
         text: t('common.load'),
-        handler: async (data: { prefix: string }) => {
+        handler: async (data) => {
           const prefix = data.prefix || ''
           try {
             const files = await listCloudFiles(cos, prefix)
             if (files.length === 0) {
-              const toast = await toastController.create({
+              showToast({
                 message: t('projects.cosNoFiles'),
                 duration: 2000,
                 position: 'top',
                 color: 'warning',
               })
-              await toast.present()
               return
             }
 
@@ -519,28 +494,25 @@ async function handleLoadCloud() {
               lastOpened: Date.now(),
             })
 
-            const toast = await toastController.create({
+            showToast({
               message: t('projects.cosLoadSuccess', { count: files.length }),
               duration: 1500,
               position: 'top',
               color: 'success',
             })
-            await toast.present()
           }
           catch {
-            const toast = await toastController.create({
+            showToast({
               message: t('projects.cosLoadError'),
               duration: 2000,
               position: 'top',
               color: 'danger',
             })
-            await toast.present()
           }
         },
       },
     ],
   })
-  await alert.present()
 }
 
 const importFileInput = ref<HTMLInputElement | null>(null)
@@ -571,23 +543,21 @@ async function handleImportFileSelected(event: Event) {
       lastOpened: Date.now(),
     })
 
-    const toast = await toastController.create({
+    showToast({
       message: t('project.importSuccess', { name: projectName }),
       duration: 2000,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
   }
   catch (err) {
     const message = err instanceof Error ? err.message : t('project.importFailed')
-    const toast = await toastController.create({
+    showToast({
       message,
       duration: 2500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -612,10 +582,10 @@ function formatTime(timestamp: number): string {
 
 function getProjectIcon(project: typeof studioStore.projects[0]) {
   if (project.source === 'cos')
-    return cloudDownloadOutline
+    return studioIcons.cloudDownload
   if (project.source === 'url' || project.url)
-    return cloudUploadOutline
-  return folderOpenOutline
+    return studioIcons.cloudUpload
+  return studioIcons.folderOpen
 }
 
 function getSourceLabel(project: typeof studioStore.projects[0]) {
@@ -650,7 +620,7 @@ async function handleSelectProject(project: typeof studioStore.projects[0]) {
   }
 
   // Last resort: ask user to re-select the directory
-  const alert = await alertController.create({
+  await showAlert({
     header: project.name,
     message: t('workspace.reSelectDir'),
     buttons: [
@@ -669,7 +639,6 @@ async function handleSelectProject(project: typeof studioStore.projects[0]) {
       },
     ],
   })
-  await alert.present()
 }
 
 function handleDeleteProject(index: number) {
@@ -722,8 +691,7 @@ async function openWorkspaceFile(item: FSFileItem, mobile = false) {
   catch {
     if (token !== fileOpenEpoch)
       return
-    const toast = await toastController.create({ message: t('preview.readError'), duration: 2000, position: 'top', color: 'danger' })
-    await toast.present()
+    showToast({ message: t('preview.readError'), duration: 2000, position: 'top', color: 'danger' })
   }
 }
 function handleFileDblClick(item: FSFileItem) {
@@ -740,29 +708,26 @@ async function handleSaveFile() {
   const result = await fileEditor.save()
   if (studioStore.currentProject !== project || fileEditor.path.value !== path)
     return
-  const toast = await toastController.create({
+  showToast({
     message: t(result.success ? result.newerDraft ? 'workspace.savedWithNewerDraft' : 'workspace.saved' : result.conflict ? 'workspace.sourceChanged' : 'workspace.saveFailed'),
     duration: result.success ? 1500 : 3000,
     position: 'top',
     color: result.success ? 'success' : 'danger',
   })
-  await toast.present()
 }
 async function handleReloadFile() {
   const ticket = fileEditor.captureReload()
   if (fileEditor.isDirty.value) {
-    const alert = await alertController.create({
+    const { role } = await showAlert({
       header: t('workspace.reloadSaved'),
       message: t('workspace.reloadDiscardDraft'),
       buttons: [{ text: t('common.cancel'), role: 'cancel' }, { text: t('workspace.reloadSaved'), role: 'destructive' }],
     })
-    await alert.present()
-    if ((await alert.onDidDismiss()).role !== 'destructive')
+    if (role !== 'destructive')
       return
   }
   if (!await fileEditor.reload(ticket)) {
-    const toast = await toastController.create({ message: t('workspace.reloadScopeChanged'), duration: 2500, color: 'warning', position: 'top' })
-    await toast.present()
+    showToast({ message: t('workspace.reloadScopeChanged'), duration: 2500, color: 'warning', position: 'top' })
   }
 }
 
@@ -803,7 +768,7 @@ function getFileIconClass(name: string): string {
         <!-- QuickStart (inline) -->
         <button type="button" class="hero-card hero-card--primary" :disabled="isQuickStarting" @click="handleQuickStart">
           <span class="hero-card__icon hero-card__icon--filled">
-            <IonIcon :icon="rocketOutline" />
+            <SIcon :icon="studioIcons.rocket" />
             <span v-if="isQuickStarting" class="hero-card__spinner" />
           </span>
           <strong class="hero-card__title">{{ isQuickStarting ? t('projects.quickStartCreating') : t('projects.quickStart') }}</strong>
@@ -813,7 +778,7 @@ function getFileIconClass(name: string): string {
         <!-- Create Project -->
         <button type="button" class="hero-card" @click="showCreateModal = true">
           <span class="hero-card__icon">
-            <IonIcon :icon="addOutline" />
+            <SIcon :icon="studioIcons.add" />
           </span>
           <strong class="hero-card__title">{{ t('projects.createProject') }}</strong>
           <span class="hero-card__desc">{{ t('projects.createProjectDesc') }}</span>
@@ -826,27 +791,27 @@ function getFileIconClass(name: string): string {
       </h3>
       <div class="secondary-actions">
         <button type="button" class="sec-btn" @click="handleOpenLocal">
-          <span class="sec-btn__icon"><IonIcon :icon="folderOpenOutline" /></span>
+          <span class="sec-btn__icon"><SIcon :icon="studioIcons.folderOpen" /></span>
           <span class="sec-btn__label">{{ t('projects.openLocal') }}</span>
         </button>
         <button type="button" class="sec-btn" @click="handleLoadUrl">
-          <span class="sec-btn__icon"><IonIcon :icon="linkOutline" /></span>
+          <span class="sec-btn__icon"><SIcon :icon="studioIcons.link" /></span>
           <span class="sec-btn__label">{{ t('projects.loadUrl') }}</span>
         </button>
         <button type="button" class="sec-btn" @click="handleLoadCloud">
-          <span class="sec-btn__icon"><IonIcon :icon="cloudDownloadOutline" /></span>
+          <span class="sec-btn__icon"><SIcon :icon="studioIcons.cloudDownload" /></span>
           <span class="sec-btn__label">{{ t('projects.loadCloud') }}</span>
         </button>
         <button type="button" class="sec-btn" @click="handleImportProject">
-          <span class="sec-btn__icon"><IonIcon :icon="downloadOutline" /></span>
+          <span class="sec-btn__icon"><SIcon :icon="studioIcons.download" /></span>
           <span class="sec-btn__label">{{ t('projects.importProject') }}</span>
         </button>
         <button type="button" class="sec-btn" :disabled="isLoadingDemo" @click="handleLoadContestDemo">
-          <span class="sec-btn__icon"><IonIcon :icon="libraryOutline" /></span>
+          <span class="sec-btn__icon"><SIcon :icon="studioIcons.library" /></span>
           <span class="sec-btn__label">{{ isLoadingDemo ? t('contestDemo.loading') : t('contestDemo.entryLabel') }}</span>
         </button>
         <button type="button" class="sec-btn sec-btn--badge" @click="$router.push('/tabs/workspace/marketplace')">
-          <span class="sec-btn__icon"><IonIcon :icon="storefrontOutline" /></span>
+          <span class="sec-btn__icon"><SIcon :icon="studioIcons.storefront" /></span>
           <span class="sec-btn__label">{{ t('marketplace.browse') }}</span>
           <span class="sec-btn__badge">{{ t('marketplace.newBadge') }}</span>
         </button>
@@ -864,31 +829,36 @@ function getFileIconClass(name: string): string {
         <h3 class="section-title">
           {{ t('workspace.recentProjects') }}
         </h3>
-        <IonList class="project-list">
-          <IonItemSliding v-for="(project, index) in studioStore.projects" :key="project.projectId + project.lastOpened">
-            <IonItem button @click="handleSelectProject(project)">
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-              <IonIcon slot="start" :icon="getProjectIcon(project)" />
-              <IonLabel>
-                <h2>{{ project.name }}</h2>
-                <p>{{ getSourceLabel(project) }} · {{ formatTime(project.lastOpened) }}</p>
-              </IonLabel>
-            </IonItem>
-            <IonItemOptions side="end">
-              <IonItemOption color="danger" @click="handleDeleteProject(index)">
-                <template #icon-only>
-                  <IonIcon :icon="trashOutline" />
-                </template>
-              </IonItemOption>
-            </IonItemOptions>
-          </IonItemSliding>
-        </IonList>
+        <SList class="project-list">
+          <SSwipeActions v-for="(project, index) in studioStore.projects" :key="project.projectId + project.lastOpened">
+            <SListItem
+              :title="project.name"
+              :subtitle="`${getSourceLabel(project)} · ${formatTime(project.lastOpened)}`"
+              @click="handleSelectProject(project)"
+            >
+              <template #icon>
+                <SIcon :icon="getProjectIcon(project)" />
+              </template>
+            </SListItem>
+            <template #actions="{ close }">
+              <SButton
+                variant="danger"
+                size="sm"
+                class="project-list__delete"
+                :aria-label="t('common.delete')"
+                @click="close(); handleDeleteProject(index)"
+              >
+                <SIcon :icon="studioIcons.trash" />
+              </SButton>
+            </template>
+          </SSwipeActions>
+        </SList>
       </template>
 
       <!-- Empty state -->
       <div v-else class="empty-state">
         <div class="empty-state__illustration">
-          <IonIcon :icon="folderOpenOutline" />
+          <SIcon :icon="studioIcons.folderOpen" />
         </div>
         <h3 class="empty-state__title">
           {{ t('projects.emptyTitle') }}
@@ -903,14 +873,12 @@ function getFileIconClass(name: string): string {
     <template v-else>
       <!-- Segment toggle: Overview / Files -->
       <div class="workspace-segment">
-        <IonSegment v-model="workspaceSegment">
-          <IonSegmentButton value="overview">
-            <IonLabel>{{ t('workspace.overview') }}</IonLabel>
-          </IonSegmentButton>
-          <IonSegmentButton value="files">
-            <IonLabel>{{ t('workspace.files') }}</IonLabel>
-          </IonSegmentButton>
-        </IonSegment>
+        <SSegment
+          :model-value="workspaceSegment"
+          :items="workspaceSegmentItems"
+          class="workspace-segment__control"
+          @update:model-value="workspaceSegment = $event as 'files' | 'overview'"
+        />
       </div>
 
       <WorkspaceFileRecovery
@@ -968,27 +936,26 @@ function getFileIconClass(name: string): string {
         </div>
 
         <!-- Mobile: modal for file preview -->
-        <IonModal
-          :is-open="isMobilePreviewOpen"
-          @did-dismiss="isMobilePreviewOpen = false"
+        <SModal
+          :open="isMobilePreviewOpen"
+          :title="selectedFile?.name || t('workspace.files')"
+          size="full"
+          @update:open="isMobilePreviewOpen = $event"
         >
-          <IonHeader>
-            <IonToolbar>
-              <IonTitle class="modal-preview-title">
-                <span v-if="selectedFile" class="modal-title-with-icon">
-                  <span class="modal-file-icon" :class="getFileIconClass(selectedFile.name)" />
-                  <span class="modal-file-name" :title="selectedFile.name">{{ selectedFile.name }}</span>
-                </span>
-              </IonTitle>
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-              <IonButtons slot="end" class="modal-toolbar-actions">
-                <IonButton fill="clear" @click="isMobilePreviewOpen = false">
+          <SHeader>
+            <SToolbar>
+              <span v-if="selectedFile" class="modal-title-with-icon">
+                <span class="modal-file-icon" :class="getFileIconClass(selectedFile.name)" />
+                <span class="modal-file-name" :title="selectedFile.name">{{ selectedFile.name }}</span>
+              </span>
+              <template #end>
+                <SButton variant="ghost" size="sm" @click="isMobilePreviewOpen = false">
                   {{ t('common.ok') }}
-                </IonButton>
-              </IonButtons>
-            </IonToolbar>
-          </IonHeader>
-          <IonContent>
+                </SButton>
+              </template>
+            </SToolbar>
+          </SHeader>
+          <SContent>
             <WorkspaceTextPreview
               :path="fileEditor.path.value"
               :content="fileEditor.content.value"
@@ -1002,8 +969,8 @@ function getFileIconClass(name: string): string {
               @save="handleSaveFile"
               @reload="handleReloadFile"
             />
-          </IonContent>
-        </IonModal>
+          </SContent>
+        </SModal>
       </div>
     </template>
 
@@ -1065,8 +1032,8 @@ function getFileIconClass(name: string): string {
 }
 
 .hero-card:not(:disabled):hover {
-  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.12);
-  border-color: color-mix(in srgb, var(--ion-color-primary) 40%, transparent);
+  box-shadow: 0 4px 16px rgba(var(--adv-primary-rgb), 0.12);
+  border-color: color-mix(in srgb, var(--adv-primary) 40%, transparent);
 }
 
 .hero-card:disabled {
@@ -1082,7 +1049,7 @@ function getFileIconClass(name: string): string {
 }
 
 .hero-card--primary:not(:disabled):hover {
-  box-shadow: 0 6px 24px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 6px 24px rgba(var(--adv-primary-rgb), 0.35);
   border-color: transparent;
 }
 
@@ -1097,14 +1064,14 @@ function getFileIconClass(name: string): string {
 
 /* Accent hero card — subtle highlight */
 .hero-card--accent {
-  border-color: color-mix(in srgb, var(--ion-color-primary) 35%, transparent);
+  border-color: color-mix(in srgb, var(--adv-primary) 35%, transparent);
 }
 
 .hero-card--accent .hero-card__icon {
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--ion-color-primary) 18%, transparent),
-    color-mix(in srgb, var(--ion-color-tertiary, var(--ion-color-primary)) 22%, transparent)
+    color-mix(in srgb, var(--adv-primary) 18%, transparent),
+    color-mix(in srgb, var(--adv-accent, var(--adv-primary)) 22%, transparent)
   );
 }
 
@@ -1113,12 +1080,12 @@ function getFileIconClass(name: string): string {
   width: 40px;
   height: 40px;
   border-radius: var(--adv-radius-md);
-  background: rgba(99, 102, 241, 0.1);
+  background: rgba(var(--adv-primary-rgb), 0.1);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-lg);
 }
 
@@ -1193,19 +1160,19 @@ function getFileIconClass(name: string): string {
 }
 
 .sec-btn:hover {
-  background: color-mix(in srgb, var(--ion-color-primary) 6%, var(--adv-surface-card));
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.08);
+  background: color-mix(in srgb, var(--adv-primary) 6%, var(--adv-surface-card));
+  box-shadow: 0 2px 8px rgba(var(--adv-primary-rgb), 0.08);
 }
 
 .sec-btn__icon {
   width: 36px;
   height: 36px;
   border-radius: var(--adv-radius-md, 8px);
-  background: rgba(99, 102, 241, 0.08);
+  background: rgba(var(--adv-primary-rgb), 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-subtitle);
 }
 
@@ -1237,7 +1204,13 @@ function getFileIconClass(name: string): string {
 
 /* ===== Unified Project List ===== */
 .project-list {
-  padding-bottom: var(--adv-space-md);
+  margin: 0 var(--adv-space-md) var(--adv-space-md);
+}
+
+.project-list__delete {
+  height: 100%;
+  border-radius: 0;
+  padding: 0 14px;
 }
 
 /* ===== Empty State — uses shared.css .empty-state ===== */
@@ -1245,6 +1218,11 @@ function getFileIconClass(name: string): string {
 /* Workspace segment */
 .workspace-segment {
   padding: var(--adv-space-sm) var(--adv-space-md);
+}
+
+.workspace-segment__control {
+  display: flex;
+  width: 100%;
 }
 
 /* Workspace layout */

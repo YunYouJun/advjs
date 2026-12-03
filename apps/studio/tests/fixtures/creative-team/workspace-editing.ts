@@ -1,11 +1,10 @@
 import type { InjectionKey } from 'vue'
 import type { IFileSystem } from '../../../src/utils/fs'
-import { IonApp, IonicVue } from '@ionic/vue'
-import { createRouter } from '@ionic/vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h } from 'vue'
-import { createMemoryHistory, RouterView } from 'vue-router'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import masterImageUrl from '../../../../../demo/love/public/img/characters/yun-alpha-compressed.webp?url'
+import { StudioOverlayHost } from '../../../src/components/ui'
 import { cloudbaseAppInjectionKey } from '../../../src/composables/useCloudbase'
 import { useProjectContent } from '../../../src/composables/useProjectContent'
 import i18n from '../../../src/i18n'
@@ -17,10 +16,6 @@ import { createFileSystem } from '../../../src/utils/fs/createFs'
 import { runStudioProjectWrite, whenStudioProjectWritesSettle } from '../../../src/utils/projectWriteQueue'
 import { listWorkspaceMutationRecords, removeWorkspaceMutationRecord } from '../../../src/utils/workspaceMutationJournal'
 import WorkspacePage from '../../../src/views/WorkspacePage.vue'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/structure.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import 'virtual:uno.css'
@@ -52,9 +47,8 @@ async function main() {
   await store.switchProject({ projectId: id, name: 'Actual workspace fixture', source: 'local', dirHandle: root, lastOpened: Date.now() })
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tabs/workspace', component: WorkspacePage }, { path: '/tabs/workspace/creative-team', component: { render: () => h('p', 'Service intentionally unavailable in filesystem fixture') } }] })
   await router.push('/tabs/workspace')
-  const app = createApp(defineComponent({ setup: () => () => h(IonApp, {}, () => h(RouterView)) }))
+  const app = createApp(defineComponent({ setup: () => () => h('div', { class: 'studio-fixture-root', style: 'height:100%' }, [h(RouterView), h(StudioOverlayHost)]) }))
     .use(pinia)
-    .use(IonicVue, { mode: 'ios', animated: false })
     .use(router)
     .use(i18n)
   i18n.global.locale.value = 'zh-CN'

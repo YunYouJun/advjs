@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import { IonChip } from '@ionic/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getCharacterInitials, getValidAvatarUrl } from '../utils/chatUtils'
+import SChip from './ui/SChip.vue'
 
 const props = defineProps<{
   character: AdvCharacter
@@ -64,14 +64,17 @@ const suggestedTopics = computed(() => {
 
     <!-- Suggested topics -->
     <div class="ccw-topics">
-      <IonChip
+      <button
         v-for="(topic, i) in suggestedTopics"
         :key="i"
-        color="primary"
+        type="button"
+        class="ccw-topic-btn"
         @click="emit('send', topic)"
       >
-        {{ topic }}
-      </IonChip>
+        <SChip variant="primary">
+          {{ topic }}
+        </SChip>
+      </button>
     </div>
   </div>
 </template>
@@ -132,5 +135,18 @@ const suggestedTopics = computed(() => {
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--adv-space-sm);
+}
+
+.ccw-topic-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--adv-radius-full);
+  transition: transform var(--adv-duration-fast) var(--adv-ease-default);
+}
+
+.ccw-topic-btn:active {
+  transform: scale(0.96);
 }
 </style>

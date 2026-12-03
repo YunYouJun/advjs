@@ -1,21 +1,22 @@
 <script setup lang="ts">
-import { IonButton, IonIcon, IonItem, IonLabel, IonList, IonPopover } from '@ionic/vue'
-import { expandOutline, folderOpenOutline, gitNetworkOutline, imageOutline, refreshOutline, saveOutline, settingsOutline, shareOutline, statsChartOutline } from 'ionicons/icons'
 import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SIcon from './ui/SIcon.vue'
+import SPopover from './ui/SPopover.vue'
 
 const emit = defineEmits<{ action: [value: 'save' | 'load' | 'gallery' | 'stats' | 'branches' | 'share' | 'fullscreen' | 'restart' | 'settings'] }>()
 const { t } = useI18n()
 const open = shallowRef(false)
-const event = shallowRef<Event>()
 const actions = [
-  { id: 'save', label: 'preview.save', icon: saveOutline },
-  { id: 'load', label: 'preview.load', icon: folderOpenOutline },
-  { id: 'gallery', label: 'preview.cgGallery', icon: imageOutline },
-  { id: 'stats', label: 'preview.stats', icon: statsChartOutline },
-  { id: 'branches', label: 'preview.branchGraph', icon: gitNetworkOutline },
-  { id: 'share', label: 'preview.share', icon: shareOutline },
-  { id: 'fullscreen', label: 'preview.fullscreen', icon: expandOutline },
+  { id: 'save', label: 'preview.save', icon: studioIcons.save },
+  { id: 'load', label: 'preview.load', icon: studioIcons.folderOpen },
+  { id: 'gallery', label: 'preview.cgGallery', icon: studioIcons.image },
+  { id: 'stats', label: 'preview.stats', icon: studioIcons.statsChart },
+  { id: 'branches', label: 'preview.branchGraph', icon: studioIcons.gitNetwork },
+  { id: 'share', label: 'preview.share', icon: studioIcons.share },
+  { id: 'fullscreen', label: 'preview.fullscreen', icon: studioIcons.expand },
 ] as const
 function choose(action: typeof actions[number]['id'] | 'restart' | 'settings') {
   open.value = false
@@ -25,43 +26,109 @@ function choose(action: typeof actions[number]['id'] | 'restart' | 'settings') {
 
 <template>
   <div class="play-toolbar-actions" data-testid="play-toolbar-actions">
-    <IonButton v-for="action in actions" :key="action.id" class="play-toolbar-actions__secondary" fill="clear" :aria-label="t(action.label)" @click="choose(action.id)">
-      <IonIcon slot="icon-only" :icon="action.icon" />
-    </IonButton>
-    <IonButton fill="clear" :aria-label="t('preview.settings')" @click="event = $event; open = true">
-      <IonIcon slot="icon-only" :icon="settingsOutline" />
-    </IonButton>
+    <SButton
+      v-for="action in actions"
+      :key="action.id"
+      variant="icon"
+      size="sm"
+      class="play-toolbar-actions__secondary"
+      :aria-label="t(action.label)"
+      @click="choose(action.id)"
+    >
+      <SIcon :icon="action.icon" />
+    </SButton>
+
+    <SPopover :open="open" side="bottom" align="end" @update:open="open = $event">
+      <template #trigger>
+        <SButton variant="icon" size="sm" :aria-label="t('preview.settings')">
+          <SIcon :icon="studioIcons.settings" />
+        </SButton>
+      </template>
+
+      <div class="play-popover-menu" role="menu">
+        <button
+          v-for="action in actions"
+          :key="action.id"
+          type="button"
+          role="menuitem"
+          class="play-popover-menu__item play-toolbar-actions__mobile"
+          @click="choose(action.id)"
+        >
+          <SIcon :icon="action.icon" class="play-popover-menu__icon" />
+          <span>{{ t(action.label) }}</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          class="play-popover-menu__item"
+          @click="choose('restart')"
+        >
+          <SIcon :icon="studioIcons.refresh" class="play-popover-menu__icon" />
+          <span>{{ t('preview.restart') }}</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          class="play-popover-menu__item"
+          @click="choose('settings')"
+        >
+          <SIcon :icon="studioIcons.settings" class="play-popover-menu__icon" />
+          <span>{{ t('preview.goSettings') }}</span>
+        </button>
+      </div>
+    </SPopover>
   </div>
-  <IonPopover :is-open="open" :event="event" :translucent="true" :dismiss-on-select="true" class="adv-settings-popover" @did-dismiss="open = false">
-    <IonList lines="none" class="adv-popover-menu">
-      <IonItem v-for="action in actions" :key="action.id" class="play-toolbar-actions__mobile" button :detail="false" @click="choose(action.id)">
-        <IonIcon slot="start" :icon="action.icon" />
-        <IonLabel>{{ t(action.label) }}</IonLabel>
-      </IonItem>
-      <IonItem button :detail="false" @click="choose('restart')">
-        <IonIcon slot="start" :icon="refreshOutline" />
-        <IonLabel>{{ t('preview.restart') }}</IonLabel>
-      </IonItem>
-      <IonItem button :detail="false" @click="choose('settings')">
-        <IonIcon slot="start" :icon="settingsOutline" />
-        <IonLabel>{{ t('preview.goSettings') }}</IonLabel>
-      </IonItem>
-    </IonList>
-  </IonPopover>
 </template>
 
 <style scoped>
 .play-toolbar-actions {
   display: flex;
   align-items: center;
+  gap: 2px;
 }
+
+.play-popover-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+}
+
+.play-popover-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--adv-space-sm);
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--adv-radius-sm);
+  background: transparent;
+  color: var(--adv-text-primary);
+  font-family: inherit;
+  font-size: var(--adv-font-body-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.play-popover-menu__item:hover {
+  background: var(--adv-surface-elevated);
+}
+
+.play-popover-menu__icon {
+  font-size: var(--adv-font-subtitle);
+  color: var(--adv-text-secondary);
+}
+
 .play-toolbar-actions__mobile {
   display: none;
 }
+
 @media (max-width: 767px) {
   .play-toolbar-actions__secondary {
     display: none;
   }
+
   .play-toolbar-actions__mobile {
     display: flex;
   }

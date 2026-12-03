@@ -1,15 +1,9 @@
 <script setup lang="ts">
 import type { ChapterInfo } from '../composables/useProjectContent'
-import {
-  IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardTitle,
-  IonIcon,
-  IonNote,
-} from '@ionic/vue'
-import { documentTextOutline, playOutline } from 'ionicons/icons'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SCard from './ui/SCard.vue'
+import SIcon from './ui/SIcon.vue'
 
 defineProps<{
   chapter: ChapterInfo
@@ -22,32 +16,31 @@ defineEmits<{
 </script>
 
 <template>
-  <IonCard class="chapter-card">
-    <IonCardHeader>
-      <IonCardTitle class="chapter-card__title">
-        <IonIcon :icon="documentTextOutline" class="chapter-card__icon" />
-        {{ chapter.name }}
-      </IonCardTitle>
-    </IonCardHeader>
-    <IonCardContent>
+  <SCard class="chapter-card" padding="md">
+    <div class="chapter-card__header">
+      <h3 class="chapter-card__title">
+        <SIcon :icon="studioIcons.documentText" class="chapter-card__icon" />
+        <span>{{ chapter.name }}</span>
+      </h3>
+    </div>
+    <div class="chapter-card__content">
       <p v-if="chapter.preview" class="chapter-card__preview">
         {{ chapter.preview }}
       </p>
-      <IonNote v-else class="chapter-card__empty">
+      <span v-else class="chapter-card__empty">
         ---
-      </IonNote>
+      </span>
       <div class="chapter-card__actions">
-        <IonButton size="small" fill="outline" @click.stop="$emit('edit', chapter.file)">
+        <SButton size="sm" variant="outline" @click.stop="$emit('edit', chapter.file)">
           {{ $t('preview.edit') }}
-        </IonButton>
-        <IonButton size="small" fill="solid" @click.stop="$emit('play', chapter.file)">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="playOutline" />
+        </SButton>
+        <SButton size="sm" variant="primary" @click.stop="$emit('play', chapter.file)">
+          <SIcon :icon="studioIcons.play" />
           {{ $t('preview.title') }}
-        </IonButton>
+        </SButton>
       </div>
-    </IonCardContent>
-  </IonCard>
+    </div>
+  </SCard>
 </template>
 
 <style scoped>
@@ -55,17 +48,23 @@ defineEmits<{
   margin: 0;
 }
 
+.chapter-card__header {
+  margin-bottom: var(--adv-space-sm);
+}
+
 .chapter-card__title {
   display: flex;
   align-items: center;
   gap: var(--adv-space-sm);
+  margin: 0;
   font-size: var(--adv-font-body);
   font-weight: 600;
+  color: var(--adv-text-primary);
 }
 
 .chapter-card__icon {
   flex-shrink: 0;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
 }
 
 .chapter-card__preview {
@@ -82,6 +81,8 @@ defineEmits<{
 .chapter-card__empty {
   display: block;
   margin-bottom: var(--adv-space-sm);
+  font-size: var(--adv-font-body-sm);
+  color: var(--adv-text-tertiary);
 }
 
 .chapter-card__actions {

@@ -22,7 +22,7 @@ test.describe('Character Chat', () => {
       await charCard.click()
       await page.waitForTimeout(1000)
       // Verify chat input is present
-      const chatInput = page.locator('textarea, ion-textarea, input[placeholder]').last()
+      const chatInput = page.locator('textarea, input[placeholder]').last()
       await expect(chatInput).toBeVisible()
     }
   })
@@ -39,7 +39,7 @@ test.describe('Character Chat', () => {
       // eslint-disable-next-line unused-imports/no-unused-vars
       const deleteBtn = page.getByText('删除').or(page.getByText('Delete'))
       // These may not be visible until a message exists
-      await expect(page.locator('ion-content').first()).toBeVisible()
+      await expect(page.locator('.s-content').first()).toBeVisible()
     }
   })
 
@@ -58,7 +58,7 @@ test.describe('Character Chat', () => {
 
   test('AI not configured message shows when no API key', async ({ page }) => {
     // Without API key configured, sending should show config message
-    const content = page.locator('ion-content').first()
+    const content = page.locator('.s-content').first()
     await expect(content).toBeVisible()
     // Look for AI configuration prompt
     // eslint-disable-next-line unused-imports/no-unused-vars

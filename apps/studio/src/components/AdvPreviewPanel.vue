@@ -4,10 +4,10 @@
  * Renders parsed AST as character dialogue bubbles + scene annotations.
  */
 import type { AdvAst } from '@advjs/types'
-import { IonIcon } from '@ionic/vue'
-import { filmOutline } from 'ionicons/icons'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SIcon from './ui/SIcon.vue'
 
 const props = defineProps<{
   content: string
@@ -118,7 +118,7 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
       <template v-for="(item, idx) in items" :key="idx">
         <!-- Scene marker -->
         <div v-if="item.type === 'scene'" class="preview-scene">
-          <IonIcon :icon="filmOutline" class="preview-scene__icon" />
+          <SIcon :icon="studioIcons.film" class="preview-scene__icon" />
           <span class="preview-scene__text">
             {{ (item.node as any).place }}
             <template v-if="(item.node as any).time">
@@ -206,7 +206,7 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
 
 .adv-preview__error {
   padding: 16px;
-  color: var(--ion-color-danger, #ef4444);
+  color: var(--adv-danger, #ef4444);
   font-size: var(--adv-font-body-sm);
 }
 
@@ -254,7 +254,7 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
 .preview-dialog__name {
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
-  color: var(--ion-color-primary, #3880ff);
+  color: var(--adv-primary);
   padding-left: 4px;
 }
 

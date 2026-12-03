@@ -1,19 +1,15 @@
 <script setup lang="ts">
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonInput,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import { bookOutline, closeOutline, createOutline, flowerOutline, heartOutline, planetOutline, searchOutline } from 'ionicons/icons'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SLUG_RE, toSlug } from '../utils/slug'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SInput from './ui/SInput.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   open: boolean
@@ -36,31 +32,31 @@ interface ProjectTemplate {
 const templates: ProjectTemplate[] = [
   {
     id: 'visual-novel-starter',
-    icon: bookOutline,
+    icon: studioIcons.book,
     titleKey: 'projects.templateStarterTitle',
     descKey: 'projects.templateStarterDesc',
   },
   {
     id: 'school-romance',
-    icon: heartOutline,
+    icon: studioIcons.heart,
     titleKey: 'projects.templateSchoolRomanceTitle',
     descKey: 'projects.templateSchoolRomanceDesc',
   },
   {
     id: 'mystery-detective',
-    icon: searchOutline,
+    icon: studioIcons.search,
     titleKey: 'projects.templateMysteryTitle',
     descKey: 'projects.templateMysteryDesc',
   },
   {
     id: 'fantasy-adventure',
-    icon: planetOutline,
+    icon: studioIcons.planet,
     titleKey: 'projects.templateFantasyTitle',
     descKey: 'projects.templateFantasyDesc',
   },
   {
     id: 'modern-urban',
-    icon: flowerOutline,
+    icon: studioIcons.flower,
     titleKey: 'projects.templateModernUrbanTitle',
     descKey: 'projects.templateModernUrbanDesc',
   },
@@ -124,25 +120,23 @@ function handleCreate() {
 </script>
 
 <template>
-  <IonModal
-    :is-open="open"
-    :initial-breakpoint="0.75"
-    :breakpoints="[0, 0.75, 1]"
-    @did-dismiss="emit('close')"
+  <SModal
+    :open="open"
+    :title="t('projects.createProject')"
+    size="md"
+    @update:open="(next: boolean) => { if (!next) emit('close') }"
   >
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonButton fill="clear" @click="emit('close')">
-            <IonIcon :icon="closeOutline" />
-          </IonButton>
-        </IonButtons>
-        <IonTitle>{{ t('projects.createProject') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
+    <SHeader>
+      <SToolbar :title="t('projects.createProject')">
+        <template #start>
+          <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="emit('close')">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent class="ion-padding">
+    <SContent padded>
       <div class="create-modal">
         <!-- Template Selection -->
         <section class="create-modal__section">
@@ -153,6 +147,7 @@ function handleCreate() {
             <button
               v-for="tpl in templates"
               :key="tpl.id"
+              type="button"
               class="template-card"
               :class="{ 'template-card--selected': selectedTemplate === tpl.id }"
               @click="selectedTemplate = tpl.id"
@@ -161,7 +156,7 @@ function handleCreate() {
                 <span v-if="selectedTemplate === tpl.id" class="template-card__check-dot" />
               </span>
               <span class="template-card__icon">
-                <IonIcon :icon="tpl.icon" />
+                <SIcon :icon="tpl.icon" />
               </span>
               <span class="template-card__text">
                 <strong>{{ t(tpl.titleKey) }}</strong>
@@ -176,11 +171,10 @@ function handleCreate() {
           <h3 class="create-modal__label">
             {{ t('projects.projectName') }}
           </h3>
-          <IonInput
+          <SInput
             v-model="displayName"
             :placeholder="t('projects.projectNamePlaceholder')"
             class="create-modal__input"
-            fill="outline"
             @keyup.enter="handleCreate"
           />
           <p v-if="displayName.trim() && nameError" class="create-modal__error">
@@ -196,13 +190,12 @@ function handleCreate() {
           <h3 class="create-modal__label">
             {{ t('projects.projectSlug') }}
           </h3>
-          <IonInput
-            :value="slugValue"
+          <SInput
+            :model-value="slugValue"
             :placeholder="t('projects.slugPlaceholder')"
             class="create-modal__input"
             :class="{ 'create-modal__input--error': slugValue.trim() && slugError }"
-            fill="outline"
-            @ion-input="onSlugInput(($event.detail.value as string) ?? '')"
+            @update:model-value="onSlugInput"
             @keyup.enter="handleCreate"
           />
           <p v-if="slugValue.trim() && slugError" class="create-modal__error">
@@ -215,19 +208,21 @@ function handleCreate() {
 
         <div class="create-modal__actions">
           <!-- Create Button -->
-          <IonButton
-            expand="block"
+          <SButton
+            variant="primary"
+            size="lg"
+            block
             class="create-modal__submit"
             :disabled="!canCreate"
             @click="handleCreate"
           >
-            <IonIcon slot="start" :icon="createOutline" />
+            <SIcon :icon="studioIcons.create" />
             {{ t('projects.createProject') }}
-          </IonButton>
+          </SButton>
         </div>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
@@ -249,7 +244,7 @@ function handleCreate() {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--adv-text-secondary, var(--ion-color-medium));
+  color: var(--adv-text-secondary);
   margin: 0;
 }
 
@@ -267,7 +262,7 @@ function handleCreate() {
   padding: var(--adv-space-md, 16px);
   border-radius: var(--adv-radius-lg, 12px);
   border: 2px solid var(--adv-border-subtle, rgba(150, 150, 150, 0.2));
-  background: var(--adv-surface-card, var(--ion-card-background));
+  background: var(--adv-surface-card);
   cursor: pointer;
   text-align: left;
   transition:
@@ -282,11 +277,11 @@ function handleCreate() {
 }
 
 .template-card--selected {
-  border-color: var(--ion-color-primary);
-  background: var(--adv-surface-card, var(--ion-card-background));
+  border-color: var(--adv-primary);
+  background: var(--adv-surface-card);
   box-shadow:
-    0 0 0 1px var(--ion-color-primary),
-    0 2px 12px rgba(99, 102, 241, 0.15);
+    0 0 0 1px var(--adv-primary),
+    0 2px 12px rgba(var(--adv-primary-rgb), 0.15);
 }
 
 .template-card__check {
@@ -302,32 +297,32 @@ function handleCreate() {
 }
 
 .template-card--selected .template-card__check {
-  border-color: var(--ion-color-primary);
+  border-color: var(--adv-primary);
 }
 
 .template-card__check-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--ion-color-primary);
+  background: var(--adv-primary);
 }
 
 .template-card__icon {
   width: 44px;
   height: 44px;
   border-radius: var(--adv-radius-md, 8px);
-  background: rgba(99, 102, 241, 0.1);
+  background: rgba(var(--adv-primary-rgb), 0.1);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-lg);
   transition: background-color 200ms ease;
 }
 
 .template-card--selected .template-card__icon {
-  background: rgba(99, 102, 241, 0.18);
+  background: rgba(var(--adv-primary-rgb), 0.18);
 }
 
 .template-card__text {
@@ -340,32 +335,28 @@ function handleCreate() {
 .template-card__text strong {
   font-size: var(--adv-font-body, 15px);
   font-weight: 600;
-  color: var(--adv-text-primary, var(--ion-text-color));
+  color: var(--adv-text-primary);
 }
 
 .template-card__text span {
   font-size: var(--adv-font-body-sm, 13px);
-  color: var(--adv-text-secondary, var(--ion-color-medium));
+  color: var(--adv-text-secondary);
 }
 
 /* Input */
-.create-modal__input {
-  --border-radius: var(--adv-radius-md, 8px);
-}
-
 .create-modal__input--error {
-  --border-color: var(--ion-color-danger);
+  border-color: var(--adv-danger);
 }
 
 .create-modal__error {
   font-size: var(--adv-font-caption, 12px);
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
   margin: 0;
 }
 
 .create-modal__hint {
   font-size: var(--adv-font-caption, 12px);
-  color: var(--adv-text-secondary, var(--ion-color-medium));
+  color: var(--adv-text-secondary);
   margin: 0;
 }
 
@@ -376,9 +367,7 @@ function handleCreate() {
   gap: var(--adv-space-sm, 8px);
 }
 
-.create-modal__from-source,
 .create-modal__submit {
-  --border-radius: var(--adv-radius-lg, 12px);
   min-height: 48px;
   font-weight: 600;
 }

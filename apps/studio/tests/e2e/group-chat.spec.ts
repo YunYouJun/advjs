@@ -28,7 +28,7 @@ test.describe('Group Chat', () => {
       await createBtn.first().click()
       await page.waitForTimeout(500)
       // Should show room name input and character selection
-      const nameInput = page.locator('ion-input').filter({ hasText: /名称|Name/ })
+      const nameInput = page.locator('.s-form-field, input').filter({ hasText: /名称|Name/ })
       const selectChars = page.getByText('选择角色').or(page.getByText('Select characters'))
       const hasNameInput = await nameInput.first().isVisible().catch(() => false)
       const hasSelectChars = await selectChars.first().isVisible().catch(() => false)
@@ -49,12 +49,12 @@ test.describe('Group Chat', () => {
     if (await roomCard.isVisible().catch(() => false)) {
       await roomCard.click()
       await page.waitForTimeout(500)
-      const chatInput = page.locator('textarea, ion-textarea').last()
+      const chatInput = page.locator('textarea').last()
       await expect(chatInput).toBeVisible()
     }
     else {
       // No rooms exist, which is fine
-      await expect(page.locator('ion-content').first()).toBeVisible()
+      await expect(page.locator('.s-content').first()).toBeVisible()
     }
   })
 })
