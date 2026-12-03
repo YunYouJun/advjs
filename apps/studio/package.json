@@ -70,6 +70,7 @@
     "@capacitor/assets": "catalog:",
     "@capacitor/cli": "catalog:",
     "@cloudbase/js-sdk": "catalog:",
+    "@iconify-json/ri": "catalog:icons",
     "@iconify-json/vscode-icons": "catalog:icons",
     "@playwright/test": "catalog:test",
     "@types/qrcode": "catalog:types",

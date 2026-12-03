@@ -98,8 +98,8 @@ const selectedLabel = computed(() => props.options.find(option => option.value =
 
 .s-select-trigger:focus-visible {
   outline: none;
-  border-color: var(--ion-color-primary);
-  box-shadow: 0 0 0 3px rgba(var(--ion-color-primary-rgb), 0.12);
+  border-color: var(--adv-primary);
+  box-shadow: 0 0 0 3px rgba(var(--adv-primary-rgb), 0.12);
 }
 
 .s-select-trigger[data-disabled] {
@@ -196,8 +196,8 @@ const selectedLabel = computed(() => props.options.find(option => option.value =
 }
 
 .s-select-item[data-highlighted] {
-  background: rgba(var(--ion-color-primary-rgb, 99, 102, 241), 0.08);
-  color: var(--ion-color-primary, #7c3aed);
+  background: rgba(var(--adv-primary-rgb, 37, 99, 235), 0.08);
+  color: var(--adv-primary, #2563eb);
 }
 
 .s-select-item[data-state='checked'] {
@@ -212,6 +212,6 @@ const selectedLabel = computed(() => props.options.find(option => option.value =
 .s-select-item__check {
   display: flex;
   align-items: center;
-  color: var(--ion-color-primary, #7c3aed);
+  color: var(--adv-primary, #2563eb);
 }
 </style>

@@ -90,8 +90,8 @@ defineExpose({ inputRef })
 }
 
 .s-input:focus-within {
-  border-color: var(--ion-color-primary);
-  box-shadow: 0 0 0 3px rgba(var(--ion-color-primary-rgb), 0.12);
+  border-color: var(--adv-primary);
+  box-shadow: 0 0 0 3px rgba(var(--adv-primary-rgb), 0.12);
 }
 
 /* ── Sizes ── */

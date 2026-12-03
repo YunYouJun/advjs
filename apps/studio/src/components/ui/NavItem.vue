@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { IonIcon } from '@ionic/vue'
-import { chevronForwardOutline } from 'ionicons/icons'
+import { studioIcons } from './icons'
+import SIcon from './SIcon.vue'
 
 defineProps<{
   icon?: string
@@ -27,7 +27,7 @@ defineEmits<{
   <component
     :is="href ? 'a' : 'button'"
     class="nav-item"
-    v-bind="href ? { href, target: '_blank', rel: 'noopener noreferrer' } : {}"
+    v-bind="href ? { href, target: '_blank', rel: 'noopener noreferrer' } : { type: 'button' }"
     @click="!href && $emit('click')"
   >
     <span
@@ -36,7 +36,7 @@ defineEmits<{
       :class="iconVariant && `nav-item__icon--${iconVariant}`"
       :style="iconColor ? { '--icon-color': iconColor } : {}"
     >
-      <IonIcon :icon="icon" />
+      <SIcon :icon="icon" />
     </span>
     <span v-if="desc" class="nav-item__text">
       <span class="nav-item__label" :class="{ 'nav-item__label--danger': danger }">{{ label }}</span>
@@ -44,14 +44,14 @@ defineEmits<{
     </span>
     <span v-else class="nav-item__label" :class="{ 'nav-item__label--danger': danger }">{{ label }}</span>
     <span v-if="badge" class="nav-item__badge">{{ badge }}</span>
-    <IonIcon
+    <SIcon
       v-if="trailingIcon"
       :icon="trailingIcon"
       class="nav-item__chevron"
     />
-    <IonIcon
+    <SIcon
       v-else-if="chevron !== false && !href"
-      :icon="chevronForwardOutline"
+      :icon="studioIcons.chevronForward"
       class="nav-item__chevron"
     />
   </component>
@@ -113,7 +113,7 @@ defineEmits<{
 }
 
 .nav-item__icon--red {
-  --icon-color: var(--ion-color-danger, #ef4444);
+  --icon-color: var(--adv-danger, #ef4444);
 }
 
 .nav-item__icon--orange {
@@ -137,7 +137,7 @@ defineEmits<{
 }
 
 .nav-item__label--danger {
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
 }
 
 .nav-item__desc {
@@ -158,7 +158,7 @@ defineEmits<{
   font-weight: 700;
   padding: 2px 8px;
   border-radius: var(--adv-radius-full);
-  background: rgba(99, 102, 241, 0.08);
-  color: var(--ion-color-primary);
+  background: rgba(var(--adv-primary-rgb), 0.1);
+  color: var(--adv-primary);
 }
 </style>

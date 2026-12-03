@@ -42,7 +42,7 @@ defineProps<{
 
 .s-form-field__error {
   font-size: var(--adv-font-caption);
-  color: var(--ion-color-danger, #ef4444);
+  color: var(--adv-danger, #ef4444);
   margin: 0;
 }
 
@@ -54,10 +54,10 @@ defineProps<{
 
 /* Error state — tint control border */
 .s-form-field--error :deep(.s-input) {
-  border-color: var(--ion-color-danger, #ef4444);
+  border-color: var(--adv-danger, #ef4444);
 }
 
 .s-form-field--error :deep(.s-input:focus-within) {
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--adv-danger-rgb, 239, 68, 68), 0.12);
 }
 </style>

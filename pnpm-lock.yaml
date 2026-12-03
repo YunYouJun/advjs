@@ -1262,6 +1262,9 @@ importers:
       '@cloudbase/js-sdk':
         specifier: 'catalog:'
         version: 3.8.0(encoding@0.1.13)
+      '@iconify-json/ri':
+        specifier: catalog:icons
+        version: 1.2.10
       '@iconify-json/vscode-icons':
         specifier: catalog:icons
         version: 1.2.69
