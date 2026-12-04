@@ -5,6 +5,8 @@ import SwiftUI
 /// iPhone: the project's sections as a list, pushed from the project list.
 struct ProjectHomeView: View {
     let session: ProjectSession
+    @State private var showAI = false
+    @State private var showCloudSync = false
 
     var body: some View {
         List {
@@ -19,7 +21,13 @@ struct ProjectHomeView: View {
         }
         .navigationTitle(session.name)
         .projectDestinations(session)
-        .toolbar { ProjectToolbar(session: session) }
+        .toolbar { ProjectToolbar(session: session, showAI: $showAI, showCloudSync: $showCloudSync) }
+        .sheet(isPresented: $showAI) {
+            AgentWorkspaceView(session: session)
+        }
+        .sheet(isPresented: $showCloudSync) {
+            ProjectCloudSyncView(session: session)
+        }
         .refreshable { await session.reload() }
     }
 }
@@ -28,6 +36,8 @@ struct ProjectHomeView: View {
 struct ProjectSectionList: View {
     let session: ProjectSession
     @Binding var selection: ProjectSection?
+    @State private var showAI = false
+    @State private var showCloudSync = false
 
     var body: some View {
         List(selection: $selection) {
@@ -48,7 +58,13 @@ struct ProjectSectionList: View {
             }
         }
         .navigationTitle(session.name)
-        .toolbar { ProjectToolbar(session: session) }
+        .toolbar { ProjectToolbar(session: session, showAI: $showAI, showCloudSync: $showCloudSync) }
+        .sheet(isPresented: $showAI) {
+            AgentWorkspaceView(session: session)
+        }
+        .sheet(isPresented: $showCloudSync) {
+            ProjectCloudSyncView(session: session)
+        }
         .refreshable { await session.reload() }
     }
 }
@@ -159,11 +175,23 @@ struct ProjectSummaryHeader: View {
 
 struct ProjectToolbar: ToolbarContent {
     let session: ProjectSession
+    @Binding var showAI: Bool
+    @Binding var showCloudSync: Bool
     @Environment(PlaytestCoordinator.self) private var playtest
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
+            Button { showAI = true } label: {
+                Label("AI Assistant", systemImage: "sparkles")
+            }
+            .accessibilityIdentifier("project-ai-button")
+        }
+        ToolbarItem(placement: .primaryAction) {
             ExportMenu(session: session)
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("Cloud Sync…", systemImage: "icloud.and.arrow.up") { showCloudSync = true }
+                .accessibilityIdentifier("project-cloud-sync")
         }
         ToolbarItem(placement: .secondaryAction) {
             Button("Play from Project Start", systemImage: "play") { playtest.offer(session, start: .project) }
@@ -249,6 +277,7 @@ struct ProjectOverviewView: View {
     @Environment(PlaytestCoordinator.self) private var playtest
     @Environment(AppModel.self) private var model
     @State private var description = ""
+    @State private var showCloudSync = false
     @FocusState private var editingDescription: Bool
 
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
@@ -297,6 +326,9 @@ struct ProjectOverviewView: View {
                     .buttonStyle(.bordered)
                     .disabled(playtest.isPreparing)
                     .accessibilityIdentifier("overview-play")
+                Button("Cloud Sync…", systemImage: "icloud.and.arrow.up") { showCloudSync = true }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("overview-cloud-sync")
                 HealthSummaryCard(session: session)
 
                 if let date = session.lastReloadedAt {
@@ -315,6 +347,9 @@ struct ProjectOverviewView: View {
         }
         .onChange(of: editingDescription) { _, editing in
             if !editing { saveDescription() }
+        }
+        .sheet(isPresented: $showCloudSync) {
+            ProjectCloudSyncView(session: session)
         }
     }
 

@@ -20,6 +20,7 @@ struct ChapterEditorView: View {
     @State private var filename = ""
     @State private var showRename = false
     @State private var showMusic = false
+    @State private var showAI = false
     @State private var formUnavailable = false
     @State private var cursor: SourceLocation?
     @State private var jump: SourceLocation?
@@ -190,6 +191,9 @@ struct ChapterEditorView: View {
                     }
             }
         }
+        .sheet(isPresented: $showAI) {
+            AgentWorkspaceView(session: session, initialCapability: .generateChapterDraft, initialChapterPath: path)
+        }
         .alert("Rename Chapter", isPresented: $showRename) {
             TextField("Filename", text: $filename)
                 .textInputAutocapitalization(.never)
@@ -303,6 +307,10 @@ struct ChapterEditorView: View {
     }
 
     @ToolbarContentBuilder private var chapterToolbar: some ToolbarContent {
+        ToolbarItem(placement: .secondaryAction) {
+            Button("AI Assistant", systemImage: "sparkles") { showAI = true }
+                .accessibilityIdentifier("chapter-ai-button")
+        }
         ToolbarItem(placement: .secondaryAction) {
             Button("Chapter Music", systemImage: "music.note") { showMusic = true }
                 .disabled(canSave || conflict != nil)

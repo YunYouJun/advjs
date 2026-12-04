@@ -1,9 +1,44 @@
 # Studio iPhone／iPad 原生 App 验收报告
 
 - 日期：2026-10-21 创建，随各阶段更新。
-- 状态：P2 已合入，本页记录 P3 音频与 P3／P4 本地章节和试玩。P0 至 P2 的记录保留当时的环境与结果。
+- 状态：P2 已合入，P3／P4 尾项已在前置分支完成；本轮更新补充 P5 账号 SSO、托管 AI、提案 Diff 撤销与云端工作副本同步的合约／Mock 验收与真实环境边界记录。
 - 范围：[实施计划](../plans/2026-10-21-studio-native-ios)的验收证据；设计与决策见[设计规格](../specs/2026-10-21-studio-native-ios-design)。
 - 边界：本报告只记录实际运行结果。验收以 iOS 模拟器为准（用户 2026-10-21 决定），实机差异列为风险。
+
+## P5 账号 SSO、托管 AI 与云端工作副本同步（Mock／合约与真实环境分离记录）
+
+2026-12-04，在分支 `feat/studio-ios-p5-account-agent-cloud`（基于 `feat/studio-ios-p4-saves-inspector-standalone@001dd2eb`）实现 P5 账号、托管 AI 与云端工作副本能力，并将 Mock／合约测试与真实环境可达性校验分开记录：
+
+### 实现范围
+
+- **Entitlements 与账号 SSO（Keychain + PKCE + Ed25519 JWKS）**：新增 [StudioApp.entitlements](../../apps/studio-ios/Config/StudioApp.entitlements)（仅绑定 `StudioApp` 主目标的 Debug/Release，声明 `webcredentials:studio.advjs.org` 与 `applinks:studio.advjs.org`）。`StudioKit/Identity/` 实现 `SSOConfiguration.studioProduction()`、`SSOTransaction`（PKCE S256 + nonce）、`IdentityAssertion`（使用 `CryptoKit` Curve25519 对 `https://api.yunle.fun/sso-ticket` 的 Ed25519 JWKS 在写入 Keychain 与兑换 `signin/custom` 之前验签）、`KeychainVault`（`AfterFirstUnlockThisDeviceOnly`、`Synchronizable = false`、`IdentitySession` `description` 脱敏）、`CloudbaseIdentityAPI` 与 `YunleWebAuthentication`（`ASWebAuthenticationSession` `.https(host: "studio.advjs.org", path: "/auth/callback")`）。
+- **托管 AI（`@advjs/agent` v1／v2 与 SSE 恢复）**：`StudioKit/Agent/` 实现 v1 与 v2（`applicationId: "advjs-studio-web"`）协议客户端、跨 UTF-8 分片安全的 `AgentSSEParser`、`AgentLineDiff`、全局任务轨 `AgentCoordinator`（支持 `Last-Event-ID`/`cursor` 自动重连、`scenePhase == .active` 与 `NWPathMonitor` 断网恢复对账）及「我的 → AI 服务与点数」只读页面 `AICreditsView`（仅显示可用／预留／实扣点数，严格遵守 App Review 3.1.1 无任何购买或充值外链）。
+- **Live Activity 评估记录**：首版已评估 WidgetKit / ActivityKit Live Activity 与前景／重连对账的投入产出比——当前托管 AI 单次创作任务耗时多在数秒至数十秒内完成，作者大多停留在编辑器内等待结果并随即审阅提案；且增加 Live Activity 需新建 Widget Extension Target 与 App Group 共享状态并接受 Xcode Signing 审核。决定首版采用 `AgentCoordinator` 全局任务轨 + 断网／切后台恢复对账，不在首版增加 Live Activity 扩展，待后续长时长配音或批量剧集生成上线时再单独评估。
+- **原生 Diff 审阅与事务撤销（`I03`）**：`ProjectSession` 新增只读内存预览 `previewProposal(patches:)`（确认前不写入磁盘）、事务写入与失败回滚 `applyProposal(summary:patches:)`（调用 `@advjs/core` `project.applyPatches`），以及多文件还原 `undoLastProposal()`。
+- **云端工作副本与场景图片发布（`W12`／`W13`／`K08`）**：`StudioKit/Cloud/` 实现与 Web Studio `classifySyncCandidates` 一致的分类器、`ManagedCloudAssetsClient`（经 CloudBase 网关 `v1/functions/advjsAssets` 获取短时上传／下载授权并对 COS 执行 `PUT`/`GET`，不在端内保留永久密钥）、`ProjectCloudSyncView`（逐文件冲突选择保留本地／云端／跳过）、「我的 → 云端同步」（工作副本列表与下载并自动启用保存上传）及场景背景图一键「发布到云端」。
+
+### 1. 合约与 Mock 验证（已通过）
+
+所有本地模拟器运行均经 `apps/studio-ios/scripts/simulator-session.mjs` 串行执行（Xcode 27.2 Build `27B52`，`iPhone 18 Pro`，iOS 27.0）：
+
+| 检查项 | 环境 | 结果 |
+| --- | --- | --- |
+| `swift test --package-path apps/studio-ios/Packages/StudioKit` | macOS | 13 套件 56／56 通过（含 `IdentityTests`、`AgentContractTests` 复用 `packages/agent/src/contracts/fixtures/agent-runtime-v1.json`、`CloudSyncTests`） |
+| `simulator-session.mjs --only iphone -- test -scheme StudioKit` | iPhone 18 Pro（iOS 27.0） | 13 套件 56／56 通过 |
+| `simulator-session.mjs --only iphone -- build-for-testing -project StudioApp.xcodeproj -scheme StudioApp` | iPhone 18 Pro（iOS 27.0） | 通过（验证 `StudioApp.entitlements` 签名与编译零错误） |
+| `StudioAppTests` | iPhone 18 Pro（iOS 27.0） | 6／6 通过 |
+| `AccountAgentCloudUITests.testAccountAICreditsProposalApplyAndUndo`（`-studioMockAccount`） | iPhone 18 Pro（iOS 27.0） | 通过（验证只读 AI 点数页无购买入口、全局任务轨、未确认不落盘、Diff 审阅、应用修改与一键撤销逐字节还原；附件 `native-ai-credits-readonly`、`native-ai-task-rail-completed`、`native-ai-proposal-diff`） |
+| `AccountAgentCloudUITests.testAgentReconnectRecoveryAndCloudSync`（`-studioMockAccount -studioMockAgentDisconnect -studioMockCloudConflict`） | iPhone 18 Pro（iOS 27.0） | 通过（验证 SSE 断线自动重连恢复完成提案，以及基线同步后双端修改触发 `README.md` 冲突并完成解决；附件 `native-cloud-sync-conflict`） |
+| `pnpm docs:check` | macOS | 文档检查通过 |
+
+### 2. 真实环境可达性与人工登录阻塞记录
+
+| 检查项 | 环境 | 结果与状态 |
+| --- | --- | --- |
+| `node apps/studio-ios/sso/verify-deployment.mjs` | Live HTTPS（`studio.advjs.org`） | 5／5 通过（AASA 与 `/auth/callback` 静态回调资产在线） |
+| `node apps/studio-ios/sso/verify-registry.mjs` | Live HTTPS（`api.yunle.fun/sso-ticket`） | 5／5 通过（`advjs-studio-ios` 已注册显式授权并按预期拦截未注册 Origin／错误回调／缺失 PKCE） |
+| `curl -sf https://api.yunle.fun/sso-ticket`（JWKS） | Live HTTPS（`api.yunle.fun`） | 通过（返回 Ed25519 公钥 `kid: "sso-identity-2026-07-29"`，`kty: "OKP"`，`crv: "Ed25519"`） |
+| 真实云乐坊账号系统浏览器登录、实扣点数 AI 任务及实传 `advjsAssets` | iPhone 模拟器 + 真实线上服务 | **阻塞（需用户本人交互）**：自动化无法替代用户本人在 `ASWebAuthenticationSession` 中完成真实手机号／短信／授权确认，且真实环境 AI 点数消耗与线上 `advjsAssets` 上传需已登录的真实账号上下文。已记录阻塞，需请用户在模拟器中亲自登录后补齐 N8 真实环境端到端记录。 |
 
 ## 原生 iOS CI 稳定性加固（音频导入与 UI 复测）
 
@@ -552,7 +587,7 @@ P2 的首轮 CI（[YunYouJun/advjs#82](https://github.com/YunYouJun/advjs/pull/8
 | N5   | 部分   | 章节表单、源码、诊断定位及模拟键盘证据见 P3/P4 复测，50 章性能与外接键盘待实测。                                                                                                                                                          |
 | N6   | 部分   | 正式 App 的 iPhone、iPad Release 播放和关闭证据见本轮复测。系统层断网、首帧预算和原生存档仍待验收。                                                                                                                                       |
 | N7   | 部分   | P2：文件协调、外部修改刷新与草稿冲突（三种选择）有 StudioKit 测试与模拟器 UI 测试；iCloud Drive 跨设备修改与书签失效恢复待实测。                                                                                                          |
-| N8   | 未开始 | 受登录依赖阻塞。                                                                                                                                                                                                                          |
+| N8   | 部分   | SSO 配置／JWKS／Registry 在线可达通过，Keychain、Ed25519 验签、v1/v2 合约、SSE 恢复、Diff 事务应用撤销与云端工作副本同步已在 StudioKit 与 Mock UI 测试通过；真实环境本人登录、实扣点数 AI 任务与 `advjsAssets` 实传受用户交互登录阻塞，待补实测证据。 |
 | N9   | 未开始 | 受 AASA 依赖阻塞。                                                                                                                                                                                                                        |
 | N10  | 部分   | P2：iPad 三栏、上下文菜单在新窗口打开项目、硬件键盘 ⌘N 有 UI 测试；分屏、台前调度与跨 App 拖放待 P7。                                                                                                                                     |
 | N11  | 未开始 | —                                                                                                                                                                                                                                         |

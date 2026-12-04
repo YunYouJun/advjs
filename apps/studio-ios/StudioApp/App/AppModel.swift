@@ -14,6 +14,8 @@ final class AppModel {
 
     let library: ProjectLibrary
     let saveStore: PlaytestSaveStore
+    let account: AccountController
+    let agent: AgentCoordinator
     private(set) var sessions: [UUID: ProjectSession] = [:]
     @ObservationIgnored private var lastUsed: [UUID: Date] = [:]
     var lastError: StudioAlert?
@@ -28,6 +30,9 @@ final class AppModel {
     init(directories: StudioDirectories) {
         library = ProjectLibrary(directories: directories)
         saveStore = PlaytestSaveStore(directories: directories)
+        let accountController = AccountController(directories: directories)
+        account = accountController
+        agent = AgentCoordinator(account: accountController)
     }
 
     /// The model for the App's real containers, or a temporary one under UI tests.
@@ -199,6 +204,15 @@ struct StudioAlert: Identifiable {
             case .timedOut: return String(localized: "The offline player did not respond in time.")
             case .restoreRejected: return String(localized: "This save snapshot is incompatible with the current chapter structure.")
             }
+        }
+        if let error = error as? IdentityError {
+            return error.errorDescription ?? error.localizedDescription
+        }
+        if let error = error as? AgentError {
+            return error.message
+        }
+        if let error = error as? CloudSyncError {
+            return error.errorDescription ?? error.localizedDescription
         }
         return error.localizedDescription
     }

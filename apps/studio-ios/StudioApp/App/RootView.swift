@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var model = model
@@ -18,6 +19,12 @@ struct RootView: View {
         }
         .task {
             await model.refresh()
+            await model.account.restore()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await model.agent.reconcileActiveTask() }
+            }
         }
         .onAppear { model.libraryWindows += 1 }
         .onDisappear { model.libraryWindows -= 1 }
@@ -109,7 +116,9 @@ struct RegularRootView: View {
             case .recentlyDeleted:
                 RecentlyDeletedView()
             case .settings:
-                SettingsView()
+                NavigationStack {
+                    SettingsView()
+                }
             case nil:
                 ContentUnavailableView("Choose a Project", systemImage: "square.stack.3d.up", description: Text("Select a project in the sidebar, or create a new one."))
             }
@@ -229,6 +238,16 @@ struct ProjectContainer<Content: View>: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let session {
                 Task { await session.refreshIfChangedOnDisk() }
+            }
+        }
+        .onChange(of: session?.lastReloadedAt) { _, _ in
+            guard let session,
+                  session.state == .ready,
+                  model.account.isSignedIn,
+                  model.account.cloudSync.baseline(for: session.id)?.autoUploadOnSave == true
+            else { return }
+            Task {
+                _ = try? await model.account.cloudSync.uploadModifiedIfAutoEnabled(session: session)
             }
         }
     }

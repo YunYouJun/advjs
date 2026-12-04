@@ -1,0 +1,446 @@
+import Foundation
+import Network
+import Observation
+import StudioKit
+import UIKit
+
+@MainActor
+@Observable
+final class AccountController {
+    let account: YunleAccount
+    let agentTransport: any AgentTransport
+    let cloudAssets: any CloudAssetsService
+    let cloudSync: CloudSyncEngine
+    let isUITestMode: Bool
+
+    private(set) var state: AccountState = .signedOut
+    private(set) var points: ManagedAgentPointsAccount?
+    private(set) var isRefreshingPoints = false
+    private(set) var isOnline = true
+
+    @ObservationIgnored var onBecameOnline: (() -> Void)?
+    @ObservationIgnored private let webAuth = YunleWebAuthentication()
+    @ObservationIgnored private let monitor = NWPathMonitor()
+    @ObservationIgnored private var monitorStarted = false
+
+    init(directories: StudioDirectories, arguments: [String] = ProcessInfo.processInfo.arguments) {
+        let config = SSOConfiguration.studioProduction()
+        let isUITesting = arguments.contains("-studioUITesting")
+        let useMocks = isUITesting && arguments.contains("-studioMockAccount")
+        self.isUITestMode = useMocks
+
+        if useMocks {
+            let mockSession = IdentitySession(
+                accessToken: "mock-access-token",
+                refreshToken: "mock-refresh-token",
+                expiresAt: .now.addingTimeInterval(3600),
+                subject: "uid_mock_creator",
+                profile: AccountProfile(
+                    uid: "uid_mock_creator",
+                    displayName: "Yunle Creator",
+                    phoneNumber: "+86 138****0000",
+                    accountStatus: "active"
+                )
+            )
+            let vault = InMemorySessionVault(initialSession: mockSession)
+            let mockAccount = YunleAccount(configuration: config, vault: vault)
+            let mockAgent = UITestMockAgentTransport(
+                simulateTransientDisconnect: arguments.contains("-studioMockAgentDisconnect")
+            )
+            let mockAssets = UITestMockCloudAssetsService(
+                simulateConflict: arguments.contains("-studioMockCloudConflict")
+            )
+            self.account = mockAccount
+            self.agentTransport = mockAgent
+            self.cloudAssets = mockAssets
+            self.cloudSync = CloudSyncEngine(assets: mockAssets, directories: directories)
+        }
+        else {
+            let vault: any SessionVault = isUITesting ? InMemorySessionVault() : KeychainVault(configuration: config)
+            let realAccount = YunleAccount(configuration: config, vault: vault)
+            let client = ManagedAgentClient(
+                baseURL: config.aiBaseURL,
+                protocolMode: .v2(applicationId: config.aiApplicationID),
+                accessTokenProvider: { [realAccount] in
+                    try await realAccount.validAccessToken()
+                }
+            )
+            let assets = ManagedCloudAssetsClient(account: realAccount)
+            self.account = realAccount
+            self.agentTransport = client
+            self.cloudAssets = assets
+            self.cloudSync = CloudSyncEngine(assets: assets, directories: directories)
+        }
+
+        startPathMonitor()
+    }
+
+    var isSignedIn: Bool {
+        if case .signedIn = state { return true }
+        return false
+    }
+
+    var profile: AccountProfile? {
+        if case .signedIn(let profile) = state { return profile }
+        return nil
+    }
+
+    func restore() async {
+        do {
+            state = try await account.restoreSession()
+            if isSignedIn {
+                await refreshPoints()
+            }
+        }
+        catch {
+            state = .signedOut
+        }
+    }
+
+    func signIn() async throws {
+        state = .signingIn
+        do {
+            let transaction = try await account.beginSignIn()
+            let callbackURL = try await webAuth.authenticate(transaction)
+            let profile = try await account.completeSignIn(callbackURL: callbackURL, transaction: transaction)
+            state = .signedIn(profile)
+            await refreshPoints()
+        }
+        catch IdentityError.cancelled {
+            state = (try? await account.restoreSession()) ?? .signedOut
+        }
+        catch {
+            await account.cancelSignIn()
+            state = .expired(error.localizedDescription)
+            throw error
+        }
+    }
+
+    func refreshProfile() async throws {
+        do {
+            let profile = try await account.refreshProfile()
+            state = .signedIn(profile)
+        }
+        catch IdentityError.sessionExpired, IdentityError.unauthorized {
+            state = .expired(IdentityError.sessionExpired.localizedDescription)
+            points = nil
+            throw IdentityError.sessionExpired
+        }
+    }
+
+    func refreshPoints() async {
+        guard isSignedIn else {
+            points = nil
+            return
+        }
+        isRefreshingPoints = true
+        defer { isRefreshingPoints = false }
+        do {
+            points = try await agentTransport.getPoints()
+        }
+        catch let agentError as AgentError where agentError.code == .unauthenticated {
+            state = .expired(agentError.message)
+        }
+        catch {
+            // Transient failures keep current state visible; task rail reports task errors explicitly.
+        }
+    }
+
+    func markExpired(_ message: String?) {
+        state = .expired(message)
+        points = nil
+    }
+
+    func signOut() async throws {
+        _ = try await account.signOut()
+        state = .signedOut
+        points = nil
+    }
+
+    private func startPathMonitor() {
+        guard !monitorStarted else { return }
+        monitorStarted = true
+        monitor.pathUpdateHandler = { [weak self] path in
+            let online = path.status == .satisfied
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let wasOffline = !self.isOnline
+                self.isOnline = online
+                if online, wasOffline {
+                    await self.refreshPoints()
+                    self.onBecameOnline?()
+                }
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "org.advjs.studio.network-monitor"))
+    }
+}
+
+// MARK: - Deterministic UI-Test Mocks
+
+private nonisolated final class UITestMockAgentTransport: AgentTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private let simulateTransientDisconnect: Bool
+    private var streamAttempt = 0
+    private var lastGoal = "Outline"
+    private var taskStatus: AgentTaskStatus = .queued
+    private var availablePoints = 2_500_000
+    private var reservedPoints = 0
+    private var chargedPoints = 120_000
+
+    init(simulateTransientDisconnect: Bool) {
+        self.simulateTransientDisconnect = simulateTransientDisconnect
+    }
+
+    func createTask(_ request: CreateTaskRequest, idempotencyKey: String) async throws -> CreateTaskResponse {
+        lock.withLock {
+            if case .string(let hint) = request.input["hint"] {
+                lastGoal = hint
+            }
+            else if case .string(let premise) = request.input["premise"] {
+                lastGoal = premise
+            }
+            taskStatus = .queued
+            reservedPoints = 12_000
+            availablePoints = max(0, availablePoints - 12_000)
+        }
+        return CreateTaskResponse(
+            taskId: "task_ui_001",
+            status: .queued,
+            reservedMicroPoints: 12_000,
+            eventsUrl: "/v1/tasks/task_ui_001/events"
+        )
+    }
+
+    func getTask(taskId: String) async throws -> AgentTaskSnapshot {
+        let (goal, status) = lock.withLock { (lastGoal, taskStatus) }
+        return makeSnapshot(taskId: taskId, status: status, goal: goal)
+    }
+
+    func cancelTask(taskId: String) async throws -> AgentTaskSnapshot {
+        let goal = lock.withLock {
+            taskStatus = .cancelled
+            availablePoints += reservedPoints
+            reservedPoints = 0
+            return lastGoal
+        }
+        return makeSnapshot(taskId: taskId, status: .cancelled, goal: goal)
+    }
+
+    func getPoints() async throws -> ManagedAgentPointsAccount {
+        lock.withLock {
+            ManagedAgentPointsAccount(
+                availableMicroPoints: availablePoints,
+                reservedMicroPoints: reservedPoints,
+                chargedMicroPoints: chargedPoints,
+                activeTask: taskStatus.isActive ? "task_ui_001" : nil,
+                activeReservationCount: reservedPoints > 0 ? 1 : 0
+            )
+        }
+    }
+
+    func streamEvents(
+        eventsURL: String,
+        cursor: String?,
+        lastEventID: String?
+    ) -> AsyncThrowingStream<AgentEventEnvelope, Error> {
+        let attempt = lock.withLock {
+            streamAttempt += 1
+            return streamAttempt
+        }
+        let goal = lock.withLock { lastGoal }
+        let shouldDropFirstAttempt = simulateTransientDisconnect && attempt == 1
+
+        return AsyncThrowingStream { continuation in
+            Task {
+                if shouldDropFirstAttempt {
+                    self.lock.withLock { self.taskStatus = .running }
+                    continuation.yield(
+                        AgentEventEnvelope(
+                            id: "evt_1",
+                            cursor: "1:0",
+                            event: .runStarted(taskId: "task_ui_001")
+                        )
+                    )
+                    continuation.yield(
+                        AgentEventEnvelope(
+                            id: "evt_2",
+                            cursor: "2:24",
+                            event: .textDelta(taskId: "task_ui_001", delta: "# Draft: \(goal)\n", offset: 0)
+                        )
+                    )
+                    continuation.finish(
+                        throwing: AgentError(code: .upstreamError, message: "Simulated connection drop", retryable: true)
+                    )
+                    return
+                }
+
+                if cursor == nil {
+                    continuation.yield(
+                        AgentEventEnvelope(
+                            id: "evt_1",
+                            cursor: "1:0",
+                            event: .runStarted(taskId: "task_ui_001")
+                        )
+                    )
+                    continuation.yield(
+                        AgentEventEnvelope(
+                            id: "evt_2",
+                            cursor: "2:24",
+                            event: .textDelta(taskId: "task_ui_001", delta: "# Draft: \(goal)\n", offset: 0)
+                        )
+                    )
+                }
+
+                let proposal = AgentProposal(
+                    summary: "AI Outline Update (\(goal))",
+                    projectRevision: "ui-test",
+                    patches: [
+                        .rawText(
+                            path: "adv/outline.md",
+                            content: "# Story Outline — \(goal)\n\n## Scene 1\nThe studio lights come alive.\n"
+                        ),
+                    ],
+                    diagnostics: []
+                )
+                continuation.yield(
+                    AgentEventEnvelope(
+                        id: "evt_3",
+                        cursor: "3:40",
+                        event: .proposalReady(taskId: "task_ui_001", proposal: proposal)
+                    )
+                )
+                continuation.yield(
+                    AgentEventEnvelope(
+                        id: "evt_4",
+                        cursor: "4:40",
+                        event: .usageSettled(
+                            taskId: "task_ui_001",
+                            usage: AgentUsageSummary(
+                                inputTokens: 640,
+                                outputTokens: 180,
+                                totalTokens: 820,
+                                providerCostMicroCny: 6_000,
+                                chargedMicroPoints: 6_000
+                            )
+                        )
+                    )
+                )
+                self.lock.withLock {
+                    self.taskStatus = .completed
+                    self.reservedPoints = 0
+                    self.chargedPoints += 6_000
+                    self.availablePoints += 6_000 // release unused half of 12,000 reservation
+                }
+                continuation.yield(
+                    AgentEventEnvelope(
+                        id: "evt_5",
+                        cursor: "5:40",
+                        event: .runFinished(taskId: "task_ui_001")
+                    )
+                )
+                continuation.finish()
+            }
+        }
+    }
+
+    private func makeSnapshot(taskId: String, status: AgentTaskStatus, goal: String) -> AgentTaskSnapshot {
+        AgentTaskSnapshot(
+            taskId: taskId,
+            capability: .generateOutline,
+            status: status,
+            billingStatus: status == .completed ? .settled : .reserved,
+            projectId: "ui-test",
+            projectRevision: "ui-test",
+            streamText: "# Draft: \(goal)\n",
+            streamRevision: 2,
+            reservedMicroPoints: 12_000,
+            proposal: status == .completed
+                ? AgentProposal(
+                    summary: "AI Outline Update (\(goal))",
+                    projectRevision: "ui-test",
+                    patches: [
+                        .rawText(
+                            path: "adv/outline.md",
+                            content: "# Story Outline — \(goal)\n\n## Scene 1\nThe studio lights come alive.\n"
+                        ),
+                    ],
+                    diagnostics: []
+                )
+                : nil,
+            usage: nil,
+            points: AgentPointsSummary(
+                reservedMicroPoints: status.isActive ? 12_000 : 0,
+                chargedMicroPoints: status == .completed ? 6_000 : 0
+            ),
+            createdAt: 1_786_698_000_000,
+            updatedAt: 1_786_698_005_000
+        )
+    }
+}
+
+private nonisolated final class UITestMockCloudAssetsService: CloudAssetsService, @unchecked Sendable {
+    private let lock = NSLock()
+    private let simulateConflict: Bool
+    private var listCallCount = 0
+    private var storage: [String: (data: Data, modifiedISO: String, contentType: String)] = [:]
+
+    init(simulateConflict: Bool) {
+        self.simulateConflict = simulateConflict
+    }
+
+    func health() async throws -> CloudAssetsHealth {
+        CloudAssetsHealth(bucket: "yunlefun-advjs-prod", region: "ap-shanghai")
+    }
+
+    func listFiles(prefix: String) async throws -> [CloudFileInfo] {
+        lock.withLock {
+            listCallCount += 1
+            if simulateConflict, listCallCount >= 2 {
+                // On subsequent sync after baseline is established, simulate a newer remote edit on README.md.
+                let future = ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(600))
+                let conflictKey = prefix.hasSuffix("/") ? "\(prefix)README.md" : "\(prefix)/README.md"
+                storage[conflictKey] = (
+                    data: Data("# Cloud Version\nRemote edit from Web Studio.\n".utf8),
+                    modifiedISO: future,
+                    contentType: "text/markdown; charset=utf-8"
+                )
+            }
+            return storage.keys
+                .filter { $0.hasPrefix(prefix) }
+                .sorted()
+                .compactMap { key -> CloudFileInfo? in
+                    guard let entry = storage[key] else { return nil }
+                    return CloudFileInfo(
+                        contentType: entry.contentType,
+                        key: key,
+                        lastModified: entry.modifiedISO,
+                        size: entry.data.count
+                    )
+                }
+        }
+    }
+
+    func upload(key: String, data: Data, contentType: String) async throws -> CloudAssetPublishResult {
+        let nowISO = ISO8601DateFormatter().string(from: Date.now)
+        lock.withLock {
+            storage[key] = (data: data, modifiedISO: nowISO, contentType: contentType)
+        }
+        return CloudAssetPublishResult(key: key, assetID: "ast_mock_\(storage.count)", bytes: data.count, contentType: contentType)
+    }
+
+    func download(key: String) async throws -> Data {
+        try lock.withLock {
+            guard let entry = storage[key] else {
+                throw CloudSyncError.downloadFailed("Missing mock cloud key: \(key)")
+            }
+            return entry.data
+        }
+    }
+
+    func deleteAsset(key: String) async throws {
+        _ = lock.withLock {
+            storage.removeValue(forKey: key)
+        }
+    }
+}
