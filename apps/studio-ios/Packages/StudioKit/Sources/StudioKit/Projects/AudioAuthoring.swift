@@ -93,12 +93,40 @@ public struct ProjectAudioImport: Sendable {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let data = try readAudioBytes(url)
-            let player = try? AVAudioPlayer(data: data)
-            guard let player, player.duration.isFinite, player.duration > 0, player.prepareToPlay() else {
+            let duration = try decodeAudioDuration(data, pathExtension: url.pathExtension)
+            return Self(name: url.lastPathComponent, duration: duration, data: data, sha256: DraftStore.sha256(data))
+        }.value
+    }
+
+    private static func decodeAudioDuration(_ data: Data, pathExtension: String) throws -> Double {
+        let filename = pathExtension.isEmpty ? UUID().uuidString : "\(UUID().uuidString).\(pathExtension)"
+        let tempURL = FileManager.default.temporaryDirectory.appending(path: filename)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+        do {
+            try data.write(to: tempURL, options: .atomic)
+            let audioFile = try AVAudioFile(forReading: tempURL)
+            let sampleRate = audioFile.fileFormat.sampleRate
+            let length = audioFile.length
+            guard sampleRate.isFinite, sampleRate > 0, length > 0 else {
                 throw ProjectAudioError.invalidAudio
             }
-            return Self(name: url.lastPathComponent, duration: player.duration, data: data, sha256: DraftStore.sha256(data))
-        }.value
+            let frameCapacity = AVAudioFrameCount(min(length, 1024))
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: audioFile.processingFormat, frameCapacity: frameCapacity) else {
+                throw ProjectAudioError.invalidAudio
+            }
+            try audioFile.read(into: buffer)
+            guard buffer.frameLength > 0 else {
+                throw ProjectAudioError.invalidAudio
+            }
+            let duration = Double(length) / sampleRate
+            guard duration.isFinite, duration > 0 else {
+                throw ProjectAudioError.invalidAudio
+            }
+            return duration
+        }
+        catch {
+            throw ProjectAudioError.invalidAudio
+        }
     }
 }
 
