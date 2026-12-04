@@ -81,4 +81,32 @@ struct StudioAppTests {
         #expect(state.severity(atUTF16Offset: 0) == nil)
         #expect(state.severity(atUTF16Offset: (sample as NSString).range(of: "[Broken]").location) == .error)
     }
+
+    @Test("KeychainVault saves, loads, and clears sessions without SecItemAdd entitlement errors")
+    func keychainVaultRoundTrip() throws {
+        let vault = KeychainVault(service: "org.advjs.studio.test.\(UUID().uuidString)")
+        defer { try? vault.clearSession() }
+
+        let session = IdentitySession(
+            accessToken: "test-access",
+            refreshToken: "test-refresh",
+            expiresAt: Date(timeIntervalSince1970: 1_900_000_000),
+            subject: "uid_keychain_test",
+            profile: AccountProfile(
+                uid: "uid_keychain_test",
+                displayName: "Keychain Test",
+                phoneNumber: "+86 138****0000",
+                accountStatus: "active"
+            )
+        )
+        try vault.saveSession(session)
+        let loaded = try vault.loadSession()
+        #expect(loaded?.subject == session.subject)
+        #expect(loaded?.accessToken == session.accessToken)
+        #expect(loaded?.refreshToken == session.refreshToken)
+        #expect(loaded?.profile == session.profile)
+
+        try vault.clearSession()
+        #expect(try vault.loadSession() == nil)
+    }
 }

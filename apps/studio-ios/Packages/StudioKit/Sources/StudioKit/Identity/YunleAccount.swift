@@ -1,4 +1,7 @@
 import Foundation
+import os
+
+private let authLog = Logger(subsystem: "org.advjs.studio", category: "auth")
 
 /// Thread-safe account coordinator backed by Keychain + YunleFun SSO + CloudBase Auth Gateway.
 public actor YunleAccount {
@@ -50,6 +53,7 @@ public actor YunleAccount {
         _ = try ensureDeviceID()
         let transaction = try SSOTransaction(configuration: configuration, now: now())
         activeTransaction = transaction
+        authLog.info("sso.begin")
         return transaction
     }
 
@@ -62,61 +66,73 @@ public actor YunleAccount {
     public func completeSignIn(callbackURL: URL, transaction: SSOTransaction? = nil) async throws -> AccountProfile {
         let tx = transaction ?? activeTransaction
         guard let tx else {
+            authLog.error("sso.failed reason=missing_transaction")
             throw IdentityError.invalidCallback
         }
         activeTransaction = nil
 
-        let authorization = try tx.consume(callbackURL, now: now())
-        let exchange = try await api.exchangeCode(
-            code: authorization.code,
-            nonce: authorization.nonce,
-            codeVerifier: authorization.codeVerifier
-        )
-
-        // Verify the Ed25519 identity assertion against JWKS BEFORE calling signInCustom or writing Keychain.
-        let jwks = try await api.fetchJWKS()
-        let claims = try IdentityAssertion.verify(
-            exchange.identityAssertion,
-            keys: jwks,
-            configuration: configuration,
-            nonce: authorization.nonce,
-            now: now()
-        )
-
-        let devID = try ensureDeviceID()
-        let tokens = try await api.signInCustom(ticket: exchange.ticket, deviceID: devID)
-        guard tokens.subject == claims.subject else {
-            try? await api.signOut(accessToken: tokens.accessToken, deviceID: devID)
-            throw IdentityError.assertionInvalid("CloudBase subject mismatch")
-        }
-
-        let profile: AccountProfile
         do {
-            let fetched = try await api.fetchProfile(accessToken: tokens.accessToken, deviceID: devID)
-            try fetched.validate(subject: claims.subject)
-            profile = fetched
+            let authorization = try tx.consume(callbackURL, now: now())
+            let exchange = try await api.exchangeCode(
+                code: authorization.code,
+                nonce: authorization.nonce,
+                codeVerifier: authorization.codeVerifier
+            )
+            authLog.info("sso.exchange.ok")
+
+            // Verify the Ed25519 identity assertion against JWKS BEFORE calling signInCustom or writing Keychain.
+            let jwks = try await api.fetchJWKS()
+            let claims = try IdentityAssertion.verify(
+                exchange.identityAssertion,
+                keys: jwks,
+                configuration: configuration,
+                nonce: authorization.nonce,
+                now: now()
+            )
+            authLog.info("sso.jwks.verified")
+
+            let devID = try ensureDeviceID()
+            let tokens = try await api.signInCustom(ticket: exchange.ticket, deviceID: devID)
+            guard tokens.subject == claims.subject else {
+                try? await api.signOut(accessToken: tokens.accessToken, deviceID: devID)
+                throw IdentityError.assertionInvalid("CloudBase subject mismatch")
+            }
+            authLog.info("sso.signin_custom.ok")
+
+            let profile: AccountProfile
+            do {
+                let fetched = try await api.fetchProfile(accessToken: tokens.accessToken, deviceID: devID)
+                try fetched.validate(subject: claims.subject)
+                profile = fetched
+            }
+            catch {
+                try? await api.signOut(accessToken: tokens.accessToken, deviceID: devID)
+                throw error
+            }
+            authLog.info("sso.profile.ok")
+
+            let session = IdentitySession(
+                accessToken: tokens.accessToken,
+                refreshToken: tokens.refreshToken,
+                expiresAt: now().addingTimeInterval(TimeInterval(tokens.expiresIn)),
+                subject: claims.subject,
+                profile: profile
+            )
+            try vault.saveSession(session)
+            let previousToken = cachedSession?.accessToken
+            cachedSession = session
+            refreshTask = nil
+            authLog.info("sso.session.saved")
+
+            if let previousToken, previousToken != session.accessToken {
+                try? await api.signOut(accessToken: previousToken, deviceID: devID)
+            }
+            return profile
         }
         catch {
-            try? await api.signOut(accessToken: tokens.accessToken, deviceID: devID)
+            authLog.error("sso.failed stage=complete error=\(Self.redactedErrorTag(error), privacy: .public)")
             throw error
         }
-
-        let session = IdentitySession(
-            accessToken: tokens.accessToken,
-            refreshToken: tokens.refreshToken,
-            expiresAt: now().addingTimeInterval(TimeInterval(tokens.expiresIn)),
-            subject: claims.subject,
-            profile: profile
-        )
-        try vault.saveSession(session)
-        let previousToken = cachedSession?.accessToken
-        cachedSession = session
-        refreshTask = nil
-
-        if let previousToken, previousToken != session.accessToken {
-            try? await api.signOut(accessToken: previousToken, deviceID: devID)
-        }
-        return profile
     }
 
     /// Returns a valid Bearer token, proactively refreshing within 90 seconds of expiration.
@@ -166,13 +182,16 @@ public actor YunleAccount {
         let devID = try? ensureDeviceID()
         try clearLocalSession()
         guard let existing, let devID else {
+            authLog.info("sso.signout.done remote=skipped")
             return true
         }
         do {
             try await api.signOut(accessToken: existing.accessToken, deviceID: devID)
+            authLog.info("sso.signout.done remote=ok")
             return true
         }
         catch {
+            authLog.info("sso.signout.done remote=failed")
             return false
         }
     }
@@ -253,6 +272,24 @@ public actor YunleAccount {
             return true
         default:
             return false
+        }
+    }
+
+    private static func redactedErrorTag(_ error: Error) -> String {
+        guard let identityError = error as? IdentityError else {
+            return String(describing: type(of: error))
+        }
+        switch identityError {
+        case .cancelled: return "cancelled"
+        case .invalidCallback: return "invalidCallback"
+        case .nonceMismatch: return "nonceMismatch"
+        case .issuerMismatch: return "issuerMismatch"
+        case .assertionInvalid: return "assertionInvalid"
+        case .unauthorized: return "unauthorized"
+        case .sessionExpired: return "sessionExpired"
+        case .keychain(let status): return "keychain(\(status))"
+        case .network: return "network"
+        case .server: return "server"
         }
     }
 }

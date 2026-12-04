@@ -36,7 +36,6 @@ public struct SSOTransaction: Sendable, CustomStringConvertible, CustomDebugStri
         components.queryItems = [
             URLQueryItem(name: "client_id", value: configuration.clientID),
             URLQueryItem(name: "redirect_uri", value: configuration.redirectURL.absoluteString),
-            URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "scope", value: configuration.scope),
             URLQueryItem(name: "nonce", value: nonceValue),
             URLQueryItem(name: "code_challenge", value: challenge),

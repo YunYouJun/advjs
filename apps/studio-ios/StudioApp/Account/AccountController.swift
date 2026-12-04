@@ -1,8 +1,11 @@
 import Foundation
 import Network
 import Observation
+import os
 import StudioKit
 import UIKit
+
+private let accountAuthLog = Logger(subsystem: "org.advjs.studio", category: "auth")
 
 @MainActor
 @Observable
@@ -102,14 +105,17 @@ final class AccountController {
         do {
             let transaction = try await account.beginSignIn()
             let callbackURL = try await webAuth.authenticate(transaction)
+            accountAuthLog.info("sso.web_auth.callback")
             let profile = try await account.completeSignIn(callbackURL: callbackURL, transaction: transaction)
             state = .signedIn(profile)
             await refreshPoints()
         }
         catch IdentityError.cancelled {
+            accountAuthLog.info("sso.cancelled")
             state = (try? await account.restoreSession()) ?? .signedOut
         }
         catch {
+            accountAuthLog.error("sso.failed stage=controller type=\(String(describing: type(of: error)), privacy: .public)")
             await account.cancelSignIn()
             state = .expired(error.localizedDescription)
             throw error

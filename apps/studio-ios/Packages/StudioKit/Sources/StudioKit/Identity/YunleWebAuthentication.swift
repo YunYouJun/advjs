@@ -46,7 +46,15 @@ public final class YunleWebAuthentication: NSObject, ASWebAuthenticationPresenta
                             self.finish(.success(callbackURL))
                         }
                         else if (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin {
-                            self.finish(.failure(IdentityError.cancelled))
+                            // iOS also uses ASWebAuthenticationSessionError Code=1 (canceledLogin) when
+                            // Associated Domains / AASA verification fails, attaching NSLocalizedFailureReason.
+                            let nsError = error as NSError?
+                            if let reason = nsError?.localizedFailureReason, !reason.isEmpty {
+                                self.finish(.failure(IdentityError.server(reason)))
+                            }
+                            else {
+                                self.finish(.failure(IdentityError.cancelled))
+                            }
                         }
                         else {
                             self.finish(.failure(IdentityError.network(error?.localizedDescription ?? "Sign-in failed")))
@@ -89,10 +97,17 @@ public final class YunleWebAuthentication: NSObject, ASWebAuthenticationPresenta
     }
 
     private static func activeKeyWindow() -> UIWindow? {
-        UIApplication.shared.connectedScenes
+        let scenes = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
+        return scenes
+            .filter { $0.activationState == .foregroundActive }
             .flatMap(\.windows)
             .first(where: \.isKeyWindow)
+            ?? scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+            ?? scenes
+            .filter { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+            .flatMap(\.windows)
+            .first
     }
 }
 #endif
