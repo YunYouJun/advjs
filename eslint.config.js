@@ -28,9 +28,8 @@ export default antfu(
       // Capacitor native projects are generated/native code — never lint them.
       // Without this, `eslint .` floods the stylish formatter and crashes with
       // `RangeError: Invalid string length`.
-      'apps/studio/ios/**',
       'apps/studio/android/**',
-      'apps/studio/ios-templates/**/*.xml',
+      'apps/studio-ios/Config/compliance-reference/**/*.xml',
       // Native Studio build outputs: SwiftPM/Xcode products, the bundled engine and golden data.
       'apps/studio-ios/**/.build/**',
       'apps/studio-ios/build/**',

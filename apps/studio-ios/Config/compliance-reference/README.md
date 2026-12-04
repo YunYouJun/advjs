@@ -2,10 +2,10 @@
 
 本目录保存原 Capacitor iOS 壳（`apps/studio/ios-templates/`，已随 Web Studio 去 Ionic 与 Capacitor iOS 退役计划移除）中与 App Store 审核合规相关的参考模板，供原生 SwiftUI App（`apps/studio-ios`）在 P8 合规清查与发布阶段吸收进 `apps/studio-ios/Config/StudioApp-Info.plist` 与原生 App target：
 
-| 参考文件                | 建议落地位置                                  | 说明                                       |
-| ----------------------- | --------------------------------------------- | ------------------------------------------ |
-| `Info.plist.patch.xml`  | `apps/studio-ios/Config/StudioApp-Info.plist` | App 元信息 + Usage Descriptions + 出口加密 |
-| `PrivacyInfo.xcprivacy` | `apps/studio-ios/StudioApp/`（加入 App target）| iOS 17+ 强制要求的隐私清单                 |
+| 参考文件                | 建议落地位置                                    | 说明                                       |
+| ----------------------- | ----------------------------------------------- | ------------------------------------------ |
+| `Info.plist.patch.xml`  | `apps/studio-ios/Config/StudioApp-Info.plist`   | App 元信息 + Usage Descriptions + 出口加密 |
+| `PrivacyInfo.xcprivacy` | `apps/studio-ios/StudioApp/`（加入 App target） | iOS 17+ 强制要求的隐私清单                 |
 
 > 本目录位于 `apps/studio-ios/Config/compliance-reference/`，不处于 Xcode `PBXFileSystemSynchronizedRootGroup`（仅 `StudioApp`、`StudioAppTests`、`StudioAppUITests` 为同步目录），不会在未审核前自动打入原生包体。
 
