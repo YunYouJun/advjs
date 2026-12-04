@@ -13,6 +13,7 @@ final class AppModel {
     static let maximumOpenSessions = 4
 
     let library: ProjectLibrary
+    let saveStore: PlaytestSaveStore
     private(set) var sessions: [UUID: ProjectSession] = [:]
     @ObservationIgnored private var lastUsed: [UUID: Date] = [:]
     var lastError: StudioAlert?
@@ -26,6 +27,7 @@ final class AppModel {
 
     init(directories: StudioDirectories) {
         library = ProjectLibrary(directories: directories)
+        saveStore = PlaytestSaveStore(directories: directories)
     }
 
     /// The model for the App's real containers, or a temporary one under UI tests.
@@ -182,6 +184,20 @@ struct StudioAlert: Identifiable {
             switch error {
             case .invalidImage: return String(localized: "This image could not be imported. Check the format and file size.")
             case .missingImage: return String(localized: "The image file is missing from the project.")
+            }
+        }
+        if let error = error as? PlaytestSaveError {
+            switch error {
+            case .invalidSlot: return String(localized: "Choose a save slot between 1 and 6.")
+            case .missingSlot: return String(localized: "This save slot is empty.")
+            case .incompatibleProgram: return String(localized: "This save was created for an earlier version of the project and cannot be loaded.")
+            }
+        }
+        if let error = error as? PlayerSessionError {
+            switch error {
+            case .unavailable: return String(localized: "Start the game before using save slots or the inspector.")
+            case .timedOut: return String(localized: "The offline player did not respond in time.")
+            case .restoreRejected: return String(localized: "This save snapshot is incompatible with the current chapter structure.")
             }
         }
         return error.localizedDescription

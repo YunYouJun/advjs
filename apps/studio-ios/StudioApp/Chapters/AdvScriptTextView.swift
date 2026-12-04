@@ -1,9 +1,16 @@
+import os
 import StudioKit
 import SwiftUI
 import UIKit
 
 /// UIKit provides TextKit 2, undo, VoiceOver, Find and Replace, and hardware keyboard editing.
 struct AdvScriptTextView: UIViewRepresentable {
+    struct PendingCompletion: Equatable {
+        let id: UUID
+        let text: String
+        let prefix: String
+    }
+
     let path: String
     let text: String
     let jump: SourceLocation?
@@ -11,6 +18,8 @@ struct AdvScriptTextView: UIViewRepresentable {
     let restoredPosition: SourceLocation?
     let characters: [String]
     let scenes: [String]
+    let diagnosticLines: [Int: EngineDiagnostic.Severity]
+    let pendingInsertion: PendingCompletion?
     let onEdit: (String) -> Void
     let onPosition: (SourceLocation) -> Void
     let onPlaytest: (SourceLocation) -> Void
@@ -20,6 +29,7 @@ struct AdvScriptTextView: UIViewRepresentable {
     func makeUIView(context: Context) -> ScriptEditor {
         let editor = ScriptEditor(usingTextLayoutManager: true)
         editor.text = text
+        context.coordinator.highlightState.update(text: text, diagnostics: diagnosticLines)
         let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body)
         editor.font = UIFont(descriptor: descriptor.withDesign(.monospaced) ?? descriptor, size: 0)
         editor.adjustsFontForContentSizeCategory = true
@@ -32,16 +42,34 @@ struct AdvScriptTextView: UIViewRepresentable {
         editor.isFindInteractionEnabled = true
         editor.accessibilityLabel = String(localized: "Source File")
         editor.accessibilityIdentifier = "chapter-source"
-        editor.textLayoutManager?.renderingAttributesValidator = { layout, fragment in
-            guard let paragraph = fragment.textElement as? NSTextParagraph,
-                  let range = paragraph.elementRange,
-                  let color = AdvScriptHighlight.color(for: paragraph.attributedString.string) else { return }
-            layout.setRenderingAttributes([.foregroundColor: color], for: range)
-        }
+        editor.textLayoutManager?.renderingAttributesValidator = Self.makeRenderingValidator(state: context.coordinator.highlightState)
         context.coordinator.installToolbar(on: editor)
         // UIKit can report a selection change when assigning the initial text.
         editor.delegate = context.coordinator
         return editor
+    }
+
+    nonisolated static func makeRenderingValidator(
+        state: HighlightState
+    ) -> (NSTextLayoutManager, NSTextLayoutFragment) -> Void {
+        { layout, fragment in
+            guard let paragraph = fragment.textElement as? NSTextParagraph,
+                  let range = paragraph.elementRange else { return }
+            var attributes: [NSAttributedString.Key: Any] = [:]
+            if let color = AdvScriptHighlight.color(for: paragraph.attributedString.string) {
+                attributes[.foregroundColor] = color
+            }
+            if let textContentManager = layout.textContentManager {
+                let offset = textContentManager.offset(from: textContentManager.documentRange.location, to: range.location)
+                if let severity = state.severity(atUTF16Offset: offset) {
+                    attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+                    attributes[.underlineColor] = severity == .error ? UIColor.systemRed : UIColor.systemOrange
+                }
+            }
+            if !attributes.isEmpty {
+                layout.setRenderingAttributes(attributes, for: range)
+            }
+        }
     }
 
     func updateUIView(_ editor: ScriptEditor, context: Context) {
@@ -58,8 +86,21 @@ struct AdvScriptTextView: UIViewRepresentable {
             editor.text = text
             editor.selectedRange = NSRange(location: min(selection.location, (text as NSString).length), length: 0)
         }
+        let diagnosticsChanged = coordinator.highlightState.update(text: editor.text, diagnostics: diagnosticLines)
+        if diagnosticsChanged, editor.window != nil {
+            DispatchQueue.main.async { [weak editor] in
+                guard let manager = editor?.textLayoutManager else { return }
+                manager.invalidateRenderingAttributes(for: manager.documentRange)
+            }
+        }
         if coordinator.characters != characters || coordinator.scenes != scenes {
             coordinator.installToolbar(on: editor)
+        }
+        if let pendingInsertion, pendingInsertion.id != coordinator.appliedInsertion {
+            coordinator.appliedInsertion = pendingInsertion.id
+            DispatchQueue.main.async { [weak editor] in
+                Coordinator.insertReference(pendingInsertion.text, prefix: pendingInsertion.prefix, into: editor)
+            }
         }
         if jumpID != coordinator.appliedJump {
             let target = coordinator.appliedJump == nil ? restoredPosition ?? jump : jump
@@ -69,6 +110,69 @@ struct AdvScriptTextView: UIViewRepresentable {
                 editor.selectedRange = range
                 DispatchQueue.main.async { [weak editor] in editor?.scrollRangeToVisible(range) }
             }
+        }
+    }
+
+    nonisolated final class HighlightState: @unchecked Sendable {
+        private struct Storage {
+            var diagnosticLines: [Int: EngineDiagnostic.Severity] = [:]
+            var text = ""
+            var lineStarts = [0]
+        }
+
+        private let storage = OSAllocatedUnfairLock(initialState: Storage())
+
+        @discardableResult
+        nonisolated func update(text: String, diagnostics: [Int: EngineDiagnostic.Severity]) -> Bool {
+            storage.withLock { state in
+                if state.text != text {
+                    state.text = text
+                    state.lineStarts = Self.computeLineStarts(in: text)
+                }
+                let changed = state.diagnosticLines != diagnostics
+                if changed {
+                    state.diagnosticLines = diagnostics
+                }
+                return changed
+            }
+        }
+
+        nonisolated func updateText(_ text: String) {
+            storage.withLock { state in
+                guard state.text != text else { return }
+                state.text = text
+                state.lineStarts = Self.computeLineStarts(in: text)
+            }
+        }
+
+        nonisolated func severity(atUTF16Offset offset: Int) -> EngineDiagnostic.Severity? {
+            storage.withLock { state in
+                guard !state.diagnosticLines.isEmpty, offset >= 0 else { return nil }
+                let starts = state.lineStarts
+                var low = 0
+                var high = starts.count - 1
+                while low < high {
+                    let mid = (low + high + 1) / 2
+                    if starts[mid] <= offset { low = mid } else { high = mid - 1 }
+                }
+                return state.diagnosticLines[low + 1]
+            }
+        }
+
+        private nonisolated static func computeLineStarts(in text: String) -> [Int] {
+            let source = text as NSString
+            var computed = [0]
+            var position = 0
+            while position < source.length {
+                var end = 0
+                source.getLineStart(nil, end: &end, contentsEnd: nil, for: NSRange(location: position, length: 0))
+                if end <= position { break }
+                if end < source.length || (source.length > 0 && CharacterSet.newlines.contains(UnicodeScalar(source.character(at: end - 1)) ?? " ")) {
+                    computed.append(end)
+                }
+                position = end
+            }
+            return computed
         }
     }
 
@@ -90,14 +194,17 @@ struct AdvScriptTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: AdvScriptTextView
         var appliedJump: UUID?
+        var appliedInsertion: UUID?
         var isUpdating = false
         var characters: [String] = []
         var scenes: [String] = []
+        let highlightState = HighlightState()
 
         init(_ parent: AdvScriptTextView) { self.parent = parent }
 
         func textViewDidChange(_ textView: UITextView) {
             guard !isUpdating else { return }
+            highlightState.updateText(textView.text)
             parent.onEdit(textView.text)
             textViewDidChangeSelection(textView)
         }
@@ -130,7 +237,7 @@ struct AdvScriptTextView: UIViewRepresentable {
             if editor.isFirstResponder { editor.reloadInputViews() }
         }
 
-        private static func insertReference(_ reference: String, prefix: String, into editor: UITextView?) {
+        static func insertReference(_ reference: String, prefix: String, into editor: UITextView?) {
             guard let editor else { return }
             let range = editor.selectedRange
             let source = editor.text as NSString
@@ -167,7 +274,7 @@ struct AdvScriptTextView: UIViewRepresentable {
     }
 }
 
-enum AdvScriptHighlight {
+nonisolated enum AdvScriptHighlight {
     /// Display-only paragraph accents. The engine owns AdvScript syntax and diagnostics.
     static func color(for line: String) -> UIColor? {
         let text = line.drop(while: \.isWhitespace)

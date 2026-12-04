@@ -31,6 +31,7 @@ const EXPECTED_OPERATIONS = [
   'authoring.read',
   'authoring.update',
   'authoring.voiceBinding',
+  'chapter.branchGraph',
   'chapter.parseAst',
   'chapter.path',
   'content.parse',
@@ -39,6 +40,7 @@ const EXPECTED_OPERATIONS = [
   'host.selfTest',
   'package.inspect',
   'package.plan',
+  'package.standalone',
   'project.applyPatches',
   'project.authoringProgram',
   'project.compile',
@@ -348,5 +350,66 @@ describe('project operations', () => {
     expect(paths.every((path: string) => path === 'adv.config.json' || path.startsWith('adv/'))).toBe(true)
     const inspected = JSON.parse(expected['package-inspect:valid']).result
     expect(inspected.unsafePaths).toEqual(['../escape.md', '/absolute.md', 'adv/.git/config', 'adv\\windows.md', 'C:/drive.md', 'adv//empty.md'])
+  })
+
+  it('plans standalone static bundles with shared shell files and escaped metadata', async () => {
+    const response = JSON.parse(await call('package.standalone', JSON.stringify({
+      files: {
+        'adv/settings/game.json': JSON.stringify({
+          description: 'Night <script> & "story"',
+          cover: 'adv/assets/cover/cover.png',
+        }),
+        'adv/chapters/01.adv.md': '> Hello.\n',
+      },
+      paths: ['adv/settings/game.json', 'adv/chapters/01.adv.md', 'adv/assets/cover/cover.png'],
+      name: 'My <Story>',
+      exportedAt: '2026-10-21T00:00:00.000Z',
+    })))
+    expect(response.ok).toBe(true)
+    expect(response.result.slug).toBe('my-story')
+    expect(response.result.filename).toBe('my-story-standalone.zip')
+    expect(response.result.entries.map((e: { path: string }) => e.path)).toEqual([
+      'adv/assets/cover/cover.png',
+      'adv/chapters/01.adv.md',
+      'adv/settings/game.json',
+    ])
+    const shell = response.result.shellFiles
+    expect(Object.keys(shell).sort()).toEqual(['README.md', '_redirects', 'index.html', 'manifest.webmanifest', 'vercel.json'])
+    expect(shell['index.html']).toContain('<title>My &lt;Story&gt; — ADV.JS</title>')
+    expect(shell['index.html']).toContain('Night &lt;script&gt; &amp; &quot;story&quot;')
+    expect(shell['index.html']).toContain('<img src="adv/assets/cover/cover.png"')
+    expect(shell._redirects).toContain('/index.html')
+    expect(JSON.parse(shell['vercel.json']).rewrites[0].destination).toBe('/index.html')
+    expect(JSON.parse(shell['manifest.webmanifest'])).toMatchObject({
+      name: 'My <Story>',
+      description: 'Night <script> & "story"',
+      display: 'standalone',
+    })
+  })
+
+  it('analyzes chapter branch graph for native canvas rendering', async () => {
+    const response = JSON.parse(await call('chapter.branchGraph', JSON.stringify({
+      content: [
+        '【Harbor】',
+        '> The lantern flickers.',
+        '',
+        '- [Follow beacon](#beacon)',
+        '- [Stay here](#harbor-end)',
+        '',
+        '【Beacon】 {#beacon}',
+        '> Safe at last.',
+      ].join('\n'),
+    })))
+    expect(response.ok).toBe(true)
+    expect(response.result.sceneCount).toBe(2)
+    expect(response.result.nodes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'start', kind: 'start' }),
+      expect.objectContaining({ kind: 'scene', label: 'Harbor' }),
+      expect.objectContaining({ kind: 'choices' }),
+      expect.objectContaining({ kind: 'option', label: 'Follow beacon' }),
+      expect.objectContaining({ kind: 'option', label: 'Stay here' }),
+      expect.objectContaining({ kind: 'scene', label: 'Beacon' }),
+    ]))
+    expect(response.result.edges.length).toBeGreaterThanOrEqual(4)
   })
 })

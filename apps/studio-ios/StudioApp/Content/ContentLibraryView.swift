@@ -66,6 +66,7 @@ struct ContentListView: View {
     @State private var showingImport = false
     @State private var createdPath: String?
     @State private var share: ContentShare?
+    @State private var entryToDelete: ContentEntry?
 
     private var domains: [String] {
         Array(Set(entries.compactMap { $0.data?["domain"]?.string })).sorted()
@@ -97,6 +98,7 @@ struct ContentListView: View {
                 .accessibilityIdentifier("knowledge-domain-filter")
             }
             ForEach(visibleEntries) { entry in
+                let blocked = session.hasDraft(entry.path) || session.conflicts.contains { $0.path == entry.path }
                 NavigationLink(value: ContentRoute.entry(kind, entry.path)) {
                     VStack(alignment: .leading) {
                         Text(entry.name)
@@ -110,6 +112,25 @@ struct ContentListView: View {
                     .accessibilityElement(children: .combine)
                 }
                 .accessibilityIdentifier("content-entry-\(entry.path)")
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        entryToDelete = entry
+                    }
+                    .disabled(blocked)
+                    .accessibilityIdentifier("swipe-delete-content-\(entry.path)")
+                }
+                .contextMenu {
+                    Button {
+                        createdPath = entry.path
+                    } label: {
+                        Label("Open", systemImage: kind.icon)
+                    }
+                    if !blocked {
+                        Button("Delete Entry", systemImage: "trash", role: .destructive) {
+                            entryToDelete = entry
+                        }
+                    }
+                }
             }
         }
         .overlay {
@@ -143,6 +164,16 @@ struct ContentListView: View {
         }
         .navigationDestination(item: $createdPath) { path in
             ContentEditorView(session: session, kind: kind, path: path).id(path)
+        }
+        .confirmationDialog(
+            "Delete this entry?",
+            isPresented: Binding(get: { entryToDelete != nil }, set: { if !$0 { entryToDelete = nil } }),
+            titleVisibility: .visible,
+            presenting: entryToDelete
+        ) { entry in
+            Button("Delete Entry", role: .destructive) {
+                delete(entry)
+            }
         }
     }
 
@@ -184,6 +215,19 @@ struct ContentListView: View {
         catch {
             loaded = true
             model.report(error)
+        }
+    }
+
+    private func delete(_ entry: ContentEntry) {
+        entryToDelete = nil
+        Task {
+            do {
+                try await session.deleteContent(entry.path)
+                await load()
+            }
+            catch {
+                model.report(error)
+            }
         }
     }
 

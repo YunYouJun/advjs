@@ -5,12 +5,15 @@ import type { Input } from './input'
 import type { EngineContentType, EngineDiagnostic } from './protocol'
 import { normalizeAdvAssetManifest, readAdvAssetManifestSource } from '@advjs/assets'
 import {
+  analyzeBranches,
   applyProjectPatches,
+  AUTHORING_GAME_SETTINGS_PATH,
   compileAuthoringProgram,
   compileProject,
   createLegacyChapterProject,
   createProjectGameConfig,
   createProjectTemplateFiles,
+  createStandaloneBundleShell,
   fixProjectReferences,
   groupLegacyChapterFiles,
   indexProjectContent,
@@ -21,6 +24,7 @@ import {
   projectMarkdownChapterPath,
   projectTemplates,
   quickStartProjectTemplate,
+  readProjectCover,
   readProjectPackageManifest,
   toProjectSlug,
   validateProjectContent,
@@ -344,6 +348,32 @@ export const operations: Record<string, Operation> = {
     return { ...plan, manifestText: JSON.stringify(plan.manifest, null, 2) }
   },
 
+  'package.standalone': async (input) => {
+    const files = requireFileMap(input)
+    const name = requireString(input, 'name')
+    const plan = await contentAsync(() => planProjectPackage({
+      files,
+      paths: optionalStringArray(input, 'paths') ?? [],
+      name,
+      exportedAt: requireString(input, 'exportedAt'),
+    }))
+    const slug = toProjectSlug(name) || 'project'
+    const settingsSource = files[AUTHORING_GAME_SETTINGS_PATH]
+    const settings = content(() => parseAuthoringGameSettings(settingsSource))
+    const description = optionalString(input, 'description') ?? settings.description
+    const cover = optionalString(input, 'cover') ?? content(() => readProjectCover(settingsSource))
+    return {
+      slug,
+      filename: `${slug}-standalone.zip`,
+      entries: plan.entries,
+      shellFiles: createStandaloneBundleShell({
+        projectName: name,
+        description,
+        cover,
+      }),
+    }
+  },
+
   'package.inspect': (input) => {
     const paths = optionalStringArray(input, 'paths') ?? []
     const manifest = optionalString(input, 'manifest')
@@ -356,6 +386,12 @@ export const operations: Record<string, Operation> = {
   'chapter.path': input => content(() => ({
     path: projectMarkdownChapterPath(requireString(input, 'filename'), optionalString(input, 'currentPath')),
   })),
+
+  'chapter.branchGraph': (input) => {
+    const source = requireString(input, 'content')
+    const glossary = optionalString(input, 'glossary') ?? ''
+    return contentAsync(async () => analyzeBranches(await parseAst(source, glossary)))
+  },
 
   'chapter.parseAst': (input) => {
     const source = requireString(input, 'content')

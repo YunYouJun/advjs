@@ -119,6 +119,45 @@ extension ProjectSession {
         }
         return try await engine.call("project.compile", input: Input(files: input.files), as: EngineCompilation.self)
     }
+
+    /// Parse and analyze a chapter's branch graph via the shared JavaScript engine.
+    public func branchGraph(source: String, glossary: String = "") async throws -> BranchGraph {
+        try await engine.branchGraph(source: source, glossary: glossary)
+    }
+}
+
+public struct BranchGraph: Codable, Equatable, Sendable {
+    public struct Node: Codable, Equatable, Identifiable, Sendable {
+        public enum Kind: String, Codable, Sendable {
+            case start, scene, choices, option, dead, end
+        }
+
+        public let id: String
+        public let kind: Kind
+        public let label: String
+        public let astIndex: Int?
+    }
+
+    public struct Edge: Codable, Equatable, Sendable {
+        public let from: String
+        public let to: String
+        public let label: String?
+    }
+
+    public let nodes: [Node]
+    public let edges: [Edge]
+    public let deadOptions: Int
+    public let sceneCount: Int
+}
+
+extension EngineBridge {
+    public func branchGraph(source: String, glossary: String = "") throws -> BranchGraph {
+        struct Input: Encodable {
+            let content: String
+            let glossary: String
+        }
+        return try call("chapter.branchGraph", input: Input(content: source, glossary: glossary), as: BranchGraph.self)
+    }
 }
 
 public struct EnginePlayerBuild: Sendable {

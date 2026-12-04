@@ -28,8 +28,5 @@ struct StudioApp: App {
                     .preferredColorScheme(model.appearance.colorScheme)
             }
         }
-        .commands {
-            StudioCommands(model: model)
-        }
     }
 }

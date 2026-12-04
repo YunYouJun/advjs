@@ -1,6 +1,7 @@
 import Foundation
 import StudioKit
 import Testing
+import UIKit
 @testable import StudioApp
 
 @Suite("App models")
@@ -60,5 +61,24 @@ struct StudioAppTests {
         for value in ["advjs-player://project/%2E%2E/outside.m4a", "advjs-player://project/adv%2Ftheme.m4a", "advjs-player://other/theme.m4a", "file:///theme.m4a"] {
             #expect(PlayerSchemeHandler.segments(of: try #require(URL(string: value))) == nil)
         }
+    }
+
+    @Test("TextKit 2 editor applies syntax colors and inline diagnostic underlines cleanly")
+    @MainActor
+    func advScriptTextViewLayout() throws {
+        let editor = AdvScriptTextView.ScriptEditor(usingTextLayoutManager: true)
+        let state = AdvScriptTextView.HighlightState()
+        let sample = "---\ntitle: Night\n---\n\n> Hello\n\n- [Broken](#missing)\n"
+        editor.text = sample
+        state.update(text: sample, diagnostics: [7: .error])
+        let validator = AdvScriptTextView.makeRenderingValidator(state: state)
+        editor.textLayoutManager?.renderingAttributesValidator = validator
+        editor.frame = CGRect(x: 0, y: 0, width: 320, height: 480)
+        editor.layoutIfNeeded()
+        if let manager = editor.textLayoutManager {
+            manager.ensureLayout(for: manager.documentRange)
+        }
+        #expect(state.severity(atUTF16Offset: 0) == nil)
+        #expect(state.severity(atUTF16Offset: (sample as NSString).range(of: "[Broken]").location) == .error)
     }
 }

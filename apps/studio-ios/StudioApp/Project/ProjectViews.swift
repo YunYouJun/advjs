@@ -184,15 +184,28 @@ struct ExportMenu: View {
     var body: some View {
         Menu {
             Button {
-                export { exported = ExportedPackage(url: $0) }
+                export(standalone: false) { exported = ExportedPackage(url: $0) }
             } label: {
                 Label("Share Package…", systemImage: "square.and.arrow.up")
             }
             Button {
-                export { saving = ExportedPackage(url: $0) }
+                export(standalone: false) { saving = ExportedPackage(url: $0) }
             } label: {
                 Label("Save Package to Files…", systemImage: "folder")
             }
+            Divider()
+            Button {
+                export(standalone: true) { exported = ExportedPackage(url: $0) }
+            } label: {
+                Label("Share Standalone Bundle…", systemImage: "safari")
+            }
+            .accessibilityIdentifier("export-standalone-share")
+            Button {
+                export(standalone: true) { saving = ExportedPackage(url: $0) }
+            } label: {
+                Label("Save Standalone Bundle to Files…", systemImage: "arrow.down.doc")
+            }
+            .accessibilityIdentifier("export-standalone-files")
         } label: {
             if isExporting {
                 ProgressView()
@@ -213,12 +226,15 @@ struct ExportMenu: View {
         }
     }
 
-    private func export(_ done: @escaping (URL) -> Void) {
+    private func export(standalone: Bool, _ done: @escaping (URL) -> Void) {
         isExporting = true
         Task {
             defer { isExporting = false }
             do {
-                done(try await model.library.exportPackage(session.id))
+                let url = standalone
+                    ? try await model.library.exportStandaloneBundle(session.id)
+                    : try await model.library.exportPackage(session.id)
+                done(url)
             }
             catch {
                 model.report(error)

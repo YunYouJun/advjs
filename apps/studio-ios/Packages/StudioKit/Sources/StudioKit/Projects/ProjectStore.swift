@@ -271,22 +271,54 @@ public actor ProjectStore {
         let output = directory.appending(path: "\(name)\(Self.packageExtension)")
         let archive = try Archive(url: output, accessMode: .create)
         for entry in plan.entries {
-            let data: Data
-            if let text = snapshot.files[entry.path] {
-                data = Data(text.utf8)
-            }
-            else {
-                let url = access.url.appending(path: entry.path)
-                guard fileManager.fileExists(atPath: url.path(percentEncoded: false)) else { throw ProjectLibraryError.missingMedia(entry.path) }
-                data = try CoordinatedFiles.read(url)
-            }
-            if let sha256 = entry.sha256, Self.sha256(data) != sha256 || (entry.bytes != nil && entry.bytes != data.count) {
-                throw ProjectLibraryError.mediaMismatch(entry.path)
-            }
-            try Self.addEntry(entry.path, data: data, to: archive)
+            try writePlannedEntry(entry, snapshot: snapshot, root: access.url, to: archive)
         }
         try Self.addEntry("manifest.json", data: Data(plan.manifestText.utf8), to: archive)
         return output
+    }
+
+    /// Write a standalone deployable ZIP bundle (`W06`) and return its URL.
+    public func exportStandaloneBundle(_ id: UUID, now: Date = .now) async throws -> URL {
+        let access = try resolve(id)
+        defer { access.stopAccessing() }
+        let snapshot = try ProjectSnapshot.read(at: access.url)
+        let name = try record(id).name
+        try await engine.start()
+        let plan = try await engine.call(
+            "package.standalone",
+            input: EnginePackagePlanInput(files: snapshot.files, paths: snapshot.paths, name: name, exportedAt: now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))),
+            as: EngineStandalonePlan.self
+        )
+
+        let directory = directories.exports.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        let output = directory.appending(path: plan.filename)
+        let archive = try Archive(url: output, accessMode: .create)
+        for entry in plan.entries {
+            try writePlannedEntry(entry, snapshot: snapshot, root: access.url, to: archive)
+        }
+        for path in plan.shellFiles.keys.sorted() {
+            if let text = plan.shellFiles[path] {
+                try Self.addEntry(path, data: Data(text.utf8), to: archive)
+            }
+        }
+        return output
+    }
+
+    private func writePlannedEntry(_ entry: EnginePackagePlan.Entry, snapshot: ProjectSnapshot, root: URL, to archive: Archive) throws {
+        let data: Data
+        if let text = snapshot.files[entry.path] {
+            data = Data(text.utf8)
+        }
+        else {
+            let url = root.appending(path: entry.path)
+            guard fileManager.fileExists(atPath: url.path(percentEncoded: false)) else { throw ProjectLibraryError.missingMedia(entry.path) }
+            data = try CoordinatedFiles.read(url)
+        }
+        if let sha256 = entry.sha256, Self.sha256(data) != sha256 || (entry.bytes != nil && entry.bytes != data.count) {
+            throw ProjectLibraryError.mediaMismatch(entry.path)
+        }
+        try Self.addEntry(entry.path, data: data, to: archive)
     }
 
     public static let packageExtension = ".advpkg.zip"

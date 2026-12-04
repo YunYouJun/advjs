@@ -25,6 +25,7 @@ struct ChapterEditorView: View {
     @State private var jump: SourceLocation?
     @State private var jumpID = UUID()
     @State private var compilation: EngineCompilation?
+    @State private var pendingInsertion: AdvScriptTextView.PendingCompletion?
 
     init(session: ProjectSession, path: String, location: SourceLocation? = nil) {
         self.session = session
@@ -42,6 +43,56 @@ struct ChapterEditorView: View {
     private var analysisInput: EngineProjectInput? { try? session.sourceInput(.draft) }
     private var issueCount: Int { compilation?.diagnostics.count ?? 0 }
     private var basename: String { (path as NSString).lastPathComponent }
+    private var characterCandidates: [String] {
+        Array(Set(session.index?.characters.flatMap { [$0.name, $0.id] } ?? [])).sorted()
+    }
+    private var sceneCandidates: [String] {
+        Array(Set(session.index?.scenes.flatMap { [$0.name, $0.id].compactMap { $0 } } ?? [])).sorted()
+    }
+    private var diagnosticLines: [Int: EngineDiagnostic.Severity] {
+        var result: [Int: EngineDiagnostic.Severity] = [:]
+        for issue in compilation?.diagnostics ?? [] where issue.file == path {
+            guard let line = issue.line else { continue }
+            if result[line] != .error {
+                result[line] = issue.severity
+            }
+        }
+        return result
+    }
+    private var completionSuggestions: [CompletionSuggestion] {
+        guard let cursor else { return [] }
+        let source = currentSource as NSString
+        let offset = cursor.insertionOffset(in: source)
+        guard offset > 0, offset <= source.length else { return [] }
+        var lineStart = 0
+        source.getLineStart(&lineStart, end: nil, contentsEnd: nil, for: NSRange(location: offset, length: 0))
+        guard offset > lineStart else { return [] }
+        let typed = source.substring(with: NSRange(location: lineStart, length: offset - lineStart))
+        if typed.hasPrefix("@") {
+            let needle = String(typed.dropFirst())
+            guard !needle.contains(where: \.isWhitespace) else { return [] }
+            return characterCandidates
+                .filter { needle.isEmpty || $0.localizedCaseInsensitiveContains(needle) }
+                .prefix(6)
+                .map { CompletionSuggestion(id: "character-\($0)", label: $0, text: "@\($0)\n", prefix: "@", systemImage: "person") }
+        }
+        if typed.hasPrefix("【"), !typed.contains("】") {
+            let needle = String(typed.dropFirst())
+            return sceneCandidates
+                .filter { needle.isEmpty || $0.localizedCaseInsensitiveContains(needle) }
+                .prefix(6)
+                .map { CompletionSuggestion(id: "scene-\($0)", label: $0, text: "【\($0)】\n", prefix: "【", systemImage: "photo") }
+        }
+        return []
+    }
+
+    private struct CompletionSuggestion: Identifiable {
+        let id: String
+        let label: String
+        let text: String
+        let prefix: String
+        let systemImage: String
+    }
 
     var body: some View {
         Group {
@@ -190,8 +241,10 @@ struct ChapterEditorView: View {
         let baseline = session.snapshot?.files[path]
         return AdvScriptTextView(
             path: path, text: currentSource, jump: jump, jumpID: jumpID, restoredPosition: cursor,
-            characters: Array(Set(session.index?.characters.flatMap { [$0.name, $0.id] } ?? [])).sorted(),
-            scenes: Array(Set(session.index?.scenes.flatMap { [$0.name, $0.id].compactMap { $0 } } ?? [])).sorted(),
+            characters: characterCandidates,
+            scenes: sceneCandidates,
+            diagnosticLines: diagnosticLines,
+            pendingInsertion: pendingInsertion,
             onEdit: { text in session.stageDraft(text, for: path, basedOn: baseline) },
             onPosition: { position in
                 cursor = position
@@ -201,6 +254,26 @@ struct ChapterEditorView: View {
         )
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
+                if !completionSuggestions.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(completionSuggestions) { item in
+                                Button {
+                                    pendingInsertion = AdvScriptTextView.PendingCompletion(id: UUID(), text: item.text, prefix: item.prefix)
+                                } label: {
+                                    Label(item.label, systemImage: item.systemImage)
+                                        .font(.caption)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .accessibilityIdentifier("chapter-completion-\(item.label)")
+                            }
+                        }
+                        .padding(.horizontal)
+                        .padding(.vertical, 4)
+                    }
+                    .accessibilityIdentifier("chapter-completion-bar")
+                }
                 if let issue = compilation?.diagnostics.first(where: { $0.file == path }), let target = issue.location {
                     Button {
                         jump = target

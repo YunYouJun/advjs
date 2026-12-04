@@ -140,6 +140,13 @@ public struct EnginePackagePlan: Decodable, Sendable {
     public let manifestText: String
 }
 
+public struct EngineStandalonePlan: Decodable, Sendable {
+    public let slug: String
+    public let filename: String
+    public let entries: [EnginePackagePlan.Entry]
+    public let shellFiles: [String: String]
+}
+
 public struct EnginePackageInspectInput: Encodable, Sendable {
     public let manifest: String?
     public let paths: [String]

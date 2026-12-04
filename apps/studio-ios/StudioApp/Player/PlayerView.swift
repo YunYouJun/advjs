@@ -3,7 +3,15 @@ import SwiftUI
 import WebKit
 
 struct PlayerView: View {
+    private enum Sheet: String, Identifiable {
+        case save, load, inspector, branchGraph, storyStats, cgGallery
+        var id: String { rawValue }
+    }
+
     @State private var session: PlayerSession
+    @State private var sheet: Sheet?
+    @State private var confirmingRestart = false
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
 
@@ -65,6 +73,51 @@ struct PlayerView: View {
         }
         .onDisappear { session.close() }
         .onChange(of: phase, initial: true) { _, phase in session.setActive(phase == .active) }
+        .sheet(item: $sheet) { route in
+            switch route {
+            case .save:
+                PlayerSaveSlotsView(session: session, saveStore: model.saveStore, mode: .save)
+            case .load:
+                PlayerSaveSlotsView(session: session, saveStore: model.saveStore, mode: .load)
+            case .inspector:
+                PlayerInspectorView(session: session)
+            case .branchGraph:
+                NavigationStack {
+                    BranchGraphView(chapters: session.launch.chapterSources) { source in
+                        try await analyzeBranchGraph(source)
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { sheet = nil }
+                        }
+                    }
+                }
+            case .storyStats:
+                NavigationStack {
+                    StoryStatsView(projectName: session.launch.projectName, stats: session.launch.stats)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { sheet = nil }
+                            }
+                        }
+                }
+            case .cgGallery:
+                NavigationStack {
+                    CgGalleryView(items: session.launch.galleryItems, projectRoot: session.launch.projectRoot)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { sheet = nil }
+                            }
+                        }
+                }
+            }
+        }
+        .confirmationDialog("Restart Playtest?", isPresented: $confirmingRestart, titleVisibility: .visible) {
+            Button("Restart", role: .destructive) { session.send(.restart) }
+                .accessibilityIdentifier("confirm-restart")
+        } message: {
+            Text("Unsaved progress in this playtest session will be reset.")
+        }
     }
 
     private func startupProgress(_ stage: PlayerSession.StartupStage) -> some View {
@@ -109,7 +162,20 @@ struct PlayerView: View {
                 .accessibilityIdentifier("player-back")
                 .disabled(!session.isPlaying)
             Menu {
-                Button("Restart", systemImage: "arrow.counterclockwise") { session.send(.restart) }
+                Button("Save Game…", systemImage: "square.and.arrow.down") { sheet = .save }
+                    .accessibilityIdentifier("player-save-game")
+                Button("Load Game…", systemImage: "folder") { sheet = .load }
+                    .accessibilityIdentifier("player-load-game")
+                Button("Inspector", systemImage: "ladybug") { sheet = .inspector }
+                    .accessibilityIdentifier("player-inspector")
+                Button("Branch Graph", systemImage: "point.topleft.down.to.point.bottomright.curvepath") { sheet = .branchGraph }
+                    .accessibilityIdentifier("player-branch-graph")
+                Button("Story Stats", systemImage: "chart.bar") { sheet = .storyStats }
+                    .accessibilityIdentifier("player-story-stats")
+                Button("CG Gallery", systemImage: "photo.on.rectangle.angled") { sheet = .cgGallery }
+                    .accessibilityIdentifier("player-cg-gallery")
+                Divider()
+                Button("Restart", systemImage: "arrow.counterclockwise") { confirmingRestart = true }
                     .accessibilityIdentifier("player-restart")
                 if let program = session.launch.build.program {
                     Section("Chapters") {
@@ -126,6 +192,16 @@ struct PlayerView: View {
             .accessibilityIdentifier("player-options")
             .disabled(!session.isPlaying)
         }
+    }
+
+    private func analyzeBranchGraph(_ source: String) async throws -> BranchGraph {
+        if let projectSession = model.sessions[session.launch.projectID] {
+            return try await projectSession.branchGraph(source: source)
+        }
+        let bridge = EngineBridge()
+        try await bridge.start()
+        defer { Task { await bridge.shutdown() } }
+        return try await bridge.branchGraph(source: source)
     }
 }
 

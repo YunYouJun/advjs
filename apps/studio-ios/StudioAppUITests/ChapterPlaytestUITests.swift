@@ -18,7 +18,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         }
     }
 
-    private func openNewProject(_ app: XCUIApplication, name: String, captureTemplates: Bool = false) {
+    private func openNewProject(_ app: XCUIApplication, name: String, template: String = "visual-novel-starter", captureTemplates: Bool = false) {
         app.launchArguments = ["-studioUITesting", "-studioResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let library = app.buttons["new-project"].firstMatch
@@ -34,7 +34,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         field.typeText(name)
         dismissKeyboardIntroduction(in: app)
         if captureTemplates { attachScreenshot(app, "new-project-template-icons") }
-        app.buttons["template-visual-novel-starter"].tap()
+        app.buttons["template-\(template)"].tap()
         app.buttons["create-project"].tap()
     }
 
@@ -54,8 +54,9 @@ final class ChapterPlaytestUITests: XCTestCase {
     }
 
     private func writeChapterDraft(_ app: XCUIApplication, project name: String,
+                                   template: String = "visual-novel-starter",
                                    body: String = "\n> Draft lighthouse at night.\n") {
-        openNewProject(app, name: name)
+        openNewProject(app, name: name, template: template)
         openChapters(app)
         let newChapter = app.buttons["new-chapter"]
         XCTAssertTrue(newChapter.waitForExistence(timeout: 15), app.debugDescription)
@@ -100,7 +101,20 @@ final class ChapterPlaytestUITests: XCTestCase {
 
     func testChapterSavePreservesFormAndSource() throws {
         let app = XCUIApplication()
-        writeChapterDraft(app, project: "Chapter Author")
+        writeChapterDraft(app, project: "Chapter Author", template: "school-romance")
+        let editor = app.textViews["chapter-source"]
+        editor.typeText("\n@ye")
+        let completionBar = app.descendants(matching: .any)["chapter-completion-bar"].firstMatch
+        XCTAssertTrue(completionBar.waitForExistence(timeout: 10), app.debugDescription)
+        let suggestion = app.buttons["chapter-completion-ye-qing"].firstMatch
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 5), app.debugDescription)
+        suggestion.tap()
+        let savedCheck = NSPredicate { _, _ in
+            (editor.value as? String)?.contains("@ye-qing") == true
+        }
+        let inserted = XCTNSPredicateExpectation(predicate: savedCheck, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [inserted], timeout: 5), .completed, editor.value as? String ?? "")
+
         let save = app.buttons["save-chapter"]
         XCTAssertTrue(save.isEnabled)
         save.tap()
@@ -113,6 +127,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         let source = try String(contentsOf: path, encoding: .utf8)
         XCTAssertTrue(source.contains("Night"), source)
         XCTAssertTrue(source.contains("> Draft lighthouse"), source)
+        XCTAssertTrue(source.contains("@ye-qing"), source)
         attachScreenshot(app, "saved-chapter-source")
     }
 
@@ -379,12 +394,27 @@ final class ChapterPlaytestUITests: XCTestCase {
             action.tap()
         }
 
+        func confirmRestart() {
+            playbackAction(id: "player-restart", label: "Restart")
+            let confirm = app.buttons["confirm-restart"].firstMatch
+            XCTAssertTrue(confirm.waitForExistence(timeout: 10), app.debugDescription)
+            confirm.tap()
+        }
+
         playbackAction(id: "player-chapter-lighthouse", label: "lighthouse")
         waitForPlayerDialogue("Lanterns are lit across the harbor.", in: app)
         app.buttons["player-back"].firstMatch.tap()
         waitForPlayerDialogue("断网也能试玩吗", in: app)
         attachScreenshot(app, "saved-offline-fixture-chapter-back")
-        playbackAction(id: "player-restart", label: "Restart")
+
+        // Verify Save/Load slots and Inspector before restarting.
+        playbackAction(id: "player-save-game", label: "Save Game…")
+        let slot1 = app.buttons["save-slot-1"].firstMatch
+        XCTAssertTrue(slot1.waitForExistence(timeout: 10), app.debugDescription)
+        slot1.tap()
+        XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), app.debugDescription)
+
+        confirmRestart()
         waitForPlayerDialogue("断网也能试玩吗", in: app)
 
         let civilization = web.buttons.containing(NSPredicate(format: "label CONTAINS %@", "初始化文明")).firstMatch
@@ -397,10 +427,40 @@ final class ChapterPlaytestUITests: XCTestCase {
         initialize.tap()
         waitForPlayerDialogue("探针结束", in: app)
 
-        playbackAction(id: "player-restart", label: "Restart")
-        let restarted = waitForPlayerDialogue("断网也能试玩吗", in: app)
+        // Load Slot 1 back to the opening node before testing star-map.
+        playbackAction(id: "player-load-game", label: "Load Game…")
+        XCTAssertTrue(slot1.waitForExistence(timeout: 10), app.debugDescription)
+        slot1.tap()
+        XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), app.debugDescription)
+        let restored = waitForPlayerDialogue("断网也能试玩吗", in: app)
+
+        playbackAction(id: "player-inspector", label: "Inspector")
+        let inspectorNode = app.descendants(matching: .any)["inspector-node"].firstMatch
+        XCTAssertTrue(inspectorNode.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["inspector-export"].exists)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(inspectorNode.waitForNonExistence(timeout: 10), app.debugDescription)
+
+        playbackAction(id: "player-branch-graph", label: "Branch Graph")
+        let branchList = app.descendants(matching: .any)["branch-graph-list"].firstMatch
+        XCTAssertTrue(branchList.waitForExistence(timeout: 15), app.debugDescription)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(branchList.waitForNonExistence(timeout: 10), app.debugDescription)
+
+        playbackAction(id: "player-story-stats", label: "Story Stats")
+        let statsList = app.descendants(matching: .any)["story-stats-list"].firstMatch
+        XCTAssertTrue(statsList.waitForExistence(timeout: 10), app.debugDescription)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(statsList.waitForNonExistence(timeout: 10), app.debugDescription)
+
+        playbackAction(id: "player-cg-gallery", label: "CG Gallery")
+        let cgView = app.descendants(matching: .any)["cg-gallery-view"].firstMatch
+        XCTAssertTrue(cgView.waitForExistence(timeout: 10), app.debugDescription)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(cgView.waitForNonExistence(timeout: 10), app.debugDescription)
+
         let choice = web.buttons.containing(NSPredicate(format: "label CONTAINS %@", "先看星图")).firstMatch
-        for _ in 0..<3 where !choice.exists { restarted.tap() }
+        for _ in 0..<3 where !choice.exists { restored.tap() }
         XCTAssertTrue(choice.waitForExistence(timeout: 10), app.debugDescription)
         choice.tap()
         XCTAssertTrue(web.buttons["重置星图"].waitForExistence(timeout: 10), app.debugDescription)

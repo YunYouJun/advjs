@@ -23,6 +23,32 @@
 | 完整 `AudioAuthoringUITests` | iPhone 18 Pro（iOS 27.0） | 4／4 通过（90.2 s、140.6 s、137.2 s、112.5 s；总计 480.6 s） |
 | `testFilesMusicReviewBindingAndReopenedPlaytest` | iPad Pro 11-inch（M5）（iOS 27.0） | 1／1 通过（157.9 s） |
 
+## P3／P4 尾项、存档槽、Inspector 与独立部署包验证
+
+2026-12-04，在 `feat/studio-ios-p4-saves-inspector-standalone` 分支（基于 `fix/studio-ios-audio-uitest-stability@44aefe37`）完成 P3／P4 尾项，所有本地模拟器测试均经 `apps/studio-ios/scripts/simulator-session.mjs` 串行运行（macOS Apple Silicon、Xcode 27.2 Build `27B52`、iOS 27.0 模拟器 `iPhone 18 Pro` 与 `iPad Pro 11-inch (M5)`）：
+
+- **独立部署包导出（W06）**：在 `@advjs/core/project` 抽出无浏览器／Node 全局依赖的 `createStandaloneBundleShell`（Web Studio 与 `apps/studio-ios/engine` 的 `package.standalone` 共用），原生项目工具栏 `ExportMenu` 提供「Share Standalone Bundle…」与「Save Standalone Bundle to Files…」。
+- **试玩存档槽与 Runtime Inspector**：扩展 `apps/studio-ios/player` Bridge v1（`snapshot`、`restore`、`inspect` 与有界 100 条执行轨迹）；新增 `PlaytestSaveStore`（1–6 槽位及 `programDigest` 不一致拦截）、`PlayerSaveSlotsView`、`PlayerInspectorView`（变量、舞台、选项、checkpoint、trace、诊断与脱敏 JSON 调试报告分享）与重启确认交互。
+- **TextKit 2 章节编辑与诊断**：修复 `StudioCommands` 与 UIKit `⌘F` 冲突（`Find Projects` 改为 `⇧⌘F`）并移除第二个 `WindowGroup` 上重复的 `.commands` 挂载；在 `AdvScriptTextView` 与 `ChapterEditorView` 补齐行内诊断下划线（`nonisolated` + `OSAllocatedUnfairLock` 的 `HighlightState` 挂载在 `Coordinator` 上）及 `@`／`【` 实时引用补全条。
+- **原生分支图、故事统计、CG 画廊与世界事件**：在 `@advjs/core/project` 复用 `analyzeBranches` 暴露引擎操作 `chapter.branchGraph`，以 SwiftUI `Canvas` + 缩放手势 + VoiceOver 替代列表实现 `BranchGraphView`，并补齐 `StoryStatsView`、`CgGalleryView`、`ContentListView` 滑动删除／上下文菜单及 `ProjectWorldView` 世界事件／时间线／角色日记与 RFC 4180 CSV 导出（受服务端能力门控的自动生成保持 fail-closed 与空状态提示）。
+
+| 检查项 | 环境 | 结果 |
+| --- | --- | --- |
+| `pnpm exec eslint`（7 个改动 TS／Vue 文件） | macOS | 0 错误、0 警告 |
+| `pnpm prepare:workspace studio-ios && pnpm -C apps/studio exec vitest run` | macOS | 通过 |
+| `pnpm -C apps/studio-ios build:engine && test:engine && golden && build:player` | macOS | 引擎 764.9 KiB（≤ 768 KiB）；`test:engine` 28／28 通过；golden 与播放器构建通过 |
+| `pnpm typecheck && pnpm -C apps/studio exec vue-tsc --noEmit` | macOS | 通过 |
+| `swift test --package-path apps/studio-ios/Packages/StudioKit` | macOS | 10 套件 47／47 通过 |
+| `simulator-session.mjs --only iphone -- test -scheme StudioKit` | iPhone 18 Pro（iOS 27.0） | 10 套件 47／47 通过 |
+| `simulator-session.mjs --only iphone -- test -project StudioApp.xcodeproj -scheme StudioApp -only-testing:StudioAppTests` | iPhone 18 Pro（iOS 27.0） | 6／6 通过（含 TextKit 2 排版与诊断下划线单测 `advScriptTextViewLayout()`） |
+| `ChapterPlaytestUITests`（含 `@ye` 补全、诊断跳转、1 号槽存读档、Inspector、Branch Graph、Story Stats、CG Gallery、官方双活动） | iPhone 18 Pro（iOS 27.0） | 5／5 通过（332.5 s） |
+| `ContentAuthoringUITests`（含滑动删除确认 `testSwipeToDeleteContentEntry`） | iPhone 18 Pro（iOS 27.0） | 2／2 通过（88.9 s） |
+| `IPadLayoutUITests` + `testSavedFixtureShowsBothOfficialActivities`（双窗口 `⌘R` 与竖屏布局） | iPad Pro 11-inch（M5）（iOS 27.0） | 2／2 通过（201.4 s） |
+
+验收项进展（N4／N5／N6／N10）：N4（内容 CRUD／滑动删除／上下文菜单／音频／图片导入与封面 W07）已由 `StudioKit`、`ContentAuthoringUITests` 与 `AudioAuthoringUITests` 覆盖；N5（TextKit 2 高亮、行内诊断下划线与跳转、`@`/`【` 补全、查找替换、撤销重做、快捷键）已由 `StudioAppTests` 与 `ChapterPlaytestUITests` 覆盖；N6（离线双官方插件试玩、存读档往返、Inspector 报告导出）已通过，其中 Release 首帧 ≤ 2.0 s 性能复测与内存基线归入 P7 Instruments 基线集中测量；N10（iPad 三栏、多窗口 `⌘R`、竖屏／窄窗与菜单命令）已通过 `IPadLayoutUITests`。
+
+另记录 PR #118（`runs/47268944017`）在 GitHub Hosted `macos-26` Runner 上的执行情况：`StudioKit on iPhone` 与 `StudioAppTests on iPhone` 均成功，`UI tests on iPhone` 在运行 70 分钟后（总计 82 分钟）因 runner 中断结束且未保留日志／artifact；已在 `.github/workflows/ci.yml` 为三步 XCUITest 命令补充 `-test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 600` 防止单测卡死拖垮整机队列。
+
 ## 试玩启动与模板图标
 
 2026-11-20，以 `11d1c850` 为基线。模板列表使用系统色区分 SF Symbols，名称和选中勾选保留。试玩过程中，线性进度条显示当前启动步骤，首节点回报后收起。首次加载直接将随包 HTML 交给 WebKit，入口 URL、CSP 和项目媒体 scheme 继续使用原有边界。随 App 版本更新的内容规则使用已编译版本。
