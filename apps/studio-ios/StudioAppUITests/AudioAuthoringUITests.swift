@@ -177,12 +177,18 @@ final class AudioAuthoringUITests: XCTestCase {
         musicGain.adjust(toNormalizedSliderPosition: 0.65)
         let selectedMusicGain = try sliderGain(musicGain)
         XCTAssertNotEqual(selectedMusicGain, originalMusicGain)
+        func enableSwitch(_ toggle: XCUIElement) {
+            bringIntoView(toggle, in: app)
+            for offset in [CGVector(dx: 0.94, dy: 0.5), CGVector(dx: 0.9, dy: 0.5), CGVector(dx: 0.5, dy: 0.5)] {
+                if toggle.value as? String == "1" { return }
+                toggle.coordinate(withNormalizedOffset: offset).tap()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+            }
+        }
         let solo = app.switches["mixer-solo-music"]
-        bringIntoView(solo, in: app)
-        solo.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        enableSwitch(solo)
         let mute = app.switches["mixer-mute-ambience"]
-        bringIntoView(mute, in: app)
-        mute.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        enableSwitch(mute)
         // Scroll past the slider so its entire track is visible below the toolbar.
         let duckingRelease = app.textFields["mixer-ducking-release"]
         bringIntoView(duckingRelease, in: app)
@@ -388,7 +394,7 @@ final class AudioAuthoringUITests: XCTestCase {
         let title = navBar.staticTexts[deviceName]
         let device = app.staticTexts.matching(NSPredicate(format: "label == %@", deviceName)).firstMatch
         var waitedForProvider = false
-        for _ in 0..<10 {
+        for _ in 0..<40 {
             if file.exists, file.isHittable {
                 attachScreenshot(app, screenshot)
                 if confirmSelection(

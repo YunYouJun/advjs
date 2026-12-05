@@ -356,11 +356,11 @@ final class ChapterPlaytestUITests: XCTestCase {
         attachScreenshot(app, "offline-player-edge-to-edge-settings")
         func changeLanguage(_ label: String, expecting expected: XCUIElement) {
             let button = web.buttons[label].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(button.waitForExistence(timeout: 10), "Missing button \(label)")
             let frame = button.frame
             let center = CGPoint(x: frame.midX, y: frame.midY)
-            // Avoid querying WebKit's `isHittable`, which can stall or fail on iPad
-            // when the settings modal button reports an invalid activation point.
+            // Avoid querying WebKit's `isHittable` on iPad, where the settings modal
+            // button can report an invalid activation point.
             let fallback = settingsLocation.withOffset(CGVector(dx: -60, dy: 16))
             let target = (!frame.isEmpty && appFrame.contains(center))
                 ? app.coordinate(withNormalizedOffset: CGVector(
@@ -369,7 +369,12 @@ final class ChapterPlaytestUITests: XCTestCase {
                 ))
                 : fallback
             for attempt in 0..<3 {
-                (attempt == 0 ? target : fallback).tap()
+                if !isPad, attempt == 0, button.exists, button.isHittable {
+                    button.tap()
+                }
+                else {
+                    (attempt == 0 ? target : fallback).tap()
+                }
                 if expected.waitForExistence(timeout: 6) { return }
             }
             XCTFail("Expected language switch target after tapping \(label)\n\(app.debugDescription)")
