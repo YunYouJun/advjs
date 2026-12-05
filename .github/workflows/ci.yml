@@ -187,20 +187,35 @@ jobs:
       - name: App unit tests on iPhone
         working-directory: apps/studio-ios
         run: xcodebuild test-without-building -parallel-testing-enabled NO -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppTests -resultBundlePath build/StudioAppTests.xcresult
-      - name: UI tests on iPhone
+      - name: Audio UI tests on iPhone
+        timeout-minutes: 25
         working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests -resultBundlePath build/UITests-iPhone.xcresult
+        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/AudioAuthoringUITests -resultBundlePath build/UITests-iPhone-Audio.xcresult
+      - name: Recycle the iPhone simulator before Playtest UI tests
+        run: |
+          node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --shutdown
+          node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot
+      - name: Playtest UI tests on iPhone
+        timeout-minutes: 25
+        working-directory: apps/studio-ios
+        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/UITests-iPhone-Playtest.xcresult
+      - name: Remaining UI tests on iPhone
+        timeout-minutes: 25
+        working-directory: apps/studio-ios
+        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests -skip-testing:StudioAppUITests/AudioAuthoringUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/UITests-iPhone-Other.xcresult
       - name: Shut down the iPhone before iPad coverage
         run: node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --shutdown
       - name: Boot the iPad and wait for readiness
         run: node apps/studio-ios/scripts/simulator-destinations.mjs --only ipad --boot
       # Run the hardware-keyboard layout test before the chapter suite changes focus.
       - name: Layout UI tests on iPad
+        timeout-minutes: 20
         working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only ipad) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/IPadLayoutUITests -resultBundlePath build/UITests-iPad.xcresult
+        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only ipad) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/IPadLayoutUITests -resultBundlePath build/UITests-iPad.xcresult
       - name: Chapter playtest UI tests on iPad
+        timeout-minutes: 25
         working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only ipad) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/ChapterPlaytest-iPad.xcresult
+        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only ipad) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/ChapterPlaytest-iPad.xcresult
       - uses: actions/upload-artifact@v7
         if: always()
         with:

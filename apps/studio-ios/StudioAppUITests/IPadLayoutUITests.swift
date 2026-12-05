@@ -83,7 +83,11 @@ final class IPadLayoutUITests: XCTestCase {
         let web = app.webViews.firstMatch
         waitForPlayerDialogue("Second window moonlit", in: app)
         screenshot(app, "ipad-focused-project-playtest")
-        app.buttons["close-player"].firstMatch.tap()
+        let close = app.buttons["close-player"].firstMatch
+        for _ in 0..<3 where web.exists {
+            if close.exists { close.tap() }
+            if web.waitForNonExistence(timeout: 6) { break }
+        }
         XCTAssertTrue(web.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.navigationBars["Moonlit"].firstMatch.exists, app.debugDescription)
     }

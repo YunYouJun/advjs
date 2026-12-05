@@ -5,6 +5,24 @@
 - 范围：[实施计划](../plans/2026-10-21-studio-native-ios)的验收证据；设计与决策见[设计规格](../specs/2026-10-21-studio-native-ios-design)。
 - 边界：本报告只记录实际运行结果。验收以 iOS 模拟器为准（用户 2026-10-21 决定），实机差异列为风险。
 
+## 原生 iOS CI 稳定性加固（音频导入与 UI 复测）
+
+2026-12-04，基于 `dev@4a087adb`（分支 `fix/studio-ios-audio-uitest-stability`）排查 GitHub Hosted `macos-26` Runner 上 `AudioAuthoringUITests.testFilesMusicReviewBindingAndReopenedPlaytest` 偶发超时：
+
+- **第 50 行等待 `audio-save-metadata` 可保存超时**：`ProjectAudioImport.read(_:)` 原先通过 `AVAudioPlayer(data:)` 与 `player.prepareToPlay()` 校验音频并读取时长，在无音频输出硬件的 CI 模拟器虚拟机上可能卡住或失败；同时 `chooseLocalFile` 在点击 Files 文件行后未确认 `UIDocumentPickerViewController` 已关闭。已将 `ProjectAudioImport.read(_:)` 改为基于 `AVAudioFile` 与 `AVAudioPCMBuffer` 的纯软件容器解码校验（通过临时文件读取并验证采样率、帧数和时长，保留安全作用域与 64 MiB 限制），并在 UI 测试中补齐文件选择器退出／进入目录确认及异常弹窗诊断。
+- **第 294 行点击 `music-bind` 后未弹出 `music-apply-binding`**：CI 失败时的辅助功能树显示 `music-bind` 虽已启用且 `isHittable == true`，但位于 `{16.0, 863.0}, {370.0, 52.0}`（`874 pt` 窗口底部 Home Indicator 安全区之下），导致点击被系统吞掉。已在 `AudioAuthoringUITests` 中用可控拖拽和窗口／容器安全带检查替代全屏 `swipeUp()`/`swipeDown()`，并在审核通过导致表单行高变化后重新居中 `music-bind`。
+
+本地 Xcode 27.2（27B52）、iOS 27.0 模拟器经 `apps/studio-ios/scripts/simulator-session.mjs` 串行复测结果：
+
+| 检查项                                                           | 环境                               | 结果                                                         |
+| ---------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------ |
+| `node --test apps/studio-ios/scripts/simulator-session.test.mjs` | macOS                              | 26／26 通过                                                  |
+| `swift test --package-path apps/studio-ios/Packages/StudioKit`   | macOS                              | 9 套件 43／43 通过                                           |
+| `simulator-session.mjs --only iphone -- test -scheme StudioKit`  | iPhone 18 Pro（iOS 27.0）          | 9 套件 43／43 通过                                           |
+| `testFilesMusicReviewBindingAndReopenedPlaytest` 连续 3 次       | iPhone 18 Pro（iOS 27.0）          | 3／3 通过（132.8 s、114.1 s、113.2 s）                       |
+| 完整 `AudioAuthoringUITests`                                     | iPhone 18 Pro（iOS 27.0）          | 4／4 通过（90.2 s、140.6 s、137.2 s、112.5 s；总计 480.6 s） |
+| `testFilesMusicReviewBindingAndReopenedPlaytest`                 | iPad Pro 11-inch（M5）（iOS 27.0） | 1／1 通过（157.9 s）                                         |
+
 ## 试玩启动与模板图标
 
 2026-11-20，以 `11d1c850` 为基线。模板列表使用系统色区分 SF Symbols，名称和选中勾选保留。试玩过程中，线性进度条显示当前启动步骤，首节点回报后收起。首次加载直接将随包 HTML 交给 WebKit，入口 URL、CSP 和项目媒体 scheme 继续使用原有边界。随 App 版本更新的内容规则使用已编译版本。
