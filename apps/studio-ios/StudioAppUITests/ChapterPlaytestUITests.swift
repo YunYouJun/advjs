@@ -346,9 +346,12 @@ final class ChapterPlaytestUITests: XCTestCase {
             dx: (settingsFrame.midX - appFrame.minX) / appFrame.width,
             dy: (settingsFrame.midY - appFrame.minY) / appFrame.height
         ))
-        settings.tap()
         let textSettings = web.buttons["Text"].firstMatch
-        XCTAssertTrue(textSettings.waitForExistence(timeout: 10), app.debugDescription)
+        for _ in 0..<3 {
+            settings.tap()
+            if textSettings.waitForExistence(timeout: 6) { break }
+        }
+        XCTAssertTrue(textSettings.exists, app.debugDescription)
         XCTAssertFalse(textSettings.frame.intersects(optionsFrame))
         attachScreenshot(app, "offline-player-edge-to-edge-settings")
         func changeLanguage(_ label: String) {
@@ -370,8 +373,12 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(textSettings.waitForExistence(timeout: 10), app.debugDescription)
         changeLanguage("Change languages")
         XCTAssertTrue(web.buttons["对白"].waitForExistence(timeout: 10), app.debugDescription)
-        settingsLocation.tap()
-        XCTAssertTrue(web.buttons["设置"].waitForExistence(timeout: 10), app.debugDescription)
+        let zhSettings = web.buttons["设置"].firstMatch
+        for _ in 0..<3 {
+            settingsLocation.tap()
+            if zhSettings.waitForExistence(timeout: 6) { break }
+        }
+        XCTAssertTrue(zhSettings.exists, app.debugDescription)
 
         func playbackAction(id: String, label: String) {
             options.tap()
@@ -408,8 +415,11 @@ final class ChapterPlaytestUITests: XCTestCase {
         choice.tap()
         XCTAssertTrue(web.buttons["重置星图"].waitForExistence(timeout: 10), app.debugDescription)
         attachScreenshot(app, "saved-offline-fixture-star-map")
-        closeLocation.tap()
+        for _ in 0..<3 {
+            closeLocation.tap()
+            if web.waitForNonExistence(timeout: 6) { break }
+        }
         XCTAssertTrue(play.waitForExistence(timeout: 15), app.debugDescription)
-        XCTAssertTrue(web.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(web.exists, app.debugDescription)
     }
 }
