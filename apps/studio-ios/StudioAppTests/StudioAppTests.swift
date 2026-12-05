@@ -1,5 +1,6 @@
 import Foundation
 import StudioKit
+import SwiftUI
 import Testing
 import UIKit
 @testable import StudioApp
@@ -108,5 +109,29 @@ struct StudioAppTests {
 
         try vault.clearSession()
         #expect(try vault.loadSession() == nil)
+    }
+
+    @Test("QRCodeGenerator and ProjectShareCardView produce scannable non-empty images")
+    @MainActor
+    func shareQRAndCardRendering() throws {
+        let shareURL = try #require(StudioCanonicalLinks.projectShareURL(projectID: "harbor-story"))
+        let qr = try #require(QRCodeGenerator.image(for: shareURL.absoluteString, dimension: 200))
+        #expect(qr.size.width >= 200)
+        #expect(qr.size.height >= 200)
+        #expect(QRCodeGenerator.image(for: "") == nil)
+
+        let card = ProjectShareCardView(
+            name: "Harbor Story",
+            summary: "A rainy harbor mystery.",
+            canonicalURL: shareURL,
+            chapters: 3,
+            characters: 2,
+            scenes: 4,
+            qrImage: qr
+        )
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 2
+        let png = try #require(renderer.uiImage?.pngData())
+        #expect(png.count > 1024)
     }
 }

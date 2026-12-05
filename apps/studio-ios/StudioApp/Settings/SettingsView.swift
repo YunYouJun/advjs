@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var confirmingSignOut = false
     @State private var isSigningIn = false
     @State private var versionTaps = 0
+    @State private var showsCommunity = false
     @AppStorage("developerOptions") private var developerOptions = false
 
     var body: some View {
@@ -85,6 +86,13 @@ struct SettingsView: View {
                     CloudSyncSettingsView()
                 }
                 .accessibilityIdentifier("settings-cloud-sync")
+
+                Button {
+                    showsCommunity = true
+                } label: {
+                    Label("Community & Portfolio", systemImage: "sparkles.rectangle.stack")
+                }
+                .accessibilityIdentifier("settings-community")
             }
 
             Section("Appearance") {
@@ -174,6 +182,9 @@ struct SettingsView: View {
         .sheet(isPresented: $showsPrivacy) {
             SafariView(url: URL(string: "https://studio.advjs.org/privacy")!)
                 .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showsCommunity) {
+            CommunityHubView()
         }
     }
 

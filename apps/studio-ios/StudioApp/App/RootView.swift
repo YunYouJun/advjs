@@ -20,6 +20,7 @@ struct RootView: View {
         .task {
             await model.refresh()
             await model.account.restore()
+            model.processLaunchURLIfNeeded()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -29,7 +30,15 @@ struct RootView: View {
         .onAppear { model.libraryWindows += 1 }
         .onDisappear { model.libraryWindows -= 1 }
         .onOpenURL { url in
+            if model.handleIncomingURL(url) {
+                return
+            }
             Task { await importOpenedFile(url) }
+        }
+        .sheet(item: $model.activeUniversalLink) { link in
+            UniversalLinkSheet(link: link) { projectID in
+                model.pendingOpenedProjectID = projectID
+            }
         }
         .alert(item: $model.lastError) { alert in
             Alert(title: Text("Something went wrong"), message: Text(alert.message))
@@ -80,6 +89,12 @@ struct CompactRootView: View {
             if newValue.isEmpty {
                 restoredProject = ""
             }
+        }
+        .onChange(of: model.pendingOpenedProjectID) { _, id in
+            guard let id else { return }
+            tab = .workspace
+            open(id)
+            model.pendingOpenedProjectID = nil
         }
         .task(id: model.library.hasLoaded) {
             // Scene restoration: reopen the project this window showed last time.
@@ -143,6 +158,11 @@ struct RegularRootView: View {
         }
         .onChange(of: section) { _, newValue in
             restoredSection = newValue?.rawValue ?? ProjectSection.overview.rawValue
+        }
+        .onChange(of: model.pendingOpenedProjectID) { _, id in
+            guard let id else { return }
+            sidebar = .project(id)
+            model.pendingOpenedProjectID = nil
         }
         .task(id: model.library.hasLoaded) {
             guard model.library.hasLoaded, sidebar == nil else { return }

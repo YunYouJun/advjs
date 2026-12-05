@@ -19,6 +19,8 @@ final class AppModel {
     private(set) var sessions: [UUID: ProjectSession] = [:]
     @ObservationIgnored private var lastUsed: [UUID: Date] = [:]
     var lastError: StudioAlert?
+    var activeUniversalLink: StudioUniversalLink?
+    var pendingOpenedProjectID: UUID?
     /// Windows showing the project list, so a project window can tell whether closing leaves one.
     @ObservationIgnored var libraryWindows = 0
 
@@ -38,20 +40,48 @@ final class AppModel {
     /// The model for the App's real containers, or a temporary one under UI tests.
     static func live() -> AppModel {
         let arguments = ProcessInfo.processInfo.arguments
+        let model: AppModel
         if arguments.contains("-studioUITesting") {
             let root = FileManager.default.temporaryDirectory.appending(path: "ui-tests", directoryHint: .isDirectory)
             if arguments.contains("-studioResetData") {
                 try? FileManager.default.removeItem(at: root)
             }
-            return AppModel(directories: StudioDirectories(root: root))
+            model = AppModel(directories: StudioDirectories(root: root))
         }
-        do {
-            return AppModel(directories: try StudioDirectories.standard())
+        else {
+            do {
+                model = AppModel(directories: try StudioDirectories.standard())
+            }
+            catch {
+                let root = FileManager.default.temporaryDirectory.appending(path: "fallback", directoryHint: .isDirectory)
+                model = AppModel(directories: StudioDirectories(root: root))
+            }
         }
-        catch {
-            let root = FileManager.default.temporaryDirectory.appending(path: "fallback", directoryHint: .isDirectory)
-            return AppModel(directories: StudioDirectories(root: root))
+        return model
+    }
+
+    #if DEBUG
+    private var handledLaunchURL = false
+    #endif
+
+    func processLaunchURLIfNeeded() {
+        #if DEBUG
+        guard !handledLaunchURL else { return }
+        handledLaunchURL = true
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-studioOpenURL"),
+           arguments.indices.contains(index + 1),
+           let url = URL(string: arguments[index + 1]) {
+            _ = handleIncomingURL(url)
         }
+        #endif
+    }
+
+    @discardableResult
+    func handleIncomingURL(_ url: URL) -> Bool {
+        guard let parsed = StudioUniversalLink.parse(url) else { return false }
+        activeUniversalLink = parsed
+        return true
     }
 
     /// Open (or reuse) the session for a project.
@@ -212,6 +242,9 @@ struct StudioAlert: Identifiable {
             return error.message
         }
         if let error = error as? CloudSyncError {
+            return error.errorDescription ?? error.localizedDescription
+        }
+        if let error = error as? CommunityServiceError {
             return error.errorDescription ?? error.localizedDescription
         }
         return error.localizedDescription

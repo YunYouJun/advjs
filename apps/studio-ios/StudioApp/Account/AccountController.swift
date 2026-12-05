@@ -14,6 +14,7 @@ final class AccountController {
     let agentTransport: any AgentTransport
     let cloudAssets: any CloudAssetsService
     let cloudSync: CloudSyncEngine
+    let community: any CommunityService
     let isUITestMode: Bool
 
     private(set) var state: AccountState = .signedOut
@@ -57,6 +58,7 @@ final class AccountController {
             self.agentTransport = mockAgent
             self.cloudAssets = mockAssets
             self.cloudSync = CloudSyncEngine(assets: mockAssets, directories: directories)
+            self.community = UITestMockCommunityService(isSignedIn: true)
         }
         else {
             let vault: any SessionVault = isUITesting ? InMemorySessionVault() : KeychainVault(configuration: config)
@@ -73,6 +75,9 @@ final class AccountController {
             self.agentTransport = client
             self.cloudAssets = assets
             self.cloudSync = CloudSyncEngine(assets: assets, directories: directories)
+            self.community = isUITesting
+                ? UITestMockCommunityService(isSignedIn: false)
+                : ManagedCommunityService(account: realAccount, configuration: config)
         }
 
         startPathMonitor()
@@ -448,5 +453,245 @@ private nonisolated final class UITestMockCloudAssetsService: CloudAssetsService
         _ = lock.withLock {
             storage.removeValue(forKey: key)
         }
+    }
+}
+
+private nonisolated final class UITestMockCommunityService: CommunityService, @unchecked Sendable {
+    private let lock = NSLock()
+    private let isSignedIn: Bool
+    private var following = false
+    private var reviews: [MarketplaceReview] = [
+        MarketplaceReview(
+            id: "rev_1",
+            marketId: "market_lighthouse",
+            reviewerId: "uid_reader_1",
+            reviewerName: "Harbor Reader",
+            rating: 5,
+            comment: "Clean branching and atmospheric audio.",
+            likes: 4,
+            createdAt: Date(timeIntervalSince1970: 1_796_000_000)
+        ),
+    ]
+    private var portfolio: [PortfolioEntry] = [
+        PortfolioEntry(
+            id: "port_lighthouse",
+            projectId: "lighthouse",
+            name: "Harbor Lighthouse",
+            summary: "Rainy harbor mystery fixture.",
+            isPublished: true,
+            stats: MarketplaceStats(chapters: 2, characters: 1, scenes: 1)
+        ),
+    ]
+    private var notifications: [StudioNotificationItem] = [
+        StudioNotificationItem(
+            id: "notif_1",
+            kind: .followReceived,
+            actorName: "Harbor Reader",
+            isRead: false,
+            createdAt: Date(timeIntervalSince1970: 1_796_200_000)
+        ),
+    ]
+
+    private let catalog: [MarketplaceWork] = [
+        MarketplaceWork(
+            id: "market_lighthouse",
+            projectId: "lighthouse",
+            ownerId: "uid_mock_creator",
+            authorName: "Yunle Creator",
+            name: "Harbor Lighthouse",
+            summary: "An atmospheric mystery under the harbor lantern.",
+            tags: ["mystery", "harbor"],
+            genre: .mystery,
+            style: .painterly,
+            duration: .medium,
+            featured: true,
+            stats: MarketplaceStats(chapters: 3, characters: 4, scenes: 5),
+            downloads: 128,
+            ratingSum: 15,
+            ratingCount: 3,
+            version: "1.2.0",
+            updatedAt: Date(timeIntervalSince1970: 1_796_400_000)
+        ),
+        MarketplaceWork(
+            id: "market_rooftop",
+            projectId: "school-romance",
+            ownerId: "uid_alice",
+            authorName: "Alice",
+            name: "Sakura Rooftop",
+            summary: "Afternoon breeze after class.",
+            tags: ["romance", "school"],
+            genre: .romance,
+            style: .anime,
+            duration: .short,
+            featured: false,
+            stats: MarketplaceStats(chapters: 2, characters: 3, scenes: 2),
+            downloads: 64,
+            ratingSum: 9,
+            ratingCount: 2,
+            version: "1.0.0",
+            updatedAt: Date(timeIntervalSince1970: 1_796_100_000)
+        ),
+    ]
+
+    init(isSignedIn: Bool) {
+        self.isSignedIn = isSignedIn
+    }
+
+    func listMarketplace(filter: CommunityMarketplaceFilter) async throws -> [MarketplaceWork] {
+        ManagedCommunityService.applyFilter(filter, to: catalog)
+    }
+
+    func listReviews(marketId: String) async throws -> [MarketplaceReview] {
+        lock.withLock { reviews.filter { $0.marketId == marketId } }
+    }
+
+    func resolveShortLink(code: String) async throws -> ShortLinkResult {
+        guard StudioCanonicalLinks.isSafeSegment(code) else {
+            throw CommunityServiceError.invalidShortCode
+        }
+        let target = StudioCanonicalLinks.projectShareURL(projectID: "lighthouse")!
+        return ShortLinkResult(
+            code: code,
+            url: StudioCanonicalLinks.shortLinkURL(code: code)!,
+            targetURL: target
+        )
+    }
+
+    func createShortLink(projectId: String, targetURL: URL) async throws -> ShortLinkResult {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("create a short link")
+        }
+        let code = "sh_\(projectId.prefix(6))"
+        return ShortLinkResult(
+            code: code,
+            url: StudioCanonicalLinks.shortLinkURL(code: code)!,
+            targetURL: targetURL
+        )
+    }
+
+    func fetchCreatorProfile(uid: String) async throws -> CreatorProfile {
+        let works = catalog.filter { $0.ownerId == uid }
+        let name = works.first?.authorName ?? (uid == "uid_mock_creator" ? "Yunle Creator" : uid)
+        let isFollowing = lock.withLock { following }
+        return CreatorProfile(
+            uid: uid,
+            displayName: name,
+            bio: "Visual novel creator on ADV.JS Studio.",
+            works: works,
+            followerCount: isFollowing ? 19 : 18,
+            followingCount: 4,
+            isFollowing: isFollowing
+        )
+    }
+
+    func toggleFollow(uid: String) async throws -> Bool {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("follow creators")
+        }
+        return lock.withLock {
+            following.toggle()
+            return following
+        }
+    }
+
+    func submitReview(marketId: String, rating: Int, comment: String) async throws -> MarketplaceReview {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("submit a review")
+        }
+        let created = MarketplaceReview(
+            id: "rev_\(UUID().uuidString.prefix(6))",
+            marketId: marketId,
+            reviewerId: "uid_mock_creator",
+            reviewerName: "Yunle Creator",
+            rating: rating,
+            comment: comment,
+            likes: 0,
+            createdAt: .now
+        )
+        lock.withLock { reviews.insert(created, at: 0) }
+        return created
+    }
+
+    func reportWork(marketId: String, reason: ReportReason, details: String) async throws {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("report a work")
+        }
+    }
+
+    func publishWork(_ request: CommunityPublishRequest) async throws -> MarketplaceWork {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("publish to the marketplace")
+        }
+        return MarketplaceWork(
+            id: "market_\(request.projectId)",
+            projectId: request.projectId,
+            ownerId: "uid_mock_creator",
+            authorName: "Yunle Creator",
+            name: request.name,
+            summary: request.summary,
+            tags: request.tags,
+            genre: request.genre,
+            style: request.style,
+            duration: request.duration,
+            stats: request.stats
+        )
+    }
+
+    func fetchPortfolio() async throws -> [PortfolioEntry] {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("view your cloud portfolio")
+        }
+        return lock.withLock { portfolio }
+    }
+
+    func togglePortfolioVisibility(id: String) async throws -> PortfolioEntry {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("change portfolio visibility")
+        }
+        return try lock.withLock {
+            guard let index = portfolio.firstIndex(where: { $0.id == id }) else {
+                throw CommunityServiceError.notFound("Portfolio entry")
+            }
+            let current = portfolio[index]
+            let updated = PortfolioEntry(
+                id: current.id,
+                projectId: current.projectId,
+                name: current.name,
+                summary: current.summary,
+                isPublished: !current.isPublished,
+                stats: current.stats,
+                updatedAt: .now
+            )
+            portfolio[index] = updated
+            return updated
+        }
+    }
+
+    func fetchNotifications() async throws -> [StudioNotificationItem] {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("load notifications")
+        }
+        return lock.withLock { notifications }
+    }
+
+    func markAllNotificationsRead() async throws {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("mark notifications read")
+        }
+        lock.withLock {
+            notifications = notifications.map { item in
+                var copy = item
+                copy.isRead = true
+                return copy
+            }
+        }
+    }
+
+    func fetchAnalytics() async throws -> CreatorAnalyticsSummary {
+        guard isSignedIn else {
+            throw CommunityServiceError.signInRequired("view creator analytics")
+        }
+        let works = catalog.filter { $0.ownerId == "uid_mock_creator" }
+        return ManagedCommunityService.summarizeAnalytics(for: works)
     }
 }

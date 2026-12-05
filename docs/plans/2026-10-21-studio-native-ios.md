@@ -162,10 +162,10 @@ SwiftUI 界面（全部作者界面）
 
 ### P6：分享、社区与协作
 
-- [ ] 分享链接统一使用规范的 HTTPS 域名，不再从运行环境 origin 推导；配置通用链接，`/share/:projectId`、`/s/:code`、`/creator/:uid` 可在 App 内直接打开，未安装时回落到 Web。
-- [ ] 系统分享面板、二维码和分享卡片图片生成使用原生实现。
-- [ ] 市场、作品集、创作者主页、数据分析等 P0 清单中的社区能力。
-- [ ] 协作：P0 判定可行时，实现与 Web 端 Yjs 文档互通的协作同步，覆盖双客户端收敛、断线恢复和权限拒绝；判定不可行时记录原因和替代方案，不能静默缺失。
+- [x] 分享链接统一使用规范的 HTTPS 域名，不再从运行环境 origin 推导；配置通用链接，`/share/:projectId`、`/s/:code`、`/creator/:uid` 可在 App 内直接打开，未安装时回落到 Web。（`StudioCanonicalLinks` 与 `StudioUniversalLink` 固定 `https://studio.advjs.org`、AASA 已补充三路由、`UniversalLinkSheet` 支持本地打开／短链跳转／Web 回落；AASA 公网生效待合入 `dev` 后部署。）
+- [x] 系统分享面板、二维码和分享卡片图片生成使用原生实现。（Core Image `QRCodeGenerator`、`ImageRenderer` PNG 卡片与 `ShareSheet`。）
+- [x] 市场、作品集、创作者主页、数据分析等 P0 清单中的社区能力。（`CommunityHubView` 原生实现，包含未登录写操作守卫与模拟端到端测试；真实线上写入待云乐坊 SSO 恢复后复验。）
+- [x] 协作：P0 判定可行时，实现与 Web 端 Yjs 文档互通的协作同步，覆盖双客户端收敛、断线恢复和权限拒绝；判定不可行时记录原因和替代方案，不能静默缺失。（已按 P0 架构决策 4 记录暂不迁移实时 CloudBase watch 同步边界，在 `CollaborationBoundary` 与验收报告中明确原因与 iCloud／云同步／分享替代方案，并保留 JSCore Yjs CRDT 收敛证据。）
 
 交付：模拟器中的通用链接证据、跨端（iOS 与 Web）分享和协作证据。
 

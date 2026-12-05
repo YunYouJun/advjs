@@ -278,6 +278,7 @@ struct ProjectOverviewView: View {
     @Environment(AppModel.self) private var model
     @State private var description = ""
     @State private var showCloudSync = false
+    @State private var showShare = false
     @FocusState private var editingDescription: Bool
 
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
@@ -329,6 +330,9 @@ struct ProjectOverviewView: View {
                 Button("Cloud Sync…", systemImage: "icloud.and.arrow.up") { showCloudSync = true }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("overview-cloud-sync")
+                Button("Share Project & QR…", systemImage: "qrcode") { showShare = true }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("overview-share")
                 HealthSummaryCard(session: session)
 
                 if let date = session.lastReloadedAt {
@@ -350,6 +354,9 @@ struct ProjectOverviewView: View {
         }
         .sheet(isPresented: $showCloudSync) {
             ProjectCloudSyncView(session: session)
+        }
+        .sheet(isPresented: $showShare) {
+            ProjectShareSheet(session: session)
         }
     }
 

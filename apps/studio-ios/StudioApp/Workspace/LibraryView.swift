@@ -238,6 +238,9 @@ struct LibraryToolbar: ToolbarContent {
             .accessibilityIdentifier("new-project")
         }
         ToolbarItem(placement: .secondaryAction) {
+            CommunityToolbarButton()
+        }
+        ToolbarItem(placement: .secondaryAction) {
             Menu {
                 Button {
                     actions.importing = .package
@@ -258,6 +261,22 @@ struct LibraryToolbar: ToolbarContent {
                 Label("Import", systemImage: "square.and.arrow.down")
             }
             .accessibilityIdentifier("import-menu")
+        }
+    }
+}
+
+private struct CommunityToolbarButton: View {
+    @State private var showingCommunity = false
+
+    var body: some View {
+        Button {
+            showingCommunity = true
+        } label: {
+            Label("Community", systemImage: "sparkles.rectangle.stack")
+        }
+        .accessibilityIdentifier("open-community")
+        .sheet(isPresented: $showingCommunity) {
+            CommunityHubView()
         }
     }
 }
