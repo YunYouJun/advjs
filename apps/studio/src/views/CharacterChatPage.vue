@@ -1395,10 +1395,10 @@ async function handleDeleteDiary(diaryId: string) {
 
 @keyframes highlight-pulse {
   0% {
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.5);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(139, 92, 246, 0);
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
   }
 }
 

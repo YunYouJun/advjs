@@ -106,7 +106,7 @@ const initials = computed(() => getCharacterInitials(props.character.name || pro
   right: -60px;
   width: 200px;
   height: 200px;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.15) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, transparent 70%);
   border-radius: 50%;
 }
 
@@ -122,8 +122,8 @@ const initials = computed(() => getCharacterInitials(props.character.name || pro
   border-radius: 50%;
   overflow: hidden;
   flex-shrink: 0;
-  border: 3px solid rgba(139, 92, 246, 0.4);
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(99, 102, 241, 0.15));
+  border: 3px solid rgba(59, 130, 246, 0.4);
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(99, 102, 241, 0.15));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -167,7 +167,7 @@ const initials = computed(() => getCharacterInitials(props.character.name || pro
 .share-card__lang {
   font-size: var(--adv-font-caption);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.12);
+  background: rgba(59, 130, 246, 0.12);
   padding: 2px 8px;
   border-radius: var(--adv-radius-xs);
   width: fit-content;
@@ -183,9 +183,9 @@ const initials = computed(() => getCharacterInitials(props.character.name || pro
   font-size: var(--adv-font-body-sm);
   padding: 4px 12px;
   border-radius: var(--adv-radius-full);
-  background: rgba(139, 92, 246, 0.12);
-  color: #c4b5fd;
-  border: 1px solid rgba(139, 92, 246, 0.2);
+  background: rgba(59, 130, 246, 0.12);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.2);
 }
 
 .share-card__body {
@@ -241,7 +241,7 @@ const initials = computed(() => getCharacterInitials(props.character.name || pro
 .share-card__watermark {
   text-align: right;
   font-size: var(--adv-font-body-sm);
-  color: rgba(139, 92, 246, 0.4);
+  color: rgba(59, 130, 246, 0.4);
   font-weight: 700;
   letter-spacing: 0.1em;
   margin-top: auto;

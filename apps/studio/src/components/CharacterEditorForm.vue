@@ -527,7 +527,7 @@ async function copyImagePrompt() {
 
 .cef-btn--ai {
   --color: var(--adv-primary);
-  --border-color: rgba(139, 92, 246, 0.3);
+  --border-color: rgba(59, 130, 246, 0.3);
 }
 
 .cef-btn--remove {
@@ -551,7 +551,7 @@ async function copyImagePrompt() {
   height: 88px;
   border-radius: 50%;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(99, 102, 241, 0.1));
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(99, 102, 241, 0.1));
   display: flex;
   align-items: center;
   justify-content: center;

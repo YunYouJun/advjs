@@ -67,8 +67,8 @@
 
 .world-characters-link-btn:hover {
   background: var(--adv-surface-hover);
-  border-color: rgba(139, 92, 246, 0.3);
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.08);
+  border-color: rgba(59, 130, 246, 0.3);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.08);
 }
 
 .world-characters-link-arrow {

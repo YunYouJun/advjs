@@ -197,7 +197,7 @@ const selectedLabel = computed(() => props.options.find(option => option.value =
 
 .s-select-item[data-highlighted] {
   background: rgba(var(--ion-color-primary-rgb, 99, 102, 241), 0.08);
-  color: var(--ion-color-primary, #7c3aed);
+  color: var(--ion-color-primary, #2563eb);
 }
 
 .s-select-item[data-state='checked'] {
@@ -212,6 +212,6 @@ const selectedLabel = computed(() => props.options.find(option => option.value =
 .s-select-item__check {
   display: flex;
   align-items: center;
-  color: var(--ion-color-primary, #7c3aed);
+  color: var(--ion-color-primary, #2563eb);
 }
 </style>

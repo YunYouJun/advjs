@@ -196,7 +196,7 @@ function truncate(text: string, max = 200): string {
 .snapshot-card__watermark {
   font-size: var(--adv-font-body-sm);
   font-weight: 700;
-  color: rgba(139, 92, 246, 0.5);
+  color: rgba(59, 130, 246, 0.5);
   letter-spacing: 0.1em;
 }
 

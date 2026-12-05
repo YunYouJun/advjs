@@ -138,7 +138,7 @@ export default async function createViteConfig({ command }: { command: 'serve' |
           name: 'ADV.JS Studio',
           short_name: 'ADV Studio',
           description: 'Visual novel creation studio',
-          theme_color: '#8b5cf6',
+          theme_color: '#2563eb',
           background_color: '#ffffff',
           display: 'standalone',
           orientation: 'any',

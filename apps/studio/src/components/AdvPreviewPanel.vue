@@ -232,12 +232,12 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.08), rgba(59, 130, 246, 0.08));
-  border-left: 3px solid var(--adv-primary, #8b5cf6);
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.08), rgba(59, 130, 246, 0.08));
+  border-left: 3px solid var(--adv-primary, #3b82f6);
   border-radius: 0 8px 8px 0;
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
-  color: var(--adv-primary, #8b5cf6);
+  color: var(--adv-primary, #3b82f6);
 }
 
 .preview-scene__icon {
@@ -291,11 +291,11 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
 
 .preview-choice {
   padding: 8px 14px;
-  background: rgba(139, 92, 246, 0.06);
-  border: 1px solid rgba(139, 92, 246, 0.2);
+  background: rgba(59, 130, 246, 0.06);
+  border: 1px solid rgba(59, 130, 246, 0.2);
   border-radius: var(--adv-radius-sm);
   font-size: var(--adv-font-body-sm);
-  color: var(--adv-primary, #8b5cf6);
+  color: var(--adv-primary, #3b82f6);
   cursor: default;
 }
 
@@ -317,9 +317,9 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
   grid-template-columns: 6rem 1fr;
   gap: 0.5rem;
   padding: 0.45rem 0.65rem;
-  border: 1px solid color-mix(in srgb, var(--adv-primary, #8b5cf6) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--adv-primary, #3b82f6) 24%, transparent);
   border-radius: 0.45rem;
-  background: color-mix(in srgb, var(--adv-primary, #8b5cf6) 7%, transparent);
+  background: color-mix(in srgb, var(--adv-primary, #3b82f6) 7%, transparent);
   color: var(--adv-text-secondary, #64748b);
   font:
     0.75rem/1.4 ui-monospace,
@@ -327,7 +327,7 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
 }
 
 .preview-operation strong {
-  color: var(--adv-primary, #8b5cf6);
+  color: var(--adv-primary, #3b82f6);
   text-transform: uppercase;
 }
 

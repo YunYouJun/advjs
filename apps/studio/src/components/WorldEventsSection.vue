@@ -140,13 +140,13 @@ function handleExportTimeline() {
 }
 
 .world-view-btn:hover {
-  border-color: rgba(139, 92, 246, 0.4);
+  border-color: rgba(59, 130, 246, 0.4);
   color: var(--adv-text-primary);
 }
 
 .world-view-btn.active {
-  background: rgba(139, 92, 246, 0.1);
-  border-color: rgba(139, 92, 246, 0.4);
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.4);
   color: var(--adv-primary);
   font-weight: 600;
 }
@@ -157,8 +157,8 @@ function handleExportTimeline() {
 }
 
 :root.dark .world-view-btn.active {
-  background: rgba(139, 92, 246, 0.2);
-  border-color: rgba(139, 92, 246, 0.4);
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(59, 130, 246, 0.4);
   color: var(--adv-primary);
 }
 
