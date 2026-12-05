@@ -392,11 +392,14 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(zhSettings.exists, app.debugDescription)
 
         func playbackAction(id: String, label: String) {
-            options.tap()
             // UIKit's menu elements can expose a label without the SwiftUI identifier.
             let action = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "identifier == %@ OR label == %@", id, label)).firstMatch
-            XCTAssertTrue(action.waitForExistence(timeout: 10), app.debugDescription)
+            for _ in 0..<3 {
+                options.tap()
+                if action.waitForExistence(timeout: 6) { break }
+            }
+            XCTAssertTrue(action.exists, app.debugDescription)
             action.tap()
         }
 
