@@ -354,25 +354,31 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(textSettings.exists, app.debugDescription)
         XCTAssertFalse(textSettings.frame.intersects(optionsFrame))
         attachScreenshot(app, "offline-player-edge-to-edge-settings")
-        func changeLanguage(_ label: String) {
+        func changeLanguage(_ label: String, expecting expected: XCUIElement) {
             let button = web.buttons[label].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 10), app.debugDescription)
             let frame = button.frame
             let center = CGPoint(x: frame.midX, y: frame.midY)
-            if button.isHittable, appFrame.contains(center) {
-                button.tap()
-            } else {
-                // WebKit can report a hittable element with its center outside the viewport.
-                settingsLocation.withOffset(CGVector(dx: -60, dy: 16)).tap()
+            // Avoid querying WebKit's `isHittable`, which can stall or fail on iPad
+            // when the settings modal button reports an invalid activation point.
+            let fallback = settingsLocation.withOffset(CGVector(dx: -60, dy: 16))
+            let target = (!frame.isEmpty && appFrame.contains(center))
+                ? app.coordinate(withNormalizedOffset: CGVector(
+                    dx: (center.x - appFrame.minX) / appFrame.width,
+                    dy: (center.y - appFrame.minY) / appFrame.height
+                ))
+                : fallback
+            for attempt in 0..<3 {
+                (attempt == 0 ? target : fallback).tap()
+                if expected.waitForExistence(timeout: 6) { return }
             }
+            XCTFail("Expected language switch target after tapping \(label)\n\(app.debugDescription)")
         }
-        changeLanguage("Change languages")
-        XCTAssertTrue(web.buttons["对白"].waitForExistence(timeout: 10), app.debugDescription)
+        let zhDialogue = web.buttons["对白"].firstMatch
+        changeLanguage("Change languages", expecting: zhDialogue)
         attachScreenshot(app, "offline-player-settings-zh")
-        changeLanguage("切换语言")
-        XCTAssertTrue(textSettings.waitForExistence(timeout: 10), app.debugDescription)
-        changeLanguage("Change languages")
-        XCTAssertTrue(web.buttons["对白"].waitForExistence(timeout: 10), app.debugDescription)
+        changeLanguage("切换语言", expecting: textSettings)
+        changeLanguage("Change languages", expecting: zhDialogue)
         let zhSettings = web.buttons["设置"].firstMatch
         for _ in 0..<3 {
             settingsLocation.tap()
