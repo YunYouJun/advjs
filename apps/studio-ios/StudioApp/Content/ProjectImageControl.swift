@@ -53,6 +53,7 @@ struct ProjectImageControl: View {
                 } label: {
                     Label(path?.isEmpty == false ? "Replace Image…" : "Add Image…", systemImage: "photo.badge.plus")
                 }
+                .hoverEffect(.automatic)
                 .accessibilityIdentifier("image-\(kind.rawValue)-\(fileLabel)")
             }
         }

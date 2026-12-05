@@ -308,6 +308,7 @@ struct ProjectOverviewView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .hoverEffect(.highlight)
                         .accessibilityIdentifier("overview-chapters")
                         StatTile("Characters", value: index.characters.count, systemImage: "person.2")
                         StatTile("Scenes", value: index.scenes.count, systemImage: "photo")
@@ -411,6 +412,7 @@ struct HealthSummaryCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .hoverEffect(.highlight)
         .accessibilityIdentifier("health-summary")
     }
 }

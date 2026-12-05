@@ -36,6 +36,9 @@ struct LibraryView: View {
         .refreshable { await model.refresh() }
         .toolbar { LibraryToolbar(actions: actions) }
         .libraryActions(actions, open: open)
+        .onDrop(of: [.fileURL, .zip], isTargeted: nil) { providers in
+            handleProjectDrop(providers, model: model)
+        }
         .focusedSceneValue(\.libraryActions, actions)
         .focusedSceneValue(\.findProjects, FindAction(id: findID) { isSearching = true })
     }
@@ -68,6 +71,9 @@ struct SidebarView: View {
         .refreshable { await model.refresh() }
         .toolbar { LibraryToolbar(actions: actions) }
         .libraryActions(actions) { id in selection = .project(id) }
+        .onDrop(of: [.fileURL, .zip], isTargeted: nil) { providers in
+            handleProjectDrop(providers, model: model)
+        }
         .focusedSceneValue(\.libraryActions, actions)
         .focusedSceneValue(\.findProjects, FindAction(id: findID) { isSearching = true })
         .onChange(of: model.library.projects) { _, projects in
@@ -168,6 +174,7 @@ struct ProjectRows: View {
 
 struct ProjectRowLabel: View {
     let project: ProjectSummary
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: 12) {
@@ -179,12 +186,12 @@ struct ProjectRowLabel: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(project.name)
                     .font(.body.weight(.medium))
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                 if let summary = project.summary {
                     Text(summary)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                 }
                 HStack(spacing: 6) {
                     if project.availability == .missing {
@@ -204,8 +211,39 @@ struct ProjectRowLabel: View {
             Spacer(minLength: 0)
         }
         .contentShape(.rect)
+        .hoverEffect(.automatic)
         .accessibilityElement(children: .combine)
     }
+}
+
+private func handleProjectDrop(_ providers: [NSItemProvider], model: AppModel) -> Bool {
+    guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }) else {
+        return false
+    }
+    _ = provider.loadObject(ofClass: URL.self) { url, _ in
+        guard let url else { return }
+        Task { @MainActor in
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let record: ProjectRecord
+                if url.pathExtension.lowercased() == "zip" {
+                    record = try await model.library.importPackage(at: url)
+                }
+                else if url.hasDirectoryPath {
+                    record = try await model.library.openInPlace(at: url)
+                }
+                else {
+                    return
+                }
+                model.pendingOpenedProjectID = record.id
+            }
+            catch {
+                model.report(error)
+            }
+        }
+    }
+    return true
 }
 
 struct LibraryEmptyState: View {

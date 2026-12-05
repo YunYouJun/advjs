@@ -38,6 +38,7 @@ struct RelationshipMap: View {
                                     .background(.regularMaterial, in: .capsule)
                             }
                             .buttonStyle(.borderless)
+                            .hoverEffect(.highlight)
                             .position(point)
                         }
                     }

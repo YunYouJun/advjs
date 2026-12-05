@@ -11,6 +11,7 @@ import SwiftUI
 @Observable
 final class AppModel {
     static let maximumOpenSessions = 4
+    static weak var current: AppModel?
 
     let library: ProjectLibrary
     let saveStore: PlaytestSaveStore
@@ -21,6 +22,7 @@ final class AppModel {
     var lastError: StudioAlert?
     var activeUniversalLink: StudioUniversalLink?
     var pendingOpenedProjectID: UUID?
+    var pendingPlaytestProjectID: UUID?
     /// Windows showing the project list, so a project window can tell whether closing leaves one.
     @ObservationIgnored var libraryWindows = 0
 
@@ -57,6 +59,7 @@ final class AppModel {
                 model = AppModel(directories: StudioDirectories(root: root))
             }
         }
+        AppModel.current = model
         return model
     }
 

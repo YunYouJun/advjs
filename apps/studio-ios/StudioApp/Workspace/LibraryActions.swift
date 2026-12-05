@@ -1,5 +1,6 @@
 import StudioKit
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// Sheets, prompts and undo for project-list actions, shared by the iPhone
@@ -58,10 +59,10 @@ final class LibraryActions {
             do {
                 model.closeSession(project.id)
                 let deleted = try await model.library.delete(project.id)
-                withAnimation { undoable = deleted }
+                setUndoable(deleted)
                 try? await Task.sleep(for: .seconds(6))
                 if undoable?.id == deleted.id {
-                    withAnimation { undoable = nil }
+                    setUndoable(nil)
                 }
             }
             catch {
@@ -72,7 +73,7 @@ final class LibraryActions {
 
     func undoDelete(model: AppModel) {
         guard let deleted = undoable else { return }
-        withAnimation { undoable = nil }
+        setUndoable(nil)
         Task {
             do {
                 try await model.library.restore(deleted.id)
@@ -80,6 +81,15 @@ final class LibraryActions {
             catch {
                 model.report(error)
             }
+        }
+    }
+
+    private func setUndoable(_ project: DeletedProject?) {
+        if UIAccessibility.isReduceMotionEnabled {
+            undoable = project
+        }
+        else {
+            withAnimation { undoable = project }
         }
     }
 

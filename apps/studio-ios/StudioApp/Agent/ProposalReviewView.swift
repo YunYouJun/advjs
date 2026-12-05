@@ -14,6 +14,7 @@ struct ProposalReviewView: View {
     @State private var selectedPaths: Set<String> = []
     @State private var isLoading = true
     @State private var isApplying = false
+    @State private var appliedFeedback = 0
     @State private var previewError: String?
 
     var body: some View {
@@ -87,6 +88,7 @@ struct ProposalReviewView: View {
         .task {
             await loadPreview()
         }
+        .sensoryFeedback(.success, trigger: appliedFeedback)
     }
 
     private func loadPreview() async {
@@ -109,6 +111,7 @@ struct ProposalReviewView: View {
             defer { isApplying = false }
             do {
                 let changed = try await session.applyProposal(summary: proposal.summary, patches: patches)
+                appliedFeedback += 1
                 onApplied(changed.count)
                 dismiss()
             }

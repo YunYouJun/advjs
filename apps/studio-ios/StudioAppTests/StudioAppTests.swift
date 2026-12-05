@@ -1,3 +1,4 @@
+import CoreSpotlight
 import Foundation
 import StudioKit
 import SwiftUI
@@ -133,5 +134,74 @@ struct StudioAppTests {
         renderer.scale = 2
         let png = try #require(renderer.uiImage?.pngData())
         #expect(png.count > 1024)
+    }
+
+    @Test("Bundled PrivacyInfo.xcprivacy and Info.plist compliance keys are complete")
+    func privacyManifestAndComplianceKeys() throws {
+        let privacyURL = try #require(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
+        let data = try Data(contentsOf: privacyURL)
+        let raw = try PropertyListSerialization.propertyList(from: data, format: nil)
+        let dict = try #require(raw as? [String: Any])
+        #expect(dict["NSPrivacyTracking"] as? Bool == false)
+        #expect((dict["NSPrivacyCollectedDataTypes"] as? [Any])?.isEmpty == true)
+        let apis = try #require(dict["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
+        #expect(apis.count == 4)
+
+        #expect((Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String)?.isEmpty == false)
+        #expect((Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryUsageDescription") as? String)?.isEmpty == false)
+        #expect((Bundle.main.object(forInfoDictionaryKey: "NSDocumentsFolderUsageDescription") as? String)?.isEmpty == false)
+        #expect(Bundle.main.object(forInfoDictionaryKey: "ITSAppUsesNonExemptEncryption") as? Bool == false)
+    }
+
+    @Test("CoreSpotlight activity identifiers map projects and characters back to project UUID")
+    @MainActor
+    func spotlightIdentifierParsing() {
+        let projectID = UUID()
+        let projectActivity = NSUserActivity(activityType: CSSearchableItemActionType)
+        projectActivity.userInfo = [CSSearchableItemActivityIdentifier: "advjs:project:\(projectID.uuidString)"]
+        #expect(StudioSpotlightIndexer.projectID(from: projectActivity) == projectID)
+
+        let charActivity = NSUserActivity(activityType: CSSearchableItemActionType)
+        charActivity.userInfo = [CSSearchableItemActivityIdentifier: "advjs:character:\(projectID.uuidString):hero"]
+        #expect(StudioSpotlightIndexer.projectID(from: charActivity) == projectID)
+
+        let invalidActivity = NSUserActivity(activityType: CSSearchableItemActionType)
+        invalidActivity.userInfo = [CSSearchableItemActivityIdentifier: "advjs:project:not-a-uuid"]
+        #expect(StudioSpotlightIndexer.projectID(from: invalidActivity) == nil)
+    }
+
+    @Test("Opening a 50-chapter project settles within the 1.5s budget")
+    @MainActor
+    func fiftyChapterProjectOpenBudget() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "fifty-ch-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let directories = StudioDirectories(root: root)
+        let library = ProjectLibrary(directories: directories)
+        let record = try await library.create(name: "Fifty Chapters", templateID: "visual-novel-starter")
+        let access = try await library.store.resolve(record.id)
+        let projectURL = access.url
+        access.stopAccessing()
+        let chaptersDir = projectURL.appending(path: "adv/chapters", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: chaptersDir, withIntermediateDirectories: true)
+        for index in 2...50 {
+            let slug = String(format: "%02d", index)
+            let chapterText = "---\ntitle: Chapter \(index)\n---\n\n> Line in chapter \(index).\n"
+            try Data(chapterText.utf8).write(to: chaptersDir.appending(path: "\(slug).adv.md"))
+        }
+
+        let start = ContinuousClock.now
+        let session = ProjectSession(id: record.id, name: record.name, store: library.store, directories: library.directories)
+        await session.open()
+        let elapsed = ContinuousClock.now - start
+        let readyState = session.state
+        let chapterCount = session.index?.chapters.count ?? 0
+        await session.close()
+
+        #expect(readyState == .ready)
+        #expect(chapterCount >= 50)
+        let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        #expect(seconds < 1.5, "50-chapter open took \(seconds)s")
     }
 }

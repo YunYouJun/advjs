@@ -27,6 +27,7 @@ struct ChapterEditorView: View {
     @State private var jumpID = UUID()
     @State private var compilation: EngineCompilation?
     @State private var pendingInsertion: AdvScriptTextView.PendingCompletion?
+    @State private var savedFeedback = 0
 
     init(session: ProjectSession, path: String, location: SourceLocation? = nil) {
         self.session = session
@@ -145,6 +146,7 @@ struct ChapterEditorView: View {
         .navigationTitle(basename)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { chapterToolbar }
+        .sensoryFeedback(.success, trigger: savedFeedback)
         .focusedSceneValue(\.saveFile, canSave ? SaveAction(path: path, perform: save) : nil)
         .focusedSceneValue(\.runPlaytest, RunPlaytestAction {
             if mode == .source, let cursor { requestPlay(.source(cursor)) }
@@ -418,6 +420,7 @@ struct ChapterEditorView: View {
         run {
             try await stageForm()
             try await session.saveDraft(path)
+            savedFeedback += 1
             if mode == .form { await loadForm() }
         }
     }

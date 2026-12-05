@@ -13,6 +13,7 @@ struct AgentWorkspaceView: View {
     @State private var isSubmitting = false
     @State private var reviewProposal: IdentifiableProposal?
     @State private var appliedNotice: String?
+    @State private var undoFeedback = 0
 
     init(
         session: ProjectSession,
@@ -73,6 +74,7 @@ struct AgentWorkspaceView: View {
                     appliedNotice = String(localized: "Applied changes to \(changedCount, format: .number) file(s).")
                 }
             }
+            .sensoryFeedback(.success, trigger: undoFeedback)
         }
     }
 
@@ -233,6 +235,7 @@ struct AgentWorkspaceView: View {
                 Task {
                     do {
                         try await session.undoLastProposal()
+                        undoFeedback += 1
                         appliedNotice = String(localized: "Restored project files to their previous contents.")
                     }
                     catch {
