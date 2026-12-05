@@ -14,14 +14,14 @@
 
 本地 Xcode 27.2（27B52）、iOS 27.0 模拟器经 `apps/studio-ios/scripts/simulator-session.mjs` 串行复测结果：
 
-| 检查项 | 环境 | 结果 |
-| --- | --- | --- |
-| `node --test apps/studio-ios/scripts/simulator-session.test.mjs` | macOS | 26／26 通过 |
-| `swift test --package-path apps/studio-ios/Packages/StudioKit` | macOS | 9 套件 43／43 通过 |
-| `simulator-session.mjs --only iphone -- test -scheme StudioKit` | iPhone 18 Pro（iOS 27.0） | 9 套件 43／43 通过 |
-| `testFilesMusicReviewBindingAndReopenedPlaytest` 连续 3 次 | iPhone 18 Pro（iOS 27.0） | 3／3 通过（132.8 s、114.1 s、113.2 s） |
-| 完整 `AudioAuthoringUITests` | iPhone 18 Pro（iOS 27.0） | 4／4 通过（90.2 s、140.6 s、137.2 s、112.5 s；总计 480.6 s） |
-| `testFilesMusicReviewBindingAndReopenedPlaytest` | iPad Pro 11-inch（M5）（iOS 27.0） | 1／1 通过（157.9 s） |
+| 检查项                                                           | 环境                               | 结果                                                         |
+| ---------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------ |
+| `node --test apps/studio-ios/scripts/simulator-session.test.mjs` | macOS                              | 26／26 通过                                                  |
+| `swift test --package-path apps/studio-ios/Packages/StudioKit`   | macOS                              | 9 套件 43／43 通过                                           |
+| `simulator-session.mjs --only iphone -- test -scheme StudioKit`  | iPhone 18 Pro（iOS 27.0）          | 9 套件 43／43 通过                                           |
+| `testFilesMusicReviewBindingAndReopenedPlaytest` 连续 3 次       | iPhone 18 Pro（iOS 27.0）          | 3／3 通过（132.8 s、114.1 s、113.2 s）                       |
+| 完整 `AudioAuthoringUITests`                                     | iPhone 18 Pro（iOS 27.0）          | 4／4 通过（90.2 s、140.6 s、137.2 s、112.5 s；总计 480.6 s） |
+| `testFilesMusicReviewBindingAndReopenedPlaytest`                 | iPad Pro 11-inch（M5）（iOS 27.0） | 1／1 通过（157.9 s）                                         |
 
 ## 试玩启动与模板图标
 
