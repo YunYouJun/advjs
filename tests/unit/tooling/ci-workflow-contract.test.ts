@@ -166,19 +166,20 @@ describe('github Actions launch baseline', () => {
     expect(native.needs).toEqual(['studio-changes', 'studio-unit'])
     expect(native.if).toBe('needs.studio-changes.outputs.native == \'true\'')
     expect(native['runs-on']).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}`)
-    expect(native.strategy?.matrix?.shard).toEqual(['iphone-core', 'iphone-playtest', 'iphone-other', 'ipad'])
+    expect(native.strategy?.matrix?.shard).toEqual(['iphone-core', 'iphone-playtest', 'iphone-fixture', 'iphone-other', 'ipad'])
     const download = native.steps.find(step => step.uses === 'actions/download-artifact@v8')!
     // No token, repository or run-id override: download from this workflow run.
     expect(download.with).toEqual({ name: 'studio-ios-inputs', path: 'apps/studio-ios' })
     const commands = runCommands(native)
     expect(commands.some(command => command.includes('pnpm ') || command.includes('swift test'))).toBe(false)
     const xcodeTests = commands.filter(command => command.startsWith('xcodebuild test'))
-    expect(xcodeTests).toHaveLength(7)
+    expect(xcodeTests).toHaveLength(8)
     expect(xcodeTests).toEqual(expect.arrayContaining([
       expect.stringMatching(/-scheme StudioKit .*--only iphone/u),
       expect.stringMatching(/--only iphone.* -only-testing:StudioAppTests /u),
       expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/AudioAuthoringUITests /u),
-      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
+      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests -skip-testing:StudioAppUITests\/ChapterPlaytestUITests\/testSavedFixtureShowsBothOfficialActivities /u),
+      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests\/testSavedFixtureShowsBothOfficialActivities /u),
       expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests -skip-testing:StudioAppUITests\/AudioAuthoringUITests -skip-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
       expect.stringMatching(/--only ipad.* -only-testing:StudioAppUITests\/IPadLayoutUITests /u),
       expect.stringMatching(/--only ipad.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
@@ -215,23 +216,29 @@ describe('github Actions launch baseline', () => {
     const stepByCommand = (command: string) => native.steps.find(step => step.run === command)!
     const phoneBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot'
     const padBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only ipad --boot'
+    const phoneBuild = commands.find(command => command.includes('xcodebuild build-for-testing') && command.includes('--only iphone'))!
+    const bundleSize = commands.find(command => command.includes('StudioApp.app') && command.includes('du -sk') && command.includes('51200'))!
     const phoneKit = commands.find(command => command.includes('-scheme StudioKit ') && command.includes('--only iphone'))!
     const phoneUnit = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppTests '))!
     const phoneAudioUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/AudioAuthoringUITests '))!
-    const phonePlaytestUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
+    const phonePlaytestUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities '))!
+    const phoneFixtureUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities '))!
     const phoneOtherUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests '))!
     const padLayout = commands.find(command => command.includes('--only ipad') && command.includes('-only-testing:StudioAppUITests/IPadLayoutUITests '))!
     const padPlaytest = commands.find(command => command.includes('--only ipad') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
     expect(stepByCommand(phoneBoot).if).toBe('matrix.shard != \'ipad\'')
     expect(stepByCommand(padBoot).if).toBe('matrix.shard == \'ipad\'')
+    expect(stepByCommand(bundleSize).if).toBe('matrix.shard == \'iphone-core\'')
     expect(stepByCommand(phoneKit).if).toBe('matrix.shard == \'iphone-core\'')
     expect(stepByCommand(phoneUnit).if).toBe('matrix.shard == \'iphone-core\'')
     expect(stepByCommand(phoneAudioUI).if).toBe('matrix.shard == \'iphone-core\'')
     expect(stepByCommand(phonePlaytestUI).if).toBe('matrix.shard == \'iphone-playtest\'')
+    expect(stepByCommand(phoneFixtureUI).if).toBe('matrix.shard == \'iphone-fixture\'')
     expect(stepByCommand(phoneOtherUI).if).toBe('matrix.shard == \'iphone-other\'')
     expect(stepByCommand(padLayout).if).toBe('matrix.shard == \'ipad\'')
     expect(stepByCommand(padPlaytest).if).toBe('matrix.shard == \'ipad\'')
-    for (const command of [phoneKit, phoneUnit, phoneAudioUI, phonePlaytestUI, phoneOtherUI])
+    expectCommandBefore(native, phoneBuild, bundleSize)
+    for (const command of [phoneKit, phoneUnit, phoneAudioUI, phonePlaytestUI, phoneFixtureUI, phoneOtherUI])
       expectCommandBefore(native, phoneBoot, command)
     expectCommandBefore(native, padBoot, padLayout)
     expectCommandBefore(native, padLayout, padPlaytest)
@@ -278,6 +285,6 @@ describe('github Actions launch baseline', () => {
       (count, job) => count + Object.values(job.strategy?.matrix ?? {}).reduce((product, values) => product * values.length, 1),
       0,
     )
-    expect(expandedJobs).toBeLessThanOrEqual(14)
+    expect(expandedJobs).toBeLessThanOrEqual(15)
   })
 })
