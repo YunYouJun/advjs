@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { TimelineEntry } from '../types/timeline'
-import { IonIcon } from '@ionic/vue'
-import { globeOutline, personCircleOutline, personOutline } from 'ionicons/icons'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import LayoutPage from '../components/common/LayoutPage.vue'
 import SelectPlayerCharacterModal from '../components/SelectPlayerCharacterModal.vue'
+import { studioIcons } from '../components/ui/icons'
 import SButton from '../components/ui/SButton.vue'
+import SIcon from '../components/ui/SIcon.vue'
 import ViewModeSwitcher from '../components/ViewModeSwitcher.vue'
 import WorldClockBar from '../components/WorldClockBar.vue'
 import WorldEventsSection from '../components/WorldEventsSection.vue'
@@ -118,7 +118,7 @@ const timelineEntries = computed<TimelineEntry[]>(() => {
     <!-- No project state -->
     <div v-if="!hasProject" class="empty-state">
       <div class="empty-state__illustration">
-        <IonIcon :icon="globeOutline" />
+        <SIcon :icon="studioIcons.globe" />
       </div>
       <h3 class="empty-state__title">
         {{ t('world.noProjectTitle') }}
@@ -134,7 +134,7 @@ const timelineEntries = computed<TimelineEntry[]>(() => {
     <!-- No characters -->
     <div v-else-if="characters.length === 0" class="empty-state">
       <div class="empty-state__illustration">
-        <IonIcon :icon="personOutline" />
+        <SIcon :icon="studioIcons.person" />
       </div>
       <h3 class="empty-state__title">
         {{ t('world.noCharacters') }}
@@ -185,7 +185,7 @@ const timelineEntries = computed<TimelineEntry[]>(() => {
           </div>
 
           <button v-else type="button" class="player-select-prompt" @click="showSelectPlayerModal = true">
-            <IonIcon :icon="personCircleOutline" />
+            <SIcon :icon="studioIcons.personCircle" />
             <span class="player-select-prompt__text">{{ t('world.selectPlayerCharacter') }}</span>
           </button>
         </div>

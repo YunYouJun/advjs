@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { AiAuthoringError } from '../utils/aiAuthoring/result'
-import { IonButton, IonIcon, IonNote } from '@ionic/vue'
-import { alertCircleOutline, refreshOutline, settingsOutline } from 'ionicons/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SIcon from './ui/SIcon.vue'
 
 const props = defineProps<{
   error: AiAuthoringError
@@ -17,7 +18,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const router = useRouter()
 
-const colorMap: Record<AiAuthoringError['type'], string> = {
+const colorMap: Record<AiAuthoringError['type'], 'danger' | 'warning' | 'medium'> = {
   auth: 'danger',
   rate_limit: 'warning',
   network: 'warning',
@@ -29,6 +30,14 @@ const colorMap: Record<AiAuthoringError['type'], string> = {
 }
 
 const color = computed(() => colorMap[props.error.type] || 'danger')
+
+const retryVariant = computed(() => {
+  if (color.value === 'danger')
+    return 'danger'
+  if (color.value === 'warning')
+    return 'accent'
+  return 'secondary'
+})
 
 const label = computed(() => {
   // Map error type → i18n label
@@ -51,37 +60,34 @@ const showSettings = computed(() =>
 
 <template>
   <div class="ai-error-banner" :class="`ai-error-banner--${color}`">
-    <IonIcon :icon="alertCircleOutline" class="ai-error-banner__icon" />
+    <SIcon :icon="studioIcons.alertCircle" class="ai-error-banner__icon" />
     <div class="ai-error-banner__body">
       <p class="ai-error-banner__title">
         <strong>{{ label }}</strong>
       </p>
-      <IonNote class="ai-error-banner__detail">
+      <p class="ai-error-banner__detail">
         {{ error.message }}
-      </IonNote>
+      </p>
     </div>
     <div class="ai-error-banner__actions">
-      <IonButton
+      <SButton
         v-if="showSettings"
-        size="small"
-        fill="clear"
+        size="sm"
+        variant="ghost"
         @click="gotoSettings"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="start" :icon="settingsOutline" />
+        <SIcon :icon="studioIcons.settings" />
         {{ t('aiAuthoring.error.gotoSettings') }}
-      </IonButton>
-      <IonButton
+      </SButton>
+      <SButton
         v-if="error.retryable"
-        size="small"
-        fill="solid"
-        :color="color"
+        size="sm"
+        :variant="retryVariant"
         @click="emit('retry')"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="start" :icon="refreshOutline" />
+        <SIcon :icon="studioIcons.refresh" />
         {{ t('aiAuthoring.error.retry') }}
-      </IonButton>
+      </SButton>
     </div>
   </div>
 </template>
@@ -95,19 +101,19 @@ const showSettings = computed(() =>
   padding: var(--adv-space-sm) var(--adv-space-md);
   border-radius: var(--adv-radius-md);
   border-left: 3px solid currentColor;
-  background: var(--ion-color-light, rgba(0, 0, 0, 0.04));
+  background: var(--adv-surface-elevated);
 }
 
 .ai-error-banner--danger {
-  color: var(--ion-color-danger, #eb445a);
+  color: var(--adv-danger);
 }
 
 .ai-error-banner--warning {
-  color: var(--ion-color-warning, #ffc409);
+  color: var(--adv-warning);
 }
 
 .ai-error-banner--medium {
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
 }
 
 .ai-error-banner__icon {
@@ -129,6 +135,8 @@ const showSettings = computed(() =>
 
 .ai-error-banner__detail {
   display: block;
+  margin: 0;
+  color: var(--adv-text-secondary);
   font-size: var(--adv-font-caption);
   word-break: break-word;
 }

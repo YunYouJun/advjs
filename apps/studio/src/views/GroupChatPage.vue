@@ -2,36 +2,23 @@
 import type { AdvCharacter } from '@advjs/types'
 import type { ChatMessage } from '../stores/useChatStore'
 import type { GroupChatMessage } from '../stores/useGroupChatStore'
-import {
-  actionSheetController,
-  alertController,
-  IonButton,
-  IonIcon,
-  toastController,
-} from '@ionic/vue'
-import {
-  arrowBackOutline,
-  cameraOutline,
-  downloadOutline,
-  searchOutline,
-  trashOutline,
-  volumeHighOutline,
-  volumeMuteOutline,
-} from 'ionicons/icons'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import ChatHistorySearch from '../components/ChatHistorySearch.vue'
 import ChatInputBar from '../components/ChatInputBar.vue'
 import LayoutPage from '../components/common/LayoutPage.vue'
-import EmptyState from '../components/EmptyState.vue'
 import MarkdownMessage from '../components/MarkdownMessage.vue'
 import MessageActions from '../components/MessageActions.vue'
 import RetryButton from '../components/RetryButton.vue'
 import SnapshotTree from '../components/SnapshotTree.vue'
+import { studioIcons } from '../components/ui/icons'
 import SButton from '../components/ui/SButton.vue'
+import SEmpty from '../components/ui/SEmpty.vue'
+import SIcon from '../components/ui/SIcon.vue'
 import VirtualMessageList from '../components/VirtualMessageList.vue'
 import { useProjectContent } from '../composables/useProjectContent'
+import { showActionSheet, showAlert, showToast } from '../composables/useStudioOverlay'
 import { useWorldContext } from '../composables/useWorldContext'
 import { useAiSettingsStore } from '../stores/useAiSettingsStore'
 import { useCharacterChatStore } from '../stores/useCharacterChatStore'
@@ -91,13 +78,12 @@ async function handleGroupTtsPlay(msg: { characterId?: string, content: string }
   }
   catch (err) {
     ttsGeneratingIndex.value = -1
-    const toast = await toastController.create({
+    showToast({
       message: err instanceof Error ? err.message : t('world.ttsGenerateFailed'),
       duration: 2500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
   finally {
     ttsPlayingIndex.value = -1
@@ -140,14 +126,14 @@ const allMessages = computed(() => {
 // Keep backward-compat alias for template
 const messages = allMessages
 
-// Connect IonContent scroll element to VirtualMessageList
-watch(layoutPageRef, async (page) => {
-  if (!page?.contentRef)
+// Connect SContent scroll element to VirtualMessageList
+watch([layoutPageRef, virtualListRef], async ([page, list]) => {
+  if (!page?.contentRef || !list)
     return
   await nextTick()
-  const scrollEl = await page.contentRef.$el?.getScrollElement?.()
+  const scrollEl = await page.contentRef.getScrollElement?.()
   if (scrollEl)
-    virtualListRef.value?.setScrollElement(scrollEl)
+    list.setScrollElement(scrollEl)
 }, { immediate: true })
 
 const participants = computed(() => {
@@ -221,7 +207,7 @@ async function continueTurn() {
 }
 
 async function confirmDelete() {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('world.deleteGroupChat'),
     message: t('world.deleteGroupChatMessage'),
     buttons: [
@@ -236,7 +222,6 @@ async function confirmDelete() {
       },
     ],
   })
-  await alert.present()
 }
 
 // --- Search ---
@@ -252,16 +237,21 @@ async function handleExport() {
   if (allMessages.value.length === 0)
     return
   const roomName = room.value?.name || roomId.value
-  const sheet = await actionSheetController.create({
+  const { data } = await showActionSheet<'advmd' | 'markdown' | 'html'>({
     header: t('world.exportTitle'),
     buttons: [
-      { text: t('world.exportAdvMd'), handler: () => exportGroupAsAdvMd(roomName) },
-      { text: t('world.exportMarkdown'), handler: () => exportGroupAsMarkdown(roomName) },
-      { text: t('world.exportHtml'), handler: () => exportGroupAsHtml(roomName) },
+      { text: t('world.exportAdvMd'), data: 'advmd' },
+      { text: t('world.exportMarkdown'), data: 'markdown' },
+      { text: t('world.exportHtml'), data: 'html' },
       { text: t('common.cancel'), role: 'cancel' },
     ],
   })
-  await sheet.present()
+  if (data === 'advmd')
+    await exportGroupAsAdvMd(roomName)
+  else if (data === 'markdown')
+    await exportGroupAsMarkdown(roomName)
+  else if (data === 'html')
+    await exportGroupAsHtml(roomName)
 }
 
 function getSpeakerName(msg: { role: string, characterName?: string }): string {
@@ -313,12 +303,11 @@ async function exportGroupAsMarkdown(roomName: string) {
   const content = groupConversationToMarkdown(roomName)
   const safeName = roomName.toLowerCase().replace(SAFE_FILENAME_RE, '_').replace(TRIM_UNDERSCORE_RE, '')
   downloadAsFile(content, `group-${safeName}.md`)
-  const toast = await toastController.create({
+  showToast({
     message: t('world.exportSuccess'),
     duration: 2000,
     position: 'top',
   })
-  await toast.present()
 }
 
 async function exportGroupAsHtml(roomName: string) {
@@ -330,12 +319,11 @@ async function exportGroupAsHtml(roomName: string) {
   })
   const safeName = roomName.toLowerCase().replace(SAFE_FILENAME_RE, '_').replace(TRIM_UNDERSCORE_RE, '')
   downloadAsFile(html, `group-${safeName}.html`, 'text/html;charset=utf-8')
-  const toast = await toastController.create({
+  showToast({
     message: t('world.exportSuccess'),
     duration: 2000,
     position: 'top',
   })
-  await toast.present()
 }
 
 async function saveExportedFile(filename: string, content: string) {
@@ -352,22 +340,20 @@ async function saveExportedFile(filename: string, content: string) {
     else {
       downloadAsFile(content, filename.split('/').pop() || 'export.md')
     }
-    const toast = await toastController.create({
+    showToast({
       message: t('world.exportSavedTo', { file: filename }),
       duration: 2000,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('world.exportFailed'),
       duration: 2000,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -376,21 +362,19 @@ async function saveExportedFile(filename: string, content: string) {
 async function copyGroupMessage(content: string) {
   try {
     await navigator.clipboard.writeText(content)
-    const toast = await toastController.create({
+    showToast({
       message: t('chat.messageCopied'),
       duration: 1500,
       position: 'top',
     })
-    await toast.present()
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('chat.copyFailed'),
       duration: 1500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -442,18 +426,17 @@ const snapshotList = computed(() => groupChatStore.getRoomSnapshots(roomId.value
 async function handleCreateSnapshot() {
   const snap = groupChatStore.createRoomSnapshot(roomId.value)
   if (snap) {
-    const toast = await toastController.create({
+    showToast({
       message: t('world.snapshotCreated'),
       duration: 1500,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
   }
 }
 
 async function handleRestoreSnapshot(snapshotId: string) {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('world.restoreSnapshot'),
     message: t('world.restoreSnapshotConfirm'),
     buttons: [
@@ -466,11 +449,10 @@ async function handleRestoreSnapshot(snapshotId: string) {
       },
     ],
   })
-  await alert.present()
 }
 
 async function handleDeleteSnapshot(snapshotId: string) {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('world.deleteSnapshot'),
     message: t('world.deleteSnapshotConfirm'),
     buttons: [
@@ -484,35 +466,29 @@ async function handleDeleteSnapshot(snapshotId: string) {
       },
     ],
   })
-  await alert.present()
 }
 </script>
 
 <template>
   <LayoutPage ref="layoutPageRef" :title="room?.name || roomId">
     <template #start>
-      <IonButton fill="clear" @click="goBack">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="arrowBackOutline" />
-      </IonButton>
+      <SButton variant="icon" size="sm" :aria-label="t('common.back')" @click="goBack">
+        <SIcon :icon="studioIcons.arrowBack" />
+      </SButton>
     </template>
     <template #end>
-      <IonButton fill="clear" @click="showSearch = !showSearch">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="searchOutline" />
-      </IonButton>
-      <IonButton fill="clear" :disabled="allMessages.length === 0" @click="handleExport">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="downloadOutline" />
-      </IonButton>
-      <IonButton fill="clear" @click="showSnapshots = !showSnapshots">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="cameraOutline" />
-      </IonButton>
-      <IonButton fill="clear" color="danger" @click="confirmDelete">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="trashOutline" />
-      </IonButton>
+      <SButton variant="icon" size="sm" :aria-label="t('common.search')" @click="showSearch = !showSearch">
+        <SIcon :icon="studioIcons.search" />
+      </SButton>
+      <SButton variant="icon" size="sm" :aria-label="t('world.exportTitle')" :disabled="allMessages.length === 0" @click="handleExport">
+        <SIcon :icon="studioIcons.download" />
+      </SButton>
+      <SButton variant="icon" size="sm" :aria-label="t('world.snapshots')" @click="showSnapshots = !showSnapshots">
+        <SIcon :icon="studioIcons.camera" />
+      </SButton>
+      <SButton variant="icon" size="sm" class="toolbar-btn--danger" :aria-label="t('world.deleteGroupChat')" @click="confirmDelete">
+        <SIcon :icon="studioIcons.trash" />
+      </SButton>
     </template>
 
     <template #header-extra>
@@ -622,21 +598,23 @@ async function handleDeleteSnapshot(snapshotId: string) {
 
     <div class="group-messages-container">
       <!-- Room not found fallback -->
-      <EmptyState
+      <SEmpty
         v-if="!room"
-        icon="alert-circle-outline"
         title="⚠️"
         :description="t('world.noGroupChats')"
       >
-        <template #actions>
-          <IonButton fill="outline" size="small" @click="router.push('/tabs/world')">
-            {{ t('common.back') }}
-          </IonButton>
+        <template #icon>
+          <SIcon :icon="studioIcons.alertCircle" />
         </template>
-      </EmptyState>
+        <template #action>
+          <SButton variant="outline" size="sm" @click="router.push('/tabs/world')">
+            {{ t('common.back') }}
+          </SButton>
+        </template>
+      </SEmpty>
 
       <!-- Empty state -->
-      <EmptyState
+      <SEmpty
         v-else-if="messages.length === 0 && !groupChatStore.isLoading"
         :description="t('world.groupChatPlaceholder')"
       />
@@ -691,7 +669,7 @@ async function handleDeleteSnapshot(snapshotId: string) {
                 :disabled="ttsGeneratingIndex === index"
                 @click="handleGroupTtsPlay(msg, index)"
               >
-                <IonIcon :icon="ttsPlayingIndex === index ? volumeMuteOutline : volumeHighOutline" />
+                <SIcon :icon="ttsPlayingIndex === index ? studioIcons.volumeMute : studioIcons.volumeHigh" />
               </button>
             </div>
             <MessageActions
@@ -755,6 +733,15 @@ async function handleDeleteSnapshot(snapshotId: string) {
 </template>
 
 <style scoped>
+.toolbar-btn--danger {
+  color: var(--adv-danger);
+}
+
+.toolbar-btn--danger:hover:not(:disabled) {
+  color: var(--adv-danger);
+  background: var(--adv-danger-light);
+}
+
 :deep(.group-message:hover .msg-actions),
 :deep(.group-message .msg-actions:focus-within) {
   opacity: 1;

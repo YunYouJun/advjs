@@ -5,8 +5,8 @@ import { createI18n } from 'vue-i18n'
 import ProjectOverview from '../components/ProjectOverview.vue'
 import en from '../i18n/locales/en.json'
 
-const state = vi.hoisted(() => ({ status: 'idle', toast: vi.fn(async () => ({ present: vi.fn() })), content: undefined as unknown, validate: vi.fn(async () => ({ passed: true, issues: [] })) }))
-vi.mock('@ionic/vue', async original => ({ ...await original<object>(), toastController: { create: state.toast } }))
+const state = vi.hoisted(() => ({ status: 'idle', toast: vi.fn(), content: undefined as unknown, validate: vi.fn(async () => ({ passed: true, issues: [] })) }))
+vi.mock('../composables/useStudioOverlay', () => ({ showToast: state.toast }))
 vi.mock('../utils/projectValidation', () => ({ validateProject: state.validate, autoFixIssues: vi.fn() }))
 vi.mock('../composables/useProjectContent', () => ({ useProjectContent: () => state.content }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))

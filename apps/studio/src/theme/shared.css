@@ -22,9 +22,9 @@
   animation: empty-float 3s ease-in-out infinite;
 }
 
-.empty-state__illustration ion-icon {
+.empty-state__illustration .s-icon {
   font-size: var(--adv-font-display-lg);
-  color: var(--adv-primary, var(--ion-color-primary));
+  color: var(--adv-primary);
 }
 
 .empty-state__title {
@@ -76,9 +76,9 @@
 }
 
 .empty-state__action--primary {
-  background: var(--adv-gradient-primary, var(--ion-color-primary));
+  background: var(--adv-gradient-primary, var(--adv-primary));
   border-color: transparent;
-  color: var(--ion-color-primary-contrast, #fff);
+  color: var(--adv-on-primary, #fff);
   box-shadow: var(--adv-shadow-glow);
 }
 

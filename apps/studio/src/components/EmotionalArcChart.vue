@@ -249,7 +249,7 @@ function hideTooltip() {
 .eac-empty {
   padding: 24px 16px;
   text-align: center;
-  color: var(--ion-color-medium);
+  color: var(--adv-text-secondary);
   font-size: var(--adv-font-body-sm);
 }
 
@@ -263,7 +263,7 @@ function hideTooltip() {
   justify-content: center;
   margin-bottom: 4px;
   font-size: var(--adv-font-body-sm);
-  color: var(--ion-color-medium);
+  color: var(--adv-text-secondary);
 }
 
 .eac-legend-item {
@@ -292,13 +292,13 @@ function hideTooltip() {
 }
 
 .eac-grid {
-  stroke: var(--ion-color-light-shade, #e0e0e0);
+  stroke: var(--adv-border-light, #e5e7eb);
   stroke-width: 1;
   stroke-dasharray: 4 4;
 }
 
 .eac-zero-line {
-  stroke: var(--ion-color-medium, #999);
+  stroke: var(--adv-text-tertiary);
   stroke-width: 1;
   stroke-dasharray: 2 2;
   opacity: 0.5;
@@ -333,7 +333,7 @@ function hideTooltip() {
 
 .eac-axis-label {
   font-size: var(--adv-font-caption);
-  fill: var(--ion-color-medium, #999);
+  fill: var(--adv-text-tertiary);
 }
 
 .eac-tooltip {

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import { IonIcon } from '@ionic/vue'
-import { peopleOutline } from 'ionicons/icons'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SIcon from './ui/SIcon.vue'
 
 defineProps<{
   characters: AdvCharacter[]
@@ -18,7 +18,7 @@ const { t } = useI18n()
 <template>
   <aside class="world-sidebar" role="navigation" :aria-label="t('world.viewAllCharacters')">
     <div class="world-sidebar__header">
-      <IonIcon :icon="peopleOutline" /> {{ t('world.viewAllCharacters') }}
+      <SIcon :icon="studioIcons.people" /> {{ t('world.viewAllCharacters') }}
     </div>
     <div class="world-sidebar__list" role="list">
       <button

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import { IonIcon } from '@ionic/vue'
-import { chatbubbleOutline, createOutline, informationCircleOutline, journalOutline, shareOutline, trashOutline } from 'ionicons/icons'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { studioIcons } from './ui/icons'
+import SIcon from './ui/SIcon.vue'
 
 const props = defineProps<{
   character: AdvCharacter
@@ -47,27 +47,27 @@ function onDelete() {
 <template>
   <div class="cca">
     <button type="button" class="cca-btn" :title="t('characters.editCharacter')" @click.stop="onEdit">
-      <IonIcon :icon="createOutline" class="cca-btn__icon" />
+      <SIcon :icon="studioIcons.create" class="cca-btn__icon" />
       <span class="cca-btn__label">{{ t('characters.actionEdit') }}</span>
     </button>
     <button type="button" class="cca-btn" :title="t('characters.chatWithCharacter', { name: character.name })" @click.stop="onChat">
-      <IonIcon :icon="chatbubbleOutline" class="cca-btn__icon" />
+      <SIcon :icon="studioIcons.chatbubble" class="cca-btn__icon" />
       <span class="cca-btn__label">{{ t('characters.actionChat') }}</span>
     </button>
     <button type="button" class="cca-btn" :title="t('characters.viewDiary')" @click.stop="onDiary">
-      <IonIcon :icon="journalOutline" class="cca-btn__icon" />
+      <SIcon :icon="studioIcons.journal" class="cca-btn__icon" />
       <span class="cca-btn__label">{{ t('characters.actionDiary') }}</span>
     </button>
     <button type="button" class="cca-btn" :title="t('characters.viewDetails')" @click.stop="onInfo">
-      <IonIcon :icon="informationCircleOutline" class="cca-btn__icon" />
+      <SIcon :icon="studioIcons.informationCircle" class="cca-btn__icon" />
       <span class="cca-btn__label">{{ t('characters.actionInfo') }}</span>
     </button>
     <button type="button" class="cca-btn" :title="t('characters.actionShare')" @click.stop="onShare">
-      <IonIcon :icon="shareOutline" class="cca-btn__icon" />
+      <SIcon :icon="studioIcons.share" class="cca-btn__icon" />
       <span class="cca-btn__label">{{ t('characters.actionShare') }}</span>
     </button>
     <button type="button" class="cca-btn cca-btn--danger" :title="t('characters.actionDelete')" @click.stop="onDelete">
-      <IonIcon :icon="trashOutline" class="cca-btn__icon" />
+      <SIcon :icon="studioIcons.trash" class="cca-btn__icon" />
       <span class="cca-btn__label">{{ t('characters.actionDelete') }}</span>
     </button>
   </div>

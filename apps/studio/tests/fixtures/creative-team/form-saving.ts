@@ -1,10 +1,9 @@
 import type { InjectionKey } from 'vue'
 import type { IFileSystem } from '../../../src/utils/fs'
-import { IonApp, IonicVue } from '@ionic/vue'
-import { createRouter } from '@ionic/vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h } from 'vue'
-import { createMemoryHistory, RouterView } from 'vue-router'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
+import { StudioOverlayHost } from '../../../src/components/ui'
 import { cloudbaseAppInjectionKey } from '../../../src/composables/useCloudbase'
 import { useProjectContent } from '../../../src/composables/useProjectContent'
 import i18n from '../../../src/i18n'
@@ -13,10 +12,6 @@ import { db, dbReady } from '../../../src/utils/db'
 import { MemoryFsAdapter } from '../../../src/utils/fs/MemoryFsAdapter'
 import { whenStudioProjectWritesSettle } from '../../../src/utils/projectWriteQueue'
 import CharactersPage from '../../../src/views/workspace/CharactersPage.vue'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/structure.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import 'virtual:uno.css'
@@ -51,9 +46,8 @@ async function main() {
     { path: '/tabs/workspace/locations/:id', component: () => import('../../../src/views/workspace/LocationDetailPage.vue') },
   ] })
   await router.push('/tabs/workspace/characters')
-  const app = createApp(defineComponent({ setup: () => () => h(IonApp, {}, () => h(RouterView)) }))
+  const app = createApp(defineComponent({ setup: () => () => h('div', { class: 'studio-fixture-root', style: 'height:100%' }, [h(RouterView), h(StudioOverlayHost)]) }))
     .use(pinia)
-    .use(IonicVue, { mode: 'ios', animated: false })
     .use(router)
     .use(i18n)
   i18n.global.locale.value = 'zh-CN'

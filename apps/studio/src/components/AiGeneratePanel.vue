@@ -1,20 +1,15 @@
 <script setup lang="ts">
 import type { ContentType } from '../composables/useContentEditor'
-import {
-  IonButton,
-  IonChip,
-  IonIcon,
-  IonLabel,
-  IonNote,
-  IonSpinner,
-} from '@ionic/vue'
-import { checkmarkOutline, sparklesOutline, stopOutline } from 'ionicons/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAiGenerate } from '../composables/useAiGenerate'
 import { useStreamingGenerate } from '../composables/useStreamingGenerate'
 import { useAiSettingsStore } from '../stores/useAiSettingsStore'
 import MarkdownMessage from './MarkdownMessage.vue'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SIcon from './ui/SIcon.vue'
+import SSpinner from './ui/SSpinner.vue'
 
 const props = defineProps<{
   /**
@@ -136,11 +131,11 @@ function handleKeydown(e: KeyboardEvent) {
     <div v-if="!aiSettings.isConfigured" class="agp-empty">
       <div class="agp-empty__glow" />
       <div class="agp-empty__icon">
-        <IonIcon :icon="sparklesOutline" />
+        <SIcon :icon="studioIcons.sparkles" />
       </div>
-      <IonNote class="agp-empty__title">
+      <span class="agp-empty__title">
         {{ t('chat.aiNotConfigured') }}
-      </IonNote>
+      </span>
       <p class="agp-empty__desc">
         {{ t('chat.aiNotConfiguredDesc') }}
       </p>
@@ -152,15 +147,16 @@ function handleKeydown(e: KeyboardEvent) {
         <div v-if="suggestions.length && !output && !isGenerating" class="agp-suggestions">
           <span class="agp-suggestions__label">{{ t('contentEditor.aiSuggestions') }}</span>
           <div class="agp-suggestions__list">
-            <IonChip
+            <button
               v-for="suggestion in suggestions"
               :key="suggestion"
+              type="button"
               class="agp-chip"
               @click="handleSuggestion(suggestion)"
             >
-              <IonIcon :icon="sparklesOutline" />
-              <IonLabel>{{ suggestion }}</IonLabel>
-            </IonChip>
+              <SIcon :icon="studioIcons.sparkles" class="agp-chip__icon" />
+              <span>{{ suggestion }}</span>
+            </button>
           </div>
         </div>
       </Transition>
@@ -180,39 +176,36 @@ function handleKeydown(e: KeyboardEvent) {
         />
         <div class="agp-prompt__bar">
           <span class="agp-prompt__hint">⌘ Enter</span>
-          <IonButton
+          <SButton
             v-if="isGenerating"
-            fill="outline"
-            size="small"
-            color="danger"
-            class="agp-btn"
+            variant="outline"
+            size="sm"
+            class="agp-btn agp-btn--danger"
             @click="handleStop"
           >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-            <IonIcon slot="start" :icon="stopOutline" />
+            <SIcon :icon="studioIcons.stop" />
             {{ t('contentEditor.aiStop') }}
-          </IonButton>
-          <IonButton
+          </SButton>
+          <SButton
             v-else
-            fill="solid"
-            size="small"
+            variant="primary"
+            size="sm"
             class="agp-btn agp-btn--primary"
             :disabled="!userPrompt.trim()"
             @click="handleGenerate"
           >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-            <IonIcon slot="start" :icon="sparklesOutline" />
+            <SIcon :icon="studioIcons.sparkles" />
             {{ t('contentEditor.aiGenerate') }}
-          </IonButton>
+          </SButton>
         </div>
       </div>
 
       <!-- ── Error ──────────────────────────────────────────────────── -->
       <Transition name="agp-fade">
         <div v-if="error" class="agp-error">
-          <IonNote color="danger">
+          <p class="agp-error__text">
             {{ error }}
-          </IonNote>
+          </p>
         </div>
       </Transition>
 
@@ -220,24 +213,23 @@ function handleKeydown(e: KeyboardEvent) {
       <Transition name="agp-output">
         <div v-if="output || isGenerating" class="agp-output">
           <div class="agp-output__header">
-            <IonLabel class="agp-output__title">
+            <span class="agp-output__title">
               {{ t('contentEditor.aiOutput') }}
-            </IonLabel>
-            <IonSpinner v-if="isGenerating" name="dots" class="agp-output__spinner" />
+            </span>
+            <SSpinner v-if="isGenerating" size="sm" class="agp-output__spinner" />
           </div>
           <div class="agp-output__body" :class="{ 'agp-output__body--streaming': isGenerating }">
             <MarkdownMessage :content="output" :word-wrap="true" />
           </div>
           <Transition name="agp-fade">
             <div v-if="output && !isGenerating" class="agp-output__actions">
-              <IonButton fill="solid" size="small" color="success" class="agp-btn" @click="handleApply">
-                <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-                <IonIcon slot="start" :icon="checkmarkOutline" />
+              <SButton variant="primary" size="sm" class="agp-btn agp-btn--success" @click="handleApply">
+                <SIcon :icon="studioIcons.checkmark" />
                 {{ t('contentEditor.aiApply') }}
-              </IonButton>
-              <IonButton fill="outline" size="small" color="medium" class="agp-btn" @click="handleClear">
+              </SButton>
+              <SButton variant="outline" size="sm" class="agp-btn agp-btn--neutral" @click="handleClear">
                 {{ t('contentEditor.aiClear') }}
-              </IonButton>
+              </SButton>
             </div>
           </Transition>
         </div>
@@ -289,6 +281,7 @@ function handleKeydown(e: KeyboardEvent) {
 }
 
 .agp-empty__title {
+  color: var(--adv-text-secondary);
   font-weight: 600;
   font-size: var(--adv-font-body);
 }
@@ -318,20 +311,26 @@ function handleKeydown(e: KeyboardEvent) {
 }
 
 .agp-chip {
-  font-size: var(--adv-font-body-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   height: 30px;
-  --background: rgba(139, 92, 246, 0.06);
-  --color: var(--adv-primary);
+  padding: 0 10px;
+  border: 1px solid rgba(139, 92, 246, 0.15);
+  border-radius: var(--adv-radius-full);
+  background: rgba(139, 92, 246, 0.06);
+  color: var(--adv-primary);
+  font-family: inherit;
+  font-size: var(--adv-font-body-sm);
   cursor: pointer;
   transition:
     background 0.15s ease,
     box-shadow 0.15s ease,
     transform 0.1s ease;
-  border: 1px solid rgba(139, 92, 246, 0.15);
 }
 
 .agp-chip:hover {
-  --background: rgba(139, 92, 246, 0.12);
+  background: rgba(139, 92, 246, 0.12);
   box-shadow: 0 2px 8px rgba(139, 92, 246, 0.18);
   transform: translateY(-1px);
 }
@@ -340,7 +339,7 @@ function handleKeydown(e: KeyboardEvent) {
   transform: translateY(0);
 }
 
-.agp-chip ion-icon {
+.agp-chip__icon {
   font-size: var(--adv-font-body-sm);
   margin-right: 2px;
 }
@@ -397,7 +396,7 @@ function handleKeydown(e: KeyboardEvent) {
 
 /* ── Buttons ─────────────────────────────────────────────────────── */
 .agp-btn {
-  --border-radius: var(--adv-radius-md);
+  border-radius: var(--adv-radius-md);
   text-transform: none;
   font-weight: 500;
   min-height: 34px;
@@ -411,9 +410,7 @@ function handleKeydown(e: KeyboardEvent) {
 }
 
 .agp-btn--primary {
-  --background: var(--adv-gradient-primary);
-  --background-hover: var(--adv-gradient-warm);
-  --background-activated: var(--adv-gradient-warm);
+  background: var(--adv-gradient-primary);
   position: relative;
   overflow: hidden;
 }
@@ -426,12 +423,34 @@ function handleKeydown(e: KeyboardEvent) {
   pointer-events: none;
 }
 
+.agp-btn--danger {
+  color: var(--adv-danger);
+  border-color: var(--adv-danger);
+}
+
+.agp-btn--success {
+  background: var(--adv-success);
+  color: #fff;
+  box-shadow: var(--adv-shadow-subtle);
+}
+
+.agp-btn--neutral {
+  color: var(--adv-text-secondary);
+  border-color: var(--adv-border);
+}
+
 /* ── Error ───────────────────────────────────────────────────────── */
 .agp-error {
   padding: var(--adv-space-sm) var(--adv-space-md);
   background: rgba(239, 68, 68, 0.06);
   border: 1px solid rgba(239, 68, 68, 0.2);
   border-radius: var(--adv-radius-md);
+}
+
+.agp-error__text {
+  margin: 0;
+  color: var(--adv-danger);
+  font-size: var(--adv-font-body-sm);
 }
 
 /* ── Output ──────────────────────────────────────────────────────── */

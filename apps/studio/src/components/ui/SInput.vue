@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref, useAttrs } from 'vue'
+import { STUDIO_FORM_FIELD_KEY } from './formFieldContext'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
   modelValue?: string | number
@@ -10,6 +13,7 @@ const props = withDefaults(defineProps<{
   maxlength?: number
   clearable?: boolean
   size?: 'sm' | 'md' | 'lg'
+  id?: string
 }>(), {
   modelValue: '',
   type: 'text',
@@ -19,13 +23,36 @@ const props = withDefaults(defineProps<{
   maxlength: undefined,
   clearable: false,
   size: 'md',
+  id: undefined,
 })
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
 
+const attrs = useAttrs()
+const formField = inject(STUDIO_FORM_FIELD_KEY, null)
 const inputRef = ref<HTMLInputElement | null>(null)
+
+const resolvedId = computed(() => props.id ?? (typeof attrs.id === 'string' ? attrs.id : formField?.controlId))
+
+const wrapperAttrs = computed(() => {
+  const result: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === 'class' || key === 'style' || key.startsWith('data-'))
+      result[key] = value
+  }
+  return result
+})
+
+const inputAttrs = computed(() => {
+  const result: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key !== 'class' && key !== 'style' && key !== 'id' && !key.startsWith('data-'))
+      result[key] = value
+  }
+  return result
+})
 
 const showClear = computed(() => {
   return props.clearable && !props.disabled && String(props.modelValue).length > 0
@@ -45,6 +72,7 @@ defineExpose({ inputRef })
 
 <template>
   <div
+    v-bind="wrapperAttrs"
     class="s-input"
     :class="[
       `s-input--${size}`,
@@ -53,6 +81,8 @@ defineExpose({ inputRef })
   >
     <slot name="prefix" />
     <input
+      v-bind="inputAttrs"
+      :id="resolvedId"
       ref="inputRef"
       class="s-input__native"
       :type="type"
@@ -90,8 +120,8 @@ defineExpose({ inputRef })
 }
 
 .s-input:focus-within {
-  border-color: var(--ion-color-primary);
-  box-shadow: 0 0 0 3px rgba(var(--ion-color-primary-rgb), 0.12);
+  border-color: var(--adv-primary);
+  box-shadow: 0 0 0 3px rgba(var(--adv-primary-rgb), 0.12);
 }
 
 /* ── Sizes ── */

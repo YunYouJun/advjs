@@ -1,28 +1,17 @@
 <script setup lang="ts">
 import type { LocationFormData } from '@advjs/parser'
 import type { LocationInfo, SceneInfo } from '../../composables/useProjectContent'
-import {
-  IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardTitle,
-  IonChip,
-  IonIcon,
-  IonNote,
-} from '@ionic/vue'
-import {
-  createOutline,
-  imageOutline,
-  locationOutline,
-  peopleOutline,
-} from 'ionicons/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import LayoutPage from '../../components/common/LayoutPage.vue'
 import ContentEditorModal from '../../components/ContentEditorModal.vue'
 import LocationEditorForm from '../../components/LocationEditorForm.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SButton from '../../components/ui/SButton.vue'
+import SCard from '../../components/ui/SCard.vue'
+import SChip from '../../components/ui/SChip.vue'
+import SIcon from '../../components/ui/SIcon.vue'
 import { useContentEditor } from '../../composables/useContentEditor'
 import { useContentSave } from '../../composables/useContentSave'
 import { useProjectContent } from '../../composables/useProjectContent'
@@ -131,15 +120,15 @@ function goToCharacter(characterId: string) {
 <template>
   <LayoutPage :title="location?.name || locationId" show-back-button default-href="/tabs/workspace/locations">
     <template #end>
-      <IonButton fill="clear" :aria-label="t('locations.editLocation')" @click="openEdit">
-        <IonIcon :icon="createOutline" />
-      </IonButton>
+      <SButton variant="icon" size="sm" :aria-label="t('locations.editLocation')" @click="openEdit">
+        <SIcon :icon="studioIcons.create" />
+      </SButton>
     </template>
 
     <div v-if="location" class="detail">
       <!-- Header -->
       <div class="detail__header">
-        <IonIcon :icon="locationOutline" class="detail__icon" />
+        <SIcon :icon="studioIcons.location" class="detail__icon" />
         <div>
           <h2 class="detail__name">
             {{ location.name }}
@@ -152,9 +141,9 @@ function goToCharacter(characterId: string) {
 
       <!-- Tags -->
       <div v-if="location.tags?.length" class="detail__tags">
-        <IonChip v-for="tag in location.tags" :key="tag" outline>
+        <SChip v-for="tag in location.tags" :key="tag" variant="neutral" class="detail__tag">
           {{ tag }}
-        </IonChip>
+        </SChip>
       </div>
 
       <!-- Description -->
@@ -163,67 +152,59 @@ function goToCharacter(characterId: string) {
       </p>
 
       <!-- Linked Scenes -->
-      <IonCard v-if="linkedScenes.length > 0">
-        <IonCardHeader>
-          <IonCardTitle class="detail__section-title">
-            <IonIcon :icon="imageOutline" />
-            {{ t('locations.detailLinkedScenes') }}
-            <span class="detail__badge">{{ linkedScenes.length }}</span>
-          </IonCardTitle>
-        </IonCardHeader>
-        <IonCardContent>
-          <div class="detail__list">
-            <button v-for="scene in linkedScenes" :key="scene.file" type="button" class="detail__item" @click="goToScene(scene)">
-              <span class="detail__item-name">{{ scene.name }}</span>
-              <span v-if="scene.description" class="detail__item-desc">{{ scene.description }}</span>
-            </button>
-          </div>
-        </IonCardContent>
-      </IonCard>
+      <SCard v-if="linkedScenes.length > 0" class="detail__card">
+        <h3 class="detail__section-title">
+          <SIcon :icon="studioIcons.image" />
+          {{ t('locations.detailLinkedScenes') }}
+          <span class="detail__badge">{{ linkedScenes.length }}</span>
+        </h3>
+        <div class="detail__list">
+          <button v-for="scene in linkedScenes" :key="scene.file" type="button" class="detail__item" @click="goToScene(scene)">
+            <span class="detail__item-name">{{ scene.name }}</span>
+            <span v-if="scene.description" class="detail__item-desc">{{ scene.description }}</span>
+          </button>
+        </div>
+      </SCard>
 
       <!-- Characters Here (dynamic state) -->
-      <IonCard v-if="charactersHere.length > 0">
-        <IonCardHeader>
-          <IonCardTitle class="detail__section-title">
-            <IonIcon :icon="peopleOutline" />
-            {{ t('locations.detailCharactersHere') }}
-          </IonCardTitle>
-        </IonCardHeader>
-        <IonCardContent>
-          <div class="detail__list">
-            <button v-for="char in charactersHere" :key="char.id" type="button" class="detail__item" @click="goToCharacter(char.id)">
-              <span class="detail__item-name">{{ char.name }}</span>
-            </button>
-          </div>
-        </IonCardContent>
-      </IonCard>
+      <SCard v-if="charactersHere.length > 0" class="detail__card">
+        <h3 class="detail__section-title">
+          <SIcon :icon="studioIcons.people" />
+          {{ t('locations.detailCharactersHere') }}
+        </h3>
+        <div class="detail__list">
+          <button v-for="char in charactersHere" :key="char.id" type="button" class="detail__item" @click="goToCharacter(char.id)">
+            <span class="detail__item-name">{{ char.name }}</span>
+          </button>
+        </div>
+      </SCard>
 
       <!-- Linked Characters (from frontmatter) -->
-      <IonCard v-if="linkedCharacters.length > 0">
-        <IonCardHeader>
-          <IonCardTitle class="detail__section-title">
-            <IonIcon :icon="peopleOutline" />
-            {{ t('locations.detailLinkedCharacters') }}
-          </IonCardTitle>
-        </IonCardHeader>
-        <IonCardContent>
-          <div class="detail__list">
-            <button v-for="char in linkedCharacters" :key="char.id" type="button" class="detail__item" @click="goToCharacter(char.id)">
-              <span class="detail__item-name">{{ char.name }}</span>
-            </button>
-          </div>
-        </IonCardContent>
-      </IonCard>
+      <SCard v-if="linkedCharacters.length > 0" class="detail__card">
+        <h3 class="detail__section-title">
+          <SIcon :icon="studioIcons.people" />
+          {{ t('locations.detailLinkedCharacters') }}
+        </h3>
+        <div class="detail__list">
+          <button v-for="char in linkedCharacters" :key="char.id" type="button" class="detail__item" @click="goToCharacter(char.id)">
+            <span class="detail__item-name">{{ char.name }}</span>
+          </button>
+        </div>
+      </SCard>
 
       <!-- Empty linked info -->
       <div v-if="linkedScenes.length === 0 && linkedCharacters.length === 0 && charactersHere.length === 0" class="detail__empty">
-        <IonNote>{{ t('locations.detailNoLinks') }}</IonNote>
+        <p class="detail__empty-note">
+          {{ t('locations.detailNoLinks') }}
+        </p>
       </div>
     </div>
 
     <!-- Not found -->
     <div v-else class="detail__empty">
-      <IonNote>{{ t('locations.detailNotFound') }}</IonNote>
+      <p class="detail__empty-note">
+        {{ t('locations.detailNotFound') }}
+      </p>
     </div>
 
     <!-- Editor Modal -->
@@ -286,7 +267,11 @@ function goToCharacter(characterId: string) {
 .detail__tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
+}
+
+.detail__tag {
+  border: 1px solid var(--adv-border-subtle);
 }
 
 .detail__desc {
@@ -296,12 +281,20 @@ function goToCharacter(characterId: string) {
   margin: 0;
 }
 
+.detail__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--adv-space-sm);
+}
+
 .detail__section-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
   font-size: var(--adv-font-body);
   font-weight: 600;
+  color: var(--adv-text-primary);
 }
 
 .detail__badge {
@@ -366,5 +359,11 @@ function goToCharacter(characterId: string) {
   align-items: center;
   justify-content: center;
   padding: var(--adv-space-xl);
+}
+
+.detail__empty-note {
+  margin: 0;
+  font-size: var(--adv-font-body-sm);
+  color: var(--adv-text-tertiary);
 }
 </style>

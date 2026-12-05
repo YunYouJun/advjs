@@ -34,11 +34,12 @@ describe('studio privacy policy', () => {
     }
   })
 
-  it('renders inside the Ionic scroll container', () => {
+  it('renders inside the Studio scroll container', () => {
     const policy = readStudioFile('views/PrivacyPolicyPage.vue')
 
-    expect(policy).toContain('import { IonContent, IonPage } from \'@ionic/vue\'')
-    expect(policy).toContain('<IonPage>')
-    expect(policy).toContain('<IonContent :fullscreen="true">')
+    expect(policy).toContain('import SContent from \'../components/ui/SContent.vue\'')
+    expect(policy).toContain('import SPage from \'../components/ui/SPage.vue\'')
+    expect(policy).toContain('<SPage>')
+    expect(policy).toContain('<SContent :fullscreen="true">')
   })
 })

@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import {
-  IonButton,
-  IonIcon,
-} from '@ionic/vue'
-import { chatbubbleOutline, createOutline, journalOutline } from 'ionicons/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import LayoutPage from '../components/common/LayoutPage.vue'
 import EmotionalArcChart from '../components/EmotionalArcChart.vue'
+import { studioIcons } from '../components/ui/icons'
+import SButton from '../components/ui/SButton.vue'
+import SIcon from '../components/ui/SIcon.vue'
 import { useProjectContent } from '../composables/useProjectContent'
 import { useCharacterDiaryStore } from '../stores/useCharacterDiaryStore'
 import { useCharacterMemoryStore } from '../stores/useCharacterMemoryStore'
@@ -62,18 +60,18 @@ function affinityClass(affinity: number): string {
 
       <!-- Quick actions -->
       <div class="ci-quick-actions">
-        <IonButton fill="outline" size="small" @click="router.push(`/tabs/world/chat/${characterId}`)">
-          <IonIcon slot="start" :icon="chatbubbleOutline" />
+        <SButton variant="outline" size="sm" class="ci-quick-action-btn" @click="router.push(`/tabs/world/chat/${characterId}`)">
+          <SIcon :icon="studioIcons.chatbubble" />
           {{ t('characters.actionChat') }}
-        </IonButton>
-        <IonButton fill="outline" size="small" @click="router.push(`/tabs/world/diary/${characterId}`)">
-          <IonIcon slot="start" :icon="journalOutline" />
+        </SButton>
+        <SButton variant="outline" size="sm" class="ci-quick-action-btn" @click="router.push(`/tabs/world/diary/${characterId}`)">
+          <SIcon :icon="studioIcons.journal" />
           {{ t('characters.actionDiary') }}
-        </IonButton>
-        <IonButton fill="outline" size="small" @click="router.push('/tabs/workspace/characters')">
-          <IonIcon slot="start" :icon="createOutline" />
+        </SButton>
+        <SButton variant="outline" size="sm" class="ci-quick-action-btn" @click="router.push('/tabs/workspace/characters')">
+          <SIcon :icon="studioIcons.create" />
           {{ t('characters.actionEdit') }}
-        </IonButton>
+        </SButton>
       </div>
 
       <!-- Sections -->
@@ -218,9 +216,9 @@ function affinityClass(affinity: number): string {
             <h4 class="ci-section__title">
               {{ t('world.diary') }}
             </h4>
-            <IonButton fill="clear" size="small" @click="router.push(`/tabs/world/diary/${characterId}`)">
+            <SButton variant="ghost" size="sm" @click="router.push(`/tabs/world/diary/${characterId}`)">
               {{ t('common.viewAll') }}
-            </IonButton>
+            </SButton>
           </div>
           <div class="ci-diary-list">
             <div v-for="entry in recentDiaries" :key="entry.id" class="ci-diary-item">
@@ -320,10 +318,8 @@ function affinityClass(affinity: number): string {
   gap: var(--adv-space-xs, 4px);
 }
 
-.ci-quick-actions ion-button {
-  --color: var(--adv-primary);
-  --border-color: rgba(139, 92, 246, 0.3);
-  font-size: var(--adv-font-body-sm);
+.ci-quick-action-btn {
+  border-color: rgba(var(--adv-primary-rgb), 0.3);
 }
 
 /* ── Sections ── */

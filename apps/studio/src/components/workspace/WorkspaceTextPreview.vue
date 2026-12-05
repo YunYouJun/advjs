@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { IonButton, IonSpinner } from '@ionic/vue'
 import { useI18n } from 'vue-i18n'
 import FilePreview from '../FilePreview.vue'
+import { SButton, SSpinner } from '../ui'
 
 const props = defineProps<{
   path: string
@@ -29,18 +29,18 @@ function save() {
   <section class="workspace-text-preview">
     <div v-if="dirty" class="workspace-text-preview__toolbar">
       <span>{{ t('workspace.modified') }}</span>
-      <IonButton size="small" :disabled="saving || loading" @click="save">
+      <SButton size="sm" :disabled="saving || loading" @click="save">
         {{ saving ? t('editor.saving') : t('workspace.save') }}
-      </IonButton>
+      </SButton>
     </div>
     <div v-if="error" role="alert" class="workspace-text-preview__error">
       <p>{{ error }}</p>
-      <IonButton v-if="retryable" fill="outline" size="small" :disabled="saving || loading" @click="emit('reload')">
+      <SButton v-if="retryable" variant="outline" size="sm" :disabled="saving || loading" @click="emit('reload')">
         {{ t('workspace.reloadSaved') }}
-      </IonButton>
+      </SButton>
     </div>
     <div v-if="loading" role="status" class="workspace-text-preview__empty">
-      <IonSpinner />
+      <SSpinner size="sm" />
       {{ t('workspace.loadingFile') }}
     </div>
     <FilePreview
@@ -78,7 +78,7 @@ function save() {
 
 .workspace-text-preview__error {
   padding: var(--adv-space-sm) var(--adv-space-md);
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
   background: var(--adv-surface-card);
   overflow-wrap: anywhere;
 }
@@ -88,6 +88,9 @@ function save() {
 }
 
 .workspace-text-preview__empty {
+  display: flex;
+  align-items: center;
+  gap: var(--adv-space-xs);
   padding: var(--adv-space-md);
   color: var(--adv-text-secondary);
 }

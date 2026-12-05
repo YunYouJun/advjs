@@ -1,16 +1,5 @@
 <script setup lang="ts">
 import type { ChapterFormData } from '@advjs/parser'
-import {
-  IonButton,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonTextarea,
-} from '@ionic/vue'
-import { bulbOutline, chevronDownOutline, peopleOutline, shieldCheckmarkOutline, sparklesOutline } from 'ionicons/icons'
 import { storeToRefs } from 'pinia'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -21,6 +10,14 @@ import ChapterDraftModal from './ChapterDraftModal.vue'
 import ConsistencyCheckModal from './ConsistencyCheckModal.vue'
 import PlotSuggestionModal from './PlotSuggestionModal.vue'
 import RoleplaySimulationModal from './RoleplaySimulationModal.vue'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SFormField from './ui/SFormField.vue'
+import SIcon from './ui/SIcon.vue'
+import SInput from './ui/SInput.vue'
+import SList from './ui/SList.vue'
+import SListHeader from './ui/SListHeader.vue'
+import STextarea from './ui/STextarea.vue'
 
 const { t } = useI18n()
 const managedStore = useManagedAgentStore()
@@ -40,52 +37,52 @@ function updateField<K extends keyof ChapterFormData>(field: K, value: ChapterFo
 
 <template>
   <div class="chapter-editor-form">
-    <IonListHeader>
-      <IonLabel>{{ t('contentEditor.basicInfo') }}</IonLabel>
-    </IonListHeader>
-    <IonList>
-      <IonItem>
-        <IonInput
-          :value="model.filename"
-          :label="t('contentEditor.chapterFilename')"
-          label-placement="stacked"
-          :placeholder="t('contentEditor.chapterFilenamePlaceholder')"
-          @ion-input="updateField('filename', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-      <IonItem>
-        <IonInput
-          :value="model.title"
-          :label="t('contentEditor.chapterTitle')"
-          label-placement="stacked"
-          :placeholder="t('contentEditor.chapterTitlePlaceholder')"
-          @ion-input="updateField('title', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-      <IonItem>
-        <IonTextarea
-          :value="model.plotSummary || ''"
-          :label="t('contentEditor.plotSummary')"
-          label-placement="stacked"
-          :placeholder="t('contentEditor.plotSummaryPlaceholder')"
-          :auto-grow="true"
-          :rows="2"
-          @ion-input="updateField('plotSummary', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-    </IonList>
+    <SListHeader>
+      {{ t('contentEditor.basicInfo') }}
+    </SListHeader>
+    <SList>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.chapterFilename')">
+          <SInput
+            class="form-control"
+            :model-value="model.filename"
+            :placeholder="t('contentEditor.chapterFilenamePlaceholder')"
+            @update:model-value="updateField('filename', $event)"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.chapterTitle')">
+          <SInput
+            class="form-control"
+            :model-value="model.title"
+            :placeholder="t('contentEditor.chapterTitlePlaceholder')"
+            @update:model-value="updateField('title', $event)"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.plotSummary')">
+          <STextarea
+            :model-value="model.plotSummary || ''"
+            :placeholder="t('contentEditor.plotSummaryPlaceholder')"
+            :auto-grow="true"
+            :rows="2"
+            @update:model-value="updateField('plotSummary', $event)"
+          />
+        </SFormField>
+      </div>
+    </SList>
 
-    <IonListHeader class="chapter-content-header">
-      <IonLabel>{{ t('contentEditor.chapterContent') }}</IonLabel>
+    <SListHeader class="chapter-content-header">
+      <span>{{ t('contentEditor.chapterContent') }}</span>
       <!-- Mobile: collapsed popover (< 768px) -->
       <div v-if="managedAiAvailable" class="chapter-content-actions chapter-content-actions--mobile">
-        <IonButton id="ai-tools-trigger" size="small" fill="clear">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="sparklesOutline" />
+        <SButton id="ai-tools-trigger" size="sm" variant="ghost">
+          <SIcon :icon="studioIcons.sparkles" />
           {{ t('aiAuthoring.toolsMenu') }}
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="end" :icon="chevronDownOutline" />
-        </IonButton>
+          <SIcon :icon="studioIcons.chevronDown" />
+        </SButton>
         <AiToolsPopover
           trigger="ai-tools-trigger"
           @pick-plot="showPlotModal = true"
@@ -97,42 +94,38 @@ function updateField<K extends keyof ChapterFormData>(field: K, value: ChapterFo
 
       <!-- Desktop: 4 inline buttons (≥ 768px) -->
       <div v-if="managedAiAvailable" class="chapter-content-actions chapter-content-actions--desktop">
-        <IonButton size="small" fill="clear" @click="showPlotModal = true">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="bulbOutline" />
+        <SButton size="sm" variant="ghost" @click="showPlotModal = true">
+          <SIcon :icon="studioIcons.bulb" />
           {{ t('aiAuthoring.plot.suggest') }}
-        </IonButton>
-        <IonButton size="small" fill="clear" @click="showRoleplayModal = true">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="peopleOutline" />
+        </SButton>
+        <SButton size="sm" variant="ghost" @click="showRoleplayModal = true">
+          <SIcon :icon="studioIcons.people" />
           {{ t('aiAuthoring.roleplay.run') }}
-        </IonButton>
-        <IonButton size="small" fill="clear" @click="showDraftModal = true">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="sparklesOutline" />
+        </SButton>
+        <SButton size="sm" variant="ghost" @click="showDraftModal = true">
+          <SIcon :icon="studioIcons.sparkles" />
           {{ t('aiAuthoring.chapter.draft') }}
-        </IonButton>
-        <IonButton size="small" fill="clear" @click="showConsistencyModal = true">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="shieldCheckmarkOutline" />
+        </SButton>
+        <SButton size="sm" variant="ghost" @click="showConsistencyModal = true">
+          <SIcon :icon="studioIcons.shieldCheckmark" />
           {{ t('aiAuthoring.consistency.run') }}
-        </IonButton>
+        </SButton>
       </div>
-    </IonListHeader>
-    <IonList>
-      <IonItem>
-        <IonTextarea
-          :value="model.content"
-          :label="t('contentEditor.advMdContent')"
-          label-placement="stacked"
-          :placeholder="t('contentEditor.advMdContentPlaceholder')"
-          :auto-grow="true"
-          :rows="10"
-          class="chapter-content-textarea"
-          @ion-input="updateField('content', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-    </IonList>
+    </SListHeader>
+    <SList>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.advMdContent')">
+          <STextarea
+            :model-value="model.content"
+            :placeholder="t('contentEditor.advMdContentPlaceholder')"
+            :auto-grow="true"
+            :rows="10"
+            class="chapter-content-textarea"
+            @update:model-value="updateField('content', $event)"
+          />
+        </SFormField>
+      </div>
+    </SList>
 
     <ChapterDraftModal
       :is-open="showDraftModal"
@@ -165,8 +158,17 @@ function updateField<K extends keyof ChapterFormData>(field: K, value: ChapterFo
   padding-bottom: var(--adv-space-lg);
 }
 
+.form-row {
+  padding: var(--adv-space-sm) var(--adv-space-md);
+}
+
+.form-control {
+  flex: 1;
+  width: 100%;
+}
+
 .chapter-content-textarea {
-  font-family: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, monospace;
+  font-family: var(--adv-font-mono);
   font-size: 0.875em;
 }
 
@@ -180,6 +182,8 @@ function updateField<K extends keyof ChapterFormData>(field: K, value: ChapterFo
   gap: var(--adv-space-xs);
   flex-wrap: wrap;
   justify-content: flex-end;
+  text-transform: none;
+  letter-spacing: normal;
 }
 
 .chapter-content-actions--desktop {

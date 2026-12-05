@@ -26,27 +26,6 @@
 <script setup lang="ts">
 import type { ProjectSlugConflictStrategy } from '../../composables/useProjectImport'
 import type { SourceType } from '../../utils/sourceParser'
-import {
-  alertController,
-  IonButton,
-  IonContent,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonModal,
-  IonProgressBar,
-  IonRadio,
-  IonRadioGroup,
-  IonSpinner,
-} from '@ionic/vue'
-import {
-  alertCircleOutline,
-  arrowBackOutline,
-  arrowForwardOutline,
-  closeCircleOutline,
-  sparklesOutline,
-} from 'ionicons/icons'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -56,9 +35,18 @@ import ImportCompletionActions from '../../components/import/ImportCompletionAct
 import ProgressTree from '../../components/import/ProgressTree.vue'
 import SourceInputForm from '../../components/import/SourceInputForm.vue'
 import TemplatePickerCard from '../../components/import/TemplatePickerCard.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SButton from '../../components/ui/SButton.vue'
+import SContent from '../../components/ui/SContent.vue'
+import SFormField from '../../components/ui/SFormField.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SModal from '../../components/ui/SModal.vue'
+import SRadioGroup from '../../components/ui/SRadioGroup.vue'
+import SSpinner from '../../components/ui/SSpinner.vue'
 import { useProjectContent } from '../../composables/useProjectContent'
 import { resolveProjectDirectoryConflict, useProjectImport } from '../../composables/useProjectImport'
 import { useResponsive } from '../../composables/useResponsive'
+import { showAlert } from '../../composables/useStudioOverlay'
 import { useAiSettingsStore } from '../../stores/useAiSettingsStore'
 import { useStudioStore } from '../../stores/useStudioStore'
 import { openProjectDirectory } from '../../utils/fs'
@@ -107,6 +95,16 @@ const sourceInput = ref<{
 })
 
 const conflictStrategy = ref<ProjectSlugConflictStrategy>('rename')
+
+const conflictStrategyOptions = computed(() => [
+  { value: 'skip', label: t('importSource.strategySkip') },
+  { value: 'rename', label: t('importSource.strategyRename') },
+  { value: 'overwrite', label: t('importSource.strategyOverwrite') },
+])
+
+function handleConflictStrategyChange(value: string) {
+  conflictStrategy.value = value as ProjectSlugConflictStrategy
+}
 
 const isBlobBasedSource = computed(() => ['pdf', 'image', 'audio'].includes(sourceInput.value.sourceType))
 const hasSourceContent = computed(() => isBlobBasedSource.value
@@ -306,12 +304,11 @@ async function handleConfirm() {
       conflictStrategy.value,
     )
     if (target.status === 'skipped') {
-      const alert = await alertController.create({
+      await showAlert({
         header: t('importSource.writeSkippedTitle'),
         message: t('importSource.writeSkippedMessage', { slug: target.slug }),
         buttons: [t('common.ok')],
       })
-      await alert.present()
       return
     }
 
@@ -500,16 +497,16 @@ onMounted(() => {
     </header>
 
     <div v-if="localError" class="import-page__error">
-      <IonIcon :icon="alertCircleOutline" />
+      <SIcon :icon="studioIcons.alertCircle" class="import-page__error-icon" />
       <span>{{ localError }}</span>
-      <IonButton
+      <SButton
         v-if="!isAiReady"
-        size="small"
-        fill="clear"
+        size="sm"
+        variant="ghost"
         @click="router.push('/tabs/me/settings/ai')"
       >
         {{ t('importSource.openAiSettings') }}
-      </IonButton>
+      </SButton>
     </div>
 
     <!-- Screen-reader live region -->
@@ -543,30 +540,23 @@ onMounted(() => {
         <h3 id="import-target-title" class="import-page__target-title">
           {{ t('importSource.targetFolder') }}
         </h3>
-        <IonItem lines="none" class="import-page__target-slug">
-          <IonLabel position="stacked">
-            {{ t('projects.projectSlug') }}
-          </IonLabel>
-          <IonInput :value="projectSlug" readonly />
-        </IonItem>
+        <SFormField :label="t('projects.projectSlug')" class="import-page__target-slug">
+          <input
+            type="text"
+            class="import-page__slug-input"
+            :value="projectSlug"
+            readonly
+          >
+        </SFormField>
         <div class="import-page__conflict">
           <div class="import-page__conflict-title">
             {{ t('importSource.conflictStrategy') }}
           </div>
-          <IonRadioGroup v-model="conflictStrategy">
-            <IonItem lines="none">
-              <IonRadio slot="start" value="skip" />
-              <IonLabel>{{ t('importSource.strategySkip') }}</IonLabel>
-            </IonItem>
-            <IonItem lines="none">
-              <IonRadio slot="start" value="rename" />
-              <IonLabel>{{ t('importSource.strategyRename') }}</IonLabel>
-            </IonItem>
-            <IonItem lines="none">
-              <IonRadio slot="start" value="overwrite" />
-              <IonLabel>{{ t('importSource.strategyOverwrite') }}</IonLabel>
-            </IonItem>
-          </IonRadioGroup>
+          <SRadioGroup
+            :model-value="conflictStrategy"
+            :options="conflictStrategyOptions"
+            @update:model-value="handleConflictStrategyChange"
+          />
           <p class="import-page__conflict-hint">
             {{ t('importSource.conflictHint') }}
           </p>
@@ -586,7 +576,7 @@ onMounted(() => {
             @retry="handleRetryStep"
           />
           <div v-if="imp.error.value" class="import-page__generate-error">
-            <IonIcon :icon="alertCircleOutline" />
+            <SIcon :icon="studioIcons.alertCircle" class="import-page__generate-error-icon" />
             <div class="import-page__generate-error-body">
               <div class="import-page__generate-error-title">
                 {{ classifiedError }}
@@ -595,39 +585,41 @@ onMounted(() => {
                 {{ t('importSource.errorRecoveryHint') }}
               </div>
             </div>
-            <IonButton size="small" fill="solid" @click="handleRetry">
+            <SButton size="sm" variant="primary" class="import-page__retry-btn" @click="handleRetry">
               {{ t('importSource.retry') }}
-            </IonButton>
+            </SButton>
           </div>
           <div v-if="imp.isBusy.value" class="import-page__progress-bar">
-            <IonProgressBar type="indeterminate" />
+            <div class="import-page__progress-track" role="progressbar" :aria-label="currentStepCaption">
+              <div class="import-page__progress-indeterminate" />
+            </div>
             <div class="import-page__progress-bar-footer">
-              <IonSpinner name="crescent" />
+              <SSpinner size="sm" />
               <span>{{ currentStepCaption }}</span>
-              <IonButton size="small" fill="clear" @click="handleCancel">
-                <IonIcon slot="start" :icon="closeCircleOutline" />
+              <SButton size="sm" variant="ghost" class="import-page__cancel-btn" @click="handleCancel">
+                <SIcon :icon="studioIcons.closeCircle" />
                 {{ t('importSource.cancel') }}
-              </IonButton>
+              </SButton>
             </div>
           </div>
 
           <!-- Mobile: button to open preview sheet -->
-          <IonButton
+          <SButton
             v-if="!isDesktop && imp.previewFiles.value.length > 0"
-            expand="block"
-            fill="outline"
+            block
+            variant="outline"
             class="import-page__mobile-preview-btn"
             @click="showMobilePreview = true"
           >
-            <IonIcon slot="start" :icon="sparklesOutline" />
+            <SIcon :icon="studioIcons.sparkles" />
             {{ t('importSource.previewTitle') }} ({{ imp.previewFiles.value.length }})
-          </IonButton>
+          </SButton>
         </div>
 
         <!-- Desktop: inline preview pane -->
         <div v-if="isDesktop" class="import-page__preview">
           <div v-if="imp.previewFiles.value.length > 0" class="import-page__preview-counter">
-            <IonIcon :icon="sparklesOutline" />
+            <SIcon :icon="studioIcons.sparkles" class="import-page__preview-counter-icon" />
             <span>{{ t('importSource.fileCount', { count: imp.previewFiles.value.length }) }}</span>
           </div>
           <GenerationPreviewPane :files="imp.previewFiles.value" auto-follow />
@@ -635,15 +627,16 @@ onMounted(() => {
       </div>
 
       <!-- Mobile: bottom-sheet preview -->
-      <IonModal
+      <SModal
         v-if="!isDesktop"
-        :is-open="showMobilePreview"
-        :initial-breakpoint="0.65"
-        :breakpoints="[0, 0.4, 0.65, 0.95]"
+        :open="showMobilePreview"
+        :title="t('importSource.previewTitle')"
+        size="sheet"
         class="import-page__preview-modal"
+        @update:open="showMobilePreview = $event"
         @did-dismiss="showMobilePreview = false"
       >
-        <IonContent>
+        <SContent>
           <div class="import-page__preview-sheet">
             <div class="import-page__preview-sheet-header">
               <h3>{{ t('importSource.previewTitle') }}</h3>
@@ -653,8 +646,8 @@ onMounted(() => {
             </div>
             <GenerationPreviewPane :files="imp.previewFiles.value" auto-follow />
           </div>
-        </IonContent>
-      </IonModal>
+        </SContent>
+      </SModal>
 
       <!-- Completion actions (after done) -->
       <ImportCompletionActions
@@ -675,42 +668,42 @@ onMounted(() => {
     <!-- Footer navigation -->
     <template #footer>
       <div class="import-page__footer">
-        <IonButton fill="clear" @click="goBack">
-          <IonIcon slot="start" :icon="arrowBackOutline" />
-          {{ currentWizardStep === 1 ? t('common.back') : t('common.back') }}
-        </IonButton>
+        <SButton variant="ghost" @click="goBack">
+          <SIcon :icon="studioIcons.arrowBack" />
+          {{ t('common.back') }}
+        </SButton>
 
         <div class="import-page__footer-right">
           <!-- Step 1 → 2 -->
-          <IonButton
+          <SButton
             v-if="currentWizardStep === 1"
             :disabled="!canAdvanceToStep2"
             @click="advance"
           >
             {{ t('common.next') }}
-            <IonIcon slot="end" :icon="arrowForwardOutline" />
-          </IonButton>
+            <SIcon :icon="studioIcons.arrowForward" />
+          </SButton>
 
           <!-- Step 2 → 3 -->
-          <IonButton
+          <SButton
             v-else-if="currentWizardStep === 2"
             :disabled="!canAdvanceToStep3 || !isAiReady"
             @click="advance"
           >
-            <IonIcon slot="start" :icon="sparklesOutline" />
+            <SIcon :icon="studioIcons.sparkles" />
             {{ t('importSource.generate') }}
-          </IonButton>
+          </SButton>
 
           <!-- Step 3 confirm -->
-          <IonButton
+          <SButton
             v-else
             :disabled="!imp.canConfirm.value || isConfirming"
-            color="primary"
+            :loading="isConfirming"
+            variant="primary"
             @click="handleConfirm"
           >
-            <IonSpinner v-if="isConfirming" slot="start" name="crescent" />
             {{ imp.draftMode.value ? t('importSource.confirmDraft') : t('importSource.confirm') }}
-          </IonButton>
+          </SButton>
         </div>
       </div>
     </template>
@@ -723,7 +716,7 @@ onMounted(() => {
   display: flex;
   gap: var(--adv-space-sm, 8px);
   padding: var(--adv-space-md, 16px);
-  border-bottom: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
+  border-bottom: 1px solid var(--adv-border-subtle);
   overflow-x: auto;
 }
 .import-page__stepper-item {
@@ -733,17 +726,17 @@ onMounted(() => {
   padding: 6px 12px;
   border-radius: var(--adv-radius-lg);
   background: transparent;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   font-size: 0.85rem;
   flex-shrink: 0;
 }
 .import-page__stepper-item.is-active {
-  background: color-mix(in srgb, var(--ion-color-primary) 12%, transparent);
-  color: var(--ion-color-primary);
+  background: color-mix(in srgb, var(--adv-primary) 12%, transparent);
+  color: var(--adv-primary);
   font-weight: 600;
 }
 .import-page__stepper-item.is-done {
-  color: var(--ion-color-success, #2dd36f);
+  color: var(--adv-success);
 }
 .import-page__stepper-number {
   width: 20px;
@@ -753,7 +746,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   background: currentColor;
-  color: var(--ion-background-color);
+  color: var(--adv-surface-page);
   font-size: 0.7rem;
   font-weight: 700;
 }
@@ -766,11 +759,11 @@ onMounted(() => {
   margin: var(--adv-space-md, 16px);
   padding: 10px 14px;
   border-radius: var(--adv-radius-sm);
-  background: color-mix(in srgb, var(--ion-color-warning, #ffc409) 15%, transparent);
-  color: var(--ion-color-warning-shade, var(--ion-color-warning));
+  background: color-mix(in srgb, var(--adv-warning) 15%, transparent);
+  color: var(--adv-warning-text);
   font-size: 0.85rem;
 }
-.import-page__error ion-icon {
+.import-page__error-icon {
   font-size: var(--adv-font-title);
   flex-shrink: 0;
 }
@@ -797,15 +790,15 @@ onMounted(() => {
 .import-page__section-hint {
   margin: 0 0 var(--adv-space-md, 16px);
   font-size: 0.85rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
 }
 
 .import-page__target-card {
   margin-top: var(--adv-space-md, 16px);
   padding: var(--adv-space-md, 16px);
-  border: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
+  border: 1px solid var(--adv-border-subtle);
   border-radius: var(--adv-radius-lg, 12px);
-  background: var(--adv-surface-card, var(--ion-background-color));
+  background: var(--adv-surface-card);
 }
 
 .import-page__target-title,
@@ -813,18 +806,31 @@ onMounted(() => {
   margin: 0 0 var(--adv-space-sm, 8px);
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
 }
 
 .import-page__target-slug {
-  --background: transparent;
   margin-bottom: var(--adv-space-sm, 8px);
+}
+
+.import-page__slug-input {
+  flex: 1;
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--adv-space-sm);
+  border: 1.5px solid var(--adv-border-subtle);
+  border-radius: var(--adv-radius-sm);
+  background: var(--adv-surface-elevated);
+  color: var(--adv-text-primary);
+  font-family: var(--adv-font-mono);
+  font-size: var(--adv-font-body-sm);
+  box-sizing: border-box;
 }
 
 .import-page__conflict-hint {
   margin: 6px 0 0;
   font-size: 0.78rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
 }
 
 /* ----- Step 3: generation layout ----- */
@@ -850,9 +856,33 @@ onMounted(() => {
 
 .import-page__progress-bar {
   padding: var(--adv-space-sm, 8px) var(--adv-space-md, 14px);
-  background: var(--adv-surface-card, var(--ion-background-color));
+  background: var(--adv-surface-card);
   border-radius: var(--adv-radius-md, 10px);
-  border: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
+  border: 1px solid var(--adv-border-subtle);
+}
+.import-page__progress-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--adv-radius-full);
+  background: var(--adv-primary-light);
+}
+.import-page__progress-indeterminate {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: var(--adv-radius-full);
+  background: var(--adv-primary);
+  animation: import-indeterminate 1.2s ease-in-out infinite;
+}
+@keyframes import-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
 }
 .import-page__progress-bar-footer {
   display: flex;
@@ -860,9 +890,9 @@ onMounted(() => {
   gap: 8px;
   margin-top: 6px;
   font-size: 0.8rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
 }
-.import-page__progress-bar-footer ion-button {
+.import-page__cancel-btn {
   margin-left: auto;
 }
 
@@ -871,12 +901,12 @@ onMounted(() => {
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
-  background: color-mix(in srgb, var(--ion-color-danger, #eb445a) 12%, transparent);
+  background: color-mix(in srgb, var(--adv-danger) 12%, transparent);
   border-radius: var(--adv-radius-sm);
   font-size: 0.85rem;
-  color: var(--ion-color-danger, #eb445a);
+  color: var(--adv-danger);
 }
-.import-page__generate-error > ion-icon {
+.import-page__generate-error-icon {
   font-size: var(--adv-font-title);
   flex-shrink: 0;
   margin-top: 2px;
@@ -893,9 +923,9 @@ onMounted(() => {
   margin-top: 4px;
   font-size: 0.78rem;
   opacity: 0.8;
-  color: var(--ion-text-color, inherit);
+  color: var(--adv-text-primary);
 }
-.import-page__generate-error ion-button {
+.import-page__retry-btn {
   margin-left: auto;
   flex-shrink: 0;
 }
@@ -914,7 +944,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  background: color-mix(in srgb, var(--ion-color-primary) 90%, transparent);
+  background: color-mix(in srgb, var(--adv-primary) 90%, transparent);
   color: white;
   border-radius: var(--adv-radius-md);
   font-size: 0.72rem;
@@ -922,7 +952,7 @@ onMounted(() => {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
   animation: file-counter-pop 0.3s ease-out;
 }
-.import-page__preview-counter ion-icon {
+.import-page__preview-counter-icon {
   font-size: var(--adv-font-body-sm);
 }
 @keyframes file-counter-pop {
@@ -943,8 +973,8 @@ onMounted(() => {
   justify-content: space-between;
   padding: var(--adv-space-sm, 8px) var(--adv-space-md, 16px);
   padding-bottom: calc(var(--adv-space-sm, 8px) + env(safe-area-inset-bottom, 0px));
-  background: var(--ion-background-color);
-  border-top: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
+  background: var(--adv-surface-card);
+  border-top: 1px solid var(--adv-border-subtle);
 }
 .import-page__footer-right {
   display: flex;
@@ -985,8 +1015,8 @@ onMounted(() => {
 }
 .import-page__preview-sheet-count {
   font-size: 0.75rem;
-  color: var(--ion-color-medium, #92949c);
-  background: color-mix(in srgb, var(--ion-color-primary) 12%, transparent);
+  color: var(--adv-text-secondary);
+  background: color-mix(in srgb, var(--adv-primary) 12%, transparent);
   padding: 2px 8px;
   border-radius: var(--adv-radius-md);
 }

@@ -1,18 +1,6 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
 import type { MarketDuration, MarketGenre, MarketStyle } from '../../utils/marketTaxonomy'
-import {
-  IonButtons,
-  IonChip,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonInput,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import { closeOutline } from 'ionicons/icons'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -21,6 +9,15 @@ import {
   MARKET_GENRES,
   MARKET_STYLES,
 } from '../../utils/marketTaxonomy'
+import { studioIcons } from '../ui/icons'
+import SButton from '../ui/SButton.vue'
+import SContent from '../ui/SContent.vue'
+import SHeader from '../ui/SHeader.vue'
+import SIcon from '../ui/SIcon.vue'
+import SInput from '../ui/SInput.vue'
+import SModal from '../ui/SModal.vue'
+import SSpinner from '../ui/SSpinner.vue'
+import SToolbar from '../ui/SToolbar.vue'
 
 const props = defineProps<{
   isOpen: boolean
@@ -97,19 +94,23 @@ function handlePublish() {
 </script>
 
 <template>
-  <IonModal :is-open="isOpen" @did-dismiss="emit('close')">
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>{{ t('marketplace.publishTitle') }}</IonTitle>
-        <IonButtons slot="end">
-          <button type="button" class="pub-close-btn" @click="emit('close')">
-            <IonIcon :icon="closeOutline" />
-          </button>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
+  <SModal
+    :open="isOpen"
+    :title="t('marketplace.publishTitle')"
+    size="md"
+    @update:open="(open: boolean) => { if (!open) emit('close') }"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('marketplace.publishTitle')">
+        <template #end>
+          <SButton variant="icon" size="sm" class="pub-close-btn" :aria-label="t('common.close')" @click="emit('close')">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent class="ion-padding">
+    <SContent padded>
       <div class="pub-form">
         <p class="pub-project">
           {{ projectName }}
@@ -121,14 +122,17 @@ function handlePublish() {
             {{ t('marketplace.genreLabel') }}
           </h4>
           <div class="pub-chips">
-            <IonChip
+            <button
               v-for="opt in MARKET_GENRES"
               :key="opt.id"
-              :color="genre === opt.id ? 'primary' : undefined"
+              type="button"
+              class="pub-chip"
+              :class="{ 'pub-chip--active': genre === opt.id }"
+              :aria-pressed="genre === opt.id"
               @click="toggleGenre(opt.id)"
             >
               {{ opt.icon }} {{ t(opt.labelKey) }}
-            </IonChip>
+            </button>
           </div>
         </section>
 
@@ -138,14 +142,17 @@ function handlePublish() {
             {{ t('marketplace.styleLabel') }}
           </h4>
           <div class="pub-chips">
-            <IonChip
+            <button
               v-for="opt in MARKET_STYLES"
               :key="opt.id"
-              :color="style === opt.id ? 'primary' : undefined"
+              type="button"
+              class="pub-chip"
+              :class="{ 'pub-chip--active': style === opt.id }"
+              :aria-pressed="style === opt.id"
               @click="toggleStyle(opt.id)"
             >
               {{ opt.icon }} {{ t(opt.labelKey) }}
-            </IonChip>
+            </button>
           </div>
         </section>
 
@@ -155,14 +162,17 @@ function handlePublish() {
             {{ t('marketplace.durationLabel') }}
           </h4>
           <div class="pub-chips">
-            <IonChip
+            <button
               v-for="opt in MARKET_DURATIONS"
               :key="opt.id"
-              :color="duration === opt.id ? 'primary' : undefined"
+              type="button"
+              class="pub-chip"
+              :class="{ 'pub-chip--active': duration === opt.id }"
+              :aria-pressed="duration === opt.id"
               @click="duration = opt.id"
             >
               {{ opt.icon }} {{ t(opt.labelKey) }}
-            </IonChip>
+            </button>
           </div>
         </section>
 
@@ -172,48 +182,46 @@ function handlePublish() {
             {{ t('marketplace.tagsLabel') }}
           </h4>
           <div v-if="tags.length" class="pub-chips">
-            <IonChip
+            <button
               v-for="tag in tags"
               :key="tag"
-              color="medium"
+              type="button"
+              class="pub-chip pub-chip--tag"
               @click="removeTag(tag)"
             >
-              {{ tag }}
-              <IonIcon :icon="closeOutline" />
-            </IonChip>
+              <span>{{ tag }}</span>
+              <SIcon :icon="studioIcons.close" />
+            </button>
           </div>
-          <IonInput
+          <SInput
             v-model="tagInput"
             class="pub-tag-input"
-            fill="outline"
+            size="sm"
             :placeholder="t('marketplace.tagPlaceholder')"
             @keyup.enter="addTag"
           />
         </section>
 
-        <button
-          type="button"
+        <SButton
+          variant="primary"
+          size="lg"
+          block
           class="pub-submit"
           :disabled="isPublishing"
           @click="handlePublish"
         >
-          <IonSpinner v-if="isPublishing" name="dots" />
+          <SSpinner v-if="isPublishing" size="sm" />
           <span v-else>{{ t('marketplace.publish') }}</span>
-        </button>
+        </SButton>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
 .pub-close-btn {
-  background: none;
-  border: none;
   font-size: var(--adv-font-subtitle);
   color: var(--adv-text-secondary);
-  cursor: pointer;
-  padding: 8px;
-  display: flex;
 }
 
 .pub-form {
@@ -236,9 +244,9 @@ function handlePublish() {
   gap: 6px;
   padding: 10px 16px;
   border-radius: var(--adv-radius-md);
-  border: 1.5px solid var(--ion-color-primary);
+  border: 1.5px solid var(--adv-primary);
   background: transparent;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
   cursor: pointer;
@@ -265,31 +273,48 @@ function handlePublish() {
 .pub-chips {
   display: flex;
   flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pub-chip {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--adv-border-subtle);
+  border-radius: var(--adv-radius-full);
+  background: var(--adv-surface-elevated);
+  color: var(--adv-text-secondary);
+  font-family: inherit;
+  font-size: var(--adv-font-body-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--adv-duration-fast) var(--adv-ease-default),
+    border-color var(--adv-duration-fast) var(--adv-ease-default),
+    color var(--adv-duration-fast) var(--adv-ease-default);
+}
+
+.pub-chip--active {
+  border-color: var(--adv-primary);
+  background: var(--adv-primary-light);
+  color: var(--adv-primary);
+  font-weight: 600;
+}
+
+.pub-chip--tag {
+  background: var(--adv-surface-elevated);
+  color: var(--adv-text-primary);
 }
 
 .pub-tag-input {
-  --padding-start: 12px;
+  width: 100%;
   font-size: var(--adv-font-body-sm);
 }
 
 .pub-submit {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   margin-top: var(--adv-space-sm);
-  padding: 12px 24px;
   border-radius: var(--adv-radius-lg);
-  background: var(--adv-gradient-primary);
-  color: #fff;
-  font-size: var(--adv-font-body);
-  font-weight: 600;
-  border: none;
-  cursor: pointer;
-}
-
-.pub-submit:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 </style>

@@ -1,23 +1,6 @@
 <script setup lang="ts">
 import type { SceneFormData } from '@advjs/parser'
 import type { SceneInfo } from '../../composables/useProjectContent'
-import {
-  IonButton,
-  IonFab,
-  IonFabButton,
-  IonIcon,
-  IonInfiniteScroll,
-  IonInfiniteScrollContent,
-  IonItemOption,
-  IonItemOptions,
-  IonItemSliding,
-  IonNote,
-  IonRefresher,
-  IonRefresherContent,
-  IonSearchbar,
-  IonToolbar,
-} from '@ionic/vue'
-import { addOutline, trashOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DraftRestoreBanner from '../../components/common/DraftRestoreBanner.vue'
@@ -25,6 +8,15 @@ import LayoutPage from '../../components/common/LayoutPage.vue'
 import ContentEditorModal from '../../components/ContentEditorModal.vue'
 import SceneCard from '../../components/SceneCard.vue'
 import SceneEditorForm from '../../components/SceneEditorForm.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SButton from '../../components/ui/SButton.vue'
+import SFab from '../../components/ui/SFab.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SInfiniteScroll from '../../components/ui/SInfiniteScroll.vue'
+import SPullRefresh from '../../components/ui/SPullRefresh.vue'
+import SSearchbar from '../../components/ui/SSearchbar.vue'
+import SSwipeActions from '../../components/ui/SSwipeActions.vue'
+import SToolbar from '../../components/ui/SToolbar.vue'
 import { useContentDelete } from '../../composables/useContentDelete'
 import { useContentEditor } from '../../composables/useContentEditor'
 import { useContentSave } from '../../composables/useContentSave'
@@ -55,6 +47,20 @@ const filteredScenes = computed<SceneInfo[]>(() => {
 })
 
 const { visibleItems: visibleScenes, hasMore: hasMoreScenes, loadMore: loadMoreScenes } = useIncrementalList(filteredScenes, 30)
+
+async function handleRefresh(done: () => void) {
+  try {
+    await reload()
+  }
+  finally {
+    done()
+  }
+}
+
+function handleLoadMore(done: () => void) {
+  loadMoreScenes()
+  done()
+}
 
 // --- Scene editor ---
 const sceneEditor = useContentEditor<SceneFormData>('scene', () => ({
@@ -131,73 +137,80 @@ async function handlePublishScene(scene: SceneInfo) {
 <template>
   <LayoutPage :title="t('workspace.scenes')" show-back-button default-href="/tabs/workspace">
     <template #header-extra>
-      <IonToolbar>
-        <IonSearchbar
+      <SToolbar>
+        <SSearchbar
           v-model="searchQuery"
+          class="search-bar"
           :placeholder="t('common.search')"
           :debounce="300"
-          animated
         />
-      </IonToolbar>
+      </SToolbar>
     </template>
 
-    <IonRefresher slot="fixed" @ion-refresh="async (e: CustomEvent) => { await reload(); (e.target as HTMLIonRefresherElement).complete() }">
-      <IonRefresherContent />
-    </IonRefresher>
+    <SPullRefresh @refresh="handleRefresh">
+      <!-- Draft restore banner -->
+      <DraftRestoreBanner
+        v-if="sceneEditor.hasDraft.value"
+        :message="t('contentEditor.draftFound', { type: t('contentEditor.createScene') })"
+        @restore="sceneEditor.restoreDraft()"
+        @discard="sceneEditor.clearDraft()"
+      />
 
-    <!-- Draft restore banner -->
-    <DraftRestoreBanner
-      v-if="sceneEditor.hasDraft.value"
-      :message="t('contentEditor.draftFound', { type: t('contentEditor.createScene') })"
-      @restore="sceneEditor.restoreDraft()"
-      @discard="sceneEditor.clearDraft()"
-    />
+      <!-- Scene grid -->
+      <template v-if="filteredScenes.length > 0">
+        <div class="card-grid">
+          <SSwipeActions v-for="scene in visibleScenes" :key="scene.file" class="swipe-card">
+            <SceneCard
+              :scene="scene"
+              :is-publishing="managedAssets.isPublishing(scene.assetId)"
+              @click="handleEditScene(scene)"
+              @publish="handlePublishScene"
+            />
+            <template #actions="{ close }">
+              <button
+                type="button"
+                class="swipe-delete-btn"
+                :aria-label="t('common.delete')"
+                @click="close(); handleDeleteScene({ id: scene.id || scene.name, name: scene.name, description: scene.description, imagePrompt: scene.imagePrompt, type: scene.type || 'image', tags: scene.tags })"
+              >
+                <SIcon :icon="studioIcons.trash" />
+              </button>
+            </template>
+          </SSwipeActions>
+        </div>
 
-    <!-- Scene grid -->
-    <div v-if="filteredScenes.length > 0" class="card-grid">
-      <IonItemSliding v-for="scene in visibleScenes" :key="scene.file">
-        <SceneCard
-          :scene="scene"
-          :is-publishing="managedAssets.isPublishing(scene.assetId)"
-          @click="handleEditScene(scene)"
-          @publish="handlePublishScene"
-        />
-        <IonItemOptions side="end">
-          <IonItemOption color="danger" @click="handleDeleteScene({ id: scene.id || scene.name, name: scene.name, description: scene.description, imagePrompt: scene.imagePrompt, type: scene.type || 'image', tags: scene.tags })">
-            <IonIcon :icon="trashOutline" />
-          </IonItemOption>
-        </IonItemOptions>
-      </IonItemSliding>
-    </div>
+        <SInfiniteScroll :disabled="!hasMoreScenes" @load="handleLoadMore" />
+      </template>
 
-    <IonInfiniteScroll v-if="hasMoreScenes" @ion-infinite="(e: CustomEvent) => { loadMoreScenes(); (e.target as HTMLIonInfiniteScrollElement).complete() }">
-      <IonInfiniteScrollContent />
-    </IonInfiniteScroll>
-
-    <!-- Empty state -->
-    <div v-else-if="searchQuery" class="empty-state">
-      <IonNote>{{ t('scenes.emptySearch') }}</IonNote>
-    </div>
-    <div v-else class="empty-state">
-      <div class="empty-state__illustration">
-        🎬
+      <!-- Empty state -->
+      <div v-else-if="searchQuery" class="empty-state">
+        <p class="empty-state__note">
+          {{ t('scenes.emptySearch') }}
+        </p>
       </div>
-      <p class="empty-state__title">
-        {{ t('workspace.noScenes') }}
-      </p>
-      <IonButton fill="outline" size="small" @click="sceneEditor.openCreate()">
-        <IonIcon :icon="addOutline" />
-        {{ t('contentEditor.createScene') }}
-      </IonButton>
-    </div>
+      <div v-else class="empty-state">
+        <div class="empty-state__illustration">
+          🎬
+        </div>
+        <p class="empty-state__title">
+          {{ t('workspace.noScenes') }}
+        </p>
+        <SButton variant="outline" size="sm" @click="sceneEditor.openCreate()">
+          <SIcon :icon="studioIcons.add" />
+          {{ t('contentEditor.createScene') }}
+        </SButton>
+      </div>
+    </SPullRefresh>
 
     <!-- FAB add button -->
-    <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-    <IonFab slot="fixed" vertical="bottom" horizontal="end">
-      <IonFabButton @click="sceneEditor.openCreate()">
-        <IonIcon :icon="addOutline" />
-      </IonFabButton>
-    </IonFab>
+    <SFab
+      vertical="bottom"
+      horizontal="end"
+      :aria-label="t('contentEditor.createScene')"
+      @click="sceneEditor.openCreate()"
+    >
+      <SIcon :icon="studioIcons.add" />
+    </SFab>
 
     <!-- Scene Editor Modal -->
     <ContentEditorModal
@@ -220,26 +233,53 @@ async function handlePublishScene(scene: SceneInfo) {
         <SceneEditorForm v-model="sceneEditor.formData.value" />
       </template>
       <template #header-actions>
-        <IonButton
+        <SButton
           v-if="sceneEditor.mode.value === 'edit'"
-          fill="clear"
-          color="danger"
-          size="small"
+          variant="ghost"
+          size="sm"
+          class="delete-action-btn"
+          :aria-label="t('common.delete')"
           @click="handleDeleteScene(sceneEditor.formData.value)"
         >
-          <IonIcon :icon="trashOutline" />
-        </IonButton>
+          <SIcon :icon="studioIcons.trash" />
+        </SButton>
       </template>
     </ContentEditorModal>
   </LayoutPage>
 </template>
 
 <style scoped>
+.search-bar {
+  width: 100%;
+}
+
+.delete-action-btn {
+  color: var(--adv-danger);
+}
+
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: var(--adv-space-sm);
   padding: var(--adv-space-md);
+}
+
+.swipe-card {
+  border-radius: var(--adv-radius-lg);
+}
+
+.swipe-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 0 var(--adv-radius-lg) var(--adv-radius-lg) 0;
+  background: var(--adv-danger);
+  color: #ffffff;
+  font-size: var(--adv-font-icon-sm);
+  cursor: pointer;
 }
 
 .empty-state {
@@ -259,6 +299,12 @@ async function handlePublishScene(scene: SceneInfo) {
 
 .empty-state__title {
   font-size: var(--adv-font-body);
+  color: var(--adv-text-tertiary);
+  margin: 0;
+}
+
+.empty-state__note {
+  font-size: var(--adv-font-body-sm);
   color: var(--adv-text-tertiary);
   margin: 0;
 }

@@ -1,7 +1,6 @@
 import type cloudbase from '@cloudbase/js-sdk'
 import { audioProjectMediaPath } from '@advjs/audio'
 import { compileProject } from '@advjs/core'
-import { IonicVue } from '@ionic/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp } from 'vue'
 import App from '../../../src/App.vue'
@@ -15,10 +14,6 @@ import { useStudioStore } from '../../../src/stores/useStudioStore'
 import { dbReady } from '../../../src/utils/db'
 import { MemoryFsAdapter } from '../../../src/utils/fs/MemoryFsAdapter'
 import { createProjectFromTemplate } from '../../../src/utils/projectTemplate'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/structure.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import '../../../src/theme/shared.css'
@@ -43,7 +38,7 @@ async function main() {
   await useAuthStore().restoreSession(sdk)
   // The identity SDK is supplied; an explicit null app keeps unrelated cloud
   // collaboration unavailable without an absent-provider framework warning.
-  const app = createApp(App).use(IonicVue, { mode: 'ios' }).use(pinia).use(i18n).use(router).provide(cloudbaseAuthInjectionKey, sdk).provide(cloudbaseAppInjectionKey, null as unknown as cloudbase.app.App)
+  const app = createApp(App).use(pinia).use(i18n).use(router).provide(cloudbaseAuthInjectionKey, sdk).provide(cloudbaseAppInjectionKey, null as unknown as cloudbase.app.App)
   await router.isReady()
   app.mount('#app')
   const content = useProjectContent()

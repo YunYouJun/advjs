@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { IonIcon } from '@ionic/vue'
-import { chevronForwardOutline } from 'ionicons/icons'
+import { SIcon } from './ui'
 
 defineProps<{
   icon: string
@@ -20,10 +19,10 @@ const emit = defineEmits<{
     :data-accent="accent"
     @click="emit('click')"
   >
-    <span class="stats__icon"><IonIcon :icon="icon" /></span>
+    <span class="stats__icon"><SIcon :icon="icon" /></span>
     <span class="stats__value">{{ value }}</span>
     <span class="stats__label">{{ label }}</span>
-    <IonIcon :icon="chevronForwardOutline" class="stats__arrow" />
+    <SIcon icon="chevronForward" class="stats__arrow" />
   </button>
 </template>
 

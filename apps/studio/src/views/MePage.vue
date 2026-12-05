@@ -1,34 +1,18 @@
 <script setup lang="ts">
-import {
-  IonButton,
-  IonHeader,
-  IonIcon,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import {
-  chatbubbleEllipsesOutline,
-  chevronForwardOutline,
-  codeSlashOutline,
-  informationCircleOutline,
-  logOutOutline,
-  notificationsOutline,
-  personCircleOutline,
-  ribbonOutline,
-  settingsOutline,
-} from 'ionicons/icons'
 import { storeToRefs } from 'pinia'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import LayoutPage from '../components/common/LayoutPage.vue'
 import NotificationCenter from '../components/NotificationCenter.vue'
+import { studioIcons } from '../components/ui/icons'
 import NavGroup from '../components/ui/NavGroup.vue'
 import NavItem from '../components/ui/NavItem.vue'
 import SButton from '../components/ui/SButton.vue'
+import SIcon from '../components/ui/SIcon.vue'
 import { useCloudbase } from '../composables/useCloudbase'
 import { useStudioIdentity } from '../composables/useStudioIdentity'
+import { showToast } from '../composables/useStudioOverlay'
 import { useAuthStore } from '../stores/useAuthStore'
 import { useNotificationsStore } from '../stores/useNotificationsStore'
 import { useSettingsStore } from '../stores/useSettingsStore'
@@ -88,12 +72,11 @@ async function handleLogout() {
   if (!await identity.logout())
     return
 
-  const toast = await toastController.create({
+  showToast({
     message: t('me.loggedOut'),
     duration: 1500,
     position: 'top',
   })
-  await toast.present()
 }
 
 function navigateTo(path: string) {
@@ -103,7 +86,7 @@ function navigateTo(path: string) {
 const navItems = [
   {
     key: 'settings',
-    icon: settingsOutline,
+    icon: studioIcons.settings,
     color: '--nav-icon-settings',
     route: '/tabs/me/settings',
   },
@@ -111,14 +94,14 @@ const navItems = [
 
 const portfolioItem = {
   key: 'portfolio',
-  icon: ribbonOutline,
+  icon: studioIcons.ribbon,
   color: '--nav-icon-portfolio',
   route: '/tabs/me/portfolio',
 }
 
 const analyticsItem = {
   key: 'analytics',
-  icon: ribbonOutline,
+  icon: studioIcons.ribbon,
   color: '--nav-icon-portfolio',
   route: '/tabs/me/analytics',
 }
@@ -126,13 +109,13 @@ const analyticsItem = {
 const infoItems = [
   {
     key: 'feedback',
-    icon: chatbubbleEllipsesOutline,
+    icon: studioIcons.chatbubbleEllipses,
     color: '--nav-icon-feedback',
     route: '/tabs/me/feedback',
   },
   {
     key: 'about',
-    icon: informationCircleOutline,
+    icon: studioIcons.informationCircle,
     color: '--nav-icon-about',
     route: '/tabs/me/settings/about',
   },
@@ -142,26 +125,19 @@ const infoItems = [
 <template>
   <LayoutPage :title="t('me.title')">
     <template v-if="authStore.isLoggedIn" #end>
-      <IonButton
-        fill="clear"
+      <SButton
+        variant="icon"
+        size="sm"
         :aria-label="t('notifications.title')"
         class="me-bell"
         @click="notificationsOpen = true"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="notificationsOutline" />
+        <SIcon :icon="studioIcons.notifications" />
         <span v-if="unreadCount > 0" class="me-bell__dot" aria-hidden="true">
           {{ unreadCount > 99 ? '99+' : unreadCount }}
         </span>
-      </IonButton>
+      </SButton>
     </template>
-    <IonHeader collapse="condense">
-      <IonToolbar>
-        <IonTitle size="large">
-          {{ t('me.title') }}
-        </IonTitle>
-      </IonToolbar>
-    </IonHeader>
 
     <div class="page-container">
       <!-- Account Section -->
@@ -187,7 +163,7 @@ const infoItems = [
             <span class="account-card__name">{{ authStore.displayName }}</span>
             <span class="account-card__email">{{ authStore.maskedPhone || settingsStore.account.email }}</span>
           </div>
-          <IonIcon :icon="chevronForwardOutline" class="account-card__chevron" />
+          <SIcon :icon="studioIcons.chevronForward" class="account-card__chevron" />
         </div>
       </div>
 
@@ -196,7 +172,7 @@ const infoItems = [
         <div class="account-hero__glow" />
         <div class="account-hero__content">
           <div class="account-hero__avatar-ring">
-            <IonIcon :icon="personCircleOutline" />
+            <SIcon :icon="studioIcons.personCircle" />
           </div>
           <h3 class="account-hero__title">
             {{ t('me.accountTitle') }}
@@ -257,7 +233,7 @@ const infoItems = [
       <!-- Developer Options (conditional) -->
       <NavGroup v-if="settingsStore.developerMode">
         <NavItem
-          :icon="codeSlashOutline"
+          :icon="studioIcons.codeSlash"
           icon-color="var(--nav-icon-developer)"
           :label="t('me.developer')"
           @click="navigateTo('/tabs/me/developer')"
@@ -267,7 +243,7 @@ const infoItems = [
       <!-- Logout -->
       <div v-if="authStore.isLoggedIn" class="danger-section">
         <SButton variant="danger" block @click="handleLogout">
-          <IonIcon :icon="logOutOutline" />
+          <SIcon :icon="studioIcons.logOut" />
           <span>{{ t('me.logout') }}</span>
         </SButton>
       </div>
@@ -284,13 +260,13 @@ const infoItems = [
 
 .me-bell__dot {
   position: absolute;
-  top: 6px;
-  right: 4px;
+  top: 2px;
+  right: 2px;
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: var(--ion-color-danger);
+  background: var(--adv-danger);
   color: white;
   font-size: 10px;
   font-weight: 700;
@@ -298,7 +274,7 @@ const infoItems = [
   align-items: center;
   justify-content: center;
   line-height: 1;
-  border: 2px solid var(--ion-background-color, #fff);
+  border: 2px solid var(--adv-surface-card, #fff);
 }
 
 .page-container {
@@ -546,7 +522,7 @@ const infoItems = [
 .hero-btn--primary {
   border: none;
   background: rgba(255, 255, 255, 0.95);
-  color: var(--ion-color-primary-shade);
+  color: var(--adv-primary-shade);
 }
 
 .hero-btn--primary:hover {
@@ -580,7 +556,7 @@ const infoItems = [
   border-radius: var(--adv-radius-md);
   border: 1.5px solid rgba(239, 68, 68, 0.2);
   background: transparent;
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
   cursor: pointer;

@@ -58,11 +58,8 @@ async function initKeyboard() {
   try {
     const { Keyboard, KeyboardResize } = await import('@capacitor/keyboard')
 
-    // Resize mode: adjust viewport so content scrolls above keyboard
-    await Keyboard.setResizeMode({ mode: KeyboardResize.Ionic })
-
-    // Disable auto-scroll to focused input (Ionic handles this)
-    await Keyboard.setScroll({ isDisabled: true })
+    // Resize mode: adjust viewport body so content scrolls above keyboard
+    await Keyboard.setResizeMode({ mode: KeyboardResize.Body })
   }
   catch {
     // Keyboard plugin not available

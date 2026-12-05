@@ -24,28 +24,21 @@ const defaultSteps: OnboardingStep[] = [
   },
   {
     id: 'tab-world',
-    selector: 'ion-tab-button[tab="world"]',
+    selector: '.s-tab-bar__item[data-tab="world"]',
     titleKey: 'onboarding.worldTitle',
     descKey: 'onboarding.worldDesc',
     placement: 'top',
   },
   {
-    id: 'tab-chat',
-    selector: 'ion-tab-button[tab="chat"]',
-    titleKey: 'onboarding.chatTitle',
-    descKey: 'onboarding.chatDesc',
-    placement: 'top',
-  },
-  {
     id: 'tab-play',
-    selector: 'ion-tab-button[tab="play"]',
+    selector: '.s-tab-bar__item[data-tab="play"]',
     titleKey: 'onboarding.playTitle',
     descKey: 'onboarding.playDesc',
     placement: 'top',
   },
   {
     id: 'tab-me',
-    selector: 'ion-tab-button[tab="me"]',
+    selector: '.s-tab-bar__item[data-tab="me"]',
     titleKey: 'onboarding.meTitle',
     descKey: 'onboarding.meDesc',
     placement: 'top',
@@ -76,10 +69,16 @@ function markCompleted() {
 /**
  * Check whether any onboarding step has a visible target element in the DOM.
  * Used to skip autoStart on layouts that don't have the expected selectors
- * (e.g. desktop sidebar where ion-tab-button is hidden).
+ * (e.g. desktop sidebar where the mobile tab bar is hidden).
  */
 function hasAnyVisibleStep(): boolean {
-  return defaultSteps.some(step => !!document.querySelector(step.selector))
+  return defaultSteps.some((step) => {
+    const el = document.querySelector(step.selector) as HTMLElement | null
+    if (!el)
+      return false
+    const rect = el.getBoundingClientRect()
+    return rect.width > 0 && rect.height > 0
+  })
 }
 
 export function useOnboardingTour() {
@@ -121,7 +120,7 @@ export function useOnboardingTour() {
     isActive.value = false
     currentIndex.value = 0
     // Only persist completion if at least one step was actually shown.
-    // This prevents the desktop layout (no ion-tab-button) from silently
+    // This prevents the desktop layout (no mobile tab bar) from silently
     // consuming the tour and preventing it from ever showing on mobile.
     if (hasShownStep.value) {
       markCompleted()

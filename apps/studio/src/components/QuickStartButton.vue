@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { IonIcon, toastController } from '@ionic/vue'
-import { rocketOutline } from 'ionicons/icons'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { showToast } from '../composables/useStudioOverlay'
 import { useStudioStore } from '../stores/useStudioStore'
 import { quickStartTemplate } from '../utils/projectTemplate'
+import { SIcon } from './ui'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -39,25 +39,23 @@ async function handleQuickStart() {
       lastOpened: Date.now(),
     })
 
-    const toast = await toastController.create({
+    showToast({
       message: t('projects.quickStartReady'),
       duration: 2000,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
 
     // Navigate to World page so user can start chatting with characters
     router.push('/tabs/world')
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('projects.quickStartFailed'),
       duration: 2500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
   finally {
     isCreating.value = false
@@ -72,7 +70,7 @@ async function handleQuickStart() {
     @click="handleQuickStart"
   >
     <span class="quick-start-btn__icon">
-      <IonIcon :icon="rocketOutline" />
+      <SIcon icon="rocket" />
     </span>
     <span class="quick-start-btn__text">
       <strong>{{ isCreating ? t('projects.quickStartCreating') : t('projects.quickStart') }}</strong>
@@ -90,8 +88,8 @@ async function handleQuickStart() {
   width: 100%;
   padding: var(--adv-space-lg);
   border-radius: var(--adv-radius-lg);
-  border: 2px solid var(--ion-color-primary);
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(139, 92, 246, 0.08));
+  border: 2px solid var(--adv-primary);
+  background: var(--adv-primary-light);
   cursor: pointer;
   text-align: left;
   transition:
@@ -108,8 +106,8 @@ async function handleQuickStart() {
 }
 
 .quick-start-btn:not(:disabled):hover {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), rgba(139, 92, 246, 0.14));
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+  background: rgba(var(--adv-primary-rgb), 0.14);
+  box-shadow: 0 4px 12px rgba(var(--adv-primary-rgb), 0.2);
 }
 
 .quick-start-btn:disabled {
@@ -121,7 +119,7 @@ async function handleQuickStart() {
   width: 48px;
   height: 48px;
   border-radius: var(--adv-radius-md);
-  background: var(--ion-color-primary);
+  background: var(--adv-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -141,7 +139,7 @@ async function handleQuickStart() {
 .quick-start-btn__text strong {
   font-size: var(--adv-font-body);
   font-weight: 700;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
 }
 
 .quick-start-btn__text span {
@@ -152,8 +150,8 @@ async function handleQuickStart() {
 .quick-start-btn__spinner {
   width: 20px;
   height: 20px;
-  border: 2px solid rgba(99, 102, 241, 0.2);
-  border-top-color: var(--ion-color-primary);
+  border: 2px solid rgba(var(--adv-primary-rgb), 0.2);
+  border-top-color: var(--adv-primary);
   border-radius: 50%;
   animation: qs-spin 0.8s linear infinite;
   flex-shrink: 0;
@@ -166,10 +164,10 @@ async function handleQuickStart() {
 }
 
 :root.dark .quick-start-btn {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.15));
+  background: rgba(var(--adv-primary-rgb), 0.15);
 }
 
 :root.dark .quick-start-btn:not(:disabled):hover {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(139, 92, 246, 0.22));
+  background: rgba(var(--adv-primary-rgb), 0.22);
 }
 </style>

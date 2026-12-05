@@ -1,16 +1,5 @@
 <script setup lang="ts">
 import type { DbPlaySaveSlot } from '../utils/db'
-import {
-  IonContent,
-  IonIcon,
-  IonModal,
-  toastController,
-} from '@ionic/vue'
-import {
-  arrowUndoOutline,
-  bookOutline,
-  folderOpenOutline,
-} from 'ionicons/icons'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -23,7 +12,12 @@ import NodeSelector from '../components/NodeSelector.vue'
 import PlayToolbarActions from '../components/PlayToolbarActions.vue'
 import SaveSlotModal from '../components/SaveSlotModal.vue'
 import StoryStatsModal from '../components/StoryStatsModal.vue'
+import { studioIcons } from '../components/ui/icons'
+import SContent from '../components/ui/SContent.vue'
+import SIcon from '../components/ui/SIcon.vue'
+import SModal from '../components/ui/SModal.vue'
 import { useProjectContent } from '../composables/useProjectContent'
+import { showToast } from '../composables/useStudioOverlay'
 import { useSettingsStore } from '../stores/useSettingsStore'
 import { useStudioStore } from '../stores/useStudioStore'
 import { listCloudFiles } from '../utils/cloudSync'
@@ -104,24 +98,22 @@ async function handleLoadSlot(row: DbPlaySaveSlot) {
     history: row.history,
     unlockedCGs: row.unlockedCGs,
   })
-  const toast = await toastController.create({
+  showToast({
     message: t('preview.loadSuccess', { slot: row.slot }),
     duration: 1500,
     position: 'top',
     color: 'success',
   })
-  await toast.present()
 }
 
 async function handleRollback() {
   const newOrder = gamePlayerRef.value?.rollback(1) ?? null
   if (newOrder === null) {
-    const toast = await toastController.create({
+    showToast({
       message: t('preview.rollbackUnavailable'),
       duration: 1200,
       position: 'top',
     })
-    await toast.present()
   }
 }
 
@@ -141,7 +133,8 @@ async function loadChapters() {
     }
   }
   else {
-    const { getFs } = useProjectContent()
+    const { getFs, whenReady } = useProjectContent()
+    await whenReady()
     const fs = getFs()
     if (fs)
       chapters.value = await discoverRuntimeChapterFiles(fs)
@@ -221,12 +214,11 @@ async function handleShare() {
   else {
     try {
       await navigator.clipboard.writeText(window.location.href)
-      const toast = await toastController.create({
+      showToast({
         message: t('preview.shareCopied'),
         duration: 1500,
         position: 'top',
       })
-      await toast.present()
     }
     catch {
       // Clipboard not available
@@ -264,35 +256,36 @@ async function handleShare() {
         <!-- Floating chapter list button (mobile) -->
         <button
           v-if="chapters.length > 1"
+          type="button"
           class="play-chapter-fab"
           :aria-label="t('preview.chapters')"
           @click="showChapterPanel = true"
         >
-          <IonIcon :icon="bookOutline" /> {{ chapters.length }}
+          <SIcon :icon="studioIcons.book" class="play-chapter-fab__icon" /> {{ chapters.length }}
         </button>
 
         <!-- Rollback FAB (only when history is non-empty) -->
         <button
           v-if="canRollback"
+          type="button"
           class="play-rollback-fab"
           :aria-label="t('preview.rollback')"
           :title="t('preview.rollback')"
           @click="handleRollback"
         >
-          <IonIcon :icon="arrowUndoOutline" />
+          <SIcon :icon="studioIcons.arrowUndo" class="play-rollback-fab__icon" />
           {{ t('preview.rollbackButton') }}
         </button>
       </div>
 
       <!-- Bottom sheet chapter panel -->
-      <IonModal
-        :is-open="showChapterPanel"
-        :initial-breakpoint="0.5"
-        :breakpoints="[0, 0.5, 0.75]"
-        class="play-chapter-modal"
-        @did-dismiss="showChapterPanel = false"
+      <SModal
+        :open="showChapterPanel"
+        :title="t('preview.chapters')"
+        size="sheet"
+        @update:open="showChapterPanel = $event"
       >
-        <IonContent>
+        <SContent>
           <div class="play-chapter-panel">
             <h3 class="play-chapter-panel__title">
               {{ t('preview.chapters') }}
@@ -301,6 +294,7 @@ async function handleShare() {
               <button
                 v-for="file in chapters"
                 :key="file"
+                type="button"
                 class="play-chapter-panel__item"
                 :class="{ 'play-chapter-panel__item--active': file === currentChapterFile }"
                 @click="handleSelectChapter(file); showChapterPanel = false"
@@ -314,14 +308,14 @@ async function handleShare() {
               </button>
             </div>
           </div>
-        </IonContent>
-      </IonModal>
+        </SContent>
+      </SModal>
     </template>
 
     <!-- Empty state: no project -->
     <div v-else class="empty-state">
       <div class="empty-state__illustration">
-        <IonIcon :icon="folderOpenOutline" />
+        <SIcon :icon="studioIcons.folderOpen" />
       </div>
       <h3 class="empty-state__title">
         {{ t('preview.emptyTitle') }}
@@ -399,7 +393,7 @@ async function handleShare() {
   transition: background 0.15s ease;
 }
 
-.play-chapter-fab ion-icon {
+.play-chapter-fab__icon {
   font-size: var(--adv-font-body-sm);
 }
 
@@ -431,7 +425,7 @@ async function handleShare() {
     transform 0.1s ease;
 }
 
-.play-rollback-fab ion-icon {
+.play-rollback-fab__icon {
   font-size: var(--adv-font-body);
 }
 
@@ -486,8 +480,8 @@ async function handleShare() {
 }
 
 .play-chapter-panel__item--active {
-  background: rgba(99, 102, 241, 0.08);
-  border-color: rgba(99, 102, 241, 0.2);
+  background: rgba(var(--adv-primary-rgb), 0.08);
+  border-color: rgba(var(--adv-primary-rgb), 0.2);
   font-weight: 600;
 }
 
@@ -498,40 +492,8 @@ async function handleShare() {
 }
 
 .play-chapter-panel__badge {
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-body-sm);
   flex-shrink: 0;
-}
-
-.adv-popover-menu {
-  padding: var(--adv-space-xs) 0;
-}
-
-.adv-popover-menu ion-item {
-  --min-height: 40px;
-  --padding-start: var(--adv-space-md);
-  --padding-end: var(--adv-space-md);
-  --inner-padding-end: 0;
-  font-size: var(--adv-font-body);
-  cursor: pointer;
-}
-
-.adv-popover-menu ion-item ion-icon {
-  font-size: var(--adv-font-subtitle);
-  color: var(--adv-text-secondary);
-  margin-inline-end: var(--adv-space-sm);
-}
-
-.adv-popover-menu ion-item ion-label {
-  font-weight: 500;
-}
-</style>
-
-<style>
-/* Popover container override (unscoped to target ion-popover shadow parts) */
-.adv-settings-popover {
-  --width: 200px;
-  --border-radius: var(--adv-radius-md);
-  --box-shadow: var(--adv-shadow-elevated);
 }
 </style>

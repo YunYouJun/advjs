@@ -3,36 +3,7 @@ import type {
   ValidationIssue,
   ValidationResult,
 } from '../utils/projectValidation'
-import { IonIcon, IonSpinner, toastController } from '@ionic/vue'
-import {
-  addOutline,
-  bookOutline,
-  brushOutline,
-  bulbOutline,
-  checkmarkCircleOutline,
-  chevronForwardOutline,
-  closeOutline,
-  cloudDoneOutline,
-  cloudDownloadOutline,
-  cloudOfflineOutline,
-  cloudOutline,
-  cubeOutline,
-  documentTextOutline,
-  globeOutline,
-  gridOutline,
-  imageOutline,
-  libraryOutline,
-  listOutline,
-  locationOutline,
-  musicalNotesOutline,
-  peopleOutline,
-  settingsOutline,
-  shareOutline,
-  shieldCheckmarkOutline,
-  sparklesOutline,
-  timeOutline,
-  warningOutline,
-} from 'ionicons/icons'
+import type { StudioIconKey } from './ui'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -42,6 +13,7 @@ import { useProjectContent } from '../composables/useProjectContent'
 import { useProjectDescription } from '../composables/useProjectDescription'
 import { downloadBlob, exportProject } from '../composables/useProjectExport'
 import { buildStandaloneBundle } from '../composables/useStandaloneBuild'
+import { showToast } from '../composables/useStudioOverlay'
 import { useManagedAgentStore } from '../stores/useManagedAgentStore'
 import { useStudioStore } from '../stores/useStudioStore'
 import { useWorldEventStore } from '../stores/useWorldEventStore'
@@ -53,6 +25,7 @@ import ProjectHealthPanel from './ProjectHealthPanel.vue'
 import ProjectSettingsModal from './ProjectSettingsModal.vue'
 import RecentActivity from './RecentActivity.vue'
 import SyncConflictModal from './SyncConflictModal.vue'
+import { SIcon, SSpinner } from './ui'
 
 const SAFE_NAME_RE = /[^a-z0-9\u4E00-\u9FFF]+/g
 
@@ -103,24 +76,23 @@ const {
 // Conflict modal state — opens whenever performSync surfaces conflicts.
 const showConflictModal = ref(false)
 
-const syncIcon = computed(() => {
+const syncIcon = computed<StudioIconKey>(() => {
   if (isSyncing.value)
-    return cloudOutline
+    return 'cloud'
   if (syncStatus.value === 'success')
-    return cloudDoneOutline
+    return 'cloudDone'
   if (syncStatus.value === 'failed')
-    return cloudOfflineOutline
-  return cloudOutline
+    return 'cloudOffline'
+  return 'cloud'
 })
 
 async function handleSync() {
   if (!isCosConfigured()) {
-    const toast = await toastController.create({
+    showToast({
       message: t('projectSettings.noSyncConfig'),
       duration: 2000,
       position: 'top',
     })
-    await toast.present()
     return
   }
   const { uploaded, downloaded, conflicts } = await performSync()
@@ -131,7 +103,7 @@ async function handleSync() {
     showConflictModal.value = true
     return
   }
-  const toast = await toastController.create({
+  showToast({
     message:
       syncStatus.value === 'success'
         ? `${t('sync.syncComplete')} ↑${uploaded} ↓${downloaded}`
@@ -140,13 +112,12 @@ async function handleSync() {
     position: 'top',
     color: syncStatus.value === 'success' ? 'success' : 'danger',
   })
-  await toast.present()
 }
 
 async function handleConflictResolve(resolutions: Map<string, 'use-local' | 'use-cloud' | 'skip'>) {
   showConflictModal.value = false
   const { resolved, skipped } = await resolveConflicts(resolutions)
-  const toast = await toastController.create({
+  showToast({
     message: syncStatus.value === 'failed'
       ? t('sync.syncFailed')
       : skipped > 0
@@ -156,7 +127,6 @@ async function handleConflictResolve(resolutions: Map<string, 'use-local' | 'use
     position: 'top',
     color: syncStatus.value === 'failed' ? 'danger' : skipped > 0 ? 'warning' : 'success',
   })
-  await toast.present()
 }
 
 function handleConflictDismiss() {
@@ -168,12 +138,12 @@ function handleConflictDismiss() {
 const validationResult = ref<ValidationResult | null>(null)
 const isValidating = ref(false)
 
-const validationIcon = computed(() => {
+const validationIcon = computed<StudioIconKey>(() => {
   if (!validationResult.value)
-    return shieldCheckmarkOutline
+    return 'shieldCheckmark'
   return validationResult.value.passed
-    ? checkmarkCircleOutline
-    : warningOutline
+    ? 'checkmarkCircle'
+    : 'warning'
 })
 
 async function handleValidation() {
@@ -192,26 +162,24 @@ async function handleValidation() {
     const r = validationResult.value
     const errors = r.issues.filter(i => i.type === 'error').length
     const warnings = r.issues.filter(i => i.type === 'warning').length
-    const toast = await toastController.create({
+    showToast({
       message: r.passed
         ? t('validation.passed')
         : `${t('validation.failed')} — ${errors} error${errors !== 1 ? 's' : ''}, ${warnings} warning${warnings !== 1 ? 's' : ''}`,
       duration: 2500,
       position: 'top',
       color: r.passed ? 'success' : 'warning',
-      buttons: [{ role: 'cancel', icon: closeOutline }],
+      buttons: [{ text: t('common.close'), role: 'cancel' }],
     })
-    await toast.present()
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('validation.failed'),
       duration: 2000,
       position: 'top',
       color: 'danger',
-      buttons: [{ role: 'cancel', icon: closeOutline }],
+      buttons: [{ text: t('common.close'), role: 'cancel' }],
     })
-    await toast.present()
   }
   finally {
     isValidating.value = false
@@ -284,26 +252,24 @@ async function handleAutoFix(issues: ValidationIssue[]) {
   try {
     const fixed = await autoFixIssues(issues, fs)
     if (fixed.length > 0) {
-      const toast = await toastController.create({
+      showToast({
         message: t('projectHealth.fixedCount', { count: fixed.length }),
         duration: 2000,
         position: 'top',
         color: 'success',
       })
-      await toast.present()
       // Reload memory state from disk first, then re-validate against fresh data
       await reload()
       await handleValidationSilent()
     }
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('projectHealth.fixFailed'),
       duration: 2000,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -346,7 +312,7 @@ const knowledgeDomains = computed(() => knowledgeBase.domains.value)
 // --- Unified resource items ---
 interface ResourceItem {
   key: string
-  icon: string
+  icon: StudioIconKey
   accent: string
   label: string
   value: number | string
@@ -360,7 +326,7 @@ interface ResourceItem {
 const resourceItems = computed<ResourceItem[]>(() => [
   {
     key: 'chapters',
-    icon: bookOutline,
+    icon: 'book',
     accent: 'indigo',
     label: t('preview.chaptersCount'),
     value: stats.value.chapters,
@@ -371,7 +337,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'characters',
-    icon: peopleOutline,
+    icon: 'people',
     accent: 'violet',
     label: t('preview.charactersCount'),
     value: stats.value.characters,
@@ -382,7 +348,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'scenes',
-    icon: imageOutline,
+    icon: 'image',
     accent: 'teal',
     label: t('workspace.scenes'),
     value: stats.value.scenes,
@@ -393,7 +359,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'world',
-    icon: globeOutline,
+    icon: 'globe',
     accent: 'blue',
     label: worldTitle.value,
     value: worldSections.value.length,
@@ -404,7 +370,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'outline',
-    icon: documentTextOutline,
+    icon: 'documentText',
     accent: 'amber',
     label: outlineTitle.value,
     value: outlineSections.value.length,
@@ -416,7 +382,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'locations',
-    icon: locationOutline,
+    icon: 'location',
     accent: 'emerald',
     label: t('dashboard.locations'),
     value: stats.value.locations,
@@ -427,7 +393,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'knowledge',
-    icon: libraryOutline,
+    icon: 'library',
     accent: 'emerald',
     label: t('dashboard.knowledgeBase'),
     value: stats.value.knowledge,
@@ -438,7 +404,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'props',
-    icon: cubeOutline,
+    icon: 'cube',
     accent: 'orange',
     label: t('dashboard.props'),
     value: propsSections.value.length,
@@ -449,7 +415,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'glossary',
-    icon: bulbOutline,
+    icon: 'bulb',
     accent: 'rose',
     label: t('dashboard.glossary'),
     value: glossarySections.value.length,
@@ -460,7 +426,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'style',
-    icon: brushOutline,
+    icon: 'brush',
     accent: 'pink',
     label: styleTitle.value,
     value: styleSections.value.length,
@@ -471,7 +437,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'audio',
-    icon: musicalNotesOutline,
+    icon: 'musicalNotes',
     accent: 'amber',
     label: t('dashboard.audioAssets'),
     value: stats.value.audios,
@@ -482,7 +448,7 @@ const resourceItems = computed<ResourceItem[]>(() => [
   },
   {
     key: 'timeline',
-    icon: timeOutline,
+    icon: 'time',
     accent: 'cyan',
     label: t('dashboard.timeline'),
     value: worldEventStore.events.length,
@@ -524,12 +490,11 @@ async function handleShare() {
   else {
     try {
       await navigator.clipboard.writeText(window.location.href)
-      const toast = await toastController.create({
+      showToast({
         message: t('dashboard.shareCopied'),
         duration: 1500,
         position: 'top',
       })
-      await toast.present()
     }
     catch {
       // clipboard not available
@@ -553,22 +518,20 @@ async function handleExport() {
       .toLowerCase()
       .replace(SAFE_NAME_RE, '-')
     downloadBlob(blob, `${safeName}.advpkg.zip`)
-    const toast = await toastController.create({
+    showToast({
       message: t('project.exportSuccess'),
       duration: 2000,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('project.exportFailed'),
       duration: 2500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
   finally {
     isExporting.value = false
@@ -590,22 +553,20 @@ async function handleStandaloneExport() {
     const safeName = (project.name || 'project').toLowerCase().replace(SAFE_NAME_RE, '-')
     downloadBlob(blob, `${safeName}-standalone.zip`)
     track('standalone_exported', { project: safeName })
-    const toast = await toastController.create({
+    showToast({
       message: t('project.standaloneSuccess'),
       duration: 2000,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('project.standaloneFailed'),
       duration: 2500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
   finally {
     isExportingStandalone.value = false
@@ -616,9 +577,9 @@ async function handleStandaloneExport() {
 <template>
   <div class="overview">
     <RouterLink v-if="studioStore.currentProject" to="/tabs/workspace/creative-team" class="overview__team-entry">
-      <IonIcon :icon="peopleOutline" aria-hidden="true" />
+      <SIcon icon="people" />
       <span><strong>{{ t('creativeTeam.entry') }}</strong><small>{{ t('creativeTeam.entryHint') }}</small></span>
-      <IonIcon :icon="chevronForwardOutline" aria-hidden="true" />
+      <SIcon icon="chevronForward" />
     </RouterLink>
     <!-- Loading -->
     <div v-if="isLoading" class="overview__loading">
@@ -635,7 +596,7 @@ async function handleStandaloneExport() {
         {{ worldPreview }}
       </p>
       <span v-else class="overview__sync-hint">
-        <IonIcon :icon="cloudOutline" class="overview__sync-icon" />
+        <SIcon icon="cloud" class="overview__sync-icon" />
         {{
           lastSyncTime
             ? t("settings.lastSync", {
@@ -650,7 +611,7 @@ async function handleStandaloneExport() {
           :title="t('dashboard.share')"
           @click="handleShare"
         >
-          <IonIcon :icon="shareOutline" />
+          <SIcon icon="share" />
         </button>
         <button
           class="overview__icon-btn"
@@ -669,12 +630,8 @@ async function handleStandaloneExport() {
           :disabled="isSyncing"
           @click="handleSync"
         >
-          <IonSpinner
-            v-if="isSyncing"
-            name="crescent"
-            style="width: 18px; height: 18px"
-          />
-          <IonIcon v-else :icon="syncIcon" />
+          <SSpinner v-if="isSyncing" size="sm" />
+          <SIcon v-else :icon="syncIcon" />
         </button>
         <button
           class="overview__icon-btn"
@@ -687,12 +644,8 @@ async function handleStandaloneExport() {
           :disabled="isValidating"
           @click="handleValidation"
         >
-          <IonSpinner
-            v-if="isValidating"
-            name="crescent"
-            style="width: 18px; height: 18px"
-          />
-          <IonIcon v-else :icon="validationIcon" />
+          <SSpinner v-if="isValidating" size="sm" />
+          <SIcon v-else :icon="validationIcon" />
         </button>
         <button
           class="overview__icon-btn"
@@ -700,12 +653,8 @@ async function handleStandaloneExport() {
           :disabled="isExporting"
           @click="handleExport"
         >
-          <IonSpinner
-            v-if="isExporting"
-            name="crescent"
-            style="width: 18px; height: 18px"
-          />
-          <IonIcon v-else :icon="cloudDownloadOutline" />
+          <SSpinner v-if="isExporting" size="sm" />
+          <SIcon v-else icon="cloudDownload" />
         </button>
         <button
           class="overview__icon-btn"
@@ -713,12 +662,8 @@ async function handleStandaloneExport() {
           :disabled="isExportingStandalone"
           @click="handleStandaloneExport"
         >
-          <IonSpinner
-            v-if="isExportingStandalone"
-            name="crescent"
-            style="width: 18px; height: 18px"
-          />
-          <IonIcon v-else :icon="globeOutline" />
+          <SSpinner v-if="isExportingStandalone" size="sm" />
+          <SIcon v-else icon="globe" />
         </button>
         <button
           v-if="managedAiAvailable"
@@ -726,14 +671,14 @@ async function handleStandaloneExport() {
           :title="t('aiAuthoring.outline.generate')"
           @click="showOutlineModal = true"
         >
-          <IonIcon :icon="sparklesOutline" />
+          <SIcon icon="sparkles" />
         </button>
         <button
           class="overview__icon-btn"
           :title="t('projectSettings.title')"
           @click="showSettings = true"
         >
-          <IonIcon :icon="settingsOutline" />
+          <SIcon icon="settings" />
         </button>
       </div>
     </header>
@@ -756,11 +701,7 @@ async function handleStandaloneExport() {
           :disabled="isValidating"
           @click="handleValidation"
         >
-          <IonSpinner
-            v-if="isValidating"
-            name="crescent"
-            style="width: 16px; height: 16px"
-          />
+          <SSpinner v-if="isValidating" size="sm" />
           <span v-else style="font-size: var(--adv-font-body-sm)">{{
             t("validation.recheck")
           }}</span>
@@ -784,7 +725,7 @@ async function handleStandaloneExport() {
           :title="t('dashboard.gridView') || 'Grid'"
           @click="viewMode = 'grid'"
         >
-          <IonIcon :icon="gridOutline" />
+          <SIcon icon="grid" />
         </button>
         <button
           class="resources-header__btn"
@@ -792,7 +733,7 @@ async function handleStandaloneExport() {
           :title="t('dashboard.listView') || 'List'"
           @click="viewMode = 'list'"
         >
-          <IonIcon :icon="listOutline" />
+          <SIcon icon="list" />
         </button>
       </div>
     </div>
@@ -808,7 +749,7 @@ async function handleStandaloneExport() {
         @click="item.action()"
       >
         <div class="res-card__head">
-          <span class="res-card__icon"><IonIcon :icon="item.icon" /></span>
+          <span class="res-card__icon"><SIcon :icon="item.icon" /></span>
           <span class="res-card__title">{{ item.label }}</span>
           <span v-if="Number(item.value) > 0" class="res-card__badge">{{
             item.value
@@ -837,7 +778,7 @@ async function handleStandaloneExport() {
           >+{{ styleSections.length - 4 }}</span>
         </div>
         <span v-else-if="item.empty" class="res-card__empty-hint">
-          <IonIcon :icon="addOutline" class="res-card__empty-icon" />
+          <SIcon icon="add" class="res-card__empty-icon" />
           {{ item.emptyHint }}
         </span>
       </button>
@@ -852,7 +793,7 @@ async function handleStandaloneExport() {
         :data-accent="item.accent"
         @click="item.action()"
       >
-        <span class="res-row__icon"><IonIcon :icon="item.icon" /></span>
+        <span class="res-row__icon"><SIcon :icon="item.icon" /></span>
         <div class="res-row__body">
           <span class="res-row__title">{{ item.label }}</span>
           <span v-if="item.preview" class="res-row__meta">{{
@@ -869,7 +810,7 @@ async function handleStandaloneExport() {
         <span v-if="Number(item.value) > 0" class="res-row__badge">{{
           item.value
         }}</span>
-        <IonIcon :icon="chevronForwardOutline" class="res-row__arrow" />
+        <SIcon icon="chevronForward" class="res-row__arrow" />
       </button>
     </section>
 
@@ -906,7 +847,7 @@ async function handleStandaloneExport() {
   text-decoration: none;
   min-height: 44px;
 }
-.overview__team-entry > span {
+.overview__team-entry > span:not(.s-icon) {
   display: grid;
   gap: var(--adv-space-xs);
   flex: 1;
@@ -1077,7 +1018,7 @@ async function handleStandaloneExport() {
 }
 
 .overview__icon-btn--syncing {
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   border-color: rgba(var(--accent-blue), 0.3);
   cursor: wait;
 }

@@ -4,10 +4,12 @@
   Uses `qrcode` npm package if installed, otherwise renders a placeholder pattern.
 -->
 <script setup lang="ts">
-import { IonButton, IonIcon, toastController } from '@ionic/vue'
-import { copyOutline, downloadOutline } from 'ionicons/icons'
 import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { showToast } from '../composables/useStudioOverlay'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SIcon from './ui/SIcon.vue'
 
 const props = withDefaults(defineProps<{
   /** URL or text to encode */
@@ -126,13 +128,12 @@ function simpleHash(str: string): number[] {
 async function handleCopy() {
   try {
     await navigator.clipboard.writeText(props.value)
-    const toast = await toastController.create({
+    showToast({
       message: t('preview.shareCopied'),
       duration: 1500,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
   }
   catch {
     // Clipboard not available
@@ -156,14 +157,14 @@ onMounted(generateQR)
   <div class="qr-generator">
     <canvas ref="canvasRef" class="qr-generator__canvas" />
     <div v-if="showActions" class="qr-generator__actions">
-      <IonButton size="small" fill="clear" @click="handleCopy">
-        <IonIcon slot="start" :icon="copyOutline" />
+      <SButton size="sm" variant="ghost" @click="handleCopy">
+        <SIcon :icon="studioIcons.copy" />
         {{ t('chat.copyMessage') }}
-      </IonButton>
-      <IonButton size="small" fill="clear" @click="handleDownload">
-        <IonIcon slot="start" :icon="downloadOutline" />
+      </SButton>
+      <SButton size="sm" variant="ghost" @click="handleDownload">
+        <SIcon :icon="studioIcons.download" />
         {{ t('editor.downloaded') }}
-      </IonButton>
+      </SButton>
     </div>
   </div>
 </template>

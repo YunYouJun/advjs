@@ -1,14 +1,5 @@
 <script setup lang="ts">
 import type { ChatMessage } from '../stores/useChatStore'
-import {
-  IonButton,
-  IonChip,
-  IonIcon,
-  IonTextarea,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import { addOutline, bookOutline, clipboardOutline, codeOutline, filmOutline, folderOpenOutline, gameControllerOutline, peopleOutline, sendOutline, settingsOutline, sparklesOutline, statsChartOutline, stopOutline, trashOutline } from 'ionicons/icons'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -17,10 +8,15 @@ import LayoutPage from '../components/common/LayoutPage.vue'
 import MarkdownMessage from '../components/MarkdownMessage.vue'
 import MessageActions from '../components/MessageActions.vue'
 import RetryButton from '../components/RetryButton.vue'
+import { studioIcons } from '../components/ui/icons'
 import SButton from '../components/ui/SButton.vue'
+import SChip from '../components/ui/SChip.vue'
+import SIcon from '../components/ui/SIcon.vue'
+import STextarea from '../components/ui/STextarea.vue'
 import VirtualMessageList from '../components/VirtualMessageList.vue'
 import { useProjectContent } from '../composables/useProjectContent'
 import { useResponsive } from '../composables/useResponsive'
+import { showToast } from '../composables/useStudioOverlay'
 import { useAiSettingsStore } from '../stores/useAiSettingsStore'
 import { useChatStore } from '../stores/useChatStore'
 import { useSettingsStore } from '../stores/useSettingsStore'
@@ -73,14 +69,14 @@ watch(() => studioStore.currentProject, async (project) => {
   }
 }, { immediate: true })
 
-// Connect IonContent scroll element to VirtualMessageList
-watch(layoutPageRef, async (page) => {
-  if (!page?.contentRef)
+// Connect SContent scroll element to VirtualMessageList
+watch([layoutPageRef, virtualListRef], async ([page, list]) => {
+  if (!page?.contentRef || !list)
     return
   await nextTick()
-  const scrollEl = await page.contentRef.$el?.getScrollElement?.()
+  const scrollEl = await page.contentRef.getScrollElement?.()
   if (scrollEl)
-    virtualListRef.value?.setScrollElement(scrollEl)
+    list.setScrollElement(scrollEl)
 }, { immediate: true })
 
 async function send() {
@@ -150,22 +146,20 @@ function handleEditKeydown(event: KeyboardEvent, timestamp: number) {
 async function copyMessage(msg: ChatMessage) {
   try {
     await navigator.clipboard.writeText(msg.content)
-    const toast = await toastController.create({
+    showToast({
       message: t('chat.copied'),
       duration: 1500,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('chat.copyFailed'),
       duration: 2000,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -175,32 +169,29 @@ async function handleDeleteMessage(timestamp: number) {
 
 async function copyContext() {
   if (!chatStore.projectContext) {
-    const toast = await toastController.create({
+    showToast({
       message: t('chat.noContext'),
       duration: 2000,
       position: 'top',
     })
-    await toast.present()
     return
   }
 
   try {
     await navigator.clipboard.writeText(chatStore.projectContext)
-    const toast = await toastController.create({
+    showToast({
       message: t('chat.copied'),
       duration: 1500,
       position: 'top',
     })
-    await toast.present()
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('chat.copyFailed'),
       duration: 2000,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -244,22 +235,20 @@ async function handleSaveContent(payload: { type: string, content: string, filen
       // Fallback: download as file
       downloadAsFile(payload.content, payload.filename.split('/').pop() || 'file.md')
 
-      const toast = await toastController.create({
+      showToast({
         message: t('chat.savedAsDownload'),
         duration: 2000,
         position: 'top',
       })
-      await toast.present()
       return
     }
 
-    const toast = await toastController.create({
+    showToast({
       message: t('chat.savedToProject', { file: payload.filename }),
       duration: 2000,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
 
     // Reload project context so the new content is available for future AI conversations
     const fs2 = useProjectContent().getFs()
@@ -271,13 +260,12 @@ async function handleSaveContent(payload: { type: string, content: string, filen
     }
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('chat.saveFailed'),
       duration: 2000,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 </script>
@@ -285,28 +273,27 @@ async function handleSaveContent(payload: { type: string, content: string, filen
 <template>
   <LayoutPage ref="layoutPageRef" :title="t('chat.title')">
     <template #end>
-      <IonButton
-        fill="clear"
+      <SButton
+        variant="icon"
+        size="sm"
         :aria-label="t('chat.toggleWrap')"
-        :color="settingsStore.chatWordWrap ? 'primary' : undefined"
+        :class="{ 'toolbar-btn--active': settingsStore.chatWordWrap }"
         @click="settingsStore.chatWordWrap = !settingsStore.chatWordWrap"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="codeOutline" />
-      </IonButton>
-      <IonButton fill="clear" aria-label="Copy context" @click="copyContext">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="clipboardOutline" />
-      </IonButton>
-      <IonButton
-        fill="clear"
-        color="danger"
+        <SIcon :icon="studioIcons.code" />
+      </SButton>
+      <SButton variant="icon" size="sm" aria-label="Copy context" @click="copyContext">
+        <SIcon :icon="studioIcons.clipboard" />
+      </SButton>
+      <SButton
+        variant="icon"
+        size="sm"
+        class="toolbar-btn--danger"
         aria-label="Clear messages"
         @click="chatStore.clearMessages()"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="trashOutline" />
-      </IonButton>
+        <SIcon :icon="studioIcons.trash" />
+      </SButton>
     </template>
 
     <div class="chat-layout" :class="[{ 'chat-layout--desktop': isDesktop }]">
@@ -314,17 +301,17 @@ async function handleSaveContent(payload: { type: string, content: string, filen
       <aside v-if="isDesktop && hasProject" class="chat-sidebar">
         <div class="chat-sidebar__section">
           <div class="chat-sidebar__title">
-            <IonIcon :icon="statsChartOutline" /> {{ t('workspace.overview') }}
+            <SIcon :icon="studioIcons.statsChart" /> {{ t('workspace.overview') }}
           </div>
           <div class="chat-sidebar__stats">
-            <span><IonIcon :icon="bookOutline" /> {{ stats.chapters }} {{ t('preview.chaptersCount') }}</span>
-            <span><IonIcon :icon="peopleOutline" /> {{ stats.characters }} {{ t('preview.charactersCount') }}</span>
-            <span><IonIcon :icon="filmOutline" /> {{ stats.scenes }} {{ t('scenes.title') }}</span>
+            <span><SIcon :icon="studioIcons.book" /> {{ stats.chapters }} {{ t('preview.chaptersCount') }}</span>
+            <span><SIcon :icon="studioIcons.people" /> {{ stats.characters }} {{ t('preview.charactersCount') }}</span>
+            <span><SIcon :icon="studioIcons.film" /> {{ stats.scenes }} {{ t('scenes.title') }}</span>
           </div>
         </div>
         <div v-if="characters.length > 0" class="chat-sidebar__section">
           <div class="chat-sidebar__title">
-            <IonIcon :icon="peopleOutline" /> {{ t('characters.title') }}
+            <SIcon :icon="studioIcons.people" /> {{ t('characters.title') }}
           </div>
           <div class="chat-sidebar__chips">
             <span v-for="c in characters.slice(0, 10)" :key="c.id" class="chat-sidebar__chip">
@@ -338,7 +325,7 @@ async function handleSaveContent(payload: { type: string, content: string, filen
         <!-- No project state -->
         <div v-if="!hasProject" class="empty-state">
           <div class="empty-state__illustration">
-            <IonIcon :icon="folderOpenOutline" />
+            <SIcon :icon="studioIcons.folderOpen" class="empty-state__icon" />
           </div>
           <h3 class="empty-state__title">
             {{ t('chat.noProjectTitle') }}
@@ -348,11 +335,11 @@ async function handleSaveContent(payload: { type: string, content: string, filen
           </p>
           <div class="empty-state__actions">
             <button type="button" class="empty-state__action empty-state__action--primary" @click="goToProjects">
-              <IonIcon :icon="addOutline" />
+              <SIcon :icon="studioIcons.add" />
               {{ t('projects.createProject') }}
             </button>
             <button type="button" class="empty-state__action" @click="goToProjects">
-              <IonIcon :icon="folderOpenOutline" />
+              <SIcon :icon="studioIcons.folderOpen" />
               {{ t('projects.openProject') }}
             </button>
           </div>
@@ -361,14 +348,14 @@ async function handleSaveContent(payload: { type: string, content: string, filen
         <!-- AI not configured banner -->
         <div v-if="hasProject && !isAiConfigured" class="ai-banner">
           <div class="ai-banner__icon">
-            <IonIcon :icon="sparklesOutline" />
+            <SIcon :icon="studioIcons.sparkles" />
           </div>
           <div class="ai-banner__text">
             <span class="ai-banner__title">{{ t('chat.aiNotConfigured') }}</span>
             <span class="ai-banner__desc">{{ t('chat.aiNotConfiguredDesc') }}</span>
           </div>
           <SButton variant="secondary" size="sm" @click="goToAiSettings">
-            <IonIcon :icon="settingsOutline" />
+            <SIcon :icon="studioIcons.settings" />
             {{ t('chat.configureAi') }}
           </SButton>
         </div>
@@ -389,19 +376,19 @@ async function handleSaveContent(payload: { type: string, content: string, filen
               <!-- Edit mode (user messages only) -->
               <template v-if="editingTimestamp === msg.timestamp">
                 <div class="bubble edit-bubble">
-                  <IonTextarea
+                  <STextarea
                     v-model="editingContent"
                     :auto-grow="true"
                     class="edit-textarea"
                     @keydown="handleEditKeydown($event, msg.timestamp)"
                   />
                   <div class="edit-actions">
-                    <IonButton fill="clear" size="small" @click="cancelEdit">
+                    <SButton variant="ghost" size="sm" class="edit-cancel-btn" @click="cancelEdit">
                       {{ t('chat.editCancel') }}
-                    </IonButton>
-                    <IonButton size="small" :disabled="!editingContent.trim()" @click="confirmEdit(msg.timestamp)">
+                    </SButton>
+                    <SButton size="sm" :disabled="!editingContent.trim()" @click="confirmEdit(msg.timestamp)">
                       {{ t('chat.editConfirm') }}
-                    </IonButton>
+                    </SButton>
                   </div>
                 </div>
               </template>
@@ -457,7 +444,7 @@ async function handleSaveContent(payload: { type: string, content: string, filen
         <!-- Welcome state (when no messages yet) -->
         <div v-else-if="hasProject && chatStore.messages.length === 0 && !chatStore.isLoading" class="chat-welcome">
           <div class="chat-welcome__icon">
-            <IonIcon :icon="gameControllerOutline" />
+            <SIcon :icon="studioIcons.gameController" class="chat-welcome__icon-glyph" />
           </div>
           <h3 class="chat-welcome__title">
             {{ t('chat.welcomeMessage') }}
@@ -466,64 +453,99 @@ async function handleSaveContent(payload: { type: string, content: string, filen
             {{ t('chat.welcomeHint') }}
           </p>
           <div class="chat-welcome__suggestions">
-            <IonChip color="primary" @click="quickSend(t('chat.suggestion1'))">
+            <SChip
+              variant="primary"
+              class="chat-welcome__chip"
+              role="button"
+              tabindex="0"
+              @click="quickSend(t('chat.suggestion1'))"
+              @keydown.enter.prevent="quickSend(t('chat.suggestion1'))"
+              @keydown.space.prevent="quickSend(t('chat.suggestion1'))"
+            >
               {{ t('chat.suggestion1') }}
-            </IonChip>
-            <IonChip color="primary" @click="quickSend(t('chat.suggestion2'))">
+            </SChip>
+            <SChip
+              variant="primary"
+              class="chat-welcome__chip"
+              role="button"
+              tabindex="0"
+              @click="quickSend(t('chat.suggestion2'))"
+              @keydown.enter.prevent="quickSend(t('chat.suggestion2'))"
+              @keydown.space.prevent="quickSend(t('chat.suggestion2'))"
+            >
               {{ t('chat.suggestion2') }}
-            </IonChip>
-            <IonChip color="primary" @click="quickSend(t('chat.suggestion3'))">
+            </SChip>
+            <SChip
+              variant="primary"
+              class="chat-welcome__chip"
+              role="button"
+              tabindex="0"
+              @click="quickSend(t('chat.suggestion3'))"
+              @keydown.enter.prevent="quickSend(t('chat.suggestion3'))"
+              @keydown.space.prevent="quickSend(t('chat.suggestion3'))"
+            >
               {{ t('chat.suggestion3') }}
-            </IonChip>
+            </SChip>
           </div>
         </div>
       </div><!-- .messages-container -->
     </div><!-- .chat-layout -->
 
     <template #footer>
-      <IonToolbar>
-        <div class="chat-input-bar">
-          <IonTextarea
-            v-model="inputText"
-            :placeholder="hasProject ? t('chat.placeholder') : t('chat.noProjectPlaceholder')"
-            :disabled="!hasProject"
-            :auto-grow="true"
-            :rows="1"
-            class="chat-input"
-            @keydown="handleKeydown"
-            @ion-focus="scrollToBottomOnFocus"
-          />
-          <IonButton
-            v-if="chatStore.isLoading"
-            shape="round"
-            fill="solid"
-            color="danger"
-            class="chat-send-btn"
-            aria-label="Stop generation"
-            @click="chatStore.stopGeneration()"
-          >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-            <IonIcon slot="icon-only" :icon="stopOutline" />
-          </IonButton>
-          <IonButton
-            v-else
-            shape="round"
-            fill="solid"
-            class="chat-send-btn"
-            :disabled="!inputText.trim() || !hasProject"
-            aria-label="Send message"
-            @click="send"
-          >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-            <IonIcon slot="icon-only" :icon="sendOutline" />
-          </IonButton>
-        </div>
-      </IonToolbar>
+      <div class="chat-input-bar">
+        <STextarea
+          v-model="inputText"
+          :placeholder="hasProject ? t('chat.placeholder') : t('chat.noProjectPlaceholder')"
+          :disabled="!hasProject"
+          :auto-grow="true"
+          :rows="1"
+          class="chat-input"
+          @keydown="handleKeydown"
+          @focus="scrollToBottomOnFocus"
+        />
+        <SButton
+          v-if="chatStore.isLoading"
+          variant="danger"
+          class="chat-send-btn"
+          aria-label="Stop generation"
+          @click="chatStore.stopGeneration()"
+        >
+          <SIcon :icon="studioIcons.stop" />
+        </SButton>
+        <SButton
+          v-else
+          variant="primary"
+          class="chat-send-btn"
+          :disabled="!inputText.trim() || !hasProject"
+          aria-label="Send message"
+          @click="send"
+        >
+          <SIcon :icon="studioIcons.send" />
+        </SButton>
+      </div>
     </template>
   </LayoutPage>
 </template>
 
 <style scoped>
+.toolbar-btn--active {
+  color: var(--adv-primary);
+}
+
+.toolbar-btn--danger {
+  color: var(--adv-danger);
+}
+
+.toolbar-btn--danger:hover:not(:disabled) {
+  color: var(--adv-danger);
+  background: var(--adv-danger-light);
+}
+
+.empty-state__icon {
+  font-size: var(--adv-font-display-lg);
+  color: var(--adv-primary);
+}
+
 /* Welcome state */
 .chat-welcome {
   display: flex;
@@ -546,9 +568,9 @@ async function handleSaveContent(payload: { type: string, content: string, filen
   animation: float 3s ease-in-out infinite;
 }
 
-.chat-welcome__icon ion-icon {
+.chat-welcome__icon-glyph {
   font-size: var(--adv-font-display-lg);
-  color: var(--adv-primary, var(--ion-color-primary));
+  color: var(--adv-primary);
 }
 
 .chat-welcome__title {
@@ -573,6 +595,23 @@ async function handleSaveContent(payload: { type: string, content: string, filen
   gap: var(--adv-space-sm);
 }
 
+.chat-welcome__chip {
+  cursor: pointer;
+  padding: 8px 14px;
+  font-size: var(--adv-font-body-sm);
+  transition:
+    opacity var(--adv-duration-fast) var(--adv-ease-default),
+    transform var(--adv-duration-fast) var(--adv-ease-default);
+}
+
+.chat-welcome__chip:hover {
+  opacity: 0.85;
+}
+
+.chat-welcome__chip:active {
+  transform: scale(0.97);
+}
+
 @keyframes float {
   0%,
   100% {
@@ -585,26 +624,27 @@ async function handleSaveContent(payload: { type: string, content: string, filen
 /* Input bar */
 .chat-input-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   padding: var(--adv-space-sm) var(--adv-space-md);
   gap: var(--adv-space-sm);
 }
 
 .chat-input {
   flex: 1;
-  --background: var(--adv-surface-elevated);
-  --border-radius: var(--adv-radius-xl);
-  --padding-start: var(--adv-space-md);
-  --padding-end: var(--adv-space-md);
-  --min-height: 44px;
-  height: 44px;
+  min-width: 0;
+  background: var(--adv-surface-elevated);
+  border-radius: var(--adv-radius-xl);
+  padding: 10px var(--adv-space-md);
+  min-height: 44px;
+  max-height: 120px;
+  overflow-y: auto;
 }
 
 .chat-send-btn {
-  --padding-start: 10px;
-  --padding-end: 10px;
   width: 44px;
   height: 44px;
+  padding: 0;
+  border-radius: var(--adv-radius-full);
   flex-shrink: 0;
 }
 
@@ -621,6 +661,8 @@ async function handleSaveContent(payload: { type: string, content: string, filen
 }
 
 .ai-banner__icon {
+  display: flex;
+  align-items: center;
   font-size: var(--adv-font-title);
   color: var(--adv-primary);
   flex-shrink: 0;
@@ -688,10 +730,9 @@ async function handleSaveContent(payload: { type: string, content: string, filen
 }
 
 .edit-textarea {
-  --background: var(--adv-surface-elevated);
-  --border-radius: var(--adv-radius-sm);
-  --padding-start: var(--adv-space-sm);
-  --padding-end: var(--adv-space-sm);
+  background: var(--adv-surface-elevated);
+  border-radius: var(--adv-radius-sm);
+  padding-inline: var(--adv-space-sm);
   width: 100%;
   min-height: 60px;
 }
@@ -700,6 +741,10 @@ async function handleSaveContent(payload: { type: string, content: string, filen
   display: flex;
   justify-content: flex-end;
   gap: var(--adv-space-sm);
+}
+
+.edit-cancel-btn {
+  color: rgba(255, 255, 255, 0.9);
 }
 
 /* ── Desktop dual-pane layout ── */
@@ -737,7 +782,7 @@ async function handleSaveContent(payload: { type: string, content: string, filen
   gap: var(--adv-space-xs);
 }
 
-.chat-sidebar__title ion-icon {
+.chat-sidebar__title .s-icon {
   font-size: var(--adv-font-body-sm);
 }
 
@@ -755,7 +800,7 @@ async function handleSaveContent(payload: { type: string, content: string, filen
   gap: 4px;
 }
 
-.chat-sidebar__stats ion-icon {
+.chat-sidebar__stats .s-icon {
   font-size: var(--adv-font-body-sm);
 }
 

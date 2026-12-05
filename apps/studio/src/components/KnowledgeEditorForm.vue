@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import {
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonSelect,
-  IonSelectOption,
-  IonTextarea,
-} from '@ionic/vue'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SFormField from './ui/SFormField.vue'
+import SInput from './ui/SInput.vue'
+import SList from './ui/SList.vue'
+import SListHeader from './ui/SListHeader.vue'
+import SSelect from './ui/SSelect.vue'
+import STextarea from './ui/STextarea.vue'
 
 const props = defineProps<{
   title?: string
@@ -31,6 +27,14 @@ const localDomain = ref(props.domain || 'general')
 const localContent = ref(props.content || '')
 const customDomain = ref('')
 
+const domainOptions = computed(() => [
+  { value: 'general', label: t('knowledge.domainGeneral') },
+  ...props.domains
+    .filter(dd => dd && dd !== 'general')
+    .map(d => ({ value: d, label: d })),
+  { value: '__custom__', label: t('knowledge.domainCustom') },
+])
+
 watch([localTitle, localDomain, localContent, customDomain], () => {
   const effectiveDomain = localDomain.value === '__custom__' ? customDomain.value : localDomain.value
   emit('update', {
@@ -47,77 +51,74 @@ watch(() => props.content, v => localContent.value = v || '')
 </script>
 
 <template>
-  <IonList :inset="true">
-    <IonListHeader>
-      <IonLabel>{{ t('knowledge.basicInfo') }}</IonLabel>
-    </IonListHeader>
+  <SList inset>
+    <SListHeader>
+      {{ t('knowledge.basicInfo') }}
+    </SListHeader>
 
     <!-- Title -->
-    <IonItem>
-      <IonInput
-        v-model="localTitle"
-        :label="t('knowledge.title')"
-        :placeholder="t('knowledge.titlePlaceholder')"
-        label-placement="stacked"
-      />
-    </IonItem>
+    <div class="form-row">
+      <SFormField :label="t('knowledge.title')">
+        <SInput
+          v-model="localTitle"
+          class="form-control"
+          :placeholder="t('knowledge.titlePlaceholder')"
+        />
+      </SFormField>
+    </div>
 
     <!-- Domain -->
-    <IonItem>
-      <IonSelect
-        v-model="localDomain"
-        :label="t('knowledge.domain')"
-        label-placement="stacked"
-        interface="popover"
-      >
-        <IonSelectOption value="general">
-          {{ t('knowledge.domainGeneral') }}
-        </IonSelectOption>
-        <IonSelectOption
-          v-for="d in domains.filter(dd => dd !== 'general')"
-          :key="d"
-          :value="d"
-        >
-          {{ d }}
-        </IonSelectOption>
-        <IonSelectOption value="__custom__">
-          {{ t('knowledge.domainCustom') }}
-        </IonSelectOption>
-      </IonSelect>
-    </IonItem>
+    <div class="form-row">
+      <SFormField :label="t('knowledge.domain')">
+        <SSelect
+          v-model="localDomain"
+          class="form-control"
+          :options="domainOptions"
+        />
+      </SFormField>
+    </div>
 
     <!-- Custom domain input -->
-    <IonItem v-if="localDomain === '__custom__'">
-      <IonInput
-        v-model="customDomain"
-        :label="t('knowledge.domainNew')"
-        :placeholder="t('knowledge.domainNewPlaceholder')"
-        label-placement="stacked"
-      />
-    </IonItem>
-  </IonList>
+    <div v-if="localDomain === '__custom__'" class="form-row">
+      <SFormField :label="t('knowledge.domainNew')">
+        <SInput
+          v-model="customDomain"
+          class="form-control"
+          :placeholder="t('knowledge.domainNewPlaceholder')"
+        />
+      </SFormField>
+    </div>
+  </SList>
 
-  <IonList :inset="true">
-    <IonListHeader>
-      <IonLabel>{{ t('knowledge.content') }}</IonLabel>
-    </IonListHeader>
+  <SList inset>
+    <SListHeader>
+      {{ t('knowledge.content') }}
+    </SListHeader>
 
-    <IonItem>
-      <IonTextarea
+    <div class="form-row">
+      <STextarea
         v-model="localContent"
         :placeholder="t('knowledge.contentPlaceholder')"
         :rows="12"
         :auto-grow="true"
         class="knowledge-textarea"
       />
-    </IonItem>
-  </IonList>
+    </div>
+  </SList>
 </template>
 
 <style scoped>
+.form-row {
+  padding: var(--adv-space-sm) var(--adv-space-md);
+}
+
+.form-control {
+  flex: 1;
+  width: 100%;
+}
+
 .knowledge-textarea {
-  --padding-start: 0;
-  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-family: var(--adv-font-mono);
   font-size: var(--adv-font-body-sm);
 }
 </style>

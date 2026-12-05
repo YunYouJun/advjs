@@ -4,30 +4,15 @@
 
 Studio is the mobile-first creation-tool variant of [the ADV.JS design system](../../docs/about/design/design-system.md). Follow [Studio visual rules](../../docs/about/design/studio-design.md) and [component rules](../../docs/about/design/studio-components.md) for authoring UI. Embedded player content follows [the game UI contract](../../docs/about/design/game-ui.md); keep preview controls outside its theme scope. Do not apply Studio brand tokens to game themes or AGUI desktop controls.
 
-## Ionic Vue Slot 规则
+## UI 原语、图标与 Overlay 规则
 
-Ionic Vue 组件底层是 Web Components，**必须使用原生 `slot` 属性**，不能用 Vue 的 `<template #slotName>` 语法。
+Web Studio 已迁出 `@ionic/vue`、`@ionic/vue-router` 与 `ionicons`，统一使用 Vue 3 标准 `<template #slotName>` 插槽、Reka UI 与自建 `S*` 组件层（`src/components/ui/`）：
 
-```html
-<!-- ❌ -->
-<template #start>
-  <IonIcon :icon="icon" />
-</template>
-
-<!-- ✅ -->
-<IonIcon slot="start" :icon="icon" />
-```
-
-多个子元素放入同一 slot 时，用容器 `<div>` 包裹：
-
-```vue
-<div slot="start" class="tree-slot-start">
-  <IonIcon :icon="chevronForwardOutline" />
-  <span class="tree-icon" />
-</div>
-```
-
-> `vue/no-deprecated-slot-attribute` 已在 `.eslintrc.cjs` 中全局关闭，无需逐行添加 eslint-disable 注释。
+- **布局与表单原语**：优先复用 `SPage`、`SHeader`、`SToolbar`、`SFooter`、`SBackButton`、`SContent`、`SList`、`SListHeader`、`SListItem`、`SButton`、`SInput`、`STextarea`、`SSelect`、`SToggle`、`SRadioGroup`、`SSearchbar`、`SCard`、`SChip`、`SSegment`、`STabBar`、`SSpinner`、`SFab`、`SModal`、`SPopover`。
+- **无障碍表单关联**：在 `<SFormField>` 内嵌套 `<SInput>`、`<STextarea>` 或 `<SSelect>` 时自动通过 `formFieldContext` 关联 `label` 与 `id`/`aria-labelledby`；不要手工复制重复的 `for` 绑定。
+- **图标体系**：统一使用 `<SIcon :name="studioIcons.xxx" />`（底层为 `@iconify-json/ri` Remix Icon 与 UnoCSS `presetIcons`），新增语义图标时在 `src/components/ui/icons.ts` 集中登记（`apps/studio/uno.config.ts` 会自动从 `studioIcons` safelist 生成对应纯 CSS SVG 规则）。
+- **命令式提示与弹窗**：统一通过 `useStudioToast()`、`showAlert()`、`showConfirm()`、`showActionSheet()` 触发，由 `App.vue` 挂载的 `<StudioOverlayHost />` 统一渲染，禁止引入全局第三方 toast/alert 宿主或 Web Component 原生 `slot="..."` 属性。
+- **样式与暗色模式**：统一使用 `src/theme/variables.css` 的 `--adv-*` Token 与 `html.dark` 开关，禁止新增 `--ion-*` 变量或 `ion-*` 选择器。
 
 ---
 

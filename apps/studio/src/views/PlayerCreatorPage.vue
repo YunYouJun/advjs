@@ -1,24 +1,16 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import {
-  IonButton,
-  IonIcon,
-  IonSpinner,
-  toastController,
-} from '@ionic/vue'
-import {
-  arrowForwardOutline,
-  chevronDownOutline,
-  chevronUpOutline,
-  refreshOutline,
-  sparklesOutline,
-} from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import CharacterEditorForm from '../components/CharacterEditorForm.vue'
 import LayoutPage from '../components/common/LayoutPage.vue'
+import { studioIcons } from '../components/ui/icons'
+import SButton from '../components/ui/SButton.vue'
+import SIcon from '../components/ui/SIcon.vue'
+import SSpinner from '../components/ui/SSpinner.vue'
 import { usePlayerCreator } from '../composables/usePlayerCreator'
+import { showToast } from '../composables/useStudioOverlay'
 import { useViewModeStore } from '../stores/useViewModeStore'
 import { getCharacterInitials, getValidAvatarUrl } from '../utils/chatUtils'
 import '../styles/player-creator.css'
@@ -88,46 +80,42 @@ async function handleGenerateAvatar() {
     const result = await generateAvatar(editableCharacter.value)
     if (result.url) {
       editableCharacter.value = { ...editableCharacter.value, avatar: result.url }
-      const toast = await toastController.create({
+      showToast({
         message: t('contentEditor.imageGenerated'),
         duration: 1500,
         position: 'top',
         color: 'success',
       })
-      await toast.present()
     }
     else if (result.promptCopied) {
-      const toast = await toastController.create({
+      showToast({
         message: t('contentEditor.imagePromptCopied'),
         duration: 1500,
         position: 'top',
         color: 'success',
       })
-      await toast.present()
     }
   }
   catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error'
-    const toast = await toastController.create({
+    showToast({
       message: `${t('contentEditor.imageGenerateFailed')}: ${msg}`,
       duration: 3000,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
-async function handleSaveAndPlay() {
+function handleSaveAndPlay() {
   const char = editableCharacter.value
   if (!char.id || !char.name) {
-    const toast = await toastController.create({
+    showToast({
       message: t('contentEditor.validationError', { errors: 'ID, Name' }),
       duration: 2000,
       position: 'top',
       color: 'warning',
     })
-    await toast.present()
     return
   }
 
@@ -207,7 +195,7 @@ const avatarUrl = computed(() => getValidAvatarUrl(editableCharacter.value.avata
 
           <!-- Generating state -->
           <div v-if="isGenerating" class="pc-generating">
-            <IonSpinner name="crescent" color="primary" />
+            <SSpinner class="pc-generating__spinner" />
             <div class="pc-generating__text">
               {{ t('world.playerCreatorGenerating') }}
             </div>
@@ -225,25 +213,22 @@ const avatarUrl = computed(() => getValidAvatarUrl(editableCharacter.value.avata
 
           <!-- Actions -->
           <div class="pc-actions">
-            <IonButton
+            <SButton
               v-if="isGenerating"
-              fill="outline"
-              color="medium"
+              variant="outline"
               @click="stop"
             >
               {{ t('contentEditor.aiStop') }}
-            </IonButton>
-            <IonButton
+            </SButton>
+            <SButton
               v-else
               :disabled="!description.trim() || !isAiConfigured()"
               @click="handleGenerate"
             >
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-              <IonIcon slot="start" :icon="sparklesOutline" />
+              <SIcon :icon="studioIcons.sparkles" />
               {{ t('world.playerCreatorGenerate') }}
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-              <IonIcon slot="end" :icon="arrowForwardOutline" />
-            </IonButton>
+              <SIcon :icon="studioIcons.arrowForward" />
+            </SButton>
           </div>
         </div>
       </Transition>
@@ -278,11 +263,10 @@ const avatarUrl = computed(() => getValidAvatarUrl(editableCharacter.value.avata
 
             <!-- Edit toggle -->
             <div class="pc-edit-toggle">
-              <IonButton fill="clear" size="small" @click="showEditForm = !showEditForm">
-                <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-                <IonIcon slot="start" :icon="showEditForm ? chevronUpOutline : chevronDownOutline" />
+              <SButton variant="ghost" size="sm" @click="showEditForm = !showEditForm">
+                <SIcon :icon="showEditForm ? studioIcons.chevronUp : studioIcons.chevronDown" />
                 {{ showEditForm ? t('world.playerCreatorCollapseEdit') : t('world.playerCreatorExpandEdit') }}
-              </IonButton>
+              </SButton>
             </div>
 
             <!-- Editable form -->
@@ -294,27 +278,24 @@ const avatarUrl = computed(() => getValidAvatarUrl(editableCharacter.value.avata
 
             <!-- Actions -->
             <div class="pc-preview-actions">
-              <IonButton fill="outline" size="small" :disabled="isGeneratingAvatar" @click="handleGenerateAvatar">
-                <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-                <IonIcon slot="start" :icon="sparklesOutline" />
+              <SButton variant="outline" size="sm" :disabled="isGeneratingAvatar" @click="handleGenerateAvatar">
+                <SIcon :icon="studioIcons.sparkles" />
                 {{ isGeneratingAvatar ? t('contentEditor.generating') : t('world.generateAvatar') }}
-              </IonButton>
-              <IonButton fill="outline" color="medium" size="small" @click="handleRegenerate">
-                <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-                <IonIcon slot="start" :icon="refreshOutline" />
+              </SButton>
+              <SButton variant="outline" size="sm" @click="handleRegenerate">
+                <SIcon :icon="studioIcons.refresh" />
                 {{ t('world.playerCreatorRegenerate') }}
-              </IonButton>
+              </SButton>
             </div>
 
             <div class="pc-actions">
-              <IonButton
+              <SButton
                 :disabled="!editableCharacter.id || !editableCharacter.name"
                 @click="handleSaveAndPlay"
               >
                 {{ t('world.playerCreatorSave') }}
-                <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-                <IonIcon slot="end" :icon="arrowForwardOutline" />
-              </IonButton>
+                <SIcon :icon="studioIcons.arrowForward" />
+              </SButton>
             </div>
           </div>
         </div>
@@ -333,14 +314,19 @@ const avatarUrl = computed(() => getValidAvatarUrl(editableCharacter.value.avata
             <div class="pc-success__desc">
               {{ t('world.playerCreatorSetActive') }}
             </div>
-            <IonButton @click="goToWorld">
+            <SButton @click="goToWorld">
               {{ t('world.playerCreatorGoWorld') }}
-              <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-              <IonIcon slot="end" :icon="arrowForwardOutline" />
-            </IonButton>
+              <SIcon :icon="studioIcons.arrowForward" />
+            </SButton>
           </div>
         </div>
       </Transition>
     </div>
   </LayoutPage>
 </template>
+
+<style scoped>
+.pc-generating__spinner {
+  color: var(--adv-primary);
+}
+</style>

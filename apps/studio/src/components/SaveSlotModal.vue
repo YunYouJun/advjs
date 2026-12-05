@@ -1,25 +1,20 @@
 <script setup lang="ts">
 import type { RuntimeSnapshot } from '@advjs/types'
 import type { DbPlaySaveSlot } from '../utils/db'
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import { closeOutline, saveOutline, trashOutline } from 'ionicons/icons'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePlaySaveSlots } from '../composables/usePlaySaveSlots'
+import { showToast } from '../composables/useStudioOverlay'
 import { useStudioStore } from '../stores/useStudioStore'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SFormField from './ui/SFormField.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SInput from './ui/SInput.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   open: boolean
@@ -82,23 +77,21 @@ async function handleSave(cell: Cell) {
       history: [...props.history],
       unlockedCGs: [...props.unlockedCgs],
     }, note.value.trim() || undefined)
-    const toast = await toastController.create({
+    showToast({
       message: t('preview.saveSuccess', { slot: cell.slot }),
       duration: 1500,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
     note.value = ''
   }
   catch (e) {
-    const toast = await toastController.create({
+    showToast({
       message: `${t('preview.saveError')}: ${e instanceof Error ? e.message : String(e)}`,
       duration: 2500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -123,24 +116,29 @@ function close() {
 </script>
 
 <template>
-  <IonModal :is-open="open" @did-dismiss="close">
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>{{ t('preview.saveSlotTitle') }}</IonTitle>
-        <IonButtons slot="end">
-          <IonButton fill="clear" @click="close">
-            <IonIcon slot="icon-only" :icon="closeOutline" />
-          </IonButton>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent class="ion-padding">
-      <IonItem lines="full">
-        <IonLabel position="stacked">
-          {{ t('preview.slotNote') }}
-        </IonLabel>
-        <IonInput v-model="note" :placeholder="t('preview.slotNotePlaceholder')" />
-      </IonItem>
+  <SModal
+    :open="open"
+    :title="t('preview.saveSlotTitle')"
+    size="lg"
+    @update:open="(v: boolean) => emit('update:open', v)"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('preview.saveSlotTitle')">
+        <template #end>
+          <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="close">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
+    <SContent padded>
+      <SFormField :label="t('preview.slotNote')">
+        <SInput
+          v-model="note"
+          class="save-note-input"
+          :placeholder="t('preview.slotNotePlaceholder')"
+        />
+      </SFormField>
 
       <div class="save-grid">
         <button
@@ -153,7 +151,7 @@ function close() {
         >
           <div class="save-card__head">
             <span class="save-card__slot">{{ cell.slot }}</span>
-            <IonIcon v-if="!cell.row" :icon="saveOutline" />
+            <SIcon v-if="!cell.row" :icon="studioIcons.save" />
             <button
               v-else
               type="button"
@@ -161,7 +159,7 @@ function close() {
               :aria-label="t('preview.deleteSlot')"
               @click="(e: Event) => handleDelete(cell, e)"
             >
-              <IonIcon :icon="trashOutline" />
+              <SIcon :icon="studioIcons.trash" />
             </button>
           </div>
           <template v-if="cell.row">
@@ -186,11 +184,16 @@ function close() {
           </template>
         </button>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
+.save-note-input {
+  flex: 1;
+  width: 100%;
+}
+
 .save-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -211,7 +214,7 @@ function close() {
   min-height: 116px;
   padding: 12px 14px;
   border-radius: var(--adv-radius-md);
-  border: 1px dashed rgba(var(--adv-text-secondary-rgb, 100, 100, 100), 0.3);
+  border: 1px dashed var(--adv-border);
   background: var(--adv-surface-elevated);
   color: var(--adv-text-primary);
   text-align: left;
@@ -223,7 +226,7 @@ function close() {
 }
 
 .save-card:hover {
-  border-color: var(--ion-color-primary);
+  border-color: var(--adv-primary);
 }
 
 .save-card:active {
@@ -243,11 +246,7 @@ function close() {
 }
 
 .save-card__slot {
-  font-family:
-    ui-monospace,
-    SF Mono,
-    Menlo,
-    monospace;
+  font-family: var(--adv-font-mono);
   font-weight: 600;
 }
 
@@ -293,7 +292,7 @@ function close() {
 
 .save-card__note {
   font-size: var(--adv-font-caption);
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-style: italic;
 }
 

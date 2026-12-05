@@ -2,7 +2,7 @@
 
 日期：2026-10-21。
 
-状态：P2 完成（2026-10-21）；P0 仍有登录端到端一项，待用户在模拟器中本人登录。本文为计划，勾选项以验收证据为准，证据记录于 `docs/reports/studio-native-ios-acceptance.md`。
+状态：P2 完成（2026-10-21）；截至 2026-12-03，P3 离线内容／音频创作（#112）与 P4 离线试玩／半折叠布局（#113）主体已合并，待在 macOS（Xcode + 模拟器）环境续做 P0 登录实测、P3／P4 尾项及 P5–P8。本文为计划，勾选项以验收证据为准，证据记录于 `docs/reports/studio-native-ios-acceptance.md`。
 
 执行交接：[执行提示词](./2026-10-21-studio-native-ios-handoff)。
 
@@ -51,8 +51,8 @@
 | `packages/core`（`runtime`、`compiler`、`authoring`、`project/*` 子入口）         | 已有无界面运行时、编译器和可移植的 Flow 创作契约，是 JavaScriptCore 引擎包的首选依赖。`packages/parser`、`packages/assets`、`packages/agent` 的 `src/` 不引用 `node:` 模块，但传递依赖（如 `to-vfile`）需要在 P0 实测。 |
 | `packages/agent`                                                                  | 托管 AI 协议、SSE 恢复、任务状态机与提案审阅。原生客户端必须与其协议版本一致。                                                                                                                                          |
 | `packages/client`、`apps/studio/src/components/GamePlayer.vue`                    | 试玩 Runtime 与 Pixi 渲染。当前与 Studio 共用 DOM，原生方案需要独立打包的播放器页面。                                                                                                                                   |
-| `apps/studio/ios/`                                                                | Capacitor 8 SPM 工程，部署目标 15.0，无自定义 Swift 代码、无 entitlements。切换前保留用于对照，切换后退役。                                                                                                             |
-| `apps/studio/ios-templates/`、`RELEASE.md`、`CAPACITOR.md`                        | 合规键、隐私清单和 TestFlight 流程可以复用，切换后需要更新为原生工程说明。                                                                                                                                              |
+| `apps/studio/ios/`                                                                | 原 Capacitor 8 SPM 工程，部署目标 15.0，无自定义 Swift 代码、无 entitlements。已随 Web Studio 去 Ionic 计划（`2026-12-03-studio-web-remove-ionic.md`）退役删除。                                                        |
+| `apps/studio-ios/Config/compliance-reference/`、`RELEASE.md`、`CAPACITOR.md`      | 原 `apps/studio/ios-templates/` 合规键与隐私清单已迁入 `apps/studio-ios/Config/compliance-reference/` 供 P8 吸收；`CAPACITOR.md`／`RELEASE.md` 随切换更新。                                                             |
 | `vitest.config.ts:33`、`.github/workflows/`                                       | 根 Vitest 排除 `apps/studio/**`；目前 Studio 只有 Pages 构建检查，没有 iOS CI。                                                                                                                                         |
 
 ## 架构决策

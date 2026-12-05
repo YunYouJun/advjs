@@ -1,25 +1,14 @@
 <script setup lang="ts">
-import {
-  alertController,
-  IonIcon,
-  toastController,
-} from '@ionic/vue'
-import {
-  bugOutline,
-  closeCircleOutline,
-  refreshOutline,
-  serverOutline,
-  storefrontOutline,
-  terminalOutline,
-  trashOutline,
-} from 'ionicons/icons'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
 import NavGroup from '../../components/ui/NavGroup.vue'
 import NavItem from '../../components/ui/NavItem.vue'
+import SIcon from '../../components/ui/SIcon.vue'
 import { useCloudbase } from '../../composables/useCloudbase'
+import { showAlert, showToast } from '../../composables/useStudioOverlay'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useSettingsStore } from '../../stores/useSettingsStore'
 import { clearSeedMarketplace, seedMarketplace } from '../../utils/seedMarketplace'
@@ -43,16 +32,15 @@ catch {
 const hasCloud = ref(!!cloudApp)
 const isSeeding = ref(false)
 
-async function presentToast(message: string) {
-  const toast = await toastController.create({ message, duration: 2000, position: 'top' })
-  await toast.present()
+function presentToast(message: string) {
+  showToast({ message, duration: 2000, position: 'top' })
 }
 
 async function handleSeedMarket() {
   if (!cloudApp || isSeeding.value)
     return
   if (!authStore.isLoggedIn) {
-    await presentToast(t('developer.seedNeedsLogin'))
+    presentToast(t('developer.seedNeedsLogin'))
     return
   }
   isSeeding.value = true
@@ -62,10 +50,10 @@ async function handleSeedMarket() {
       authStore.userId!,
       authStore.displayName,
     )
-    await presentToast(t('developer.seedMarketDone', { inserted, skipped }))
+    presentToast(t('developer.seedMarketDone', { inserted, skipped }))
   }
   catch (err) {
-    await presentToast(`${t('developer.seedMarketFailed')}: ${err instanceof Error ? err.message : String(err)}`)
+    presentToast(`${t('developer.seedMarketFailed')}: ${err instanceof Error ? err.message : String(err)}`)
   }
   finally {
     isSeeding.value = false
@@ -74,10 +62,10 @@ async function handleSeedMarket() {
 
 async function handleClearSeed() {
   if (!cloudApp || !authStore.isLoggedIn) {
-    await presentToast(t('developer.seedNeedsLogin'))
+    presentToast(t('developer.seedNeedsLogin'))
     return
   }
-  const alert = await alertController.create({
+  await showAlert({
     header: t('developer.clearSeed'),
     message: t('developer.clearSeedConfirm'),
     buttons: [
@@ -88,16 +76,15 @@ async function handleClearSeed() {
         handler: async () => {
           try {
             const { removed } = await clearSeedMarketplace(cloudApp!, authStore.userId!)
-            await presentToast(t('developer.clearSeedDone', { removed }))
+            presentToast(t('developer.clearSeedDone', { removed }))
           }
           catch (err) {
-            await presentToast(`${t('developer.seedMarketFailed')}: ${err instanceof Error ? err.message : String(err)}`)
+            presentToast(`${t('developer.seedMarketFailed')}: ${err instanceof Error ? err.message : String(err)}`)
           }
         },
       },
     ],
   })
-  await alert.present()
 }
 
 function toggleDebugInfo() {
@@ -105,7 +92,7 @@ function toggleDebugInfo() {
 }
 
 async function clearAllData() {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('developer.resetTitle'),
     message: t('developer.resetMessage'),
     buttons: [
@@ -113,21 +100,19 @@ async function clearAllData() {
       {
         text: t('developer.reset'),
         role: 'destructive',
-        handler: async () => {
+        handler: () => {
           localStorage.clear()
           sessionStorage.clear()
-          const toast = await toastController.create({
+          showToast({
             message: t('developer.resetDone'),
             duration: 2000,
             position: 'top',
           })
-          await toast.present()
           setTimeout(() => window.location.reload(), 1500)
         },
       },
     ],
   })
-  await alert.present()
 }
 
 async function copyDebugInfo() {
@@ -142,12 +127,11 @@ async function copyDebugInfo() {
   }
   try {
     await navigator.clipboard.writeText(JSON.stringify(info, null, 2))
-    const toast = await toastController.create({
+    showToast({
       message: t('developer.copied'),
       duration: 1500,
       position: 'top',
     })
-    await toast.present()
   }
   catch {
     // ignore
@@ -158,14 +142,13 @@ function reloadApp() {
   window.location.reload()
 }
 
-async function disableDeveloperMode() {
+function disableDeveloperMode() {
   settingsStore.developerMode = false
-  const toast = await toastController.create({
+  showToast({
     message: t('developer.disabled'),
     duration: 1500,
     position: 'top',
   })
-  await toast.present()
   router.replace('/tabs/me')
 }
 
@@ -193,7 +176,7 @@ const debugInfo = {
       </div>
       <NavGroup>
         <NavItem
-          :icon="bugOutline"
+          :icon="studioIcons.bug"
           icon-variant="blue"
           :label="t('developer.debugInfo')"
           :badge="showDebugInfo ? 'ON' : 'OFF'"
@@ -201,14 +184,14 @@ const debugInfo = {
           @click="toggleDebugInfo"
         />
         <NavItem
-          :icon="terminalOutline"
+          :icon="studioIcons.terminal"
           icon-variant="teal"
           :label="t('developer.copyDebug')"
           :chevron="false"
           @click="copyDebugInfo"
         />
         <NavItem
-          :icon="refreshOutline"
+          :icon="studioIcons.refresh"
           icon-variant="green"
           :label="t('developer.reload')"
           :chevron="false"
@@ -219,7 +202,7 @@ const debugInfo = {
       <!-- Debug Info Panel -->
       <div v-if="showDebugInfo" class="debug-panel">
         <div class="debug-panel__title">
-          <IonIcon :icon="serverOutline" />
+          <SIcon :icon="studioIcons.server" />
           {{ t('developer.systemInfo') }}
         </div>
         <div class="debug-panel__row">
@@ -255,7 +238,7 @@ const debugInfo = {
         </div>
         <NavGroup>
           <NavItem
-            :icon="storefrontOutline"
+            :icon="studioIcons.storefront"
             icon-variant="blue"
             :label="t('developer.seedMarket')"
             :desc="t('developer.seedMarketDesc')"
@@ -264,7 +247,7 @@ const debugInfo = {
             @click="handleSeedMarket"
           />
           <NavItem
-            :icon="trashOutline"
+            :icon="studioIcons.trash"
             icon-variant="orange"
             :label="t('developer.clearSeed')"
             :chevron="false"
@@ -279,7 +262,7 @@ const debugInfo = {
       </div>
       <NavGroup danger>
         <NavItem
-          :icon="closeCircleOutline"
+          :icon="studioIcons.closeCircle"
           icon-variant="orange"
           :label="t('developer.disable')"
           danger
@@ -287,7 +270,7 @@ const debugInfo = {
           @click="disableDeveloperMode"
         />
         <NavItem
-          :icon="trashOutline"
+          :icon="studioIcons.trash"
           icon-variant="red"
           :label="t('developer.resetAll')"
           danger
@@ -319,7 +302,7 @@ const debugInfo = {
 }
 
 .section-title--danger {
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
 }
 
 /* ── Debug Panel ── */

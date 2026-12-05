@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { IonIcon } from '@ionic/vue'
-import { chatbubblesOutline } from 'ionicons/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useGroupChatStore } from '../stores/useGroupChatStore'
+import { studioIcons } from './ui/icons'
+import SIcon from './ui/SIcon.vue'
 
 const emit = defineEmits<{
   openGroup: [roomId: string]
@@ -40,7 +40,7 @@ function getParticipantCount(room: { participantIds: string[] }): number {
         class="group-chat-item"
         @click="emit('openGroup', room.id)"
       >
-        <IonIcon :icon="chatbubblesOutline" class="group-chat-item-icon" />
+        <SIcon :icon="studioIcons.chatbubbles" class="group-chat-item-icon" />
         <div class="group-chat-item-info">
           <div class="group-chat-item-name">
             {{ room.name }}

@@ -4,23 +4,20 @@ import type { KnowledgeEntry } from '../composables/useKnowledgeBase'
 import type { CharacterChatMessage } from '../stores/useCharacterChatStore'
 import type { CharacterDiaryEntry } from '../stores/useCharacterDiaryStore'
 import type { CharacterMemory } from '../stores/useCharacterMemoryStore'
-import {
-  alertController,
-  IonButton,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import { bookOutline } from 'ionicons/icons'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { showAlert } from '../composables/useStudioOverlay'
 import DiaryEntryContent from './DiaryEntryContent.vue'
 import EmotionalArcChart from './EmotionalArcChart.vue'
 import FeedbackTrendChart from './FeedbackTrendChart.vue'
 import KnowledgeManageModal from './KnowledgeManageModal.vue'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 defineProps<{
   character: AdvCharacter
@@ -46,7 +43,7 @@ const { t } = useI18n()
 const showKnowledgeModal = ref(false)
 
 async function confirmDeleteDiary(diaryId: string) {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('common.confirm'),
     message: t('world.diaryDeleteConfirm'),
     buttons: [
@@ -58,7 +55,6 @@ async function confirmDeleteDiary(diaryId: string) {
       },
     ],
   })
-  await alert.present()
 }
 
 function affinityClass(affinity: number): string {
@@ -73,18 +69,22 @@ function affinityClass(affinity: number): string {
 </script>
 
 <template>
-  <IonModal
-    :is-open="isOpen"
-    :initial-breakpoint="0.75"
-    :breakpoints="[0, 0.5, 0.75, 1]"
-    @did-dismiss="emit('close')"
+  <SModal
+    :open="isOpen"
+    :title="character.name"
+    size="sheet"
+    @close="emit('close')"
   >
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>{{ character.name }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent class="ion-padding">
+    <SHeader bordered>
+      <SToolbar :title="character.name">
+        <template #end>
+          <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="emit('close')">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
+    <SContent padded>
       <div class="ci-sections">
         <section v-if="character.appearance" class="ci-section">
           <h4 class="ci-section__title">
@@ -138,15 +138,15 @@ function affinityClass(affinity: number): string {
           <p class="ci-section__content">
             {{ character.knowledgeDomain }}
           </p>
-          <IonButton
+          <SButton
             v-if="knowledgeEntries"
-            fill="outline"
-            size="small"
+            variant="outline"
+            size="sm"
             class="ci-knowledge-btn"
             @click="showKnowledgeModal = true"
           >
             {{ t("world.knowledgeBase") }}
-          </IonButton>
+          </SButton>
         </section>
 
         <section v-if="character.faction" class="ci-section">
@@ -311,12 +311,12 @@ function affinityClass(affinity: number): string {
         <!-- Diary Section -->
         <section class="ci-section">
           <div class="ci-diary-header">
-            <h4 class="ci-section__title">
-              <IonIcon :icon="bookOutline" /> {{ t("world.diary") }}
+            <h4 class="ci-section__title ci-diary-title">
+              <SIcon :icon="studioIcons.book" /> {{ t("world.diary") }}
             </h4>
-            <IonButton
-              fill="outline"
-              size="small"
+            <SButton
+              variant="outline"
+              size="sm"
               class="ci-diary-generate-btn"
               :disabled="isDiaryGenerating"
               @click="emit('generateDiary')"
@@ -326,7 +326,7 @@ function affinityClass(affinity: number): string {
                   ? t("world.diaryGenerating")
                   : t("world.diaryGenerate")
               }}
-            </IonButton>
+            </SButton>
           </div>
           <div v-if="diaries && diaries.length > 0" class="ci-diary-list">
             <div
@@ -340,6 +340,7 @@ function affinityClass(affinity: number): string {
                   entry.mood
                 }}</span>
                 <button
+                  type="button"
                   class="ci-diary-delete"
                   @click="confirmDeleteDiary(entry.id)"
                 >
@@ -356,7 +357,7 @@ function affinityClass(affinity: number): string {
           </p>
         </section>
       </div>
-    </IonContent>
+    </SContent>
 
     <!-- Knowledge Base Modal -->
     <KnowledgeManageModal
@@ -368,7 +369,7 @@ function affinityClass(affinity: number): string {
       @close="showKnowledgeModal = false"
       @refresh="emit('refreshKnowledge')"
     />
-  </IonModal>
+  </SModal>
 </template>
 
 <style scoped>
@@ -383,6 +384,12 @@ function affinityClass(affinity: number): string {
   font-weight: 700;
   color: var(--adv-text-primary);
   margin: 0 0 var(--adv-space-xs);
+}
+
+.ci-diary-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .ci-section__content {
@@ -469,8 +476,7 @@ function affinityClass(affinity: number): string {
 
 .ci-knowledge-btn {
   margin-top: var(--adv-space-xs);
-  --color: var(--adv-primary);
-  --border-color: rgba(139, 92, 246, 0.3);
+  border-color: rgba(139, 92, 246, 0.3);
 }
 
 .ci-diary-header {
@@ -485,8 +491,7 @@ function affinityClass(affinity: number): string {
 }
 
 .ci-diary-generate-btn {
-  --color: var(--adv-primary);
-  --border-color: rgba(139, 92, 246, 0.3);
+  border-color: rgba(139, 92, 246, 0.3);
 }
 
 .ci-diary-list {

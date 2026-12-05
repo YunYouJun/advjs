@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { IonIcon, IonModal } from '@ionic/vue'
-import { closeOutline, sparklesOutline } from 'ionicons/icons'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,6 +7,9 @@ import { useManagedAgentSession } from '../../composables/useManagedAgentSession
 import { useResponsive } from '../../composables/useResponsive'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useManagedAgentStore } from '../../stores/useManagedAgentStore'
+import { studioIcons } from '../ui/icons'
+import SIcon from '../ui/SIcon.vue'
+import SModal from '../ui/SModal.vue'
 import ManagedAgentConsole from './ManagedAgentConsole.vue'
 
 const { t } = useI18n()
@@ -49,31 +50,30 @@ useManagedAgentSession()
       :aria-label="$t('managedAi.openPanel', { status: compactLabel })"
       @click="sheetOpen = true"
     >
-      <IonIcon :icon="sparklesOutline" aria-hidden="true" />
+      <SIcon :icon="studioIcons.sparkles" />
       <span>{{ compactLabel }}</span>
       <i aria-hidden="true" />
     </button>
 
-    <IonModal
-      :is-open="sheetOpen"
-      :initial-breakpoint="0.82"
-      :breakpoints="[0, 0.55, 0.82, 1]"
-      handle-behavior="cycle"
-      css-class="managed-agent-sheet"
-      @did-dismiss="sheetOpen = false"
+    <SModal
+      :open="sheetOpen"
+      :title="$t('managedAi.title')"
+      size="sheet"
+      @update:open="sheetOpen = $event"
     >
       <div class="managed-agent-sheet__content">
+        <div class="managed-agent-sheet__handle" aria-hidden="true" />
         <button
           type="button"
           class="managed-agent-sheet__close"
           :aria-label="$t('managedAi.close')"
           @click="sheetOpen = false"
         >
-          <IonIcon :icon="closeOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.close" />
         </button>
         <ManagedAgentConsole :logged-in="isLoggedIn" />
       </div>
-    </IonModal>
+    </SModal>
   </template>
 </template>
 
@@ -138,8 +138,18 @@ useManagedAgentSession()
 
 .managed-agent-sheet__content {
   position: relative;
-  min-height: 100%;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   background: #17131f;
+}
+
+.managed-agent-sheet__handle {
+  width: 36px;
+  height: 4px;
+  margin: 10px auto 0;
+  border-radius: var(--adv-radius-full);
+  background: #d4a853;
 }
 
 .managed-agent-sheet__close {
@@ -163,17 +173,5 @@ useManagedAgentSession()
   .managed-agent-dock {
     bottom: 18px;
   }
-}
-</style>
-
-<style>
-ion-modal.managed-agent-sheet {
-  --background: #17131f;
-  --border-radius: 10px 10px 0 0;
-  --box-shadow: 0 -12px 36px rgba(23, 19, 31, 0.3);
-}
-
-ion-modal.managed-agent-sheet::part(handle) {
-  background: #d4a853;
 }
 </style>

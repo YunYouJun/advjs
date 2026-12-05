@@ -1,16 +1,9 @@
 <script setup lang="ts">
 import type { FSDirItem, FSFileItem, FSItem } from '@advjs/gui'
 import { getFileTypeFromPath, getIconFromFileType, listFilesInDir } from '@advjs/gui'
-import {
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonSpinner,
-} from '@ionic/vue'
-import { chevronForwardOutline } from 'ionicons/icons'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { SIcon, SList, SSpinner } from './ui'
 
 const props = defineProps<{
   dir: FSDirItem
@@ -111,64 +104,60 @@ function handleFileClick(item: FSFileItem) {
 </script>
 
 <template>
-  <IonList lines="full" class="mobile-file-tree">
+  <SList lines="full" class="mobile-file-tree">
     <!-- Loading root -->
-    <IonItem v-if="rootLoading" class="tree-loading">
-      <IonSpinner name="dots" />
-      <IonLabel class="ion-margin-start">
+    <div v-if="rootLoading" class="tree-loading">
+      <SSpinner size="sm" />
+      <span class="tree-loading__label">
         {{ t('workspace.fileTree') }}...
-      </IonLabel>
-    </IonItem>
+      </span>
+    </div>
 
     <!-- Empty state -->
-    <IonItem v-else-if="rootChildren.length === 0" class="tree-empty">
-      <IonLabel color="medium" class="ion-text-center">
+    <div v-else-if="rootChildren.length === 0" class="tree-empty">
+      <span class="tree-empty__label">
         {{ t('workspace.selectFile') }}
-      </IonLabel>
-    </IonItem>
+      </span>
+    </div>
 
     <!-- Flat node list -->
     <template v-for="node in flatNodes" :key="node.path">
       <!-- Directory node -->
-      <IonItem
+      <button
         v-if="node.item.kind === 'directory'"
-        button
-        :detail="false"
+        type="button"
         class="tree-node"
-        :style="{ '--padding-start': `${node.depth * 20 + 16}px` }"
+        :style="{ paddingLeft: `${node.depth * 20 + 16}px` }"
         @click="toggleDir(node.path)"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <div slot="start" class="tree-slot-start">
-          <IonIcon
-            :icon="chevronForwardOutline"
+        <div class="tree-slot-start">
+          <SIcon
+            icon="chevronForward"
             class="tree-chevron"
             :class="{ 'tree-chevron--expanded': expandedPaths.has(node.path) }"
           />
           <span class="tree-icon" :class="getFolderIcon(node.path)" />
         </div>
-        <IonLabel>{{ node.item.name }}</IonLabel>
-      </IonItem>
+        <span class="tree-label">{{ node.item.name }}</span>
+      </button>
 
       <!-- File node -->
-      <IonItem
+      <button
         v-else
-        button
-        :detail="false"
+        type="button"
         class="tree-node"
-        :color="selectedFile === node.item.name ? 'primary' : undefined"
-        :style="{ '--padding-start': `${node.depth * 20 + 16}px` }"
+        :class="{ 'tree-node--selected': selectedFile === node.item.name }"
+        :style="{ paddingLeft: `${node.depth * 20 + 16}px` }"
         @click="handleFileClick(node.item as FSFileItem)"
       >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <div slot="start" class="tree-slot-start">
+        <div class="tree-slot-start">
           <span class="tree-chevron-spacer" />
           <span class="tree-icon" :class="getFileIcon(node.item.name)" />
         </div>
-        <IonLabel>{{ node.item.name }}</IonLabel>
-      </IonItem>
+        <span class="tree-label">{{ node.item.name }}</span>
+      </button>
     </template>
-  </IonList>
+  </SList>
 </template>
 
 <style scoped>
@@ -177,15 +166,44 @@ function handleFileClick(item: FSFileItem) {
 }
 
 .tree-node {
-  --min-height: 36px;
-  --inner-padding-end: 8px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px 6px 16px;
+  border: none;
+  background: transparent;
+  color: var(--adv-text-primary);
+  font: inherit;
   font-size: var(--adv-font-body-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--adv-duration-fast, 150ms) ease;
+}
+
+.tree-node:hover {
+  background: var(--adv-surface-elevated);
+}
+
+.tree-node--selected {
+  background: var(--adv-primary-light);
+  color: var(--adv-primary);
+  font-weight: 600;
 }
 
 .tree-slot-start {
   display: flex;
   align-items: center;
   margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.tree-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tree-chevron {
@@ -193,7 +211,7 @@ function handleFileClick(item: FSFileItem) {
   margin-right: 2px;
   transition: transform 0.2s ease;
   flex-shrink: 0;
-  color: var(--ion-color-medium);
+  color: var(--adv-text-tertiary);
 }
 
 .tree-chevron--expanded {
@@ -215,6 +233,18 @@ function handleFileClick(item: FSFileItem) {
 
 .tree-loading,
 .tree-empty {
-  --min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--adv-space-sm);
+  min-height: 60px;
+  padding: var(--adv-space-md);
+  color: var(--adv-text-secondary);
+  font-size: var(--adv-font-body-sm);
+}
+
+.tree-empty__label {
+  color: var(--adv-text-tertiary);
+  text-align: center;
 }
 </style>

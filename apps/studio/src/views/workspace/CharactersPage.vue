@@ -1,18 +1,5 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import {
-  actionSheetController,
-  IonButton,
-  IonIcon,
-  IonInfiniteScroll,
-  IonInfiniteScrollContent,
-  IonNote,
-  IonRefresher,
-  IonRefresherContent,
-  IonSearchbar,
-  IonToolbar,
-} from '@ionic/vue'
-import { addOutline, cloudUploadOutline, downloadOutline, trashOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -22,13 +9,20 @@ import CharacterEditorForm from '../../components/CharacterEditorForm.vue'
 import DraftRestoreBanner from '../../components/common/DraftRestoreBanner.vue'
 import LayoutPage from '../../components/common/LayoutPage.vue'
 import ContentEditorModal from '../../components/ContentEditorModal.vue'
+import { studioIcons } from '../../components/ui/icons'
 import SButton from '../../components/ui/SButton.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SInfiniteScroll from '../../components/ui/SInfiniteScroll.vue'
+import SPullRefresh from '../../components/ui/SPullRefresh.vue'
+import SSearchbar from '../../components/ui/SSearchbar.vue'
+import SToolbar from '../../components/ui/SToolbar.vue'
 import { useContentDelete } from '../../composables/useContentDelete'
 import { useContentEditor } from '../../composables/useContentEditor'
 import { useContentSave } from '../../composables/useContentSave'
 import { useIncrementalList } from '../../composables/useIncrementalList'
 import { useProjectContent } from '../../composables/useProjectContent'
 import { useRecentActivity } from '../../composables/useRecentActivity'
+import { showActionSheet } from '../../composables/useStudioOverlay'
 import { useCharacterStateStore } from '../../stores/useCharacterStateStore'
 import { exportCharactersToCSV, exportRelationshipsToCSV } from '../../utils/csvExport'
 import { downloadAsFile } from '../../utils/fs'
@@ -60,6 +54,20 @@ const filteredCharacters = computed<AdvCharacter[]>(() => {
 })
 
 const { visibleItems: visibleCharacters, hasMore, loadMore } = useIncrementalList(filteredCharacters, 30)
+
+async function handleRefresh(done: () => void) {
+  try {
+    await reload()
+  }
+  finally {
+    done()
+  }
+}
+
+function handleLoadMore(done: () => void) {
+  loadMore()
+  done()
+}
 
 // --- Character editor ---
 const characterEditor = useContentEditor<AdvCharacter>('character', () => ({
@@ -94,7 +102,7 @@ function goToChat(character: AdvCharacter) {
 }
 
 async function handleShareCharacter(character: AdvCharacter) {
-  const sheet = await actionSheetController.create({
+  await showActionSheet({
     header: t('characters.actionShare'),
     buttons: [
       {
@@ -119,7 +127,6 @@ async function handleShareCharacter(character: AdvCharacter) {
       { text: t('common.cancel'), role: 'cancel' },
     ],
   })
-  await sheet.present()
 }
 
 // --- Save ---
@@ -169,7 +176,7 @@ async function handleExportCSV() {
     showToast(t('characters.emptySearch'), 'warning')
     return
   }
-  const sheet = await actionSheetController.create({
+  await showActionSheet({
     header: t('world.exportTitle'),
     buttons: [
       {
@@ -189,90 +196,89 @@ async function handleExportCSV() {
       { text: t('common.cancel'), role: 'cancel' },
     ],
   })
-  await sheet.present()
 }
 </script>
 
 <template>
   <LayoutPage :title="t('workspace.characters')" show-back-button default-href="/tabs/workspace">
     <template #end>
-      <IonButton fill="clear" @click="handleExportCSV">
-        <IonIcon :icon="downloadOutline" />
-      </IonButton>
-      <IonButton fill="clear" router-link="/tabs/workspace/batch-import">
-        <IonIcon :icon="cloudUploadOutline" />
-      </IonButton>
-      <IonButton fill="clear" @click="characterEditor.openCreate()">
-        <IonIcon :icon="addOutline" />
-      </IonButton>
+      <SButton variant="icon" size="sm" :aria-label="t('world.exportTitle')" @click="handleExportCSV">
+        <SIcon :icon="studioIcons.download" />
+      </SButton>
+      <SButton variant="icon" size="sm" :aria-label="t('batchImport.title')" @click="router.push('/tabs/workspace/batch-import')">
+        <SIcon :icon="studioIcons.cloudUpload" />
+      </SButton>
+      <SButton variant="icon" size="sm" :aria-label="t('contentEditor.createCharacter')" @click="characterEditor.openCreate()">
+        <SIcon :icon="studioIcons.add" />
+      </SButton>
     </template>
     <template #header-extra>
-      <IonToolbar>
-        <IonSearchbar
+      <SToolbar>
+        <SSearchbar
           v-model="searchQuery"
+          class="search-bar"
           :placeholder="t('common.search')"
           :debounce="300"
-          animated
         />
-      </IonToolbar>
+      </SToolbar>
     </template>
 
-    <IonRefresher slot="fixed" @ion-refresh="async (e: CustomEvent) => { await reload(); (e.target as HTMLIonRefresherElement).complete() }">
-      <IonRefresherContent />
-    </IonRefresher>
+    <SPullRefresh @refresh="handleRefresh">
+      <!-- Draft restore banner -->
+      <DraftRestoreBanner
+        v-if="characterEditor.hasDraft.value"
+        :message="t('contentEditor.draftFound', { type: t('contentEditor.createCharacter') })"
+        @restore="characterEditor.restoreDraft()"
+        @discard="characterEditor.clearDraft()"
+      />
 
-    <!-- Draft restore banner -->
-    <DraftRestoreBanner
-      v-if="characterEditor.hasDraft.value"
-      :message="t('contentEditor.draftFound', { type: t('contentEditor.createCharacter') })"
-      @restore="characterEditor.restoreDraft()"
-      @discard="characterEditor.clearDraft()"
-    />
-
-    <!-- Character grid -->
-    <div v-if="filteredCharacters.length > 0" class="card-grid">
-      <CharacterCard
-        v-for="character in visibleCharacters"
-        :key="character.id"
-        :character="character"
-        :location="characterStateStore.getState(character.id).location"
-        @click="handleEditCharacter"
-      >
-        <template #actions>
-          <CharacterCardActions
+      <!-- Character grid -->
+      <template v-if="filteredCharacters.length > 0">
+        <div class="card-grid">
+          <CharacterCard
+            v-for="character in visibleCharacters"
+            :key="character.id"
             :character="character"
-            @edit="handleEditCharacter"
-            @chat="goToChat"
-            @share="handleShareCharacter"
-            @delete="handleDeleteCharacter"
-          />
-          <SButton size="lg" variant="outline" @click.stop="router.push(voiceWorkflowLocation('design', character.id))">
-            {{ t('voiceWorkflow.designCharacter') }}
-          </SButton>
-        </template>
-      </CharacterCard>
-    </div>
+            :location="characterStateStore.getState(character.id).location"
+            @click="handleEditCharacter"
+          >
+            <template #actions>
+              <CharacterCardActions
+                :character="character"
+                @edit="handleEditCharacter"
+                @chat="goToChat"
+                @share="handleShareCharacter"
+                @delete="handleDeleteCharacter"
+              />
+              <SButton size="lg" variant="outline" @click.stop="router.push(voiceWorkflowLocation('design', character.id))">
+                {{ t('voiceWorkflow.designCharacter') }}
+              </SButton>
+            </template>
+          </CharacterCard>
+        </div>
 
-    <IonInfiniteScroll v-if="hasMore" @ion-infinite="(e: CustomEvent) => { loadMore(); (e.target as HTMLIonInfiniteScrollElement).complete() }">
-      <IonInfiniteScrollContent />
-    </IonInfiniteScroll>
+        <SInfiniteScroll :disabled="!hasMore" @load="handleLoadMore" />
+      </template>
 
-    <!-- Empty state -->
-    <div v-else-if="searchQuery" class="empty-state">
-      <IonNote>{{ t('characters.emptySearch') }}</IonNote>
-    </div>
-    <div v-else-if="filteredCharacters.length === 0" class="empty-state">
-      <div class="empty-state__illustration">
-        👤
+      <!-- Empty state -->
+      <div v-else-if="searchQuery" class="empty-state">
+        <p class="empty-state__note">
+          {{ t('characters.emptySearch') }}
+        </p>
       </div>
-      <p class="empty-state__title">
-        {{ t('workspace.noCharacters') }}
-      </p>
-      <IonButton fill="outline" size="small" @click="characterEditor.openCreate()">
-        <IonIcon :icon="addOutline" />
-        {{ t('contentEditor.createCharacter') }}
-      </IonButton>
-    </div>
+      <div v-else class="empty-state">
+        <div class="empty-state__illustration">
+          👤
+        </div>
+        <p class="empty-state__title">
+          {{ t('workspace.noCharacters') }}
+        </p>
+        <SButton variant="outline" size="sm" @click="characterEditor.openCreate()">
+          <SIcon :icon="studioIcons.add" />
+          {{ t('contentEditor.createCharacter') }}
+        </SButton>
+      </div>
+    </SPullRefresh>
 
     <!-- Character Editor Modal -->
     <ContentEditorModal
@@ -295,21 +301,30 @@ async function handleExportCSV() {
         <CharacterEditorForm v-model="characterEditor.formData.value" :characters="characters" :voice-design-busy="isSaving" @voice-design="handleDesignVoice" />
       </template>
       <template #header-actions>
-        <IonButton
+        <SButton
           v-if="characterEditor.mode.value === 'edit'"
-          fill="clear"
-          color="danger"
-          size="small"
+          variant="ghost"
+          size="sm"
+          class="delete-action-btn"
+          :aria-label="t('common.delete')"
           @click="handleDeleteCharacter(characterEditor.formData.value)"
         >
-          <IonIcon :icon="trashOutline" />
-        </IonButton>
+          <SIcon :icon="studioIcons.trash" />
+        </SButton>
       </template>
     </ContentEditorModal>
   </LayoutPage>
 </template>
 
 <style scoped>
+.search-bar {
+  width: 100%;
+}
+
+.delete-action-btn {
+  color: var(--adv-danger);
+}
+
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -335,6 +350,12 @@ async function handleExportCSV() {
 
 .empty-state__title {
   font-size: var(--adv-font-body);
+  color: var(--adv-text-tertiary);
+  margin: 0;
+}
+
+.empty-state__note {
+  font-size: var(--adv-font-body-sm);
   color: var(--adv-text-tertiary);
   margin: 0;
 }
