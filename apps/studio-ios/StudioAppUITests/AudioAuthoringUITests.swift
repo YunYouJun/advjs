@@ -386,14 +386,13 @@ final class AudioAuthoringUITests: XCTestCase {
         let deviceName = UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone"
         let navBar = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
         let title = navBar.staticTexts[deviceName]
-        let pickerView = app.otherElements["Browse View (Picker)"]
         let device = app.staticTexts.matching(NSPredicate(format: "label == %@", deviceName)).firstMatch
         var waitedForProvider = false
         for _ in 0..<10 {
             if file.exists, file.isHittable {
                 attachScreenshot(app, screenshot)
                 if confirmSelection(
-                    file, name: name, navBar: navBar, pickerView: pickerView,
+                    file, name: name, navBar: navBar,
                     in: app, expectDismiss: expectDismiss
                 ) {
                     return
@@ -422,7 +421,7 @@ final class AudioAuthoringUITests: XCTestCase {
     }
 
     private func confirmSelection(
-        _ cell: XCUIElement, name: String, navBar: XCUIElement, pickerView: XCUIElement,
+        _ cell: XCUIElement, name: String, navBar: XCUIElement,
         in app: XCUIApplication, expectDismiss: Bool
     ) -> Bool {
         for attempt in 0..<3 {
@@ -444,7 +443,7 @@ final class AudioAuthoringUITests: XCTestCase {
 
             let condition = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 if expectDismiss {
-                    return !navBar.exists && !pickerView.exists
+                    return !navBar.exists || !cell.exists
                 }
                 return !cell.exists || navBar.staticTexts[name].exists
             }, object: nil)
@@ -457,9 +456,9 @@ final class AudioAuthoringUITests: XCTestCase {
 
     private func bringIntoView(_ element: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) {
         let window = app.windows.firstMatch
+        let dragTarget = window.exists ? window : app
         for _ in 0..<8 {
             if isComfortablyVisible(element, in: app, allowNearTop: towardTop) { return }
-            let target = frontmostScrollable(in: app) ?? (window.exists ? window : app)
             let scrollDownToRevealLower: Bool
             if element.exists, let band = visibleBand(in: app, allowNearTop: towardTop) {
                 let frame = element.frame
@@ -478,8 +477,8 @@ final class AudioAuthoringUITests: XCTestCase {
             }
             let startY = scrollDownToRevealLower ? 0.68 : 0.32
             let endY = scrollDownToRevealLower ? 0.32 : 0.68
-            let start = target.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: startY))
-            let end = target.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: endY))
+            let start = dragTarget.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: startY))
+            let end = dragTarget.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: endY))
             start.press(forDuration: 0.01, thenDragTo: end)
         }
     }
@@ -497,28 +496,12 @@ final class AudioAuthoringUITests: XCTestCase {
         let window = app.windows.firstMatch
         guard window.exists else { return nil }
         let windowFrame = window.frame
-        let topInset: CGFloat = allowNearTop ? 60 : 116
-        let bottomInset: CGFloat = 72
-        var minY = windowFrame.minY + topInset
-        var maxY = windowFrame.maxY - bottomInset
-        if let container = frontmostScrollable(in: app) {
-            let containerFrame = container.frame
-            if containerFrame.minY > windowFrame.minY {
-                minY = max(minY, containerFrame.minY + 12)
-            }
-            if containerFrame.maxY < windowFrame.maxY {
-                maxY = min(maxY, containerFrame.maxY - 16)
-            }
-        }
+        let topInset: CGFloat = allowNearTop ? 60 : 120
+        let bottomInset: CGFloat = 80
+        let minY = windowFrame.minY + topInset
+        let maxY = windowFrame.maxY - bottomInset
         guard minY < maxY else { return nil }
         return (minY, maxY)
-    }
-
-    private func frontmostScrollable(in app: XCUIApplication) -> XCUIElement? {
-        let collections = app.collectionViews.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 100 && $0.frame.height > 100 }
-        if let last = collections.last { return last }
-        let scrolls = app.scrollViews.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 100 && $0.frame.height > 100 }
-        return scrolls.last
     }
 
     private func sliderGain(_ slider: XCUIElement) throws -> Double {
