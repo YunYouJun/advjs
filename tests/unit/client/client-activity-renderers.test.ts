@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { compileScript, parse } from '@vue/compiler-sfc'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
@@ -61,5 +64,27 @@ describe('activity renderer registry', () => {
     expect(context.activityRenderers.resolve('test/open')).toBe(renderer)
     expect(context.compileDiagnostics.value).toEqual([])
     context.runtime.dispose()
+  })
+
+  it('compiles activity SFCs without resolving external TypeScript imports', () => {
+    const activitySfcs = [
+      'packages/client/components/adv/activity/GenericActivityDebug.vue',
+      'packages/client/components/adv/activity/UnsupportedActivity.vue',
+      'plugins/plugin-interactions/client/StarMapActivity.vue',
+      'plugins/plugin-interactions/client/CivilizationActivity.vue',
+    ]
+
+    for (const relPath of activitySfcs) {
+      const filename = resolve(process.cwd(), relPath)
+      const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename })
+      const compiled = compileScript(descriptor, {
+        id: relPath,
+        fs: {
+          fileExists: () => false,
+          readFile: () => undefined,
+        },
+      })
+      expect(compiled.content).toContain('activity:')
+    }
   })
 })

@@ -172,11 +172,13 @@ describe('github Actions launch baseline', () => {
     const commands = runCommands(native)
     expect(commands.some(command => command.includes('pnpm ') || command.includes('swift test'))).toBe(false)
     const xcodeTests = commands.filter(command => command.startsWith('xcodebuild test'))
-    expect(xcodeTests).toHaveLength(5)
+    expect(xcodeTests).toHaveLength(7)
     expect(xcodeTests).toEqual(expect.arrayContaining([
       expect.stringMatching(/-scheme StudioKit .*--only iphone/u),
       expect.stringMatching(/--only iphone.* -only-testing:StudioAppTests /u),
-      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests /u),
+      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/AudioAuthoringUITests /u),
+      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
+      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests -skip-testing:StudioAppUITests\/AudioAuthoringUITests -skip-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
       expect.stringMatching(/--only ipad.* -only-testing:StudioAppUITests\/IPadLayoutUITests /u),
       expect.stringMatching(/--only ipad.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
     ]))
@@ -211,11 +213,15 @@ describe('github Actions launch baseline', () => {
     const phoneBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot'
     const phoneShutdown = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --shutdown'
     const padBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only ipad --boot'
-    const phoneUI = commands.find(command => command.includes('-only-testing:StudioAppUITests '))!
-    const padLayout = commands.find(command => command.includes('-only-testing:StudioAppUITests/IPadLayoutUITests '))!
-    const padPlaytest = commands.find(command => command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
-    expectCommandBefore(native, phoneBoot, phoneUI)
-    expectCommandBefore(native, phoneUI, phoneShutdown)
+    const phoneAudioUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/AudioAuthoringUITests '))!
+    const phonePlaytestUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
+    const phoneOtherUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests '))!
+    const padLayout = commands.find(command => command.includes('--only ipad') && command.includes('-only-testing:StudioAppUITests/IPadLayoutUITests '))!
+    const padPlaytest = commands.find(command => command.includes('--only ipad') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
+    expectCommandBefore(native, phoneBoot, phoneAudioUI)
+    expectCommandBefore(native, phoneAudioUI, phonePlaytestUI)
+    expectCommandBefore(native, phonePlaytestUI, phoneOtherUI)
+    expectCommandBefore(native, phoneOtherUI, phoneShutdown)
     expectCommandBefore(native, phoneShutdown, padBoot)
     expectCommandBefore(native, padBoot, padLayout)
     expectCommandBefore(native, padLayout, padPlaytest)

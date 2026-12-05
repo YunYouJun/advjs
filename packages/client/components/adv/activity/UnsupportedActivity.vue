@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import type { AdvActivityRendererEmits, AdvActivityRendererProps } from '../../../types'
+import type { JsonValue, RuntimePendingActivity } from '@advjs/types'
 
-const props = defineProps<AdvActivityRendererProps>()
-const emit = defineEmits<AdvActivityRendererEmits>()
+const props = defineProps<{
+  activity: RuntimePendingActivity
+}>()
+const emit = defineEmits<{
+  complete: [result: JsonValue]
+  back: []
+}>()
 </script>
 
 <template>
