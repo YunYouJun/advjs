@@ -166,17 +166,20 @@ describe('github Actions launch baseline', () => {
     expect(native.needs).toEqual(['studio-changes', 'studio-unit'])
     expect(native.if).toBe('needs.studio-changes.outputs.native == \'true\'')
     expect(native['runs-on']).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}`)
+    expect(native.strategy?.matrix?.shard).toEqual(['iphone-core', 'iphone-playtest', 'iphone-other', 'ipad'])
     const download = native.steps.find(step => step.uses === 'actions/download-artifact@v8')!
     // No token, repository or run-id override: download from this workflow run.
     expect(download.with).toEqual({ name: 'studio-ios-inputs', path: 'apps/studio-ios' })
     const commands = runCommands(native)
     expect(commands.some(command => command.includes('pnpm ') || command.includes('swift test'))).toBe(false)
     const xcodeTests = commands.filter(command => command.startsWith('xcodebuild test'))
-    expect(xcodeTests).toHaveLength(5)
+    expect(xcodeTests).toHaveLength(7)
     expect(xcodeTests).toEqual(expect.arrayContaining([
       expect.stringMatching(/-scheme StudioKit .*--only iphone/u),
       expect.stringMatching(/--only iphone.* -only-testing:StudioAppTests /u),
-      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests /u),
+      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/AudioAuthoringUITests /u),
+      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
+      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests -skip-testing:StudioAppUITests\/AudioAuthoringUITests -skip-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
       expect.stringMatching(/--only ipad.* -only-testing:StudioAppUITests\/IPadLayoutUITests /u),
       expect.stringMatching(/--only ipad.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
     ]))
@@ -201,22 +204,35 @@ describe('github Actions launch baseline', () => {
     expect(inspection).toContain('xcrun simctl list runtimes')
     expectCommandBefore(native, inspection, 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot')
     // A retry must replace its partial result artifact without colliding with it.
-    const results = native.steps.find(step => step.with?.name === 'studio-ios')!
+    const results = native.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))!
+    expect(results.with?.name).toBe(`studio-ios-$${'{'}{ matrix.shard }}`)
     expect(results.with?.overwrite).toBe(true)
   })
 
-  it('runs iPhone and iPad coverage with only the active simulator booted', () => {
+  it('runs iPhone and iPad coverage in parallel shards with only the shard simulator booted', () => {
     const native = readWorkflow('ci').jobs['studio-ios']
     const commands = runCommands(native)
+    const stepByCommand = (command: string) => native.steps.find(step => step.run === command)!
     const phoneBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot'
-    const phoneShutdown = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --shutdown'
     const padBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only ipad --boot'
-    const phoneUI = commands.find(command => command.includes('-only-testing:StudioAppUITests '))!
-    const padLayout = commands.find(command => command.includes('-only-testing:StudioAppUITests/IPadLayoutUITests '))!
-    const padPlaytest = commands.find(command => command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
-    expectCommandBefore(native, phoneBoot, phoneUI)
-    expectCommandBefore(native, phoneUI, phoneShutdown)
-    expectCommandBefore(native, phoneShutdown, padBoot)
+    const phoneKit = commands.find(command => command.includes('-scheme StudioKit ') && command.includes('--only iphone'))!
+    const phoneUnit = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppTests '))!
+    const phoneAudioUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/AudioAuthoringUITests '))!
+    const phonePlaytestUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
+    const phoneOtherUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests '))!
+    const padLayout = commands.find(command => command.includes('--only ipad') && command.includes('-only-testing:StudioAppUITests/IPadLayoutUITests '))!
+    const padPlaytest = commands.find(command => command.includes('--only ipad') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
+    expect(stepByCommand(phoneBoot).if).toBe('matrix.shard != \'ipad\'')
+    expect(stepByCommand(padBoot).if).toBe('matrix.shard == \'ipad\'')
+    expect(stepByCommand(phoneKit).if).toBe('matrix.shard == \'iphone-core\'')
+    expect(stepByCommand(phoneUnit).if).toBe('matrix.shard == \'iphone-core\'')
+    expect(stepByCommand(phoneAudioUI).if).toBe('matrix.shard == \'iphone-core\'')
+    expect(stepByCommand(phonePlaytestUI).if).toBe('matrix.shard == \'iphone-playtest\'')
+    expect(stepByCommand(phoneOtherUI).if).toBe('matrix.shard == \'iphone-other\'')
+    expect(stepByCommand(padLayout).if).toBe('matrix.shard == \'ipad\'')
+    expect(stepByCommand(padPlaytest).if).toBe('matrix.shard == \'ipad\'')
+    for (const command of [phoneKit, phoneUnit, phoneAudioUI, phonePlaytestUI, phoneOtherUI])
+      expectCommandBefore(native, phoneBoot, command)
     expectCommandBefore(native, padBoot, padLayout)
     expectCommandBefore(native, padLayout, padPlaytest)
     expect(commands).not.toContain('node apps/studio-ios/scripts/simulator-destinations.mjs --boot')
@@ -258,7 +274,10 @@ describe('github Actions launch baseline', () => {
       expect(ci.jobs[name].needs).toBe('studio-changes')
       expect(ci.jobs[name].if).toBe('needs.studio-changes.outputs.studio == \'true\'')
     }
-    const expandedJobs = Object.values(ci.jobs).reduce((count, job) => count + (job.strategy?.matrix?.os.length || 1), 0)
-    expect(expandedJobs).toBeLessThanOrEqual(11)
+    const expandedJobs = Object.values(ci.jobs).reduce(
+      (count, job) => count + Object.values(job.strategy?.matrix ?? {}).reduce((product, values) => product * values.length, 1),
+      0,
+    )
+    expect(expandedJobs).toBeLessThanOrEqual(14)
   })
 })

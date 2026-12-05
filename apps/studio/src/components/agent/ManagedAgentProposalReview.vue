@@ -185,7 +185,7 @@ function formatPoints(microPoints: number): string {
 <style scoped>
 .proposal-review {
   --review-ink: #17131f;
-  --review-purple: #7c3aed;
+  --review-brand: #2563eb;
   --review-gold: #d4a853;
   --review-paper: #f7f5fb;
   display: flex;
@@ -258,7 +258,7 @@ function formatPoints(microPoints: number): string {
 .proposal-review__summary-icon {
   flex: 0 0 auto;
   margin-top: 2px;
-  color: var(--review-purple);
+  color: var(--review-brand);
   font-size: 22px;
 }
 
@@ -349,9 +349,9 @@ function formatPoints(microPoints: number): string {
 }
 
 .proposal-review__file--active {
-  color: var(--review-purple) !important;
-  border-color: rgba(124, 58, 237, 0.24) !important;
-  background: rgba(124, 58, 237, 0.07) !important;
+  color: var(--review-brand) !important;
+  border-color: rgba(37, 99, 235, 0.24) !important;
+  background: rgba(37, 99, 235, 0.07) !important;
 }
 
 .proposal-review__diff {

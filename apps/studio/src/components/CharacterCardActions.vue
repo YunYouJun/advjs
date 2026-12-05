@@ -104,12 +104,12 @@ function onDelete() {
 }
 
 .cca-btn:hover {
-  background: rgba(139, 92, 246, 0.06);
+  background: rgba(59, 130, 246, 0.06);
   color: var(--adv-primary);
 }
 
 .cca-btn:active {
-  background: rgba(139, 92, 246, 0.12);
+  background: rgba(59, 130, 246, 0.12);
 }
 
 .cca-btn__icon {

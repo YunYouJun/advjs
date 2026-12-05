@@ -208,13 +208,13 @@ function isMoodActive(mood: string) {
 }
 
 .tf-pill:hover {
-  border-color: rgba(139, 92, 246, 0.4);
+  border-color: rgba(59, 130, 246, 0.4);
   color: var(--adv-text-primary);
 }
 
 .tf-pill.active {
-  background: rgba(139, 92, 246, 0.12);
-  border-color: rgba(139, 92, 246, 0.5);
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.5);
   color: var(--adv-primary);
   font-weight: 600;
 }
@@ -226,8 +226,8 @@ function isMoodActive(mood: string) {
 }
 
 :root.dark .tf-pill.active {
-  background: rgba(139, 92, 246, 0.2);
-  border-color: rgba(139, 92, 246, 0.5);
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(59, 130, 246, 0.5);
   color: var(--adv-primary);
 }
 
@@ -252,7 +252,7 @@ function isMoodActive(mood: string) {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: rgba(139, 92, 246, 0.15);
+  background: rgba(59, 130, 246, 0.15);
   color: var(--adv-primary);
   font-size: 9px;
   font-weight: 700;

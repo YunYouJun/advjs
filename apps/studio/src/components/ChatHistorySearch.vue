@@ -212,7 +212,7 @@ function onQueryUpdate(val: string) {
 }
 
 .chs-match--active {
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(59, 130, 246, 0.08);
 }
 
 .chs-match__role {

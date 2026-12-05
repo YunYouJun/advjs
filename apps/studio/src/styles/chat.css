@@ -174,12 +174,12 @@
 }
 
 .tts-btn:hover {
-  color: var(--adv-primary, #8b5cf6);
-  background: rgba(139, 92, 246, 0.08);
+  color: var(--adv-primary, #3b82f6);
+  background: rgba(59, 130, 246, 0.08);
 }
 
 .tts-btn--playing {
-  color: var(--adv-primary, #8b5cf6);
+  color: var(--adv-primary, #3b82f6);
   animation: tts-pulse 1.5s ease-in-out infinite;
 }
 
@@ -194,7 +194,7 @@
 }
 
 .tts-btn--cached:hover {
-  color: var(--adv-primary, #8b5cf6);
+  color: var(--adv-primary, #3b82f6);
 }
 
 .tts-btn:disabled {

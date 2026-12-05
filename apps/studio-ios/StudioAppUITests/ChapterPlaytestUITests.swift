@@ -185,6 +185,8 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), saved)
 
         close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.webViews.firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         XCTAssertEqual(position.label, originalPosition)
         play.tap()
@@ -193,6 +195,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         waitForPlayerDialogue("Draft lighthouse", in: app)
         XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("Draft lighthouse"))
         close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         XCTAssertEqual(position.label, originalPosition)
     }
@@ -343,39 +346,60 @@ final class ChapterPlaytestUITests: XCTestCase {
             dx: (settingsFrame.midX - appFrame.minX) / appFrame.width,
             dy: (settingsFrame.midY - appFrame.minY) / appFrame.height
         ))
-        settings.tap()
         let textSettings = web.buttons["Text"].firstMatch
-        XCTAssertTrue(textSettings.waitForExistence(timeout: 10), app.debugDescription)
+        for _ in 0..<3 {
+            settings.tap()
+            if textSettings.waitForExistence(timeout: 6) { break }
+        }
+        XCTAssertTrue(textSettings.exists, app.debugDescription)
         XCTAssertFalse(textSettings.frame.intersects(optionsFrame))
         attachScreenshot(app, "offline-player-edge-to-edge-settings")
-        func changeLanguage(_ label: String) {
+        func changeLanguage(_ label: String, expecting expected: XCUIElement) {
             let button = web.buttons[label].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(button.waitForExistence(timeout: 10), "Missing button \(label)")
             let frame = button.frame
             let center = CGPoint(x: frame.midX, y: frame.midY)
-            if button.isHittable, appFrame.contains(center) {
-                button.tap()
-            } else {
-                // WebKit can report a hittable element with its center outside the viewport.
-                settingsLocation.withOffset(CGVector(dx: -60, dy: 16)).tap()
+            // Avoid querying WebKit's `isHittable` on iPad, where the settings modal
+            // button can report an invalid activation point.
+            let fallback = settingsLocation.withOffset(CGVector(dx: -60, dy: 16))
+            let target = (!frame.isEmpty && appFrame.contains(center))
+                ? app.coordinate(withNormalizedOffset: CGVector(
+                    dx: (center.x - appFrame.minX) / appFrame.width,
+                    dy: (center.y - appFrame.minY) / appFrame.height
+                ))
+                : fallback
+            for attempt in 0..<3 {
+                if !isPad, attempt == 0, button.exists, button.isHittable {
+                    button.tap()
+                }
+                else {
+                    (attempt == 0 ? target : fallback).tap()
+                }
+                if expected.waitForExistence(timeout: 6) { return }
             }
+            XCTFail("Expected language switch target after tapping \(label)\n\(app.debugDescription)")
         }
-        changeLanguage("Change languages")
-        XCTAssertTrue(web.buttons["对白"].waitForExistence(timeout: 10), app.debugDescription)
+        let zhDialogue = web.buttons["对白"].firstMatch
+        changeLanguage("Change languages", expecting: zhDialogue)
         attachScreenshot(app, "offline-player-settings-zh")
-        changeLanguage("切换语言")
-        XCTAssertTrue(textSettings.waitForExistence(timeout: 10), app.debugDescription)
-        changeLanguage("Change languages")
-        XCTAssertTrue(web.buttons["对白"].waitForExistence(timeout: 10), app.debugDescription)
-        settingsLocation.tap()
-        XCTAssertTrue(web.buttons["设置"].waitForExistence(timeout: 10), app.debugDescription)
+        changeLanguage("切换语言", expecting: textSettings)
+        changeLanguage("Change languages", expecting: zhDialogue)
+        let zhSettings = web.buttons["设置"].firstMatch
+        for _ in 0..<3 {
+            settingsLocation.tap()
+            if zhSettings.waitForExistence(timeout: 6) { break }
+        }
+        XCTAssertTrue(zhSettings.exists, app.debugDescription)
 
         func playbackAction(id: String, label: String) {
-            options.tap()
             // UIKit's menu elements can expose a label without the SwiftUI identifier.
             let action = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "identifier == %@ OR label == %@", id, label)).firstMatch
-            XCTAssertTrue(action.waitForExistence(timeout: 10), app.debugDescription)
+            for _ in 0..<3 {
+                options.tap()
+                if action.waitForExistence(timeout: 6) { break }
+            }
+            XCTAssertTrue(action.exists, app.debugDescription)
             action.tap()
         }
 
@@ -405,8 +429,11 @@ final class ChapterPlaytestUITests: XCTestCase {
         choice.tap()
         XCTAssertTrue(web.buttons["重置星图"].waitForExistence(timeout: 10), app.debugDescription)
         attachScreenshot(app, "saved-offline-fixture-star-map")
-        closeLocation.tap()
+        for _ in 0..<3 {
+            closeLocation.tap()
+            if web.waitForNonExistence(timeout: 6) { break }
+        }
         XCTAssertTrue(play.waitForExistence(timeout: 15), app.debugDescription)
-        XCTAssertTrue(web.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(web.exists, app.debugDescription)
     }
 }

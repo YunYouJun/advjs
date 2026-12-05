@@ -66,16 +66,7 @@ async function signInWithYunlefun(): Promise<void> {
     <main class="login-container">
       <div class="login-header">
         <div class="login-logo" aria-hidden="true">
-          <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-            <rect width="40" height="40" rx="12" fill="url(#logo-grad)" />
-            <path d="M12 26L20 14L28 26H12Z" fill="white" fill-opacity="0.9" />
-            <defs>
-              <linearGradient id="logo-grad" x1="0" y1="0" x2="40" y2="40">
-                <stop stop-color="#8b5cf6" />
-                <stop offset="1" stop-color="#d4a853" />
-              </linearGradient>
-            </defs>
-          </svg>
+          <img class="login-logo__icon" src="/brand/advjs-studio-app-icon.svg" width="48" height="48" alt="">
         </div>
         <h1 class="login-title">
           {{ t('login.welcome') }}
@@ -168,6 +159,12 @@ async function signInWithYunlefun(): Promise<void> {
 .login-logo {
   display: inline-flex;
   margin-bottom: 16px;
+}
+
+.login-logo__icon {
+  display: block;
+  border-radius: 12px;
+  box-shadow: var(--adv-shadow-glow);
 }
 
 .login-title {

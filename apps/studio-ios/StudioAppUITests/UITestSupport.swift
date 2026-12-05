@@ -3,8 +3,8 @@ import XCTest
 @MainActor
 extension XCTestCase {
     func attachScreenshot(_ app: XCUIApplication, _ name: String) {
-        // The app snapshot can be cropped when the iPad is in landscape.
-        let screenshot = UIDevice.current.userInterfaceIdiom == .pad ? XCUIScreen.main.screenshot() : app.screenshot()
+        // Use the main screen snapshot on both idioms to avoid iPhone AX IPC timeouts and iPad landscape cropping.
+        let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -24,7 +24,7 @@ extension XCTestCase {
             let rendered = texts.allElementsBoundByIndex.map(\.label).joined()
             return rendered.filter { !$0.isWhitespace }.contains(content)
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed, app.debugDescription)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 90), .completed, app.debugDescription)
         return line.exists ? line : firstGlyph
     }
 

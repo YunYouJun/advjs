@@ -239,7 +239,7 @@ onUnmounted(() => {
   width: 40px;
   height: 40px;
   border-radius: var(--adv-radius-md);
-  background: var(--adv-primary-light);
+  background: rgba(59, 130, 246, 0.1);
   display: flex;
   align-items: center;
   justify-content: center;

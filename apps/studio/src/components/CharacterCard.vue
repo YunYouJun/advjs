@@ -99,8 +99,8 @@ const domainIcon = computed(() => getDomainIcon(props.character.knowledgeDomain 
 }
 
 .cc-wrapper:hover {
-  border-color: rgba(139, 92, 246, 0.35);
-  box-shadow: 0 4px 16px rgba(139, 92, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.35);
+  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.1);
 }
 
 /* ── Card shell ── */
@@ -147,7 +147,7 @@ const domainIcon = computed(() => getDomainIcon(props.character.knowledgeDomain 
   inset: 0;
   border-radius: 50%;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(99, 102, 241, 0.1));
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.18), rgba(99, 102, 241, 0.1));
 }
 
 .cc-avatar__img {
@@ -162,7 +162,7 @@ const domainIcon = computed(() => getDomainIcon(props.character.knowledgeDomain 
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(99, 102, 241, 0.1));
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.18), rgba(99, 102, 241, 0.1));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -225,7 +225,7 @@ const domainIcon = computed(() => getDomainIcon(props.character.knowledgeDomain 
   max-width: 100%;
   font-size: var(--adv-font-caption);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(59, 130, 246, 0.08);
   padding: 2px 7px;
   border-radius: var(--adv-radius-sm, 6px);
   line-height: 1.5;
@@ -277,7 +277,7 @@ const domainIcon = computed(() => getDomainIcon(props.character.knowledgeDomain 
   line-height: 1;
   padding: 2px 7px;
   border-radius: var(--adv-radius-full);
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(59, 130, 246, 0.08);
   color: var(--adv-primary);
   white-space: nowrap;
   overflow: hidden;

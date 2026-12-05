@@ -283,7 +283,7 @@ async function copyRequestId(): Promise<void> {
 <style scoped>
 .agent-console {
   --console-ink: #17131f;
-  --console-purple: #7c3aed;
+  --console-brand: #2563eb;
   --console-gold: #d4a853;
   --console-mint: #54d6b2;
   --console-red: #df5b63;
@@ -464,7 +464,7 @@ async function copyRequestId(): Promise<void> {
 .agent-console__task-card {
   padding: 14px;
   border: 1px solid rgba(212, 168, 83, 0.35);
-  border-left: 3px solid var(--console-purple);
+  border-left: 3px solid var(--console-brand);
   background: rgba(247, 245, 251, 0.045);
 }
 

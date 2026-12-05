@@ -184,7 +184,7 @@
 
 .group-continue-btn:hover {
   background: var(--adv-surface-hover, #f1f5f9);
-  border-color: var(--adv-primary, #8b5cf6);
+  border-color: var(--adv-primary, #3b82f6);
 }
 
 .group-continue-btn:disabled {
@@ -330,7 +330,7 @@
 
 /* ── Search highlight ── */
 .group-message--highlight .group-bubble {
-  outline: 2px solid var(--adv-primary, #8b5cf6);
+  outline: 2px solid var(--adv-primary, #3b82f6);
   outline-offset: 2px;
   border-radius: var(--adv-radius-xl);
   transition: outline 0.3s ease;
@@ -363,7 +363,7 @@
 .snapshot-create-btn {
   font-size: var(--adv-font-body-sm);
   padding: 3px 10px;
-  background: var(--adv-primary, #8b5cf6);
+  background: var(--adv-primary, #3b82f6);
   color: #fff;
   border: none;
   border-radius: var(--adv-radius-md, 8px);
@@ -438,13 +438,13 @@
 }
 
 .snapshot-btn--restore {
-  background: var(--adv-primary-light, #ede9fe);
-  color: var(--adv-primary, #8b5cf6);
+  background: var(--adv-primary-light, #dbeafe);
+  color: var(--adv-primary, #3b82f6);
 }
 
 :root.dark .snapshot-btn--restore {
   background: var(--adv-surface-hover, #3a3a4e);
-  color: var(--adv-primary, #a78bfa);
+  color: var(--adv-primary, #60a5fa);
 }
 
 .snapshot-btn--delete {

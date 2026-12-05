@@ -415,7 +415,7 @@ function affinityClass(affinity: number): string {
 .ci-rel__type {
   font-size: var(--adv-font-caption);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(59, 130, 246, 0.08);
   padding: 2px 8px;
   border-radius: var(--adv-radius-sm);
 }
@@ -476,7 +476,8 @@ function affinityClass(affinity: number): string {
 
 .ci-knowledge-btn {
   margin-top: var(--adv-space-xs);
-  border-color: rgba(139, 92, 246, 0.3);
+  color: var(--adv-primary);
+  border-color: rgba(59, 130, 246, 0.3);
 }
 
 .ci-diary-header {
@@ -491,7 +492,8 @@ function affinityClass(affinity: number): string {
 }
 
 .ci-diary-generate-btn {
-  border-color: rgba(139, 92, 246, 0.3);
+  color: var(--adv-primary);
+  border-color: rgba(59, 130, 246, 0.3);
 }
 
 .ci-diary-list {
@@ -525,7 +527,7 @@ function affinityClass(affinity: number): string {
 .ci-diary-mood {
   font-size: var(--adv-font-caption, 11px);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(59, 130, 246, 0.08);
   padding: 1px 6px;
   border-radius: var(--adv-radius-sm, 4px);
 }
@@ -617,7 +619,7 @@ function affinityClass(affinity: number): string {
   display: inline-block;
   font-size: var(--adv-font-caption);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.1);
+  background: rgba(59, 130, 246, 0.1);
   padding: 2px 10px;
   border-radius: var(--adv-radius-sm);
   margin: var(--adv-space-xs) 0;
@@ -663,7 +665,7 @@ function affinityClass(affinity: number): string {
   font-size: var(--adv-font-caption);
   color: var(--adv-text-secondary);
   padding: 4px var(--adv-space-sm);
-  border-left: 2px solid rgba(139, 92, 246, 0.3);
+  border-left: 2px solid rgba(59, 130, 246, 0.3);
   margin-bottom: var(--adv-space-xs);
   line-height: 1.5;
 }

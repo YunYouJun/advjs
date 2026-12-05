@@ -93,7 +93,7 @@ const suggestedTopics = computed(() => {
   height: 96px;
   border-radius: 50%;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(99, 102, 241, 0.08));
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(99, 102, 241, 0.08));
   display: flex;
   align-items: center;
   justify-content: center;

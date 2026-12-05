@@ -33,16 +33,16 @@ const themeTokens = computed(() => {
         text: '#1a1a2e',
         textSecondary: '#475569',
         textMuted: '#64748b',
-        userBg: 'rgba(139, 92, 246, 0.08)',
-        userBorder: 'rgba(139, 92, 246, 0.25)',
-        userRole: '#7c3aed',
+        userBg: 'rgba(59, 130, 246, 0.08)',
+        userBorder: 'rgba(59, 130, 246, 0.25)',
+        userRole: '#2563eb',
         aiBg: 'rgba(99, 102, 241, 0.08)',
         aiBorder: 'rgba(99, 102, 241, 0.25)',
         aiRole: '#4f46e5',
         titleGradFrom: '#1a1a2e',
-        titleGradTo: '#8b5cf6',
+        titleGradTo: '#3b82f6',
         watermark: 'rgba(99, 102, 241, 0.55)',
-        glowColor: 'rgba(139, 92, 246, 0.12)',
+        glowColor: 'rgba(59, 130, 246, 0.12)',
       }
     case 'sepia':
       return {

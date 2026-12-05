@@ -12,7 +12,7 @@
     "test:unit": "vitest",
     "lint": "eslint .",
     "cap:init:android": "cap add android",
-    "cap:assets": "capacitor-assets generate --iconBackgroundColor '#8b5cf6' --iconBackgroundColorDark '#1f1730' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0f0f17'",
+    "cap:assets": "capacitor-assets generate --iconBackgroundColor '#2563eb' --iconBackgroundColorDark '#0b111c' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0f0f17'",
     "cap:sync": "cap sync",
     "cap:open:android": "cap open android",
     "cap:run:android": "npm run build && cap sync android && cap run android"

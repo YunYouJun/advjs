@@ -60,7 +60,7 @@ pnpm cap:run:android
 ```bash
 pnpm cap:assets
 # ↑ 等价于:
-#   npx @capacitor/assets generate --iconBackgroundColor '#8b5cf6' \
+#   npx @capacitor/assets generate --iconBackgroundColor '#2563eb' \
 #                                  --splashBackgroundColor '#ffffff' \
 #                                  --android
 ```
