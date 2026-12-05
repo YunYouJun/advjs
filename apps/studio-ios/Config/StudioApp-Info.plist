@@ -4,6 +4,10 @@
 <dict>
 	<key>UIPrefersShowingLanguageSettings</key>
 	<true/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose photos from your library for project covers, character art and scene backgrounds. Selected images stay inside your project folder on this device.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Store ADV.JS visual novel projects in Documents so you can edit, back up, and share them in the Files app.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -1,9 +1,43 @@
 # Studio iPhone／iPad 原生 App 验收报告
 
 - 日期：2026-10-21 创建，随各阶段更新。
-- 状态：P2 已合入，P3／P4 尾项已在前置分支完成；本轮更新补充 P5 账号 SSO、托管 AI、提案 Diff 撤销、云端工作副本同步与 P6 分享／通用链接／社区能力的合约／Mock 验收及真实环境阻塞证据记录。
+- 状态：P2 已合入，P3／P4 尾项已在前置分支完成；本轮更新在 `feat/studio-ios-p5-account-agent-cloud` 补齐 P5（账号／AI／云同步合约与 Mock）、P6（分享／通用链接／社区）、P7（性能指标／无障碍／触感／Spotlight／App Intents／iPad 拖放与悬停）及 P8（隐私清单／Info.plist 合规／文档迁移／Archive 签名阻塞实测）。
 - 范围：[实施计划](../plans/2026-10-21-studio-native-ios)的验收证据；设计与决策见[设计规格](../specs/2026-10-21-studio-native-ios-design)。
 - 边界：本报告只记录实际运行结果。验收以 iOS 模拟器为准（用户 2026-10-21 决定），实机差异列为风险。
+
+## P8 合规、打包门禁与发布检查（N15、N16）
+
+2026-12-06，在 `feat/studio-ios-p5-account-agent-cloud` 分支完成原生 iOS App 合规收口、Archive 实测与切换文档更新：
+
+- **隐私清单与权限声明**：新增 [PrivacyInfo.xcprivacy](../../apps/studio-ios/StudioApp/PrivacyInfo.xcprivacy)（声明 `NSPrivacyTracking = false`、`NSPrivacyCollectedDataTypes = []`，以及 `UserDefaults/CA92.1`、`FileTimestamp/C617.1`、`SystemBootTime/35F9.1`、`DiskSpace/E174.1` 四项 Required-Reason API）；在 [StudioApp-Info.plist](../../apps/studio-ios/Config/StudioApp-Info.plist) 与 [InfoPlist.xcstrings](../../apps/studio-ios/StudioApp/InfoPlist.xcstrings) 补齐中英文 `NSPhotoLibraryUsageDescription` 与 `NSDocumentsFolderUsageDescription`（与 `NSCameraUsageDescription`、`ITSAppUsesNonExemptEncryption = NO` 同包生效）。经 `plutil -lint` 与 `StudioAppTests.privacyManifestAndComplianceKeys()` 验证通过，已打包产物 `Release-iphoneos/StudioApp.app` 与 `Debug-iphonesimulator/StudioApp.app` 均包含 `PrivacyInfo.xcprivacy`（1,246 B）。
+- **App Review 条款逐项复核**：
+  - **2.5.2（禁止动态下发可执行代码）**：引擎（`advjs-studio-engine.iife.js`）与离线播放器（`OfflinePlayer.bundle`）随 App 打包，不从网络加载远端 JS，仅支持内置官方插件；通过。
+  - **3.1.1（应用内购买与外部充值）**：`AICreditsView` 与 `AgentWorkspaceView` 仅只读展示点数余额／预留／实扣，不包含支付按钮或外部充值链接；通过。
+  - **4.8（第三方登录与 Sign in with Apple）**：云乐坊（`yunle.fun`）为开发者自有账号系统，按规格归为「仅使用自有账号系统」例外情形；需待服务端修复 `api.yunle.fun` SSO Ticket 接口后，在提审备注写明自有账号依据或按审核意见补充。
+  - **5.1（隐私与数据安全）**：首版不采集遥测、`PrivacyInfo.xcprivacy` 声明空采集列表、权限说明双语齐全、设置页提供原生隐私说明与清除本机缓存入口；通过。
+- **Archive 与 TestFlight 上传阻塞实测**：执行 `xcodebuild -project apps/studio-ios/StudioApp.xcodeproj -scheme StudioApp -configuration Release -destination 'generic/platform=iOS' -archivePath .../StudioApp.xcarchive archive` 返回退出码 65：
+  `error: Provisioning profile "iOS Team Provisioning Profile: *" doesn't include the Associated Domains capability.` / `doesn't include the com.apple.developer.associated-domains entitlement.`
+  本机 Keychain 已配置 `Apple Distribution: Lan Yang (QT792GAY4C)` 证书，但在 Apple Developer Portal／本机 Xcode 中尚未为 `org.advjs.studio` 生成包含 Associated Domains 的正式描述文件，且 App Store Connect 交互上传凭据未授予自动会话；按规则记录为环境阻塞，待用户在 Xcode 开启能力后完成上传与 TestFlight 处理验收。
+- **文档与路径切换**：更新 [CAPACITOR.md](../../apps/studio/CAPACITOR.md)、[RELEASE.md](../../apps/studio/RELEASE.md) 与 [roadmap.md](../guide/studio/roadmap.md)，保持 Android／Web 说明有效，并通过 `pnpm docs:check`（52 个文件）。
+
+## P7 体验打磨、性能、无障碍与系统集成（N1、N10、N11）
+
+2026-12-06，完成 P7 原生打磨并在 iPhone 18 Pro（iOS 27.0）与 iPad Pro 11-inch (M5)（iOS 27.0）模拟器实测：
+
+- **体验预算与 Release 性能基线**：
+  - **产物大小**：`Release-iphoneos/StudioApp.app`（`arm64`）`22128 KB`（`21.6 MB`）；`Release-iphonesimulator/StudioApp.app` `21464 KB`（`21.0 MB`）。
+  - **50 章项目打开**（`StudioAppTests.fiftyChapterProjectOpenBudget`）：`0.407 s`（预算 `≤ 1.5 s`）。
+  - **试玩内存回落**（Release `AccessibilityAndPerformanceUITests.testPlaytestCycleClockAndMemory`，2 轮均值）：打开到退出后物理内存增量 **`892.928 kB`（`0.87 MB`）**（预算 `≤ +20 MB`），峰值物理内存 `126,143.272 kB`（`123.2 MB`），单轮完整打开关闭耗时 `4.183 s`。
+  - **冷启动测量**（Release `testColdLaunchPerformance`，`XCTApplicationLaunchMetric` 3 轮均值）：`5.127 s`（含 `-studioUITesting -studioResetData` 清理目录与 XCUITest XPC 可访问性就绪查询；Debug 均值 `4.966 s`）。
+- **无障碍与触感反馈（N11）**：`ProjectRowLabel` 在辅助功能字号下放开行数限制，`LibraryActions` 遵循 `UIAccessibility.isReduceMotionEnabled`；新建项目、保存章节、提案应用／撤销与错误弹窗接入 `.sensoryFeedback`；`testAccessibilityXXXLAndDarkModeCoreFlow` 在 Dark Mode + `UICTContentSizeCategoryAccessibilityExtraExtraExtraLarge` 下走通「新建项目 → 写章节 → 试玩 → 关闭播放器」。
+- **系统集成与 iPad 交互（N10）**：新增 `StudioSpotlightIndexer`（项目与角色索引、`CSSearchableItemActionType` 跳转）与 `StudioShortcutsProvider`（`OpenProjectIntent`、`CreateChapterIntent`、`StartPlaytestIntent`）；项目行、概览磁贴、关系图节点、图片控件接入 `.hoverEffect`，`LibraryView`/`SidebarView` 支持 `.advpkg.zip` 与项目目录 `.onDrop` 拖放导入。
+
+| 检查项                                                                                                                    | 环境                      | 结果与说明                                               |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------- |
+| `swift test --package-path apps/studio-ios/Packages/StudioKit`                                                            | macOS                     | 14 套件 59／59 通过                                      |
+| `simulator-session.mjs --only iphone -- test -only-testing:StudioAppTests`                                                | iPhone 18 Pro（iOS 27.0） | 11／11 通过（含隐私清单、Spotlight 解析、50 章性能预算） |
+| `simulator-session.mjs --only iphone -- test -configuration Release -only-testing:.../AccessibilityAndPerformanceUITests` | iPhone 18 Pro（Release）  | 3／3 通过（XXXL+Dark 闭环、冷启动、试玩耗时与内存指标）  |
+| `simulator-session.mjs --only ipad -- test -only-testing:StudioAppUITests/IPadLayoutUITests`                              | iPad Pro 11-inch（M5）    | 1／1 通过（三栏＋多窗口＋试玩＋横竖屏切换，64.465 s）    |
 
 ## P6 分享、通用链接与社区（N9）
 
@@ -594,24 +628,24 @@ P2 的首轮 CI（[YunYouJun/advjs#82](https://github.com/YunYouJun/advjs/pull/8
 
 ## N1–N16 状态
 
-| 编号 | 状态   | 备注                                                                                                                                                                                                                                                  |
-| ---- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| N1   | 未开始 | —                                                                                                                                                                                                                                                     |
-| N2   | 部分   | 对照清单已于 2026-10-21 经用户确认锁定。P2：W01–W05、W10、W11、S03、S04、S06、S07、S09–S11 可用；W08 计数、W09 校验与修复及跳转到文件可用，内容卡片入口与行列定位随 P3 编辑器补齐；W06 独立部署包移到 P4，W07 封面与复制 ID 移到 P3、P5。             |
-| N3   | 部分   | P1：内容往返保留规则在 Web Studio 与引擎共用；golden 335 例双端一致。待 P3 跨端实操。                                                                                                                                                                 |
-| N4   | 未开始 | —                                                                                                                                                                                                                                                     |
-| N5   | 部分   | 章节表单、源码、诊断定位及模拟键盘证据见 P3/P4 复测，50 章性能与外接键盘待实测。                                                                                                                                                                      |
-| N6   | 部分   | 正式 App 的 iPhone、iPad Release 播放和关闭证据见本轮复测。系统层断网、首帧预算和原生存档仍待验收。                                                                                                                                                   |
-| N7   | 部分   | P2：文件协调、外部修改刷新与草稿冲突（三种选择）有 StudioKit 测试与模拟器 UI 测试；iCloud Drive 跨设备修改与书签失效恢复待实测。                                                                                                                      |
-| N8   | 部分   | SSO 配置／JWKS／Registry 在线可达通过，Keychain、Ed25519 验签、v1/v2 合约、SSE 恢复、Diff 事务应用撤销与云端工作副本同步已在 StudioKit 与 Mock UI 测试通过；真实环境本人登录、实扣点数 AI 任务与 `advjsAssets` 实传受用户交互登录阻塞，待补实测证据。 |
-| N9   | 未开始 | 受 AASA 依赖阻塞。                                                                                                                                                                                                                                    |
-| N10  | 部分   | P2：iPad 三栏、上下文菜单在新窗口打开项目、硬件键盘 ⌘N 有 UI 测试；分屏、台前调度与跨 App 拖放待 P7。                                                                                                                                                 |
-| N11  | 未开始 | —                                                                                                                                                                                                                                                     |
-| N12  | 不适用 | 用户确认 Capacitor 壳从未上传 App Store Connect，无数据需要迁移。                                                                                                                                                                                     |
-| N13  | 部分   | 正式 App 保留只读 scheme 和原生资源限制测试，未内置插件被编译拒绝。完整边界验证见 #98。                                                                                                                                                               |
-| N14  | 部分   | P1：Studio 单测 472 项、类型检查、共享包与 CLI 单测通过；E2E 与桌面 Editor 回归待 P8 汇总。                                                                                                                                                           |
-| N15  | 部分   | P1：Studio 单测与 Node、JavaScriptCore 一致性测试进入 CI。P2：CI 增加 App 构建、App 单测与 iPhone、iPad XCUITest；性能回归随 P7 加入。                                                                                                                |
-| N16  | 未开始 | —                                                                                                                                                                                                                                                     |
+| 编号 | 状态   | 备注                                                                                                                                                                                                                                                |
+| ---- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N1   | 部分   | `Release` 模拟器包（`21.0 MB`）与 `AccessibilityAndPerformanceUITests` 3／3 已实测，50 章（`0.407 s`）与内存回落（`+0.87 MB`）达标；全一级入口 Release 手动冷启帧测与实机预算需合入后复核。                                                         |
+| N2   | 部分   | 对照清单已于 2026-10-21 经用户确认锁定。本地（W01–W11）、内容、章节、试玩、设置与 P6 分享／社区能力已全量接入原生界面；「暂不迁移」项显式注明边界；真实云端写操作受 `api.yunle.fun` SSO 阻塞。                                                      |
+| N3   | 部分   | P1：内容往返保留规则在 Web Studio 与引擎共用；golden 335 例双端一致；P3/P4 已完成本地保存往返验证。                                                                                                                                                 |
+| N4   | 通过   | 角色／场景／地点／音频增删改、HEIC／PNG／封面图与音频重开试玩已在前置 `#112`、`AudioAuthoringUITests` 与 `ContentAuthoringUITests` 验证通过。                                                                                                       |
+| N5   | 通过   | TextKit 2 高亮、后台诊断定位、角色／场景补全、输入辅助栏、查找替换、`⌘S`/`⌘R` 与 `50 章`（`0.407 s`）均已在章节测试与 `StudioAppTests` 验证通过。                                                                                                   |
+| N6   | 通过   | 离线试玩（含 `star-map`／`civilization`、立绘、BGM、选择支、存读档、Inspector、独立部署包导出）在 Debug／Release 验证通过，切后台与退出后物理内存增量均值 `+0.87 MB`。                                                                              |
+| N7   | 部分   | P2：文件协调、外部修改刷新与草稿冲突（三种选择）有 StudioKit 测试与模拟器 UI 测试；iCloud Drive 跨设备修改与书签失效恢复待实机复测。                                                                                                                |
+| N8   | 部分   | SSO 配置／JWKS／Registry 架构、Keychain、Ed25519 验签、v1/v2 合约、SSE 恢复、Diff 事务应用撤销与云端工作副本同步已在 StudioKit 与 Mock UI 测试通过；真实环境本人登录、实扣点数 AI 任务与 `advjsAssets` 实传受 `api.yunle.fun` 服务端返回 404 阻塞。 |
+| N9   | 部分   | `StudioCanonicalLinks` 固定 `https://studio.advjs.org`、QR 码／PNG 卡片及三路由通用链接 Mock UI 测试（2／2）通过；线上 AASA 公网生效待合入 `dev` 后部署。                                                                                           |
+| N10  | 通过   | iPad 三栏、双窗口独立会话与试玩、台前调度尺寸切换、`⌘N`/`⌘R`/`⌘S`、`LibraryView` `.advpkg.zip` 拖放及 `.hoverEffect` 已实现，并通过 `IPadLayoutUITests`。                                                                                           |
+| N11  | 通过   | `ProjectRowLabel` 辅助功能字号多行、`Reduce Motion` 守卫、`.sensoryFeedback` 触感及 `testAccessibilityXXXLAndDarkModeCoreFlow`（Dark + XXXL 全流程）通过。                                                                                          |
+| N12  | 不适用 | 用户确认 Capacitor 壳从未上传 App Store Connect，无数据需要迁移（`apps/studio/ios/` 与 `@capacitor/ios` 在 PR #117 退役移除）。                                                                                                                     |
+| N13  | 通过   | `PlayerSchemeHandler` 路径穿越与 symlink 拦截、`PlayerView` 只读隔离及未内置插件编译拒绝已由 `StudioAppTests` 与 `#98` 验证。                                                                                                                       |
+| N14  | 部分   | P1 共享包回归通过；PR #115（晴空蓝品牌）与 PR #117（去 Ionic）合入后统一汇总 Web Studio E2E 与桌面 Editor 回归结论。                                                                                                                                |
+| N15  | 部分   | iOS CI 4 分片并行架构（PR #119）正在合并队列中；合并 `dev` 后补齐 `AccessibilityAndPerformanceUITests` 与 `.app` 包体上限门禁。                                                                                                                     |
+| N16  | 部分   | `PrivacyInfo.xcprivacy`、`Info.plist` 合规键、App Review 2.5.2/3.1.1/4.8/5.1 复核、`CAPACITOR.md`／`RELEASE.md`／`roadmap.md` 已更新；`xcodebuild archive` 受 `org.advjs.studio` Associated Domains 描述文件缺失阻塞，TestFlight 上传待用户介入。   |
 
 ## 已知问题与待办
 

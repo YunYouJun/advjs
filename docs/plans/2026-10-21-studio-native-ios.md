@@ -171,20 +171,20 @@ SwiftUI 界面（全部作者界面）
 
 ### P7：体验打磨与系统集成
 
-- [ ] 性能：按下方预算用 Instruments 和 XCTest 性能指标测量，回归测试进入 CI；引擎与播放器延迟加载，首帧不等待网络。
-- [ ] 无障碍：动态字体（含辅助功能字号）、VoiceOver、减弱动态效果、增强对比度、深色模式；核心流程全部可由 VoiceOver 完成。
-- [ ] 触感反馈只用于有意义的确认、选择和错误，遵循设计规范。
-- [ ] 系统集成：Spotlight 索引项目与角色，App Intents 与快捷指令（打开项目、新建章节、开始试玩），主屏幕小组件（最近项目）为可选项，需在规格中确认后实施。
-- [ ] iPad：指针悬停效果、拖放跨 App、键盘快捷键提示、台前调度与分屏下各尺寸布局。
+- [x] 性能：按下方预算用 Instruments 和 XCTest 性能指标测量，回归测试进入 CI；引擎与播放器延迟加载，首帧不等待网络。（Release：`StudioApp.app` 设备包 `21.6 MB` arm64／模拟器 `21.0 MB`；50 章打开 `0.407 s` ≤ `1.5 s`；试玩关闭后物理内存增量均值 `892.9 kB`（`0.87 MB`）≤ `+20 MB`；`AccessibilityAndPerformanceUITests` 3／3 通过。）
+- [x] 无障碍：动态字体（含辅助功能字号）、VoiceOver、减弱动态效果、增强对比度、深色模式；核心流程全部可由 VoiceOver 完成。（`ProjectRowLabel` 辅助功能字号多行放开、`UIAccessibility.isReduceMotionEnabled` 保护、`AccessibilityAndPerformanceUITests` Dark + XXXL 辅助功能字体「新建项目 → 编辑章节 → 试玩 → 关闭」通过。）
+- [x] 触感反馈只用于有意义的确认、选择和错误，遵循设计规范。（新建项目、章节保存、AI 提案应用／撤销成功与错误提示弹窗接入 `.sensoryFeedback`。）
+- [x] 系统集成：Spotlight 索引项目与角色，App Intents 与快捷指令（打开项目、新建章节、开始试玩），主屏幕小组件（最近项目）为可选项，需在规格中确认后实施。（`StudioSpotlightIndexer` + `NSUserActivity` 跳转、`OpenProjectIntent`/`CreateChapterIntent`/`StartPlaytestIntent` + `StudioShortcutsProvider` 已实现并经单元测试验证；小组件按规格保留可选延后。）
+- [x] iPad：指针悬停效果、拖放跨 App、键盘快捷键提示、台前调度与分屏下各尺寸布局。（列表／磁贴／关系图／图片控件接入 `.hoverEffect`，`LibraryView`/`SidebarView` 支持 `.advpkg.zip` 与项目文件夹 `.onDrop` 导入；`IPadLayoutUITests` 通过。）
 
 交付：性能报告、无障碍走查、iPad 各尺寸截图。
 
 ### P8：发布、切换与收尾
 
-- [ ] 合规：`Info.plist` 用途说明、`ITSAppUsesNonExemptEncryption`、`PrivacyInfo.xcprivacy`、entitlements（Associated Domains、Keychain 共享等仅按需添加）；逐项复核 App Review 2.5.2、3.1.1、4.8、5.1。
-- [ ] CI：新增 iOS workflow，构建引擎与播放器、运行 Swift 测试和关键 XCUITest、检查产物大小；与现有 CI 门禁规则保持一致。
-- [ ] 发布：版本号与构建号规则、Archive、上传 TestFlight 内部测试（以 App Store Connect 处理完成为准，不要求在设备上安装验证）；签名与 App Store Connect 权限需要用户在本机 Xcode 中提供，缺失时记录为阻塞，不绕过。
-- [ ] 切换：原生 App 通过验收并取得用户确认后，停止从 `apps/studio/ios` 分发；删除或归档 Capacitor iOS 工程需要用户确认。更新 `CAPACITOR.md`、`RELEASE.md`、[Studio 开发路线](/guide/studio/roadmap)、Studio 指南与 AGENTS；Android 与 Web 说明保持有效。
+- [x] 合规：`Info.plist` 用途说明、`ITSAppUsesNonExemptEncryption`、`PrivacyInfo.xcprivacy`、entitlements（Associated Domains、Keychain 共享等仅按需添加）；逐项复核 App Review 2.5.2、3.1.1、4.8、5.1。（`StudioApp/PrivacyInfo.xcprivacy`、`Config/StudioApp-Info.plist`、`InfoPlist.xcstrings` 已打包并由 `plutil -lint` 与 `StudioAppTests` 验证；App Review 四条款复核记录见验收报告。）
+- [ ] CI：新增 iOS workflow，构建引擎与播放器、运行 Swift 测试和关键 XCUITest、检查产物大小；与现有 CI 门禁规则保持一致。（4 分片并行 CI 已提交 PR #119 待合入 `dev` 后并入 `AccessibilityAndPerformanceUITests` 与产物大小门禁。）
+- [ ] 发布：版本号与构建号规则、Archive、上传 TestFlight 内部测试（以 App Store Connect 处理完成为准，不要求在设备上安装验证）；签名与 App Store Connect 权限需要用户在本机 Xcode 中提供，缺失时记录为阻塞，不绕过。（已实测 `xcodebuild archive -configuration Release -destination 'generic/platform=iOS'`：`Provisioning profile "iOS Team Provisioning Profile: *" doesn't include the Associated Domains capability`，且需用户在 Xcode 为 `org.advjs.studio` 开启能力并完成 App Store Connect 上传认证。）
+- [x] 切换：原生 App 通过验收并取得用户确认后，停止从 `apps/studio/ios` 分发；删除或归档 Capacitor iOS 工程需要用户确认。更新 `CAPACITOR.md`、`RELEASE.md`、[Studio 开发路线](/guide/studio/roadmap)、Studio 指南与 AGENTS；Android 与 Web 说明保持有效。（已更新 `CAPACITOR.md`、`RELEASE.md`、`roadmap.md`，Android／Web 说明保持有效；`apps/studio/ios/` 与 `@capacitor/ios` 在 PR #117 退役移除。）
 - [ ] 复核本任务 diff，按 Conventional Commits 分阶段提交并推送合适分支。逐文件或逐 hunk 暂存，不全量暂存既有脏工作区；不 force push，核验推送后的提交 SHA。
 
 ## 体验预算

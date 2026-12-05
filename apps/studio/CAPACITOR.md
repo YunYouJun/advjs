@@ -1,6 +1,9 @@
 # Capacitor 原生构建指南
 
-ADV.JS Studio 使用 [Capacitor](https://capacitorjs.com/) 将 Web 应用打包为 iOS/Android 原生应用。
+> [!NOTE]
+> iPhone／iPad 端已切换至独立 SwiftUI 原生工程（`apps/studio-ios/`），原 Capacitor iOS 工程（`apps/studio/ios/`）与 `@capacitor/ios` 退役移除；**Android 与 Web 仍沿用本指南流程并保持有效**。iOS TestFlight 原生发布步骤见 [`RELEASE.md`](./RELEASE.md) 与 `apps/studio-ios/README.md`。
+
+ADV.JS Studio 使用 [Capacitor](https://capacitorjs.com/) 将 Web 应用打包为 Android 原生应用（原亦包含 iOS 混合壳）。
 
 > 想了解从零到 TestFlight 内部测试的完整路径,请阅读同目录下的 [`RELEASE.md`](./RELEASE.md)。
 
@@ -121,10 +124,7 @@ A: 该工具已废弃。统一使用 `pnpm cap:assets`(底层即 `@capacitor/ass
 
 ## 发布
 
-完整 TestFlight 内部测试路径请看 [`RELEASE.md`](./RELEASE.md)。简要要点:
+完整 iOS（原生 SwiftUI）TestFlight 内部测试路径请看 [`RELEASE.md`](./RELEASE.md)。简要要点:
 
-- 首次发版前替换 `resources/icon.png` 和 `resources/splash.png` 为最终视觉
-- 在 Xcode 中设置开发者账号、Team、Bundle Identifier (`org.advjs.studio`)
-- 配置 `Info.plist` 的 Usage Descriptions、`PrivacyInfo.xcprivacy`、`ITSAppUsesNonExemptEncryption=false`
-- Archive → Upload to App Store Connect → 加入 TestFlight 内部测试组(最多 100 人)
-- Android 发布参考 [Capacitor 官方指南](https://capacitorjs.com/docs/android/deploying-to-google-play)
+- **iOS（原生 `apps/studio-ios/`）**: 在 Xcode 打开 `apps/studio-ios/StudioApp.xcodeproj`，配置 Team (`QT792GAY4C`)、Bundle Identifier (`org.advjs.studio`) 与 Associated Domains 能力；`PrivacyInfo.xcprivacy`、`Config/StudioApp-Info.plist`、`InfoPlist.xcstrings` 及 `ITSAppUsesNonExemptEncryption=NO` 已内置。Archive → Upload to App Store Connect → 加入 TestFlight 内部测试组(最多 100 人)
+- **Android**: 发布参考 [Capacitor 官方指南](https://capacitorjs.com/docs/android/deploying-to-google-play)

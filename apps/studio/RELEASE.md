@@ -1,6 +1,6 @@
 # ADV.JS Studio — TestFlight 内部测试发布清单
 
-> 仓库内事先准备好的所有合规件都已就位。这份清单是把它们组装到原生工程并上传 TestFlight 的执行步骤。
+> iPhone／iPad 端已采用独立 SwiftUI 原生工程 `apps/studio-ios/StudioApp.xcodeproj`（原 Capacitor `apps/studio/ios/` 与 `ios-templates/` 已退役，合规件已吸收进 `apps/studio-ios/`）；Android 仍沿用 `CAPACITOR.md`。
 >
 > 目标:**TestFlight 内部测试组(最多 100 人)**。内部测试**无需** Beta App Review,只要应用在 App Store Connect 通过基础校验即可分发。
 
@@ -8,81 +8,41 @@
 
 ## 0. 前置环境
 
-- [ ] macOS + Xcode 15+(命令行工具已 `xcode-select --install`)
-- [ ] CocoaPods (`sudo gem install cocoapods`)
-- [ ] 已有 Apple Developer Program 账号 + 已加入 Team
-- [ ] Bundle ID `org.advjs.studio` 已在 Apple Developer Portal 注册
-- [ ] App Store Connect 已创建 App 记录(SKU、主语言、分类:娱乐 / 工具)
+- [ ] macOS + Xcode 26+（与 Apple Developer Program 账号 / Team `QT792GAY4C`）
+- [ ] Bundle ID `org.advjs.studio`（以及调试后缀 `org.advjs.studio.dev`）已在 Apple Developer Portal 注册，并启用 **Associated Domains** 能力
+- [ ] App Store Connect 已创建 `org.advjs.studio` App 记录（SKU、主语言、分类）
+- [ ] 若构建 Android：`pnpm cap:init:android` 与 JDK 17+ / Android Studio 仍按 [`CAPACITOR.md`](./CAPACITOR.md) 执行
 
 ---
 
-## 1. 安装依赖与原生工程
+## 1. 准备原生 iOS 引擎与播放器资源
 
 ```bash
 # 以下命令均从 ADV.JS 仓库根目录执行
-
-# 1. 同步 catalog 中新增的 @capacitor/ios 与 @capacitor/assets
 pnpm install
-
-# 2. 构建 Web 产物
-pnpm -C apps/studio build
-
-# 3. 创建 ios/ 原生工程(首次)
-pnpm -C apps/studio cap:init:ios
-
-# 4. 生成图标 / 启动页全套尺寸
-pnpm -C apps/studio cap:assets
-
-# 5. 同步 Web 产物 + 插件配置进 ios/
-pnpm -C apps/studio cap:sync ios
-```
-
-校验:`apps/studio/ios/App/App/Info.plist` 与 `apps/studio/ios/App/App/Assets.xcassets/AppIcon.appiconset/` 都已生成。
-
----
-
-## 2. 合并 iOS 模板到原生工程
-
-`apps/studio/ios-templates/` 下的两份模板需要合并进 Capacitor 生成的工程:
-
-### 2.1 Info.plist
-
-打开 `apps/studio/ios/App/App/Info.plist`,把 `ios-templates/Info.plist.patch.xml` 中的 key 全部并入:
-
-- `CFBundleShortVersionString` = `0.1.0`(与 `package.json` 一致)
-- `CFBundleVersion` = `1`(每次上传 TestFlight 都要 +1)
-- `CFBundleDisplayName` = `ADV.JS`
-- `ITSAppUsesNonExemptEncryption` = `false` ← **避免年度出口合规填表**
-- `NSPhotoLibraryUsageDescription`(中英双语)
-- `NSDocumentsFolderUsageDescription`
-- `LSApplicationCategoryType` = `public.app-category.entertainment`
-
-### 2.2 PrivacyInfo.xcprivacy
-
-复制 `ios-templates/PrivacyInfo.xcprivacy` 到 `ios/App/App/PrivacyInfo.xcprivacy`,在 Xcode 里:
-
-- 右键 `App` target → Add Files → 选择 `PrivacyInfo.xcprivacy` → 勾选 "Copy items if needed" 与 App target
-
-> 注:本应用不收集任何个人数据(`NSPrivacyCollectedDataTypes` = 空数组),只声明使用了 4 类 Required-Reason API(UserDefaults / FileTimestamp / SystemBootTime / DiskSpace)。
-
-### 2.3 Pod 安装
-
-```bash
-cd apps/studio/ios/App
-pod install --repo-update
+pnpm prepare:workspace studio-ios
+pnpm -C apps/studio-ios build:engine
+pnpm -C apps/studio-ios build:player
+pnpm -C apps/studio-ios build:samples
 ```
 
 ---
 
-## 3. Xcode 项目设置
+## 2. 合规件核对（已内置进 SwiftUI 工程）
 
-打开 `apps/studio/ios/App/App.xcworkspace`(必须是 `.xcworkspace`,不是 `.xcodeproj`):
+- **Entitlements**：`apps/studio-ios/Config/StudioApp.entitlements` 已声明 `applinks:studio.advjs.org` 与 `webcredentials:studio.advjs.org`
+- **Info.plist 与本地化权限说明**：`apps/studio-ios/StudioApp.xcodeproj`（`ITSAppUsesNonExemptEncryption = NO`）、`apps/studio-ios/Config/StudioApp-Info.plist` 与 `apps/studio-ios/StudioApp/InfoPlist.xcstrings` 已内置中英双语 `NSCameraUsageDescription`、`NSPhotoLibraryUsageDescription`、`NSDocumentsFolderUsageDescription`
+- **PrivacyInfo.xcprivacy**：`apps/studio-ios/StudioApp/PrivacyInfo.xcprivacy` 已直接纳入 `StudioApp` target bundle，声明 `NSPrivacyTracking = false`、`NSPrivacyCollectedDataTypes = []` 与 4 类 Required-Reason API（`CA92.1`、`C617.1`、`35F9.1`、`E174.1`）
 
-- [ ] **Signing & Capabilities** → 勾选 "Automatically manage signing",选 Team
-- [ ] **General → Identity** → Bundle Identifier 显示为 `org.advjs.studio`
-- [ ] **General → Deployment Info** → iOS Deployment Target ≥ 14.0(Capacitor 8 默认)
-- [ ] **General → Frameworks, Libraries, and Embedded Content** → 确认 `Capacitor.framework`、`Cordova.framework` 等存在
-- [ ] **Build Settings → Excluded Architectures** → 模拟器构建时排除 `arm64` 已不需要(M1 后不再要)
+---
+
+## 3. Xcode 签名与项目设置
+
+打开 `apps/studio-ios/StudioApp.xcodeproj`:
+
+- [ ] **Signing & Capabilities** → 勾选 `Automatically manage signing`，选择 Team `QT792GAY4C`，确认已为其签名证书签发包含 **Associated Domains** 能力的 Provisioning Profile
+- [ ] **General → Identity** → Bundle Identifier 为 `org.advjs.studio`，`MARKETING_VERSION` 与 `CURRENT_PROJECT_VERSION` 已按发版要求递增
+- [ ] **General → Deployment Info** → iOS Deployment Target `26.0`（支持 iPhone + iPad）
 
 ---
 
