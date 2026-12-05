@@ -342,7 +342,9 @@ final class AudioAuthoringUITests: XCTestCase {
     }
 
     private func reopenProject(_ app: XCUIApplication) throws {
-        app.terminate()
+        if app.state != .notRunning {
+            app.terminate()
+        }
         app.launchArguments.removeAll { $0 == "-studioResetData" }
         app.launch()
         let projectRow = app.descendants(matching: .any)["project-Audio Story"].firstMatch

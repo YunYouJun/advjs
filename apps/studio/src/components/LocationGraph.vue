@@ -243,7 +243,7 @@ function handleNodeClick(id: string) {
 }
 .loc-graph-node-circle {
   fill: var(--adv-surface-elevated, #f1f5f9);
-  stroke: var(--ion-color-tertiary, #8b5cf6);
+  stroke: var(--ion-color-tertiary, #3b82f6);
   stroke-width: 2;
   transition: fill 0.2s;
 }
@@ -279,7 +279,7 @@ function handleNodeClick(id: string) {
   fill: var(--ion-color-success, #10b981);
 }
 .loc-graph-badge--char {
-  fill: var(--adv-primary, #8b5cf6);
+  fill: var(--adv-primary, #3b82f6);
 }
 .loc-graph-badge-text {
   font-size: 9px;

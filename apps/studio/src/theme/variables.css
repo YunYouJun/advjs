@@ -1,26 +1,26 @@
 /* For information on how to create your own theme, please refer to:
    http://ionicframework.com/docs/theming/ */
 
-/* ADV.JS Studio 「紫幕金章」design tokens.
-   Primary = Royal Purple #7c3aed (品牌主色), Accent = Adventure Gold #f59e0b.
+/* ADV.JS Studio 「晴空金章」design tokens.
+   Primary = Sky Blue #2563eb (云乐坊晴空蓝, 品牌主色), Accent = Adventure Gold #f59e0b.
    See docs/about/design/studio-design.md for Studio's visual specification. */
 
 :root {
-  /* Ionic primary — 紫幕 Royal Purple */
-  --ion-color-primary: #7c3aed;
-  --ion-color-primary-rgb: 124, 58, 237;
+  /* Ionic primary — 晴空 Sky Blue */
+  --ion-color-primary: #2563eb;
+  --ion-color-primary-rgb: 37, 99, 235;
   --ion-color-primary-contrast: #ffffff;
   --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #6d28d9;
-  --ion-color-primary-tint: #8b5cf6;
+  --ion-color-primary-shade: #1d4ed8;
+  --ion-color-primary-tint: #3b82f6;
 
-  /* Brand — Primary (深紫) */
-  --adv-primary: #7c3aed;
-  --adv-primary-rgb: 124, 58, 237;
-  --adv-primary-shade: #6d28d9;
-  --adv-primary-tint: #8b5cf6;
-  --adv-primary-light: #ede9fe;
-  --adv-primary-soft: #a78bfa;
+  /* Brand — Primary (晴空蓝) */
+  --adv-primary: #2563eb;
+  --adv-primary-rgb: 37, 99, 235;
+  --adv-primary-shade: #1d4ed8;
+  --adv-primary-tint: #3b82f6;
+  --adv-primary-light: #dbeafe;
+  --adv-primary-soft: #60a5fa;
   --adv-on-primary: #ffffff;
   --adv-danger: #ef4444;
   --adv-danger-rgb: 239, 68, 68;
@@ -36,11 +36,11 @@
   --adv-accent-orange: #f97316;
 
   /* Gradients */
-  --adv-gradient-primary: linear-gradient(135deg, #7c3aed, #8b5cf6, #a78bfa);
-  --adv-gradient-warm: linear-gradient(135deg, #7c3aed, #8b5cf6, #a855f7);
-  --adv-gradient-epic: linear-gradient(140deg, #7c3aed, #6d28d9, #4c1d95);
+  --adv-gradient-primary: linear-gradient(135deg, #2563eb, #3b82f6, #60a5fa);
+  --adv-gradient-warm: linear-gradient(135deg, #2563eb, #3b82f6, #0ea5e9);
+  --adv-gradient-epic: linear-gradient(140deg, #2563eb, #1d4ed8, #1e3a8a);
   --adv-gradient-gold: linear-gradient(135deg, #f59e0b, #fbbf24);
-  --adv-gradient-surface: linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(139, 92, 246, 0.04));
+  --adv-gradient-surface: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(59, 130, 246, 0.04));
 
   /* Fonts */
   --adv-font-family:
@@ -86,7 +86,7 @@
   --adv-shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
   --adv-shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
   --adv-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.06);
-  --adv-shadow-glow: 0 4px 20px rgba(124, 58, 237, 0.25);
+  --adv-shadow-glow: 0 4px 20px rgba(37, 99, 235, 0.25);
   --adv-shadow-gold: 0 4px 16px rgba(245, 158, 11, 0.2);
 
   /* Surfaces — light mode */
@@ -120,7 +120,8 @@
   --adv-info-rgb: 99, 102, 241;
   --adv-info-light: rgba(99, 102, 241, 0.1);
 
-  /* Character distinction palette — multi-speaker / group chat differentiation */
+  /* Character distinction palette — multi-speaker / group chat differentiation.
+     Character 1 stays violet so it remains distinct from the blue brand and cyan character 2. */
   --adv-character-1: #7c3aed;
   --adv-character-2: #06b6d4;
   --adv-character-3: #f59e0b;
@@ -148,13 +149,13 @@
 
 /* Dark mode — class-based (toggled via .dark on <html>, see useSettingsStore) */
 :root.dark {
-  --adv-gradient-epic: linear-gradient(140deg, #6d28d9, #4c1d95, #2e1065);
-  --adv-gradient-surface: linear-gradient(135deg, rgba(124, 58, 237, 0.16), rgba(139, 92, 246, 0.06));
+  --adv-gradient-epic: linear-gradient(140deg, #1d4ed8, #1e3a8a, #172554);
+  --adv-gradient-surface: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(59, 130, 246, 0.06));
 
   --adv-shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 0, 0, 0.16);
   --adv-shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.2);
   --adv-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.4), 0 4px 8px rgba(0, 0, 0, 0.24);
-  --adv-shadow-glow: 0 4px 24px rgba(124, 58, 237, 0.4);
+  --adv-shadow-glow: 0 4px 24px rgba(59, 130, 246, 0.4);
   --adv-shadow-gold: 0 4px 18px rgba(245, 158, 11, 0.28);
 
   --adv-surface-page: #0f0f1a;
@@ -171,11 +172,11 @@
   --adv-border: #4b5563;
   --adv-border-danger: rgba(239, 68, 68, 0.4);
 
-  --adv-primary: #a78bfa;
-  --adv-primary-rgb: 167, 139, 250;
-  --adv-primary-shade: #c4b5fd;
-  --adv-primary-light: rgba(124, 58, 237, 0.18);
-  --adv-primary-soft: #c4b5fd;
+  --adv-primary: #60a5fa;
+  --adv-primary-rgb: 96, 165, 250;
+  --adv-primary-shade: #93c5fd;
+  --adv-primary-light: rgba(37, 99, 235, 0.18);
+  --adv-primary-soft: #93c5fd;
   --adv-on-primary: #0f0f1a;
   --adv-danger: #f87171;
   --adv-danger-rgb: 248, 113, 113;

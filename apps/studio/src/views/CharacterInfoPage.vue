@@ -265,7 +265,7 @@ function affinityClass(affinity: number): string {
   height: 72px;
   border-radius: 50%;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(99, 102, 241, 0.1));
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.18), rgba(99, 102, 241, 0.1));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -309,7 +309,7 @@ function affinityClass(affinity: number): string {
   font-size: var(--adv-font-caption);
   padding: 2px 8px;
   border-radius: var(--adv-radius-full);
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(59, 130, 246, 0.08);
   color: var(--adv-primary);
 }
 
@@ -322,7 +322,7 @@ function affinityClass(affinity: number): string {
 
 .ci-quick-actions ion-button {
   --color: var(--adv-primary);
-  --border-color: rgba(139, 92, 246, 0.3);
+  --border-color: rgba(59, 130, 246, 0.3);
   font-size: var(--adv-font-body-sm);
 }
 
@@ -448,7 +448,7 @@ function affinityClass(affinity: number): string {
   display: inline-block;
   font-size: var(--adv-font-caption, 11px);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.1);
+  background: rgba(59, 130, 246, 0.1);
   padding: 2px 10px;
   border-radius: var(--adv-radius-sm, 6px);
   margin: var(--adv-space-xs, 4px) 0;
@@ -469,7 +469,7 @@ function affinityClass(affinity: number): string {
   font-size: var(--adv-font-caption, 11px);
   color: var(--adv-text-secondary);
   padding: 4px var(--adv-space-sm, 8px);
-  border-left: 2px solid rgba(139, 92, 246, 0.3);
+  border-left: 2px solid rgba(59, 130, 246, 0.3);
   margin-bottom: var(--adv-space-xs, 4px);
   line-height: 1.5;
 }
@@ -491,7 +491,7 @@ function affinityClass(affinity: number): string {
 .ci-rel__type {
   font-size: var(--adv-font-caption, 11px);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(59, 130, 246, 0.08);
   padding: 2px 8px;
   border-radius: var(--adv-radius-sm, 6px);
 }

@@ -18,8 +18,8 @@ interface ConversationHtmlOptions {
 }
 
 const THEMES: Record<ConversationTheme, { bg: string, text: string, userBg: string, aiBg: string, accent: string, muted: string }> = {
-  light: { bg: '#ffffff', text: '#1a1a2e', userBg: '#ede9fe', aiBg: '#f1f5f9', accent: '#8b5cf6', muted: '#94a3b8' },
-  dark: { bg: '#0f172a', text: '#e2e8f0', userBg: '#1e1b4b', aiBg: '#1e293b', accent: '#a78bfa', muted: '#64748b' },
+  light: { bg: '#ffffff', text: '#1a1a2e', userBg: '#dbeafe', aiBg: '#f1f5f9', accent: '#3b82f6', muted: '#94a3b8' },
+  dark: { bg: '#0f172a', text: '#e2e8f0', userBg: '#172554', aiBg: '#1e293b', accent: '#60a5fa', muted: '#64748b' },
   sepia: { bg: '#fdf6e3', text: '#3b2e1a', userBg: '#f5e6c8', aiBg: '#fef3dc', accent: '#b45309', muted: '#92742a' },
 }
 

@@ -193,12 +193,12 @@ function handleNodeClick(id: string) {
 }
 .graph-node-circle {
   fill: var(--adv-surface-elevated, #f1f5f9);
-  stroke: var(--adv-primary, #8b5cf6);
+  stroke: var(--adv-primary, #3b82f6);
   stroke-width: 2;
   transition: fill 0.2s;
 }
 .graph-node:hover .graph-node-circle {
-  fill: var(--adv-primary-light, #ede9fe);
+  fill: var(--adv-primary-light, #dbeafe);
 }
 :root.dark .graph-node-circle {
   fill: var(--adv-surface-elevated, #2a2a3e);
@@ -212,7 +212,7 @@ function handleNodeClick(id: string) {
 .graph-node-initials {
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
-  fill: var(--adv-primary, #8b5cf6);
+  fill: var(--adv-primary, #3b82f6);
   pointer-events: none;
 }
 .graph-node-name {

@@ -36,7 +36,7 @@ const isLong = computed(() => props.content.length > MAX)
   margin-left: 4px;
   border: none;
   background: none;
-  color: var(--adv-primary, #8b5cf6);
+  color: var(--adv-primary, #3b82f6);
   font-size: inherit;
   cursor: pointer;
   padding: 0;

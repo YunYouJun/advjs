@@ -269,7 +269,7 @@ function handleKeydown(e: KeyboardEvent) {
 .agp-empty__glow {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 0%, rgba(139, 92, 246, 0.06) 0%, transparent 70%);
+  background: radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.06) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -278,8 +278,8 @@ function handleKeydown(e: KeyboardEvent) {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: rgba(139, 92, 246, 0.1);
-  border: 1px solid rgba(139, 92, 246, 0.2);
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -320,19 +320,19 @@ function handleKeydown(e: KeyboardEvent) {
 .agp-chip {
   font-size: var(--adv-font-body-sm);
   height: 30px;
-  --background: rgba(139, 92, 246, 0.06);
+  --background: rgba(59, 130, 246, 0.06);
   --color: var(--adv-primary);
   cursor: pointer;
   transition:
     background 0.15s ease,
     box-shadow 0.15s ease,
     transform 0.1s ease;
-  border: 1px solid rgba(139, 92, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.15);
 }
 
 .agp-chip:hover {
-  --background: rgba(139, 92, 246, 0.12);
-  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.18);
+  --background: rgba(59, 130, 246, 0.12);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.18);
   transform: translateY(-1px);
 }
 
@@ -357,8 +357,8 @@ function handleKeydown(e: KeyboardEvent) {
 }
 
 .agp-prompt:focus-within {
-  border-color: rgba(139, 92, 246, 0.5);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.08);
+  border-color: rgba(59, 130, 246, 0.5);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.08);
 }
 
 .agp-prompt__input {

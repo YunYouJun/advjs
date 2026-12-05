@@ -91,7 +91,7 @@ async function handleQuickStart() {
   padding: var(--adv-space-lg);
   border-radius: var(--adv-radius-lg);
   border: 2px solid var(--ion-color-primary);
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(139, 92, 246, 0.08));
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(59, 130, 246, 0.08));
   cursor: pointer;
   text-align: left;
   transition:
@@ -108,7 +108,7 @@ async function handleQuickStart() {
 }
 
 .quick-start-btn:not(:disabled):hover {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), rgba(139, 92, 246, 0.14));
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), rgba(59, 130, 246, 0.14));
   box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
 }
 
@@ -166,10 +166,10 @@ async function handleQuickStart() {
 }
 
 :root.dark .quick-start-btn {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.15));
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(59, 130, 246, 0.15));
 }
 
 :root.dark .quick-start-btn:not(:disabled):hover {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(139, 92, 246, 0.22));
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(59, 130, 246, 0.22));
 }
 </style>
