@@ -616,8 +616,8 @@ async function handleSaveContent(payload: { type: string, content: string, filen
   margin: var(--adv-space-sm) var(--adv-space-md);
   padding: var(--adv-space-sm) var(--adv-space-md);
   border-radius: var(--adv-radius-md);
-  background: rgba(139, 92, 246, 0.06);
-  border: 1px solid rgba(139, 92, 246, 0.15);
+  background: rgba(59, 130, 246, 0.06);
+  border: 1px solid rgba(59, 130, 246, 0.15);
 }
 
 .ai-banner__icon {
@@ -651,8 +651,8 @@ async function handleSaveContent(payload: { type: string, content: string, filen
   gap: 4px;
   padding: 6px 12px;
   border-radius: var(--adv-radius-sm);
-  border: 1.5px solid rgba(139, 92, 246, 0.3);
-  background: rgba(139, 92, 246, 0.08);
+  border: 1.5px solid rgba(59, 130, 246, 0.3);
+  background: rgba(59, 130, 246, 0.08);
   color: var(--adv-primary);
   font-size: var(--adv-font-caption);
   font-weight: 600;
@@ -666,7 +666,7 @@ async function handleSaveContent(payload: { type: string, content: string, filen
 }
 
 .ai-banner__btn:hover {
-  background: rgba(139, 92, 246, 0.15);
+  background: rgba(59, 130, 246, 0.15);
 }
 
 .ai-banner__btn:active {

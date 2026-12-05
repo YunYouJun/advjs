@@ -2,22 +2,22 @@
 
 本页定义创作工具体系中 Studio 的品牌表达、移动布局与视觉 token。总分层见 [ADV.JS 设计体系](./design-system)，共享控件见 [Studio 组件规范](./studio-components)。桌面编辑器遵循 [AGUI 规范](/agui/design)；Studio 内的游戏画面遵循 [游戏 UI 规范](./game-ui)。
 
-“紫幕金章”是 Studio 与品牌展示的视觉方向，游戏作品可采用自己的美术风格。下列值是设计基线，实现以 `apps/studio/src/theme/variables.css` 和 S-Components 为准，不能据此宣称历史页面已全部迁移。
+“晴空金章”是 Studio 与品牌展示的视觉方向：主色沿用云乐坊品牌的晴空蓝，冒险金作为点缀，游戏作品可采用自己的美术风格。下列值是设计基线，实现以 `apps/studio/src/theme/variables.css` 和 S-Components 为准，不能据此宣称历史页面已全部迁移。
 
 ## 色彩系统
 
-### 品牌色 — 深紫 (Royal Purple)
+### 品牌色 — 晴空蓝 (Sky Blue)
 
-品牌的核心色，代表**冒险、想象力、创造的魔力**。
+品牌的核心色，与云乐坊主品牌一致，代表**开阔、清晰、走进故事的入口**。暗色模式下主色提亮为 `#60a5fa`。
 
-| Token                        | 值             | 用途                     |
-| ---------------------------- | -------------- | ------------------------ |
-| `--adv-color-primary`        | `#7c3aed`      | 主按钮、重要操作、选中态 |
-| `--adv-color-primary-shade`  | `#6d28d9`      | hover / pressed 态       |
-| `--adv-color-primary-tint`   | `#8b5cf6`      | 次要强调、图标着色       |
-| `--adv-color-primary-light`  | `#a78bfa`      | 轻量标签、背景点缀       |
-| `--adv-color-primary-subtle` | `#ede9fe`      | 浅色模式下的背景色块     |
-| `--adv-color-primary-rgb`    | `124, 58, 237` | 用于 rgba() 透明度变体   |
+| Token                        | 值            | 用途                     |
+| ---------------------------- | ------------- | ------------------------ |
+| `--adv-color-primary`        | `#2563eb`     | 主按钮、重要操作、选中态 |
+| `--adv-color-primary-shade`  | `#1d4ed8`     | hover / pressed 态       |
+| `--adv-color-primary-tint`   | `#3b82f6`     | 次要强调、图标着色       |
+| `--adv-color-primary-light`  | `#60a5fa`     | 轻量标签、背景点缀       |
+| `--adv-color-primary-subtle` | `#dbeafe`     | 浅色模式下的背景色块     |
+| `--adv-color-primary-rgb`    | `37, 99, 235` | 用于 rgba() 透明度变体   |
 
 ### 强调色 — 冒险金 (Adventure Gold)
 
@@ -42,13 +42,13 @@
 
 ### 渐变
 
-| Token                    | 值                                                                      | 用途               |
-| ------------------------ | ----------------------------------------------------------------------- | ------------------ |
-| `--adv-gradient-primary` | `linear-gradient(135deg, #7c3aed, #8b5cf6, #a78bfa)`                    | 主按钮、品牌元素   |
-| `--adv-gradient-warm`    | `linear-gradient(135deg, #7c3aed, #8b5cf6, #a855f7)`                    | 温暖氛围渐变       |
-| `--adv-gradient-epic`    | `linear-gradient(135deg, #7c3aed, #6d28d9, #4c1d95)`                    | 深沉史诗背景       |
-| `--adv-gradient-gold`    | `linear-gradient(135deg, #f59e0b, #fbbf24)`                             | 金色高亮、成就徽章 |
-| `--adv-gradient-surface` | `linear-gradient(135deg, rgba(124,58,237,0.08), rgba(139,92,246,0.04))` | 卡片微渐变背景     |
+| Token                    | 值                                                                     | 用途               |
+| ------------------------ | ---------------------------------------------------------------------- | ------------------ |
+| `--adv-gradient-primary` | `linear-gradient(135deg, #2563eb, #3b82f6, #60a5fa)`                   | 主按钮、品牌元素   |
+| `--adv-gradient-warm`    | `linear-gradient(135deg, #2563eb, #3b82f6, #0ea5e9)`                   | 明亮氛围渐变       |
+| `--adv-gradient-epic`    | `linear-gradient(135deg, #2563eb, #1d4ed8, #1e3a8a)`                   | 深沉史诗背景       |
+| `--adv-gradient-gold`    | `linear-gradient(135deg, #f59e0b, #fbbf24)`                            | 金色高亮、成就徽章 |
+| `--adv-gradient-surface` | `linear-gradient(135deg, rgba(37,99,235,0.08), rgba(59,130,246,0.04))` | 卡片微渐变背景     |
 
 ### 中性色 · 表面 (Surface)
 
@@ -78,12 +78,13 @@
 
 ### 色彩使用规则
 
-以下规则适用于 Studio 与品牌展示；桌面 Editor 使用 [AGUI 色彩体系](/agui/design#色彩体系)，不使用紫色发光或装饰渐变。
+以下规则适用于 Studio 与品牌展示；桌面 Editor 使用 [AGUI 色彩体系](/agui/design#色彩体系)，不使用品牌色发光或装饰渐变。
 
 1. **60-30-10 法则** — 60% 中性色（Surface）、30% Primary 点缀、10% Accent 高亮
 2. **品牌色不铺满** — Primary 主要用于交互元素（按钮、链接、选中），不做大面积背景
 3. **金色要克制** — Accent Gold 仅用于特别需要注意的元素，避免过度使用导致视觉疲劳
-4. **暗色模式下紫色发光** — 利用 `box-shadow` 的 glow 效果增强氛围感
+4. **暗色模式下蓝色发光** — 利用 `box-shadow` 的 glow 效果增强氛围感
+5. **角色区分色独立于品牌色** — `--adv-character-1` 保留紫色，避免与蓝色主色和青色角色 2 混淆
 
 ---
 
@@ -163,7 +164,7 @@
 | `--adv-shadow-subtle`   | `0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06)`  | 卡片静息态   |
 | `--adv-shadow-medium`   | `0 4px 12px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04)` | 悬浮卡片     |
 | `--adv-shadow-elevated` | `0 8px 24px rgba(0,0,0,0.1), 0 4px 8px rgba(0,0,0,0.06)`  | 弹窗、下拉   |
-| `--adv-shadow-glow`     | `0 4px 20px rgba(124,58,237,0.25)`                        | 品牌元素光晕 |
+| `--adv-shadow-glow`     | `0 4px 20px rgba(37,99,235,0.25)`                         | 品牌元素光晕 |
 | `--adv-shadow-gold`     | `0 4px 16px rgba(245,158,11,0.2)`                         | 金色高亮光晕 |
 
 暗色模式下阴影加深，glow 效果更明显（`opacity * 1.5`）。

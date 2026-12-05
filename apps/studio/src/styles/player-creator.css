@@ -2,8 +2,8 @@
 
 .pc-page {
   --pc-accent: var(--adv-primary);
-  --pc-accent-light: rgba(139, 92, 246, 0.12);
-  --pc-accent-border: rgba(139, 92, 246, 0.25);
+  --pc-accent-light: rgba(59, 130, 246, 0.12);
+  --pc-accent-border: rgba(59, 130, 246, 0.25);
   padding: var(--adv-space-md);
   max-width: 600px;
   margin: 0 auto;

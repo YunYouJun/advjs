@@ -61,7 +61,7 @@ defineProps<{
 }
 
 .chat-skeleton__row--right .chat-skeleton__bubble {
-  background: rgba(139, 92, 246, 0.1);
+  background: rgba(59, 130, 246, 0.1);
   border-bottom-right-radius: 4px;
 }
 
@@ -101,7 +101,7 @@ defineProps<{
 }
 
 :root.dark .chat-skeleton__row--right .chat-skeleton__bubble {
-  background: rgba(139, 92, 246, 0.15);
+  background: rgba(59, 130, 246, 0.15);
 }
 
 :root.dark .chat-skeleton__line {

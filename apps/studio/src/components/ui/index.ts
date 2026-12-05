@@ -1,4 +1,4 @@
-// ADV.JS Studio 「紫幕金章」UI kit — S-Components.
+// ADV.JS Studio 「晴空金章」UI kit — S-Components.
 // Import from a single place: `import { SButton, SCard } from '@/components/ui'`
 
 export { default as NavGroup } from './NavGroup.vue'

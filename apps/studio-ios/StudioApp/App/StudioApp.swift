@@ -11,7 +11,7 @@ struct StudioApp: App {
             RootView()
                 .modifier(PlaytestHost())
                 .environment(model)
-                .tint(StudioTheme.purple)
+                .tint(StudioTheme.brand)
                 .preferredColorScheme(model.appearance.colorScheme)
         }
         .commands {
@@ -24,7 +24,7 @@ struct StudioApp: App {
                 ProjectWindowView(projectID: projectID)
                     .modifier(PlaytestHost())
                     .environment(model)
-                    .tint(StudioTheme.purple)
+                    .tint(StudioTheme.brand)
                     .preferredColorScheme(model.appearance.colorScheme)
             }
         }

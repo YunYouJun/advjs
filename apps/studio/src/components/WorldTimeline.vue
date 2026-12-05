@@ -449,11 +449,11 @@ const EVENT_TYPE_EMOJI: Record<string, string> = {
   cursor: pointer;
   padding: 4px 12px;
   border-radius: var(--adv-radius-full);
-  border: 1px solid rgba(139, 92, 246, 0.3);
+  border: 1px solid rgba(59, 130, 246, 0.3);
 }
 
 .wt-load-more-btn:hover {
-  background: rgba(139, 92, 246, 0.06);
+  background: rgba(59, 130, 246, 0.06);
 }
 
 /* Empty state */
@@ -526,7 +526,7 @@ const EVENT_TYPE_EMOJI: Record<string, string> = {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--adv-primary, #8b5cf6);
+  background: var(--adv-primary, #3b82f6);
   flex-shrink: 0;
   margin-top: 6px;
   margin-left: -5px;
@@ -582,7 +582,7 @@ const EVENT_TYPE_EMOJI: Record<string, string> = {
 .wt-diary-mood {
   font-size: var(--adv-font-caption);
   color: var(--adv-primary);
-  background: rgba(139, 92, 246, 0.08);
+  background: rgba(59, 130, 246, 0.08);
   padding: 1px 6px;
   border-radius: var(--adv-radius-full);
 }
@@ -618,7 +618,7 @@ const EVENT_TYPE_EMOJI: Record<string, string> = {
 }
 
 .wt-avatar--initials {
-  background: rgba(139, 92, 246, 0.15);
+  background: rgba(59, 130, 246, 0.15);
   color: var(--adv-primary);
   font-size: 8px;
   font-weight: 700;

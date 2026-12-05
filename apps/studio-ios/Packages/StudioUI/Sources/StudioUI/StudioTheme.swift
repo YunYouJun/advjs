@@ -4,8 +4,8 @@ import SwiftUI
 /// fonts and controls; the brand shows through these colors only
 /// (see docs/about/design/studio-native.md).
 public enum StudioTheme {
-    /// Royal Purple, `#7c3aed` (light) and `#a78bfa` (dark): the App's tint.
-    public static let purple = Color(light: 0x7C3AED, dark: 0xA78BFA)
+    /// Sky Blue, `#2563eb` (light) and `#60a5fa` (dark): the App's tint.
+    public static let brand = Color(light: 0x2563EB, dark: 0x60A5FA)
     /// Adventure Gold, `#f59e0b`: badges and highlights, never body text.
     public static let gold = Color(light: 0xD97706, dark: 0xFBBF24)
     /// Semantic colors follow the Studio design tokens.
