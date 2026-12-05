@@ -185,6 +185,8 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), saved)
 
         close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.webViews.firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         XCTAssertEqual(position.label, originalPosition)
         play.tap()
@@ -193,6 +195,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         waitForPlayerDialogue("Draft lighthouse", in: app)
         XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("Draft lighthouse"))
         close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         XCTAssertEqual(position.label, originalPosition)
     }
