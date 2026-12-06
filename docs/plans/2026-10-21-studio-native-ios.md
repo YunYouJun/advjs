@@ -182,10 +182,10 @@ SwiftUI 界面（全部作者界面）
 ### P8：发布、切换与收尾
 
 - [x] 合规：`Info.plist` 用途说明、`ITSAppUsesNonExemptEncryption`、`PrivacyInfo.xcprivacy`、entitlements（Associated Domains、Keychain 共享等仅按需添加）；逐项复核 App Review 2.5.2、3.1.1、4.8、5.1。（`StudioApp/PrivacyInfo.xcprivacy`、`Config/StudioApp-Info.plist`、`InfoPlist.xcstrings` 已打包并由 `plutil -lint` 与 `StudioAppTests` 验证；App Review 四条款复核记录见验收报告。）
-- [ ] CI：新增 iOS workflow，构建引擎与播放器、运行 Swift 测试和关键 XCUITest、检查产物大小；与现有 CI 门禁规则保持一致。（4 分片并行 CI 已提交 PR #119 待合入 `dev` 后并入 `AccessibilityAndPerformanceUITests` 与产物大小门禁。）
+- [x] CI：新增 iOS workflow，构建引擎与播放器、运行 Swift 测试和关键 XCUITest、检查产物大小；与现有 CI 门禁规则保持一致。（5 分片并行 iOS CI（PR #119 与 PR #120 已合入 `dev`），`iphone-other` 覆盖 `AccessibilityAndPerformanceUITests` 与 `ShareAndUniversalLinkUITests`，`iphone-core` 包含 `Debug-iphonesimulator/StudioApp.app <= 51200 KB` 包体门禁，CI 实测 `37376 KB`。）
 - [ ] 发布：版本号与构建号规则、Archive、上传 TestFlight 内部测试（以 App Store Connect 处理完成为准，不要求在设备上安装验证）；签名与 App Store Connect 权限需要用户在本机 Xcode 中提供，缺失时记录为阻塞，不绕过。（已实测 `xcodebuild archive -configuration Release -destination 'generic/platform=iOS'`：`Provisioning profile "iOS Team Provisioning Profile: *" doesn't include the Associated Domains capability`，且需用户在 Xcode 为 `org.advjs.studio` 开启能力并完成 App Store Connect 上传认证。）
 - [x] 切换：原生 App 通过验收并取得用户确认后，停止从 `apps/studio/ios` 分发；删除或归档 Capacitor iOS 工程需要用户确认。更新 `CAPACITOR.md`、`RELEASE.md`、[Studio 开发路线](/guide/studio/roadmap)、Studio 指南与 AGENTS；Android 与 Web 说明保持有效。（已更新 `CAPACITOR.md`、`RELEASE.md`、`roadmap.md`，Android／Web 说明保持有效；`apps/studio/ios/` 与 `@capacitor/ios` 在 PR #117 退役移除。）
-- [ ] 复核本任务 diff，按 Conventional Commits 分阶段提交并推送合适分支。逐文件或逐 hunk 暂存，不全量暂存既有脏工作区；不 force push，核验推送后的提交 SHA。
+- [x] 复核本任务 diff，按 Conventional Commits 分阶段提交并推送合适分支。逐文件或逐 hunk 暂存，不全量暂存既有脏工作区；不 force push，核验推送后的提交 SHA。
 
 ## 体验预算
 
