@@ -81,7 +81,6 @@ struct BranchGraphView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                .accessibilityIdentifier("branch-graph-list")
             }
             else if let error {
                 ContentUnavailableView("Branch Graph Unavailable", systemImage: "exclamationmark.triangle", description: Text(error))
@@ -94,6 +93,7 @@ struct BranchGraphView: View {
                     .frame(maxWidth: .infinity)
             }
         }
+        .accessibilityIdentifier("branch-graph-list")
         .navigationTitle("Branch Graph")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: activeChapter?.source) {

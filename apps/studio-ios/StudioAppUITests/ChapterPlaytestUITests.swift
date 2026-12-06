@@ -421,7 +421,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         func confirmRestart() {
             playbackAction(id: "player-restart", label: "Restart")
             let confirm = app.buttons["confirm-restart"].firstMatch
-            XCTAssertTrue(confirm.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Missing confirm-restart button")
             confirm.tap()
         }
 
@@ -434,60 +434,61 @@ final class ChapterPlaytestUITests: XCTestCase {
         // Verify Save/Load slots and Inspector before restarting.
         playbackAction(id: "player-save-game", label: "Save Game…")
         let slot1 = app.buttons["save-slot-1"].firstMatch
-        XCTAssertTrue(slot1.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(slot1.waitForExistence(timeout: 10), "Missing save-slot-1")
         slot1.tap()
-        XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), "Save sheet did not dismiss")
 
         confirmRestart()
         waitForPlayerDialogue("断网也能试玩吗", in: app)
 
         let civilization = web.buttons.containing(NSPredicate(format: "label CONTAINS %@", "初始化文明")).firstMatch
         for _ in 0..<3 where !civilization.exists { opening.tap() }
-        XCTAssertTrue(civilization.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(civilization.waitForExistence(timeout: 10), "Missing civilization activity trigger")
         civilization.tap()
         let initialize = web.buttons["执行初始化"].firstMatch
-        XCTAssertTrue(initialize.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(initialize.waitForExistence(timeout: 10), "Missing initialize button")
         attachScreenshot(app, "saved-offline-fixture-civilization")
         initialize.tap()
         waitForPlayerDialogue("探针结束", in: app)
 
         // Load Slot 1 back to the opening node before testing star-map.
         playbackAction(id: "player-load-game", label: "Load Game…")
-        XCTAssertTrue(slot1.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(slot1.waitForExistence(timeout: 10), "Missing load slot-1")
         slot1.tap()
-        XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), "Load sheet did not dismiss")
         let restored = waitForPlayerDialogue("断网也能试玩吗", in: app)
 
         playbackAction(id: "player-inspector", label: "Inspector")
         let inspectorNode = app.descendants(matching: .any)["inspector-node"].firstMatch
-        XCTAssertTrue(inspectorNode.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(app.buttons["inspector-export"].exists)
+        XCTAssertTrue(inspectorNode.waitForExistence(timeout: 10), "Missing inspector-node")
+        XCTAssertTrue(app.buttons["inspector-export"].exists, "Missing inspector-export")
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(inspectorNode.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(inspectorNode.waitForNonExistence(timeout: 10), "Inspector sheet did not dismiss")
 
         playbackAction(id: "player-branch-graph", label: "Branch Graph")
-        let branchList = app.descendants(matching: .any)["branch-graph-list"].firstMatch
-        XCTAssertTrue(branchList.waitForExistence(timeout: 15), app.debugDescription)
+        let branchZoom = app.sliders["branch-graph-zoom"].firstMatch
+        XCTAssertTrue(branchZoom.waitForExistence(timeout: 15), "Branch Graph did not finish loading")
+        XCTAssertTrue(app.descendants(matching: .any)["branch-graph-list"].firstMatch.exists, "Missing branch-graph-list")
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(branchList.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(branchZoom.waitForNonExistence(timeout: 10), "Branch Graph sheet did not dismiss")
 
         playbackAction(id: "player-story-stats", label: "Story Stats")
         let statsList = app.descendants(matching: .any)["story-stats-list"].firstMatch
-        XCTAssertTrue(statsList.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(statsList.waitForExistence(timeout: 10), "Missing story-stats-list")
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(statsList.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(statsList.waitForNonExistence(timeout: 10), "Story Stats sheet did not dismiss")
 
         playbackAction(id: "player-cg-gallery", label: "CG Gallery")
         let cgView = app.descendants(matching: .any)["cg-gallery-view"].firstMatch
-        XCTAssertTrue(cgView.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(cgView.waitForExistence(timeout: 10), "Missing cg-gallery-view")
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(cgView.waitForNonExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(cgView.waitForNonExistence(timeout: 10), "CG Gallery sheet did not dismiss")
 
         let choice = web.buttons.containing(NSPredicate(format: "label CONTAINS %@", "先看星图")).firstMatch
         for _ in 0..<3 where !choice.exists { restored.tap() }
-        XCTAssertTrue(choice.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(choice.waitForExistence(timeout: 10), "Missing star-map choice button")
         choice.tap()
-        XCTAssertTrue(web.buttons["重置星图"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(web.buttons["重置星图"].waitForExistence(timeout: 10), "Missing reset star-map button")
         attachScreenshot(app, "saved-offline-fixture-star-map")
         for _ in 0..<3 {
             closeLocation.tap()
