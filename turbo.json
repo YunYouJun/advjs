@@ -9,6 +9,9 @@
     "@advjs/theme-default#build": {
       "dependsOn": []
     },
+    "@advjs/editor#build": {
+      "dependsOn": ["^build", "advjs#build"]
+    },
     "advjs#build": {
       "dependsOn": [
         "@advjs/assets#build",

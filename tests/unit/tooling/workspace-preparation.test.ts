@@ -31,7 +31,7 @@ describe('workspace preparation profiles', () => {
         ['pnpm', ['-r', '--filter', '@advjs/studio^...', 'run', 'build']],
       ],
       'studio-ios': [
-        ['pnpm', ['exec', 'turbo', 'run', 'build', '--filter=@advjs/studio^...', '--filter=advjs']],
+        ['pnpm', ['exec', 'turbo', 'run', 'build', '--filter=@advjs/studio^...', '--filter=advjs', '--filter=!@advjs/editor']],
       ],
       'unit': [
         ['pnpm', ['build']],

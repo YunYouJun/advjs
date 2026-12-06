@@ -30,7 +30,7 @@ export const WORKSPACE_PREPARATION_PROFILES = Object.freeze({
   // projects through the CLI (module configs import the built advjs package).
   'studio-ios': Object.freeze([
     // Build Studio dependencies and the advjs CLI chain through Turborepo in one pass.
-    Object.freeze(['pnpm', Object.freeze(['exec', 'turbo', 'run', 'build', '--filter=@advjs/studio^...', '--filter=advjs'])]),
+    Object.freeze(['pnpm', Object.freeze(['exec', 'turbo', 'run', 'build', '--filter=@advjs/studio^...', '--filter=advjs', '--filter=!@advjs/editor'])]),
   ]),
   'unit': Object.freeze([
     Object.freeze(['pnpm', Object.freeze(['build'])]),
