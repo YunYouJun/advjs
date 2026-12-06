@@ -29,9 +29,12 @@ public actor EngineBridge {
     }
 
     private static let logger = Logger(subsystem: "org.advjs.studio", category: "engine")
+    private static let bundledScriptCache = OSAllocatedUnfairLock<String?>(initialState: nil)
 
     private let queue: DispatchSerialQueue
     private let scriptURL: URL?
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
     private var machine: JSVirtualMachine?
     private var context: JSContext?
     private var entryPoint: JSValue?
@@ -59,12 +62,7 @@ public actor EngineBridge {
 
         let clock = ContinuousClock()
         let readStarted = clock.now
-        let script: String
-        do {
-            script = try String(contentsOf: scriptURL, encoding: .utf8)
-        } catch {
-            throw EngineError.scriptUnreadable(error.localizedDescription)
-        }
+        let script = try Self.loadScript(from: scriptURL)
         let readDuration = clock.now - readStarted
 
         let evaluateStarted = clock.now
@@ -91,7 +89,7 @@ public actor EngineBridge {
 
         let info: EngineInfo
         do {
-            info = try Self.decode(EngineInfo.self, from: invoke("engine.info", input: "{}"))
+            info = try decode(EngineInfo.self, from: invoke("engine.info", input: "{}"))
         } catch {
             shutdown()
             throw error
@@ -124,9 +122,9 @@ public actor EngineBridge {
         input: Input,
         as type: Result.Type = Result.self
     ) throws -> Result {
-        let data = try JSONEncoder().encode(input)
+        let data = try encoder.encode(input)
         let raw = try invoke(operation, input: String(decoding: data, as: UTF8.self))
-        return try Self.decode(type, from: raw)
+        return try decode(type, from: raw)
     }
 
     /// Release the context and its virtual machine so the heap can be reclaimed.
@@ -170,10 +168,31 @@ public actor EngineBridge {
         }
     }
 
-    private static func decode<Result: Decodable>(_ type: Result.Type, from raw: String) throws -> Result {
+    private static func loadScript(from url: URL) throws -> String {
+        let isBundled = url == bundledScriptURL
+        if isBundled, let cached = bundledScriptCache.withLock({ $0 }) {
+            return cached
+        }
+        let script: String
+        do {
+            script = try String(contentsOf: url, encoding: .utf8)
+        } catch {
+            throw EngineError.scriptUnreadable(error.localizedDescription)
+        }
+        if isBundled {
+            bundledScriptCache.withLock { state in
+                if state == nil {
+                    state = script
+                }
+            }
+        }
+        return script
+    }
+
+    private func decode<Result: Decodable>(_ type: Result.Type, from raw: String) throws -> Result {
         let envelope: EngineEnvelope<Result>
         do {
-            envelope = try JSONDecoder().decode(EngineEnvelope<Result>.self, from: Data(raw.utf8))
+            envelope = try decoder.decode(EngineEnvelope<Result>.self, from: Data(raw.utf8))
         } catch {
             throw EngineError.malformedResponse(String(describing: error))
         }

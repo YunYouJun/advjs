@@ -10,7 +10,11 @@
   },
   "license": "MPL-2.0",
   "exports": {
-    ".": "./dist/index.mjs",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    },
     "./*": "./*"
   },
   "main": "dist/index.mjs",
