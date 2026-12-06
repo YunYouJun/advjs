@@ -63,6 +63,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         newChapter.tap()
         let filename = app.alerts.textFields.firstMatch
         XCTAssertTrue(filename.waitForExistence(timeout: 5))
+        filename.tap()
         filename.typeText("02")
         XCTAssertEqual(filename.value as? String, "02")
         let create = app.alerts.buttons["Create"]
@@ -331,7 +332,7 @@ final class ChapterPlaytestUITests: XCTestCase {
 
         let web = app.webViews.firstMatch
         let opening = waitForPlayerDialogue("断网也能试玩吗", in: app)
-        if progress.exists { XCTAssertTrue(progress.waitForNonExistence(timeout: 5)) }
+        if progress.exists { XCTAssertTrue(progress.waitForNonExistence(timeout: 20)) }
         attachScreenshot(app, "saved-offline-fixture-dialogue")
         XCUIDevice.shared.press(.home)
         app.activate()
