@@ -1,17 +1,12 @@
 <script setup lang="ts">
 import type { AudioInfo } from '../composables/useProjectContent'
-import {
-  IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardTitle,
-  IonIcon,
-} from '@ionic/vue'
-import { bookOutline, cloudUploadOutline, filmOutline, musicalNoteOutline, pauseOutline, playOutline } from 'ionicons/icons'
 import { computed, onBeforeUnmount, onUnmounted, ref, watch } from 'vue'
 import { useProjectContent } from '../composables/useProjectContent'
 import { loadStudioAssetCatalog } from '../utils/projectAssets'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SCard from './ui/SCard.vue'
+import SIcon from './ui/SIcon.vue'
 
 const props = withDefaults(defineProps<{
   audio: AudioInfo
@@ -133,27 +128,27 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <IonCard class="audio-card" button @click="$emit('click', audio)">
-    <IonCardHeader class="audio-card__header">
+  <SCard class="audio-card" padding="sm" interactive @click="$emit('click', audio)">
+    <div class="audio-card__header">
       <div class="audio-card__play-area">
-        <IonButton
+        <SButton
           v-if="blobUrl"
-          fill="clear"
-          shape="round"
+          variant="icon"
+          size="md"
           class="audio-card__play-btn"
           :aria-label="isPlaying ? $t('audio.pause') : $t('audio.play')"
           @click.stop="togglePlay"
         >
-          <IonIcon :icon="isPlaying ? pauseOutline : playOutline" />
-        </IonButton>
+          <SIcon :icon="isPlaying ? studioIcons.pause : studioIcons.play" />
+        </SButton>
         <div v-else class="audio-card__icon-wrap">
-          <IonIcon :icon="musicalNoteOutline" class="audio-card__icon" />
+          <SIcon :icon="studioIcons.musicalNote" class="audio-card__icon" />
         </div>
       </div>
       <div class="audio-card__info">
-        <IonCardTitle class="audio-card__title">
+        <div class="audio-card__title">
           {{ audio.name }}
-        </IonCardTitle>
+        </div>
         <p v-if="audio.description" class="audio-card__desc">
           {{ audio.description }}
         </p>
@@ -161,17 +156,17 @@ onUnmounted(() => {
       <span v-if="formattedDuration" class="audio-card__duration">
         {{ formattedDuration }}
       </span>
-      <IonButton
+      <SButton
         v-if="audio.assetId"
-        fill="clear"
-        size="small"
+        variant="icon"
+        size="sm"
         :disabled="isPublishing"
         :aria-label="$t('assetStorage.publish')"
         @click.stop="$emit('publish', audio)"
       >
-        <IonIcon :icon="cloudUploadOutline" />
-      </IonButton>
-    </IonCardHeader>
+        <SIcon :icon="studioIcons.cloudUpload" />
+      </SButton>
+    </div>
 
     <!-- Progress bar -->
     <div v-if="isPlaying || currentTime > 0" class="audio-card__progress" @click.stop>
@@ -186,19 +181,19 @@ onUnmounted(() => {
       >
     </div>
 
-    <IonCardContent v-if="audio.tags?.length || audio.linkedScenes?.length || audio.linkedChapters?.length">
+    <div v-if="audio.tags?.length || audio.linkedScenes?.length || audio.linkedChapters?.length" class="audio-card__content">
       <div class="audio-card__meta">
         <span v-for="tag in (audio.tags || []).slice(0, 3)" :key="tag" class="audio-card__tag">
           {{ tag }}
         </span>
         <span v-if="audio.linkedScenes?.length" class="audio-card__link">
-          <IonIcon :icon="filmOutline" /> {{ audio.linkedScenes.length }}
+          <SIcon :icon="studioIcons.film" /> {{ audio.linkedScenes.length }}
         </span>
         <span v-if="audio.linkedChapters?.length" class="audio-card__link">
-          <IonIcon :icon="bookOutline" /> {{ audio.linkedChapters.length }}
+          <SIcon :icon="studioIcons.book" /> {{ audio.linkedChapters.length }}
         </span>
       </div>
-    </IonCardContent>
+    </div>
 
     <!-- Hidden audio element -->
     <audio
@@ -212,12 +207,13 @@ onUnmounted(() => {
       @loadedmetadata="onLoadedMetadata"
       @ended="onEnded"
     />
-  </IonCard>
+  </SCard>
 </template>
 
 <style scoped>
-.audio-card {
+.audio-card.s-card {
   margin: 0;
+  padding: 0;
 }
 
 .audio-card__header {
@@ -232,11 +228,11 @@ onUnmounted(() => {
 }
 
 .audio-card__play-btn {
-  --padding-start: 8px;
-  --padding-end: 8px;
   width: 40px;
   height: 40px;
-  --color: var(--ion-color-primary);
+  border-radius: var(--adv-radius-full);
+  color: var(--adv-primary);
+  font-size: var(--adv-font-subtitle);
 }
 
 .audio-card__icon-wrap {
@@ -262,6 +258,7 @@ onUnmounted(() => {
 .audio-card__title {
   font-size: var(--adv-font-body);
   font-weight: 600;
+  color: var(--adv-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -302,8 +299,12 @@ onUnmounted(() => {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--ion-color-primary);
+  background: var(--adv-primary);
   cursor: pointer;
+}
+
+.audio-card__content {
+  padding: 0 12px 12px;
 }
 
 .audio-card__meta {
@@ -318,12 +319,15 @@ onUnmounted(() => {
   line-height: 1;
   padding: 2px 7px;
   border-radius: var(--adv-radius-full);
-  background: rgba(59, 130, 246, 0.08);
+  background: rgba(var(--adv-primary-rgb), 0.08);
   color: var(--adv-primary);
   white-space: nowrap;
 }
 
 .audio-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: var(--adv-font-caption);
   color: var(--adv-text-tertiary);
   white-space: nowrap;

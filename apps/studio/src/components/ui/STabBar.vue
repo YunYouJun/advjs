@@ -16,11 +16,14 @@ defineEmits<{
 </script>
 
 <template>
-  <nav class="s-tabbar">
+  <nav class="s-tabbar" role="tablist" aria-label="Bottom navigation">
     <button
       v-for="item in items"
       :key="item.key"
       type="button"
+      role="tab"
+      :data-tab="item.key"
+      :aria-selected="item.key === modelValue"
       class="s-tabbar__tab"
       :class="{ 's-tabbar__tab--active': item.key === modelValue }"
       @click="$emit('update:modelValue', item.key)"

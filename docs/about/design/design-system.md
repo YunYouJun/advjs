@@ -18,7 +18,7 @@ flowchart TB
   B --> C[创作工具 UI]
   G --> T[客户端行为与游戏主题]
   C --> E[Editor · AGUI · 紧凑桌面工作台]
-  C --> S[Studio · Ionic / S-Components · 触控创作]
+  C --> S[Studio · Reka UI / S-Components · 触控创作]
 ```
 
 ## 共享约定与独立视觉
@@ -30,7 +30,7 @@ flowchart TB
 | 决策       | 游戏 UI                              | Editor             | Studio                                              |
 | ---------- | ------------------------------------ | ------------------ | --------------------------------------------------- |
 | 首要目标   | 叙事阅读与沉浸                       | 持续创作与信息密度 | 触控操作与随时创作                                  |
-| 控件       | `Adv*` 与项目/主题覆盖               | `AGUI*`            | Ionic 与 `S*`                                       |
+| 控件       | `Adv*` 与项目/主题覆盖               | `AGUI*`            | Reka UI 与 `S*`                                     |
 | token      | 游戏 token 表及 `--adv-theme-*` 扩展 | `--agui-*`         | Studio 自己的 `--adv-color-*`、`--adv-surface-*` 等 |
 | 主题配置   | `theme.config.ts` / `ThemeConfig.ui` | 编辑器界面偏好     | Studio 界面偏好                                     |
 | 美术自由度 | 随作品变化                           | 遵循 AGUI 统一规范 | 遵循 Studio 品牌规范                                |

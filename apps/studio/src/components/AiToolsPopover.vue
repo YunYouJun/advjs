@@ -1,33 +1,83 @@
 <script setup lang="ts">
-import {
-  IonContent,
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonPopover,
-} from '@ionic/vue'
-import {
-  bulbOutline,
-  peopleOutline,
-  shieldCheckmarkOutline,
-  sparklesOutline,
-} from 'ionicons/icons'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SIcon from './ui/SIcon.vue'
+import SPopover from './ui/SPopover.vue'
 
-defineProps<{
-  trigger: string
+const props = defineProps<{
+  trigger?: string
+  open?: boolean
 }>()
 
 const emit = defineEmits<{
-  pickPlot: []
-  pickRoleplay: []
-  pickDraft: []
-  pickConsistency: []
-  dismiss: []
+  'update:open': [value: boolean]
+  'pickPlot': []
+  'pickRoleplay': []
+  'pickDraft': []
+  'pickConsistency': []
+  'dismiss': []
 }>()
 
 const { t } = useI18n()
+const internalOpen = ref(false)
+const isOpen = computed(() => props.open !== undefined ? props.open : internalOpen.value)
+
+let boundTriggerEl: HTMLElement | null = null
+let suppressNextClick = false
+
+function setOpen(next: boolean) {
+  const prev = isOpen.value
+  if (props.open === undefined)
+    internalOpen.value = next
+  emit('update:open', next)
+  if (prev && !next)
+    emit('dismiss')
+}
+
+function onTriggerPointerDown() {
+  suppressNextClick = isOpen.value
+}
+
+function onTriggerClick() {
+  if (suppressNextClick) {
+    suppressNextClick = false
+    return
+  }
+  setOpen(!isOpen.value)
+}
+
+function unbindTrigger() {
+  if (!boundTriggerEl)
+    return
+  boundTriggerEl.removeEventListener('pointerdown', onTriggerPointerDown)
+  boundTriggerEl.removeEventListener('click', onTriggerClick)
+  boundTriggerEl = null
+}
+
+function bindTrigger(id?: string) {
+  unbindTrigger()
+  if (!id || typeof document === 'undefined')
+    return
+  const el = document.getElementById(id)
+  if (!el)
+    return
+  boundTriggerEl = el
+  el.addEventListener('pointerdown', onTriggerPointerDown)
+  el.addEventListener('click', onTriggerClick)
+}
+
+onMounted(() => {
+  bindTrigger(props.trigger)
+})
+
+watch(() => props.trigger, (id) => {
+  bindTrigger(id)
+})
+
+onBeforeUnmount(() => {
+  unbindTrigger()
+})
 
 function handlePick(action: 'plot' | 'roleplay' | 'draft' | 'consistency') {
   if (action === 'plot')
@@ -38,57 +88,123 @@ function handlePick(action: 'plot' | 'roleplay' | 'draft' | 'consistency') {
     emit('pickDraft')
   else if (action === 'consistency')
     emit('pickConsistency')
-  emit('dismiss')
+  if (isOpen.value)
+    setOpen(false)
+  else
+    emit('dismiss')
 }
 </script>
 
 <template>
-  <IonPopover
-    :trigger="trigger"
-    trigger-action="click"
-    :dismiss-on-select="true"
+  <SPopover
+    :open="isOpen"
+    side="bottom"
+    align="end"
+    @update:open="setOpen"
   >
-    <IonContent>
-      <IonList>
-        <IonItem button :detail="false" @click="handlePick('plot')">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="bulbOutline" />
-          <IonLabel class="ion-text-wrap">
-            <h3>{{ t('aiAuthoring.plot.suggest') }}</h3>
-            <p>{{ t('aiAuthoring.shortDesc.plot') }}</p>
-          </IonLabel>
-        </IonItem>
-        <IonItem button :detail="false" @click="handlePick('roleplay')">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="peopleOutline" />
-          <IonLabel class="ion-text-wrap">
-            <h3>{{ t('aiAuthoring.roleplay.run') }}</h3>
-            <p>{{ t('aiAuthoring.shortDesc.roleplay') }}</p>
-          </IonLabel>
-        </IonItem>
-        <IonItem button :detail="false" @click="handlePick('draft')">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="sparklesOutline" />
-          <IonLabel class="ion-text-wrap">
-            <h3>{{ t('aiAuthoring.chapter.draft') }}</h3>
-            <p>{{ t('aiAuthoring.shortDesc.draft') }}</p>
-          </IonLabel>
-        </IonItem>
-        <IonItem button :detail="false" lines="none" @click="handlePick('consistency')">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="shieldCheckmarkOutline" />
-          <IonLabel class="ion-text-wrap">
-            <h3>{{ t('aiAuthoring.consistency.run') }}</h3>
-            <p>{{ t('aiAuthoring.shortDesc.consistency') }}</p>
-          </IonLabel>
-        </IonItem>
-      </IonList>
-    </IonContent>
-  </IonPopover>
+    <template #trigger>
+      <slot name="trigger">
+        <span class="ai-tools-popover__anchor" aria-hidden="true" />
+      </slot>
+    </template>
+
+    <div class="ai-tools-popover__list" role="menu">
+      <button type="button" role="menuitem" class="ai-tools-popover__item" @click="handlePick('plot')">
+        <SIcon :icon="studioIcons.bulb" class="ai-tools-popover__icon" />
+        <span class="ai-tools-popover__body">
+          <span class="ai-tools-popover__title">{{ t('aiAuthoring.plot.suggest') }}</span>
+          <span class="ai-tools-popover__desc">{{ t('aiAuthoring.shortDesc.plot') }}</span>
+        </span>
+      </button>
+      <button type="button" role="menuitem" class="ai-tools-popover__item" @click="handlePick('roleplay')">
+        <SIcon :icon="studioIcons.people" class="ai-tools-popover__icon" />
+        <span class="ai-tools-popover__body">
+          <span class="ai-tools-popover__title">{{ t('aiAuthoring.roleplay.run') }}</span>
+          <span class="ai-tools-popover__desc">{{ t('aiAuthoring.shortDesc.roleplay') }}</span>
+        </span>
+      </button>
+      <button type="button" role="menuitem" class="ai-tools-popover__item" @click="handlePick('draft')">
+        <SIcon :icon="studioIcons.sparkles" class="ai-tools-popover__icon" />
+        <span class="ai-tools-popover__body">
+          <span class="ai-tools-popover__title">{{ t('aiAuthoring.chapter.draft') }}</span>
+          <span class="ai-tools-popover__desc">{{ t('aiAuthoring.shortDesc.draft') }}</span>
+        </span>
+      </button>
+      <button type="button" role="menuitem" class="ai-tools-popover__item" @click="handlePick('consistency')">
+        <SIcon :icon="studioIcons.shieldCheckmark" class="ai-tools-popover__icon" />
+        <span class="ai-tools-popover__body">
+          <span class="ai-tools-popover__title">{{ t('aiAuthoring.consistency.run') }}</span>
+          <span class="ai-tools-popover__desc">{{ t('aiAuthoring.shortDesc.consistency') }}</span>
+        </span>
+      </button>
+    </div>
+  </SPopover>
 </template>
 
 <style scoped>
-ion-popover {
-  --width: 280px;
+.ai-tools-popover__anchor {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.ai-tools-popover__list {
+  display: flex;
+  flex-direction: column;
+  width: 268px;
+  max-width: 100%;
+}
+
+.ai-tools-popover__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--adv-space-sm);
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: var(--adv-radius-sm);
+  background: transparent;
+  color: var(--adv-text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--adv-duration-fast) var(--adv-ease-default);
+}
+
+.ai-tools-popover__item + .ai-tools-popover__item {
+  border-top: 1px solid var(--adv-border-subtle);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.ai-tools-popover__item:hover {
+  background: var(--adv-surface-elevated);
+}
+
+.ai-tools-popover__icon {
+  margin-top: 2px;
+  font-size: var(--adv-font-icon-sm);
+  color: var(--adv-primary);
+}
+
+.ai-tools-popover__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ai-tools-popover__title {
+  font-size: var(--adv-font-body-sm);
+  font-weight: 600;
+  color: var(--adv-text-primary);
+  line-height: 1.35;
+}
+
+.ai-tools-popover__desc {
+  font-size: var(--adv-font-caption);
+  color: var(--adv-text-secondary);
+  line-height: 1.4;
 }
 </style>

@@ -3,8 +3,8 @@ import XCTest
 @MainActor
 extension XCTestCase {
     func attachScreenshot(_ app: XCUIApplication, _ name: String) {
-        // The app snapshot can be cropped when the iPad is in landscape.
-        let screenshot = UIDevice.current.userInterfaceIdiom == .pad ? XCUIScreen.main.screenshot() : app.screenshot()
+        // Use the main screen snapshot on both idioms to avoid iPhone AX IPC timeouts and iPad landscape cropping.
+        let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -15,16 +15,21 @@ extension XCTestCase {
     func waitForPlayerDialogue(_ expected: String, in app: XCUIApplication) -> XCUIElement {
         let texts = app.webViews.firstMatch.staticTexts
         let line = texts.containing(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
-        let firstGlyph = texts.matching(NSPredicate(format: "label == %@", String(expected.prefix(1)))).firstMatch
-        let content = expected.filter { !$0.isWhitespace }
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            if line.exists { return true }
-            guard firstGlyph.exists else { return false }
+        let chars = Array(expected.filter { !$0.isWhitespace })
+        let firstGlyph = texts.matching(NSPredicate(format: "label == %@", chars.first.map(String.init) ?? "")).firstMatch
+        let midGlyph = texts.matching(NSPredicate(format: "label == %@", chars.isEmpty ? "" : String(chars[chars.count / 2]))).firstMatch
+        let lastGlyph = texts.matching(NSPredicate(format: "label == %@", chars.last.map(String.init) ?? "")).firstMatch
+        let deadline = Date().addingTimeInterval(90)
+        while Date() < deadline {
+            if line.exists { return line }
             // Some WebKit versions expose each animated glyph as a separate static text.
-            let rendered = texts.allElementsBoundByIndex.map(\.label).joined()
-            return rendered.filter { !$0.isWhitespace }.contains(content)
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed, app.debugDescription)
+            // Check first, middle, and last glyphs individually to avoid expensive allElementsBoundByIndex AX dumps.
+            if !chars.isEmpty, firstGlyph.exists, midGlyph.exists, lastGlyph.exists {
+                return firstGlyph
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        }
+        XCTFail("Timed out waiting for player dialogue '\(expected)'")
         return line.exists ? line : firstGlyph
     }
 

@@ -1,20 +1,24 @@
 <script setup lang="ts">
 import type { LocationFormData } from '@advjs/parser'
-import {
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonSelect,
-  IonSelectOption,
-  IonTextarea,
-} from '@ionic/vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TagsInput from './TagsInput.vue'
+import SFormField from './ui/SFormField.vue'
+import SInput from './ui/SInput.vue'
+import SList from './ui/SList.vue'
+import SListHeader from './ui/SListHeader.vue'
+import SSelect from './ui/SSelect.vue'
+import STextarea from './ui/STextarea.vue'
 
 const { t } = useI18n()
 const model = defineModel<LocationFormData>({ required: true })
+
+const locationTypeOptions = computed(() => [
+  { value: 'indoor', label: t('locations.typeIndoor') },
+  { value: 'outdoor', label: t('locations.typeOutdoor') },
+  { value: 'virtual', label: t('locations.typeVirtual') },
+  { value: 'other', label: t('locations.typeOther') },
+])
 
 function updateField<K extends keyof LocationFormData>(field: K, value: LocationFormData[K]) {
   model.value = { ...model.value, [field]: value }
@@ -23,122 +27,105 @@ function updateField<K extends keyof LocationFormData>(field: K, value: Location
 
 <template>
   <div class="location-editor-form">
-    <IonListHeader>
-      <IonLabel>{{ t('contentEditor.basicInfo') }}</IonLabel>
-    </IonListHeader>
-    <IonList>
-      <IonItem>
-        <IonInput
-          :value="model.id"
-          :label="t('locations.locationId')"
-          label-placement="stacked"
-          :placeholder="t('locations.locationIdPlaceholder')"
-          @ion-input="updateField('id', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-      <IonItem>
-        <IonInput
-          :value="model.name || ''"
-          :label="t('locations.locationName')"
-          label-placement="stacked"
-          :placeholder="t('locations.locationNamePlaceholder')"
-          @ion-input="updateField('name', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-      <IonItem>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonSelect
-          :value="model.type || 'other'"
-          :label="t('locations.locationType')"
-          label-placement="stacked"
-          interface="popover"
-          @ion-change="updateField('type', ($event.detail.value ?? 'other') as LocationFormData['type'])"
-        >
-          <IonSelectOption value="indoor">
-            {{ t('locations.typeIndoor') }}
-          </IonSelectOption>
-          <IonSelectOption value="outdoor">
-            {{ t('locations.typeOutdoor') }}
-          </IonSelectOption>
-          <IonSelectOption value="virtual">
-            {{ t('locations.typeVirtual') }}
-          </IonSelectOption>
-          <IonSelectOption value="other">
-            {{ t('locations.typeOther') }}
-          </IonSelectOption>
-        </IonSelect>
-      </IonItem>
-      <IonItem>
-        <div class="form-field">
-          <IonLabel position="stacked">
-            {{ t('contentEditor.tags') }}
-          </IonLabel>
+    <SListHeader>
+      {{ t('contentEditor.basicInfo') }}
+    </SListHeader>
+    <SList>
+      <div class="form-row">
+        <SFormField :label="t('locations.locationId')">
+          <SInput
+            class="form-control"
+            :model-value="model.id"
+            :placeholder="t('locations.locationIdPlaceholder')"
+            @update:model-value="updateField('id', $event)"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('locations.locationName')">
+          <SInput
+            class="form-control"
+            :model-value="model.name || ''"
+            :placeholder="t('locations.locationNamePlaceholder')"
+            @update:model-value="updateField('name', $event)"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('locations.locationType')">
+          <SSelect
+            class="form-control"
+            :model-value="model.type || 'other'"
+            :options="locationTypeOptions"
+            @update:model-value="updateField('type', ($event || 'other') as LocationFormData['type'])"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.tags')">
           <TagsInput
+            class="form-control"
             :model-value="model.tags || []"
             :placeholder="t('contentEditor.tagsPlaceholder')"
             @update:model-value="updateField('tags', $event)"
           />
-        </div>
-      </IonItem>
-    </IonList>
+        </SFormField>
+      </div>
+    </SList>
 
-    <IonListHeader>
-      <IonLabel>{{ t('contentEditor.description') }}</IonLabel>
-    </IonListHeader>
-    <IonList>
-      <IonItem>
-        <IonTextarea
-          :value="model.description || ''"
-          :label="t('locations.locationDescription')"
-          label-placement="stacked"
-          :placeholder="t('locations.locationDescriptionPlaceholder')"
-          :auto-grow="true"
-          :rows="3"
-          @ion-input="updateField('description', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-      <IonItem>
-        <IonTextarea
-          :value="model.defaultImagePrompt || ''"
-          :label="t('locations.defaultImagePrompt')"
-          label-placement="stacked"
-          :placeholder="t('locations.defaultImagePromptPlaceholder')"
-          :auto-grow="true"
-          :rows="2"
-          @ion-input="updateField('defaultImagePrompt', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-    </IonList>
+    <SListHeader>
+      {{ t('contentEditor.description') }}
+    </SListHeader>
+    <SList>
+      <div class="form-row">
+        <SFormField :label="t('locations.locationDescription')">
+          <STextarea
+            :model-value="model.description || ''"
+            :placeholder="t('locations.locationDescriptionPlaceholder')"
+            :auto-grow="true"
+            :rows="3"
+            @update:model-value="updateField('description', $event)"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('locations.defaultImagePrompt')">
+          <STextarea
+            :model-value="model.defaultImagePrompt || ''"
+            :placeholder="t('locations.defaultImagePromptPlaceholder')"
+            :auto-grow="true"
+            :rows="2"
+            @update:model-value="updateField('defaultImagePrompt', $event)"
+          />
+        </SFormField>
+      </div>
+    </SList>
 
-    <IonListHeader>
-      <IonLabel>{{ t('locations.linkedInfo') }}</IonLabel>
-    </IonListHeader>
-    <IonList>
-      <IonItem>
-        <div class="form-field">
-          <IonLabel position="stacked">
-            {{ t('locations.linkedScenes') }}
-          </IonLabel>
+    <SListHeader>
+      {{ t('locations.linkedInfo') }}
+    </SListHeader>
+    <SList>
+      <div class="form-row">
+        <SFormField :label="t('locations.linkedScenes')">
           <TagsInput
+            class="form-control"
             :model-value="model.linkedScenes || []"
             :placeholder="t('locations.linkedScenesPlaceholder')"
             @update:model-value="updateField('linkedScenes', $event)"
           />
-        </div>
-      </IonItem>
-      <IonItem>
-        <div class="form-field">
-          <IonLabel position="stacked">
-            {{ t('locations.linkedCharacters') }}
-          </IonLabel>
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('locations.linkedCharacters')">
           <TagsInput
+            class="form-control"
             :model-value="model.linkedCharacters || []"
             :placeholder="t('locations.linkedCharactersPlaceholder')"
             @update:model-value="updateField('linkedCharacters', $event)"
           />
-        </div>
-      </IonItem>
-    </IonList>
+        </SFormField>
+      </div>
+    </SList>
   </div>
 </template>
 
@@ -147,8 +134,12 @@ function updateField<K extends keyof LocationFormData>(field: K, value: Location
   padding-bottom: var(--adv-space-lg);
 }
 
-.form-field {
+.form-row {
+  padding: var(--adv-space-sm) var(--adv-space-md);
+}
+
+.form-control {
+  flex: 1;
   width: 100%;
-  padding: var(--adv-space-sm) 0;
 }
 </style>

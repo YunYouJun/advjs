@@ -1,24 +1,7 @@
 <script setup lang="ts">
 import type { ChapterFormData } from '@advjs/parser'
 import type { ChapterInfo } from '../../composables/useProjectContent'
-import {
-  IonButton,
-  IonFab,
-  IonFabButton,
-  IonIcon,
-  IonItemOption,
-  IonItemOptions,
-  IonItemSliding,
-  IonNote,
-  IonRefresher,
-  IonRefresherContent,
-  IonSearchbar,
-  IonToolbar,
-  onIonViewWillEnter,
-  onIonViewWillLeave,
-} from '@ionic/vue'
-import { addOutline, trashOutline } from 'ionicons/icons'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import MarkdownMusicBinding from '../../components/audio/MarkdownMusicBinding.vue'
@@ -28,6 +11,14 @@ import DraftRestoreBanner from '../../components/common/DraftRestoreBanner.vue'
 import LayoutPage from '../../components/common/LayoutPage.vue'
 import ContentEditorModal from '../../components/ContentEditorModal.vue'
 import FlowWorkspace from '../../components/flow/FlowWorkspace.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SButton from '../../components/ui/SButton.vue'
+import SFab from '../../components/ui/SFab.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SPullRefresh from '../../components/ui/SPullRefresh.vue'
+import SSearchbar from '../../components/ui/SSearchbar.vue'
+import SSwipeActions from '../../components/ui/SSwipeActions.vue'
+import SToolbar from '../../components/ui/SToolbar.vue'
 import { useContentDelete } from '../../composables/useContentDelete'
 import { useContentEditor } from '../../composables/useContentEditor'
 import { useContentSave } from '../../composables/useContentSave'
@@ -44,8 +35,13 @@ const route = useRoute()
 const studio = useStudioStore()
 const active = shallowRef(true)
 const sourceFormat = shallowRef<'flow' | 'adv-md'>('adv-md')
-onIonViewWillEnter(() => active.value = true)
-onIonViewWillLeave(() => active.value = false)
+watch(() => route.path, path => active.value = path === '/tabs/workspace/chapters', { immediate: true })
+onMounted(() => {
+  active.value = route.path === '/tabs/workspace/chapters'
+})
+onBeforeUnmount(() => {
+  active.value = false
+})
 
 const { chapters, reload, getFs, whenReady } = useProjectContent()
 watch(() => studio.currentProjectId, async () => {
@@ -68,6 +64,15 @@ const filteredChapters = computed<ChapterInfo[]>(() => {
     c.name.toLowerCase().includes(q) || c.preview.toLowerCase().includes(q),
   )
 })
+
+async function handleRefresh(done: () => void) {
+  try {
+    await reload()
+  }
+  finally {
+    done()
+  }
+}
 
 // --- Chapter editor ---
 const chapterEditor = useContentEditor<ChapterFormData>('chapter', () => ({
@@ -125,71 +130,78 @@ async function handleDeleteChapter(file: string) {
 <template>
   <LayoutPage :title="t('preview.chapters')" show-back-button default-href="/tabs/workspace">
     <template #header-extra>
-      <IonToolbar v-if="sourceFormat !== 'flow'">
-        <IonSearchbar
+      <SToolbar v-if="sourceFormat !== 'flow'">
+        <SSearchbar
           v-model="searchQuery"
+          class="search-bar"
           :placeholder="t('common.search')"
           :debounce="300"
-          animated
         />
-      </IonToolbar>
+      </SToolbar>
     </template>
-
-    <IonRefresher slot="fixed" @ion-refresh="async (e: CustomEvent) => { await reload(); (e.target as HTMLIonRefresherElement).complete() }">
-      <IonRefresherContent />
-    </IonRefresher>
 
     <FlowWorkspace v-if="sourceFormat === 'flow'" :active="active" :music-asset-id="musicAssetQuery(route.query.music)" :initial-file="typeof route.query.file === 'string' ? route.query.file : ''" @play="handlePlayChapter" />
     <template v-else>
-      <MarkdownMusicBinding v-if="musicAssetQuery(route.query.music)" :asset-id="musicAssetQuery(route.query.music)" :active="active" />
-      <!-- Draft restore banner -->
-      <DraftRestoreBanner
-        v-if="chapterEditor.hasDraft.value"
-        :message="t('contentEditor.draftFound', { type: t('contentEditor.createChapter') })"
-        @restore="chapterEditor.restoreDraft()"
-        @discard="chapterEditor.clearDraft()"
-      />
+      <SPullRefresh @refresh="handleRefresh">
+        <MarkdownMusicBinding v-if="musicAssetQuery(route.query.music)" :asset-id="musicAssetQuery(route.query.music)" :active="active" />
+        <!-- Draft restore banner -->
+        <DraftRestoreBanner
+          v-if="chapterEditor.hasDraft.value"
+          :message="t('contentEditor.draftFound', { type: t('contentEditor.createChapter') })"
+          @restore="chapterEditor.restoreDraft()"
+          @discard="chapterEditor.clearDraft()"
+        />
 
-      <!-- Chapter list -->
-      <div v-if="filteredChapters.length > 0" class="card-list">
-        <IonItemSliding v-for="chapter in filteredChapters" :key="chapter.file">
-          <ChapterCard
-            :chapter="chapter"
-            @edit="handleEditChapter"
-            @play="handlePlayChapter"
-          />
-          <IonItemOptions side="end">
-            <IonItemOption color="danger" @click="handleDeleteChapter(chapter.file)">
-              <IonIcon :icon="trashOutline" />
-            </IonItemOption>
-          </IonItemOptions>
-        </IonItemSliding>
-      </div>
-
-      <!-- Empty state -->
-      <div v-else-if="searchQuery" class="empty-state">
-        <IonNote>{{ t('chapters.emptySearch') }}</IonNote>
-      </div>
-      <div v-else class="empty-state">
-        <div class="empty-state__illustration">
-          📖
+        <!-- Chapter list -->
+        <div v-if="filteredChapters.length > 0" class="card-list">
+          <SSwipeActions v-for="chapter in filteredChapters" :key="chapter.file" class="swipe-card">
+            <ChapterCard
+              :chapter="chapter"
+              @edit="handleEditChapter"
+              @play="handlePlayChapter"
+            />
+            <template #actions="{ close }">
+              <button
+                type="button"
+                class="swipe-delete-btn"
+                :aria-label="t('common.delete')"
+                @click="close(); handleDeleteChapter(chapter.file)"
+              >
+                <SIcon :icon="studioIcons.trash" />
+              </button>
+            </template>
+          </SSwipeActions>
         </div>
-        <p class="empty-state__title">
-          {{ t('preview.noChapters') }}
-        </p>
-        <IonButton fill="outline" size="small" @click="chapterEditor.openCreate()">
-          <IonIcon :icon="addOutline" />
-          {{ t('contentEditor.createChapter') }}
-        </IonButton>
-      </div>
+
+        <!-- Empty state -->
+        <div v-else-if="searchQuery" class="empty-state">
+          <p class="empty-state__note">
+            {{ t('chapters.emptySearch') }}
+          </p>
+        </div>
+        <div v-else class="empty-state">
+          <div class="empty-state__illustration">
+            📖
+          </div>
+          <p class="empty-state__title">
+            {{ t('preview.noChapters') }}
+          </p>
+          <SButton variant="outline" size="sm" @click="chapterEditor.openCreate()">
+            <SIcon :icon="studioIcons.add" />
+            {{ t('contentEditor.createChapter') }}
+          </SButton>
+        </div>
+      </SPullRefresh>
 
       <!-- FAB add button -->
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-      <IonFab slot="fixed" vertical="bottom" horizontal="end">
-        <IonFabButton @click="chapterEditor.openCreate()">
-          <IonIcon :icon="addOutline" />
-        </IonFabButton>
-      </IonFab>
+      <SFab
+        vertical="bottom"
+        horizontal="end"
+        :aria-label="t('contentEditor.createChapter')"
+        @click="chapterEditor.openCreate()"
+      >
+        <SIcon :icon="studioIcons.add" />
+      </SFab>
 
       <!-- Chapter Editor Modal -->
       <ContentEditorModal
@@ -217,11 +229,33 @@ async function handleDeleteChapter(file: string) {
 </template>
 
 <style scoped>
+.search-bar {
+  width: 100%;
+}
+
 .card-list {
   display: flex;
   flex-direction: column;
   gap: var(--adv-space-sm);
   padding: var(--adv-space-md);
+}
+
+.swipe-card {
+  border-radius: var(--adv-radius-lg);
+}
+
+.swipe-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 0 var(--adv-radius-lg) var(--adv-radius-lg) 0;
+  background: var(--adv-danger);
+  color: #ffffff;
+  font-size: var(--adv-font-icon-sm);
+  cursor: pointer;
 }
 
 .empty-state {
@@ -241,6 +275,12 @@ async function handleDeleteChapter(file: string) {
 
 .empty-state__title {
   font-size: var(--adv-font-body);
+  color: var(--adv-text-tertiary);
+  margin: 0;
+}
+
+.empty-state__note {
+  font-size: var(--adv-font-body-sm);
   color: var(--adv-text-tertiary);
   margin: 0;
 }

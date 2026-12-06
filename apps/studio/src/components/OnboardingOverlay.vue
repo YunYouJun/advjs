@@ -17,7 +17,7 @@ function updatePosition() {
 
   const el = document.querySelector(step.selector) as HTMLElement | null
   if (!el) {
-    // Target element not found (e.g. desktop sidebar layout has no ion-tab-button).
+    // Target element not found (e.g. desktop sidebar layout has no mobile tab bar).
     // Hide this step's tooltip and silently move to next without marking tour complete.
     stepVisible.value = false
     next()
@@ -115,7 +115,7 @@ watch([currentStep, isActive], async () => {
   position: fixed;
   border-radius: var(--adv-radius-md);
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
-  border: 2px solid var(--ion-color-primary, #2563eb);
+  border: 2px solid var(--adv-primary);
   z-index: 100000;
   pointer-events: none;
   transition: all 0.3s ease;
@@ -178,7 +178,7 @@ watch([currentStep, isActive], async () => {
 }
 
 .onboarding-tooltip__btn--next {
-  background: var(--ion-color-primary, #2563eb);
+  background: var(--adv-primary);
   color: #fff;
 }
 

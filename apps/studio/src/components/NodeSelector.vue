@@ -1,26 +1,17 @@
 <script setup lang="ts">
-import {
-  IonButton,
-  IonChip,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import {
-  chatboxOutline,
-  chatbubblesOutline,
-  listOutline,
-  readerOutline,
-  textOutline,
-} from 'ionicons/icons'
+import type { StudioIconKey } from './ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import {
+  SButton,
+  SChip,
+  SContent,
+  SHeader,
+  SIcon,
+  SList,
+  SModal,
+  SToolbar,
+} from './ui'
 
 const props = defineProps<{
   chapters: string[]
@@ -61,64 +52,66 @@ function selectNode(index: number) {
   isOpen.value = false
 }
 
-function getNodeIcon(type: string) {
+function getNodeIcon(type: string): StudioIconKey {
   switch (type) {
-    case 'dialog': return chatboxOutline
-    case 'narration': return readerOutline
-    case 'choices': return chatbubblesOutline
-    case 'paragraph': return textOutline
-    default: return listOutline
+    case 'dialog': return 'chatbox'
+    case 'narration': return 'reader'
+    case 'choices': return 'chatbubbles'
+    case 'paragraph': return 'text'
+    default: return 'list'
   }
 }
 </script>
 
 <template>
-  <IonButton size="small" fill="clear" :aria-label="t('preview.nodes')" @click="isOpen = true">
-    <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-    <IonIcon slot="icon-only" :icon="listOutline" />
-  </IonButton>
+  <SButton variant="icon" size="sm" :aria-label="t('preview.nodes')" @click="isOpen = true">
+    <SIcon icon="list" />
+  </SButton>
 
-  <IonModal
-    :is-open="isOpen"
-    :initial-breakpoint="0.6"
-    :breakpoints="[0, 0.6, 0.85, 1]"
-    @did-dismiss="isOpen = false"
+  <SModal
+    :open="isOpen"
+    size="sheet"
+    :title="t('preview.nodes')"
+    @update:open="isOpen = $event"
   >
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>{{ t('preview.nodes') }}</IonTitle>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButton slot="end" fill="clear" @click="isOpen = false">
-          {{ t('common.ok') }}
-        </IonButton>
-      </IonToolbar>
-    </IonHeader>
+    <SHeader>
+      <SToolbar :title="t('preview.nodes')">
+        <template #end>
+          <SButton variant="ghost" size="sm" @click="isOpen = false">
+            {{ t('common.ok') }}
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent>
+    <SContent>
       <!-- Chapter chips (horizontal scroll) -->
       <div v-if="chapters.length > 1" class="chapter-chips">
-        <IonChip
+        <button
           v-for="ch in displayChapters"
           :key="ch.file"
-          :color="ch.file === activeChapter ? 'primary' : undefined"
+          type="button"
+          class="chapter-chip-btn"
           @click="selectChapter(ch.file)"
         >
-          {{ ch.name }}
-        </IonChip>
+          <SChip :variant="ch.file === activeChapter ? 'primary' : 'neutral'">
+            {{ ch.name }}
+          </SChip>
+        </button>
       </div>
 
       <!-- Node list -->
-      <IonList v-if="nodes && nodes.length > 0">
-        <IonItem
+      <SList v-if="nodes && nodes.length > 0" lines="full">
+        <button
           v-for="node in nodes"
           :key="node.index"
-          button
-          :color="node.index === currentNodeIndex ? 'primary' : undefined"
+          type="button"
+          class="node-item"
+          :class="{ 'node-item--active': node.index === currentNodeIndex }"
           @click="selectNode(node.index)"
         >
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="getNodeIcon(node.type)" />
-          <IonLabel>
+          <SIcon :icon="getNodeIcon(node.type)" class="node-item__icon" />
+          <div class="node-item__body">
             <h3 class="node-item__title">
               <span class="node-item__index">#{{ node.index + 1 }}</span>
               <span class="node-item__type">{{ node.type }}</span>
@@ -126,31 +119,79 @@ function getNodeIcon(type: string) {
             <p class="node-item__preview">
               {{ node.preview }}
             </p>
-          </IonLabel>
-        </IonItem>
-      </IonList>
+          </div>
+        </button>
+      </SList>
 
       <div v-else class="empty-selector">
         <p>{{ t('preview.noChapters') }}</p>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
 .chapter-chips {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   padding: var(--adv-space-sm) var(--adv-space-md);
   overflow-x: auto;
   flex-shrink: 0;
   border-bottom: 1px solid var(--adv-border-subtle);
 }
 
+.chapter-chip-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.node-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  color: var(--adv-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--adv-duration-fast, 150ms) ease;
+}
+
+.node-item:hover {
+  background: var(--adv-surface-elevated);
+}
+
+.node-item--active {
+  background: var(--adv-primary-light);
+  color: var(--adv-primary);
+}
+
+.node-item__icon {
+  font-size: 18px;
+  color: var(--adv-text-secondary);
+  flex-shrink: 0;
+}
+
+.node-item--active .node-item__icon {
+  color: var(--adv-primary);
+}
+
+.node-item__body {
+  flex: 1;
+  min-width: 0;
+}
+
 .node-item__title {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin: 0;
 }
 
 .node-item__index {
@@ -167,6 +208,7 @@ function getNodeIcon(type: string) {
 }
 
 .node-item__preview {
+  margin: 2px 0 0;
   font-size: var(--adv-font-body-sm);
   color: var(--adv-text-secondary);
   white-space: nowrap;

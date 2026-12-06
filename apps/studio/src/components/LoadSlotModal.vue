@@ -1,20 +1,16 @@
 <script setup lang="ts">
 import type { DbPlaySaveSlot } from '../utils/db'
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import { closeOutline, folderOpenOutline, trashOutline } from 'ionicons/icons'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePlaySaveSlots } from '../composables/usePlaySaveSlots'
 import { useStudioStore } from '../stores/useStudioStore'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   open: boolean
@@ -61,20 +57,24 @@ async function handleDelete(row: DbPlaySaveSlot, ev: Event) {
 </script>
 
 <template>
-  <IonModal :is-open="open" @did-dismiss="close">
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>{{ t('preview.loadSlotTitle') }}</IonTitle>
-        <IonButtons slot="end">
-          <IonButton fill="clear" @click="close">
-            <IonIcon slot="icon-only" :icon="closeOutline" />
-          </IonButton>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent class="ion-padding">
+  <SModal
+    :open="open"
+    :title="t('preview.loadSlotTitle')"
+    size="md"
+    @update:open="(v: boolean) => emit('update:open', v)"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('preview.loadSlotTitle')">
+        <template #end>
+          <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="close">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
+    <SContent padded>
       <div v-if="sorted.length === 0" class="load-empty">
-        <IonIcon :icon="folderOpenOutline" />
+        <SIcon :icon="studioIcons.folderOpen" class="load-empty__icon" />
         <p>{{ t('preview.noSlots') }}</p>
       </div>
       <div v-else class="load-list">
@@ -93,7 +93,7 @@ async function handleDelete(row: DbPlaySaveSlot, ev: Event) {
               :aria-label="t('preview.deleteSlot')"
               @click="(e: Event) => handleDelete(row, e)"
             >
-              <IonIcon :icon="trashOutline" />
+              <SIcon :icon="studioIcons.trash" />
             </button>
           </div>
           <div class="load-card__title">
@@ -111,8 +111,8 @@ async function handleDelete(row: DbPlaySaveSlot, ev: Event) {
           </div>
         </button>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
@@ -125,7 +125,7 @@ async function handleDelete(row: DbPlaySaveSlot, ev: Event) {
   color: var(--adv-text-secondary);
 }
 
-.load-empty ion-icon {
+.load-empty__icon {
   font-size: 48px;
   color: var(--adv-text-tertiary);
 }
@@ -142,7 +142,7 @@ async function handleDelete(row: DbPlaySaveSlot, ev: Event) {
   gap: 6px;
   padding: 14px 16px;
   border-radius: var(--adv-radius-md);
-  border: 1px solid rgba(var(--adv-text-secondary-rgb, 100, 100, 100), 0.15);
+  border: 1px solid var(--adv-border-subtle);
   background: var(--adv-surface-elevated);
   color: var(--adv-text-primary);
   text-align: left;
@@ -154,7 +154,7 @@ async function handleDelete(row: DbPlaySaveSlot, ev: Event) {
 }
 
 .load-card:hover {
-  border-color: var(--ion-color-primary);
+  border-color: var(--adv-primary);
 }
 
 .load-card:active {
@@ -170,11 +170,7 @@ async function handleDelete(row: DbPlaySaveSlot, ev: Event) {
 }
 
 .load-card__slot {
-  font-family:
-    ui-monospace,
-    SF Mono,
-    Menlo,
-    monospace;
+  font-family: var(--adv-font-mono);
   font-weight: 600;
 }
 
@@ -192,7 +188,7 @@ async function handleDelete(row: DbPlaySaveSlot, ev: Event) {
 }
 
 .load-card__del:hover {
-  background: rgba(244, 67, 54, 0.08);
+  background: var(--adv-danger-light);
   color: var(--adv-danger);
 }
 
@@ -219,7 +215,7 @@ async function handleDelete(row: DbPlaySaveSlot, ev: Event) {
 
 .load-card__note {
   font-size: var(--adv-font-caption);
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-style: italic;
 }
 </style>

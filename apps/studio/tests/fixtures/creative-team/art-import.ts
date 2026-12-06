@@ -1,21 +1,17 @@
 import type { CreativeArtRequest } from '@advjs/agent'
 import { computeAgentProjectRevision, createCreativeTeamRun, ManagedCreativeTeamClient } from '@advjs/agent'
-import { IonApp, IonContent, IonHeader, IonicVue, IonPage, IonTitle, IonToolbar } from '@ionic/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import CreativeTeamWorkspace from '../../../src/components/creative-team/CreativeTeamWorkspace.vue'
+import { SContent, SHeader, SPage, SToolbar, StudioOverlayHost } from '../../../src/components/ui'
 import { useProjectContent } from '../../../src/composables/useProjectContent'
 import { creativeTeamMessages } from '../../../src/i18n/locales/creativeTeam'
 import { useAuthStore } from '../../../src/stores/useAuthStore'
 import { useCreativeTeamStore } from '../../../src/stores/useCreativeTeamStore'
 import { useStudioStore } from '../../../src/stores/useStudioStore'
 import { MemoryFsAdapter } from '../../../src/utils/fs/MemoryFsAdapter'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/structure.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import 'virtual:uno.css'
@@ -66,12 +62,13 @@ async function main() {
   store.configure({ accountId, projectId, client })
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] })
   await router.push('/')
-  const Host = defineComponent({ setup: () => () => h(IonApp, {}, () => h(IonPage, {}, () => [
-    h(IonHeader, {}, () => h(IonToolbar, {}, () => h(IonTitle, {}, () => '本地方案 fixture · 真实图片导入'))),
-    h(IonContent, {}, () => [h('p', { role: 'note' }, '美术方案与身份是 fixture；图片、存储、事务和正式试玩组件使用真实实现。'), h(CreativeTeamWorkspace)]),
-  ])) })
+  const Host = defineComponent({ setup: () => () => h(SPage, {}, () => [
+    h(SHeader, {}, () => h(SToolbar, { title: '本地方案 fixture · 真实图片导入' })),
+    h(SContent, {}, () => [h('p', { role: 'note' }, '美术方案与身份是 fixture；图片、存储、事务和正式试玩组件使用真实实现。'), h(CreativeTeamWorkspace)]),
+    h(StudioOverlayHost),
+  ]) })
   const app = createApp(Host)
-  app.use(pinia).use(IonicVue, { mode: 'ios', animated: false }).use(router).use(createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': { creativeTeam: creativeTeamMessages['zh-CN'] } } }))
+  app.use(pinia).use(router).use(createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': { creativeTeam: creativeTeamMessages['zh-CN'] } } }))
   app.mount('#app')
   await store.refresh()
   const content = app.runWithContext(() => useProjectContent())

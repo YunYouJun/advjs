@@ -1,19 +1,11 @@
 <script setup lang="ts">
-import {
-  IonBackButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonPage,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
 import { computed, onMounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import LayoutPage from '../components/common/LayoutPage.vue'
 import SButton from '../components/ui/SButton.vue'
 import { useStudioIdentity } from '../composables/useStudioIdentity'
+import { showToast } from '../composables/useStudioOverlay'
 import { useAuthStore } from '../stores/useAuthStore'
 
 const authStore = useAuthStore()
@@ -32,19 +24,18 @@ onMounted(() => {
     void router.replace(returnPath.value)
 })
 
-async function showError(message: string): Promise<void> {
-  const toast = await toastController.create({
+function showError(message: string): void {
+  showToast({
     message,
     duration: 3000,
     position: 'bottom',
     color: 'danger',
   })
-  await toast.present()
 }
 
 async function signInWithYunlefun(): Promise<void> {
   if (!identity?.configured) {
-    await showError(t('login.ssoUnavailable'))
+    showError(t('login.ssoUnavailable'))
     return
   }
   try {
@@ -56,70 +47,63 @@ async function signInWithYunlefun(): Promise<void> {
   }
   catch (error) {
     isRedirecting.value = false
-    await showError(error instanceof Error ? error.message : t('login.signInError'))
+    showError(error instanceof Error ? error.message : t('login.signInError'))
   }
 }
 </script>
 
 <template>
-  <IonPage>
-    <IonHeader :translucent="true">
-      <IonToolbar>
-        <IonButtons slot="start">
-          <IonBackButton :text="t('common.back')" default-href="/tabs/me" />
-        </IonButtons>
-        <IonTitle>{{ t('login.title') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
+  <LayoutPage
+    :title="t('login.title')"
+    show-back-button
+    default-href="/tabs/me"
+  >
+    <div class="login-bg" aria-hidden="true">
+      <div class="login-bg__orb login-bg__orb--1" />
+      <div class="login-bg__orb login-bg__orb--2" />
+    </div>
 
-    <IonContent :fullscreen="true">
-      <div class="login-bg" aria-hidden="true">
-        <div class="login-bg__orb login-bg__orb--1" />
-        <div class="login-bg__orb login-bg__orb--2" />
+    <main class="login-container">
+      <div class="login-header">
+        <div class="login-logo" aria-hidden="true">
+          <img class="login-logo__icon" src="/brand/advjs-studio-app-icon.svg" width="48" height="48" alt="">
+        </div>
+        <h1 class="login-title">
+          {{ t('login.welcome') }}
+        </h1>
+        <p class="login-subtitle">
+          {{ t('login.subtitle') }}
+        </p>
       </div>
 
-      <main class="login-container">
-        <div class="login-header">
-          <div class="login-logo" aria-hidden="true">
-            <img class="login-logo__icon" src="/brand/advjs-studio-app-icon.svg" width="48" height="48" alt="">
-          </div>
-          <h1 class="login-title">
-            {{ t('login.welcome') }}
-          </h1>
-          <p class="login-subtitle">
-            {{ t('login.subtitle') }}
-          </p>
-        </div>
-
-        <section class="login-card" :aria-busy="isRedirecting">
-          <p v-if="authStore.authError" class="login-error" role="alert">
-            {{ t('login.callbackRejected') }}
-          </p>
-          <SButton
-            variant="primary"
-            size="lg"
-            block
-            class="login-submit"
-            :disabled="!ssoAvailable || isRedirecting"
-            :loading="isRedirecting"
-            @click="signInWithYunlefun"
-          >
-            {{ isRedirecting ? t('login.redirecting') : t('login.signInWithYunlefun') }}
-          </SButton>
-          <p v-if="!ssoAvailable" class="login-unavailable" role="status">
-            {{ t('login.ssoUnavailable') }}
-          </p>
-          <p class="login-security">
-            {{ t('login.ssoSecurity') }}
-          </p>
-        </section>
-
-        <p class="login-footer">
-          {{ t('login.agreement') }}
+      <section class="login-card" :aria-busy="isRedirecting">
+        <p v-if="authStore.authError" class="login-error" role="alert">
+          {{ t('login.callbackRejected') }}
         </p>
-      </main>
-    </IonContent>
-  </IonPage>
+        <SButton
+          variant="primary"
+          size="lg"
+          block
+          class="login-submit"
+          :disabled="!ssoAvailable || isRedirecting"
+          :loading="isRedirecting"
+          @click="signInWithYunlefun"
+        >
+          {{ isRedirecting ? t('login.redirecting') : t('login.signInWithYunlefun') }}
+        </SButton>
+        <p v-if="!ssoAvailable" class="login-unavailable" role="status">
+          {{ t('login.ssoUnavailable') }}
+        </p>
+        <p class="login-security">
+          {{ t('login.ssoSecurity') }}
+        </p>
+      </section>
+
+      <p class="login-footer">
+        {{ t('login.agreement') }}
+      </p>
+    </main>
+  </LayoutPage>
 </template>
 
 <style scoped>
@@ -143,7 +127,7 @@ async function signInWithYunlefun(): Promise<void> {
   right: -80px;
   width: 320px;
   height: 320px;
-  background: var(--ion-color-primary, #2563eb);
+  background: var(--adv-primary, #2563eb);
 }
 
 .login-bg__orb--2 {
@@ -185,7 +169,7 @@ async function signInWithYunlefun(): Promise<void> {
 
 .login-title {
   margin: 0;
-  color: var(--ion-text-color);
+  color: var(--adv-text-primary);
   font-size: 28px;
   font-weight: 750;
   letter-spacing: -0.02em;
@@ -194,7 +178,7 @@ async function signInWithYunlefun(): Promise<void> {
 .login-subtitle {
   max-width: 360px;
   margin: 10px auto 0;
-  color: var(--ion-color-medium);
+  color: var(--adv-text-secondary);
   font-size: 15px;
   line-height: 1.6;
 }
@@ -202,9 +186,9 @@ async function signInWithYunlefun(): Promise<void> {
 .login-card {
   width: 100%;
   padding: 24px;
-  border: 1px solid color-mix(in srgb, var(--ion-color-primary) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--adv-primary) 18%, transparent);
   border-radius: 20px;
-  background: color-mix(in srgb, var(--ion-background-color) 88%, transparent);
+  background: color-mix(in srgb, var(--adv-surface-card) 88%, transparent);
   box-shadow: 0 24px 70px rgb(44 24 80 / 12%);
   backdrop-filter: blur(20px);
 }
@@ -216,7 +200,7 @@ async function signInWithYunlefun(): Promise<void> {
 .login-error,
 .login-unavailable {
   margin: 0 0 14px;
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
   font-size: 13px;
   line-height: 1.5;
   text-align: center;
@@ -224,7 +208,7 @@ async function signInWithYunlefun(): Promise<void> {
 
 .login-security {
   margin: 14px 0 0;
-  color: var(--ion-color-medium);
+  color: var(--adv-text-secondary);
   font-size: 12px;
   line-height: 1.55;
   text-align: center;
@@ -232,7 +216,7 @@ async function signInWithYunlefun(): Promise<void> {
 
 .login-footer {
   margin: 18px 0 0;
-  color: var(--ion-color-medium);
+  color: var(--adv-text-secondary);
   font-size: 12px;
   line-height: 1.5;
   text-align: center;

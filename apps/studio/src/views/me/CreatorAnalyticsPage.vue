@@ -8,19 +8,12 @@
   - Per-project table with download count, rating, last updated
 -->
 <script setup lang="ts">
-import {
-  IonIcon,
-  IonSpinner,
-} from '@ionic/vue'
-import {
-  analyticsOutline,
-  cloudDownloadOutline,
-  starOutline,
-  storefrontOutline,
-} from 'ionicons/icons'
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SIcon from '../../components/ui/SIcon.vue'
+import SSpinner from '../../components/ui/SSpinner.vue'
 import { useCreatorAnalytics } from '../../composables/useCreatorAnalytics'
 import { useAuthStore } from '../../stores/useAuthStore'
 
@@ -58,12 +51,12 @@ function formatRating(ratingSum: number, ratingCount: number): string {
   <LayoutPage :title="t('analytics.title')" show-back-button default-href="/tabs/me">
     <!-- Loading -->
     <div v-if="isLoading" class="analytics-loading">
-      <IonSpinner name="crescent" />
+      <SSpinner />
     </div>
 
     <!-- No data -->
     <div v-else-if="!stats || stats.totalProjects === 0" class="analytics-empty">
-      <IonIcon :icon="storefrontOutline" class="analytics-empty__icon" />
+      <SIcon :icon="studioIcons.storefront" class="analytics-empty__icon" />
       <p>{{ t('analytics.noData') }}</p>
     </div>
 
@@ -72,7 +65,7 @@ function formatRating(ratingSum: number, ratingCount: number): string {
       <!-- Summary cards -->
       <div class="analytics-summary">
         <div class="analytics-card">
-          <IonIcon :icon="storefrontOutline" class="analytics-card__icon" />
+          <SIcon :icon="studioIcons.storefront" class="analytics-card__icon" />
           <div class="analytics-card__value">
             {{ stats.totalProjects }}
           </div>
@@ -81,7 +74,7 @@ function formatRating(ratingSum: number, ratingCount: number): string {
           </div>
         </div>
         <div class="analytics-card">
-          <IonIcon :icon="cloudDownloadOutline" class="analytics-card__icon" />
+          <SIcon :icon="studioIcons.cloudDownload" class="analytics-card__icon" />
           <div class="analytics-card__value">
             {{ stats.totalDownloads.toLocaleString() }}
           </div>
@@ -90,7 +83,7 @@ function formatRating(ratingSum: number, ratingCount: number): string {
           </div>
         </div>
         <div class="analytics-card">
-          <IonIcon :icon="analyticsOutline" class="analytics-card__icon" />
+          <SIcon :icon="studioIcons.analytics" class="analytics-card__icon" />
           <div class="analytics-card__value">
             {{ stats.totalReviews }}
           </div>
@@ -99,7 +92,7 @@ function formatRating(ratingSum: number, ratingCount: number): string {
           </div>
         </div>
         <div class="analytics-card">
-          <IonIcon :icon="starOutline" class="analytics-card__icon" />
+          <SIcon :icon="studioIcons.star" class="analytics-card__icon" />
           <div class="analytics-card__value">
             {{ stats.averageRating > 0 ? stats.averageRating.toFixed(1) : '—' }}
           </div>
@@ -181,13 +174,13 @@ function formatRating(ratingSum: number, ratingCount: number): string {
   gap: 4px;
   padding: var(--adv-space-md, 16px);
   border-radius: var(--adv-radius-lg, 12px);
-  background: var(--adv-surface-card, var(--ion-background-color));
+  background: var(--adv-surface-card);
   border: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.1));
 }
 
 .analytics-card__icon {
   font-size: var(--adv-font-lg);
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   opacity: 0.7;
 }
 
@@ -240,6 +233,6 @@ function formatRating(ratingSum: number, ratingCount: number): string {
 }
 
 .analytics-table tbody tr:hover {
-  background: color-mix(in srgb, var(--ion-color-primary) 5%, transparent);
+  background: color-mix(in srgb, var(--adv-primary) 5%, transparent);
 }
 </style>

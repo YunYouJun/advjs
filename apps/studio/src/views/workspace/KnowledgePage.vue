@@ -1,36 +1,26 @@
 <script setup lang="ts">
 import type { KnowledgeEntry } from '../../composables/useKnowledgeBase'
-import {
-  alertController,
-  IonButton,
-  IonButtons,
-  IonChip,
-  IonContent,
-  IonFab,
-  IonFabButton,
-  IonHeader,
-  IonIcon,
-  IonItem,
-  IonItemOption,
-  IonItemOptions,
-  IonItemSliding,
-  IonLabel,
-  IonList,
-  IonModal,
-  IonNote,
-  IonRefresher,
-  IonRefresherContent,
-  IonSearchbar,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import { addOutline, bookOutline, trashOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LayoutPage from '../../components/common/LayoutPage.vue'
 import KnowledgeEditorForm from '../../components/KnowledgeEditorForm.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SButton from '../../components/ui/SButton.vue'
+import SChip from '../../components/ui/SChip.vue'
+import SContent from '../../components/ui/SContent.vue'
+import SFab from '../../components/ui/SFab.vue'
+import SHeader from '../../components/ui/SHeader.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SList from '../../components/ui/SList.vue'
+import SListItem from '../../components/ui/SListItem.vue'
+import SModal from '../../components/ui/SModal.vue'
+import SPullRefresh from '../../components/ui/SPullRefresh.vue'
+import SSearchbar from '../../components/ui/SSearchbar.vue'
+import SSwipeActions from '../../components/ui/SSwipeActions.vue'
+import SToolbar from '../../components/ui/SToolbar.vue'
 import { useKnowledgeBase } from '../../composables/useKnowledgeBase'
 import { useProjectContent } from '../../composables/useProjectContent'
+import { showAlert } from '../../composables/useStudioOverlay'
 import { useSettingsStore } from '../../stores/useSettingsStore'
 import { useStudioStore } from '../../stores/useStudioStore'
 import { showToast } from '../../utils/toast'
@@ -64,9 +54,13 @@ const filteredEntries = computed(() => {
 })
 
 // --- Refresh ---
-async function handleRefresh(event: CustomEvent) {
-  await reloadKnowledge()
-  ;(event.target as HTMLIonRefresherElement).complete()
+async function handleRefresh(done: () => void) {
+  try {
+    await reloadKnowledge()
+  }
+  finally {
+    done()
+  }
 }
 
 async function reloadKnowledge() {
@@ -148,7 +142,7 @@ async function handleSave() {
 
 // --- Delete ---
 async function handleDelete(entry: KnowledgeEntry) {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('common.confirmDelete'),
     message: t('knowledge.confirmDelete', { name: entry.title }),
     buttons: [
@@ -171,101 +165,117 @@ async function handleDelete(entry: KnowledgeEntry) {
       },
     ],
   })
-  await alert.present()
 }
 </script>
 
 <template>
   <LayoutPage :title="t('knowledge.title')" show-back-button default-href="/tabs/workspace">
     <template #header-extra>
-      <IonToolbar>
-        <IonSearchbar
+      <SToolbar>
+        <SSearchbar
           v-model="searchQuery"
+          class="search-bar"
           :placeholder="t('knowledge.search')"
           :debounce="200"
         />
-      </IonToolbar>
+      </SToolbar>
     </template>
 
-    <IonRefresher slot="fixed" @ion-refresh="handleRefresh">
-      <IonRefresherContent />
-    </IonRefresher>
+    <SPullRefresh @refresh="handleRefresh">
+      <!-- Domain filter chips -->
+      <div v-if="knowledgeBase.domains.value.length > 1" class="domain-chips">
+        <button
+          type="button"
+          class="chip-btn"
+          @click="selectedDomain = null"
+        >
+          <SChip :variant="selectedDomain === null ? 'primary' : 'neutral'">
+            {{ t('world.timelineFilterAll') }}
+          </SChip>
+        </button>
+        <button
+          v-for="d in knowledgeBase.domains.value"
+          :key="d"
+          type="button"
+          class="chip-btn"
+          @click="selectedDomain = d"
+        >
+          <SChip :variant="selectedDomain === d ? 'primary' : 'neutral'">
+            {{ d }}
+          </SChip>
+        </button>
+      </div>
 
-    <!-- Domain filter chips -->
-    <div v-if="knowledgeBase.domains.value.length > 1" class="domain-chips">
-      <IonChip
-        :color="selectedDomain === null ? 'primary' : undefined"
-        @click="selectedDomain = null"
-      >
-        {{ t('world.timelineFilterAll') }}
-      </IonChip>
-      <IonChip
-        v-for="d in knowledgeBase.domains.value"
-        :key="d"
-        :color="selectedDomain === d ? 'primary' : undefined"
-        @click="selectedDomain = d"
-      >
-        {{ d }}
-      </IonChip>
-    </div>
+      <!-- Empty state -->
+      <div v-if="!knowledgeBase.isLoading.value && filteredEntries.length === 0" class="empty-state">
+        <SIcon :icon="studioIcons.book" class="empty-state__icon" />
+        <p class="empty-state__title">
+          {{ searchQuery ? t('knowledge.emptySearch') : t('world.knowledgeEmpty') }}
+        </p>
+        <p class="empty-state__hint">
+          {{ t('world.knowledgeEmptyHint') }}
+        </p>
+      </div>
 
-    <!-- Empty state -->
-    <div v-if="!knowledgeBase.isLoading.value && filteredEntries.length === 0" class="empty-state">
-      <IonIcon :icon="bookOutline" class="empty-state__icon" />
-      <p class="empty-state__title">
-        {{ searchQuery ? t('knowledge.emptySearch') : t('world.knowledgeEmpty') }}
-      </p>
-      <p class="empty-state__hint">
-        {{ t('world.knowledgeEmptyHint') }}
-      </p>
-    </div>
-
-    <!-- Entry list -->
-    <IonList v-else>
-      <IonItemSliding v-for="entry in filteredEntries" :key="entry.file">
-        <IonItem button @click="handleEdit(entry)">
-          <IonLabel>
-            <h2>{{ entry.title }}</h2>
-            <p>{{ entry.domain }} · {{ entry.sections.length }} {{ t('world.knowledgeSections', { count: entry.sections.length }) }}</p>
-          </IonLabel>
-          <IonNote slot="end">
-            {{ Math.round(entry.content.length / 1000) }}k
-          </IonNote>
-        </IonItem>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonItemOptions side="end">
-          <IonItemOption color="danger" @click="handleDelete(entry)">
-            <IonIcon slot="icon-only" :icon="trashOutline" />
-          </IonItemOption>
-        </IonItemOptions>
-      </IonItemSliding>
-    </IonList>
+      <!-- Entry list -->
+      <SList v-else>
+        <SSwipeActions v-for="entry in filteredEntries" :key="entry.file">
+          <SListItem
+            :title="entry.title"
+            :subtitle="`${entry.domain} · ${entry.sections.length} ${t('world.knowledgeSections', { count: entry.sections.length })}`"
+            @click="handleEdit(entry)"
+          >
+            <template #trailing>
+              <span class="entry-size">{{ Math.round(entry.content.length / 1000) }}k</span>
+            </template>
+          </SListItem>
+          <template #actions="{ close }">
+            <button
+              type="button"
+              class="swipe-delete-btn"
+              :aria-label="t('common.delete')"
+              @click="close(); handleDelete(entry)"
+            >
+              <SIcon :icon="studioIcons.trash" />
+            </button>
+          </template>
+        </SSwipeActions>
+      </SList>
+    </SPullRefresh>
 
     <!-- FAB -->
-    <IonFab slot="fixed" vertical="bottom" horizontal="end">
-      <IonFabButton @click="handleCreate">
-        <IonIcon :icon="addOutline" />
-      </IonFabButton>
-    </IonFab>
+    <SFab
+      vertical="bottom"
+      horizontal="end"
+      :aria-label="t('knowledge.create')"
+      @click="handleCreate"
+    >
+      <SIcon :icon="studioIcons.add" />
+    </SFab>
 
     <!-- Editor Modal -->
-    <IonModal :is-open="showEditor" @did-dismiss="showEditor = false">
-      <IonHeader>
-        <IonToolbar>
-          <IonButtons slot="start">
-            <IonButton @click="showEditor = false">
+    <SModal
+      :open="showEditor"
+      :title="editingEntry ? t('knowledge.edit') : t('knowledge.create')"
+      size="lg"
+      @update:open="showEditor = $event"
+      @did-dismiss="showEditor = false"
+    >
+      <SHeader bordered>
+        <SToolbar :title="editingEntry ? t('knowledge.edit') : t('knowledge.create')" centered>
+          <template #start>
+            <SButton variant="ghost" size="sm" @click="showEditor = false">
               {{ t('common.cancel') }}
-            </IonButton>
-          </IonButtons>
-          <IonTitle>{{ editingEntry ? t('knowledge.edit') : t('knowledge.create') }}</IonTitle>
-          <IonButtons slot="end">
-            <IonButton :strong="true" @click="handleSave">
+            </SButton>
+          </template>
+          <template #end>
+            <SButton variant="primary" size="sm" @click="handleSave">
               {{ t('common.save') }}
-            </IonButton>
-          </IonButtons>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent>
+            </SButton>
+          </template>
+        </SToolbar>
+      </SHeader>
+      <SContent>
         <KnowledgeEditorForm
           :title="editorData.title"
           :domain="editorData.domain"
@@ -274,18 +284,48 @@ async function handleDelete(entry: KnowledgeEntry) {
           :is-edit="!!editingEntry"
           @update="handleEditorUpdate"
         />
-      </IonContent>
-    </IonModal>
+      </SContent>
+    </SModal>
   </LayoutPage>
 </template>
 
 <style scoped>
+.search-bar {
+  width: 100%;
+}
+
 .domain-chips {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   padding: var(--adv-space-sm) var(--adv-space-md);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+.chip-btn {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.entry-size {
+  font-size: var(--adv-font-body-sm);
+  color: var(--adv-text-tertiary);
+}
+
+.swipe-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 0 14px;
+  border: none;
+  background: var(--adv-danger);
+  color: #ffffff;
+  font-size: var(--adv-font-icon-sm);
+  cursor: pointer;
 }
 
 .empty-state {

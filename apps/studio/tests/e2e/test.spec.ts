@@ -7,10 +7,10 @@ test.describe('App launch', () => {
     await expect(page).toHaveURL(/\/tabs\/workspace/)
   })
 
-  test('renders the workspace page with Ionic content', async ({ page }) => {
+  test('renders the workspace page with Studio content', async ({ page }) => {
     await page.goto('/tabs/workspace')
-    // The page should have at least one ion-content element
-    await expect(page.locator('ion-content').first()).toBeVisible()
+    // The page should have at least one .s-content element
+    await expect(page.locator('.s-content').first()).toBeVisible()
   })
 })
 
@@ -18,42 +18,39 @@ test.describe('Tab navigation', () => {
   test('navigates between all main tabs', async ({ page }) => {
     await page.goto('/tabs/workspace')
 
-    // Navigate to Chat tab
-    await page.click('ion-tab-button[tab="chat"]')
-    await page.waitForURL(/\/tabs\/chat/)
-    await expect(page.locator('ion-content').first()).toBeVisible()
-
     // Navigate to World tab
-    await page.click('ion-tab-button[tab="world"]')
+    await page.click('[data-tab="world"]')
     await page.waitForURL(/\/tabs\/world/)
-    await expect(page.locator('ion-content').first()).toBeVisible()
+    await expect(page.locator('.s-content').first()).toBeVisible()
 
     // Navigate to Play tab
-    await page.click('ion-tab-button[tab="play"]')
+    await page.click('[data-tab="play"]')
     await page.waitForURL(/\/tabs\/play/)
-    await expect(page.locator('ion-content').first()).toBeVisible()
+    await expect(page.locator('.s-content').first()).toBeVisible()
 
     // Navigate to Me tab
-    await page.click('ion-tab-button[tab="me"]')
+    await page.click('[data-tab="me"]')
     await page.waitForURL(/\/tabs\/me/)
-    await expect(page.locator('ion-content').first()).toBeVisible()
+    await expect(page.locator('.s-content').first()).toBeVisible()
 
     // Navigate back to Workspace tab
-    await page.click('ion-tab-button[tab="workspace"]')
+    await page.click('[data-tab="workspace"]')
     await page.waitForURL(/\/tabs\/workspace/)
-    await expect(page.locator('ion-content').first()).toBeVisible()
+    await expect(page.locator('.s-content').first()).toBeVisible()
   })
 })
 
 test.describe('Tab bar visibility', () => {
-  test('tab bar is present in the DOM', async ({ page }) => {
+  test('mobile tab bar is rendered on mobile viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/tabs/workspace')
-    await expect(page.locator('ion-tab-bar')).toBeAttached()
+    await expect(page.locator('[role="tablist"]')).toBeVisible()
+    await expect(page.locator('[role="tablist"] [data-tab]')).toHaveCount(4)
   })
 
-  test('all five tab buttons are rendered', async ({ page }) => {
+  test('all four desktop navigation buttons are rendered on desktop viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/tabs/workspace')
-    const tabs = page.locator('ion-tab-button')
-    await expect(tabs).toHaveCount(5)
+    await expect(page.locator('.sidebar-nav [data-tab]')).toHaveCount(4)
   })
 })

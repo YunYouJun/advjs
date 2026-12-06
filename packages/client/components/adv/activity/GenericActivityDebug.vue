@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import type { JsonValue } from '@advjs/types'
-import type { AdvActivityRendererEmits, AdvActivityRendererProps } from '../../../types'
+import type { JsonValue, RuntimePendingActivity } from '@advjs/types'
 import { shallowRef, watch } from 'vue'
 
-const props = defineProps<AdvActivityRendererProps>()
-const emit = defineEmits<AdvActivityRendererEmits>()
+const props = defineProps<{
+  activity: RuntimePendingActivity
+}>()
+const emit = defineEmits<{
+  complete: [result: JsonValue]
+  back: []
+}>()
 
 const jsonResult = shallowRef('{}')
 const error = shallowRef('')

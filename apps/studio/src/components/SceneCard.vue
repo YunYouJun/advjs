@@ -1,17 +1,12 @@
 <script setup lang="ts">
 import type { SceneInfo } from '../composables/useProjectContent'
-import {
-  IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardTitle,
-  IonIcon,
-} from '@ionic/vue'
-import { cloudUploadOutline, imageOutline } from 'ionicons/icons'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useProjectContent } from '../composables/useProjectContent'
 import { loadStudioAssetCatalog } from '../utils/projectAssets'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SCard from './ui/SCard.vue'
+import SIcon from './ui/SIcon.vue'
 
 const props = defineProps<{
   scene: SceneInfo
@@ -91,31 +86,29 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <IonCard class="scene-card" button @click="$emit('click', scene)">
+  <SCard class="scene-card" padding="sm" interactive @click="$emit('click', scene)">
     <!-- Thumbnail -->
     <div v-if="displayUrl" class="scene-card__thumb">
       <img :src="displayUrl" alt="" class="scene-card__img" loading="lazy">
     </div>
 
-    <IonButton
+    <SButton
       v-if="scene.assetId"
       class="scene-card__publish"
-      fill="solid"
-      size="small"
+      variant="primary"
+      size="sm"
       :disabled="isPublishing"
       :aria-label="$t('assetStorage.publish')"
       @click.stop="$emit('publish', scene)"
     >
-      <IonIcon :icon="cloudUploadOutline" />
-    </IonButton>
+      <SIcon :icon="studioIcons.cloudUpload" />
+    </SButton>
 
-    <IonCardHeader>
-      <IonCardTitle class="scene-card__title">
-        <IonIcon :icon="imageOutline" class="scene-card__icon" />
-        {{ scene.name }}
-      </IonCardTitle>
-    </IonCardHeader>
-    <IonCardContent>
+    <div class="scene-card__body">
+      <h3 class="scene-card__title">
+        <SIcon :icon="studioIcons.image" class="scene-card__icon" />
+        <span>{{ scene.name }}</span>
+      </h3>
       <p v-if="scene.description" class="scene-card__desc">
         {{ scene.description }}
       </p>
@@ -127,14 +120,15 @@ onUnmounted(() => {
           {{ tag }}
         </span>
       </div>
-    </IonCardContent>
-  </IonCard>
+    </div>
+  </SCard>
 </template>
 
 <style scoped>
-.scene-card {
+.scene-card.s-card {
   position: relative;
   margin: 0;
+  padding: 0;
   overflow: hidden;
 }
 
@@ -143,9 +137,8 @@ onUnmounted(() => {
   z-index: 2;
   top: 8px;
   right: 8px;
-  --border-radius: 999px;
-  --padding-start: 8px;
-  --padding-end: 8px;
+  border-radius: var(--adv-radius-full);
+  padding: 0 8px;
 }
 
 .scene-card__thumb {
@@ -169,17 +162,23 @@ onUnmounted(() => {
   display: block;
 }
 
+.scene-card__body {
+  padding: var(--adv-space-md);
+}
+
 .scene-card__title {
   display: flex;
   align-items: center;
   gap: var(--adv-space-sm);
+  margin: 0 0 var(--adv-space-xs);
   font-size: var(--adv-font-body);
   font-weight: 600;
+  color: var(--adv-text-primary);
 }
 
 .scene-card__icon {
   flex-shrink: 0;
-  color: var(--ion-color-tertiary, #5260ff);
+  color: var(--adv-info);
 }
 
 .scene-card__desc {
@@ -211,7 +210,7 @@ onUnmounted(() => {
   line-height: 1;
   padding: 2px 7px;
   border-radius: var(--adv-radius-full);
-  background: rgba(59, 130, 246, 0.08);
+  background: rgba(var(--adv-primary-rgb), 0.08);
   color: var(--adv-primary);
   white-space: nowrap;
 }

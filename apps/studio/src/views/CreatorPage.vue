@@ -1,31 +1,17 @@
 <script setup lang="ts">
 import type { MarketplaceRecord } from '../composables/useMarketplace'
-import {
-  IonBackButton,
-  IonButton,
-  IonButtons,
-  IonHeader,
-  IonIcon,
-  IonSpinner,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import {
-  bookOutline,
-  downloadOutline,
-  heartOutline,
-  peopleOutline,
-  personAddOutline,
-  starOutline,
-} from 'ionicons/icons'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import LayoutPage from '../components/common/LayoutPage.vue'
+import { studioIcons } from '../components/ui/icons'
+import SButton from '../components/ui/SButton.vue'
+import SIcon from '../components/ui/SIcon.vue'
+import SSpinner from '../components/ui/SSpinner.vue'
 import { useCloudbase } from '../composables/useCloudbase'
 import { useFollow } from '../composables/useFollow'
 import { useMarketplace } from '../composables/useMarketplace'
+import { showToast } from '../composables/useStudioOverlay'
 import { useAuthStore } from '../stores/useAuthStore'
 
 const { t } = useI18n()
@@ -88,12 +74,11 @@ async function handleFollowToggle() {
   if (!cloudApp || !creatorId.value || followBusy.value)
     return
   if (!authStore.userId) {
-    const toast = await toastController.create({
+    showToast({
       message: t('follow.loginRequired'),
       duration: 1500,
       position: 'top',
     })
-    await toast.present()
     return
   }
   followBusy.value = true
@@ -136,31 +121,19 @@ function formatDownloads(n: number): string {
 </script>
 
 <template>
-  <LayoutPage :title="creatorName">
-    <IonHeader collapse="condense">
-      <IonToolbar>
-        <IonButtons slot="start">
-          <IonBackButton default-href="/tabs/workspace/marketplace" />
-        </IonButtons>
-        <IonTitle size="large">
-          {{ creatorName }}
-        </IonTitle>
-      </IonToolbar>
-    </IonHeader>
-
+  <LayoutPage :title="creatorName" show-back-button default-href="/tabs/workspace/marketplace">
     <div class="page-container">
       <!-- Follow row (hidden when viewing own profile) -->
       <div v-if="!isSelf" class="follow-row">
-        <IonButton
-          :fill="following ? 'outline' : 'solid'"
-          :color="following ? 'medium' : 'primary'"
+        <SButton
+          :variant="following ? 'outline' : 'primary'"
           :disabled="followBusy"
-          size="small"
+          size="sm"
           @click="handleFollowToggle"
         >
-          <IonIcon slot="start" :icon="following ? heartOutline : personAddOutline" />
+          <SIcon :icon="following ? studioIcons.heart : studioIcons.personAdd" />
           {{ following ? t('follow.unfollow') : t('follow.follow') }}
-        </IonButton>
+        </SButton>
         <span class="follow-row__count">
           <strong>{{ followerCount }}</strong>
           {{ t('follow.followers') }}
@@ -176,29 +149,29 @@ function formatDownloads(n: number): string {
       <!-- Stats -->
       <div class="creator-stats">
         <div class="creator-stat">
-          <IonIcon :icon="bookOutline" />
+          <SIcon :icon="studioIcons.book" class="creator-stat__icon" />
           <strong>{{ totalStats.works }}</strong>
           <span>{{ t('marketplace.creatorWorks') }}</span>
         </div>
         <div class="creator-stat">
-          <IonIcon :icon="downloadOutline" />
+          <SIcon :icon="studioIcons.download" class="creator-stat__icon" />
           <strong>{{ formatDownloads(totalStats.downloads) }}</strong>
           <span>{{ t('marketplace.downloads') }}</span>
         </div>
         <div class="creator-stat">
-          <IonIcon :icon="peopleOutline" />
+          <SIcon :icon="studioIcons.people" class="creator-stat__icon" />
           <strong>{{ totalStats.characters }}</strong>
           <span>{{ t('portfolio.totalCharacters') }}</span>
         </div>
         <div class="creator-stat">
-          <IonIcon :icon="starOutline" />
+          <SIcon :icon="studioIcons.star" class="creator-stat__icon" />
           <strong>{{ totalStats.avgRating }}</strong>
           <span>{{ t('marketplace.rating') }}</span>
         </div>
       </div>
 
       <div v-if="isLoading" class="loading-state">
-        <IonSpinner name="crescent" />
+        <SSpinner />
       </div>
 
       <!-- Works list -->
@@ -278,7 +251,7 @@ function formatDownloads(n: number): string {
   border: 1px solid var(--adv-border-subtle);
 }
 
-.creator-stat ion-icon {
+.creator-stat__icon {
   font-size: var(--adv-font-subtitle);
   color: var(--adv-text-tertiary);
 }

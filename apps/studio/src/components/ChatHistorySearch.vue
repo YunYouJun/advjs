@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { CharacterChatMessage } from '../stores/useCharacterChatStore'
-import { IonIcon, IonInput } from '@ionic/vue'
-import { closeOutline, searchOutline } from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SIcon from './ui/SIcon.vue'
+import SInput from './ui/SInput.vue'
 
 const props = defineProps<{
   messages: CharacterChatMessage[]
@@ -63,7 +64,8 @@ function prevMatch() {
   jumpToCurrent()
 }
 
-function onInput() {
+function onQueryUpdate(val: string) {
+  query.value = val
   currentMatchIndex.value = 0
   if (matches.value.length > 0) {
     jumpToCurrent()
@@ -74,13 +76,14 @@ function onInput() {
 <template>
   <div class="chs">
     <div class="chs-bar">
-      <IonIcon :icon="searchOutline" class="chs-bar__icon" />
-      <IonInput
-        v-model="query"
+      <SIcon :icon="studioIcons.search" class="chs-bar__icon" />
+      <SInput
+        :model-value="query"
         :placeholder="t('world.searchPlaceholder')"
+        size="sm"
+        clearable
         class="chs-bar__input"
-        :clear-input="true"
-        @ion-input="onInput"
+        @update:model-value="onQueryUpdate"
       />
       <span v-if="query && matchCount > 0" class="chs-bar__count">
         {{ currentMatchIndex + 1 }}/{{ matchCount }}
@@ -95,7 +98,7 @@ function onInput() {
         ▼
       </button>
       <button type="button" class="chs-bar__close" @click="emit('close')">
-        <IonIcon :icon="closeOutline" />
+        <SIcon :icon="studioIcons.close" />
       </button>
     </div>
 
@@ -137,11 +140,10 @@ function onInput() {
 
 .chs-bar__input {
   flex: 1;
-  --background: transparent;
-  --padding-start: 4px;
-  --min-height: 36px;
+  min-width: 0;
   height: 36px;
-  font-size: var(--adv-font-body-sm);
+  border-color: transparent;
+  background: transparent;
 }
 
 .chs-bar__count {
@@ -152,7 +154,7 @@ function onInput() {
 }
 
 .chs-bar__count--empty {
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
 }
 
 .chs-bar__nav {

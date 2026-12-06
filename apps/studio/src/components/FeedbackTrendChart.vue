@@ -217,7 +217,7 @@ function hideTooltip() {
 .ftc-empty {
   padding: 16px;
   text-align: center;
-  color: var(--ion-color-medium);
+  color: var(--adv-text-secondary);
   font-size: var(--adv-font-body-sm);
 }
 
@@ -227,12 +227,12 @@ function hideTooltip() {
   justify-content: center;
   margin-bottom: 4px;
   font-size: var(--adv-font-body-sm);
-  color: var(--adv-text-secondary, var(--ion-color-medium));
+  color: var(--adv-text-secondary);
 }
 
 .ftc-stat--rate {
   font-weight: 600;
-  color: var(--adv-text-primary, var(--ion-text-color));
+  color: var(--adv-text-primary);
 }
 
 .ftc-chart-wrapper {
@@ -244,7 +244,7 @@ function hideTooltip() {
 }
 
 .ftc-grid {
-  stroke: var(--ion-color-light-shade, #e0e0e0);
+  stroke: var(--adv-border-light, #e5e7eb);
   stroke-width: 1;
   stroke-dasharray: 4 4;
 }
@@ -275,7 +275,7 @@ function hideTooltip() {
 
 .ftc-axis-label {
   font-size: var(--adv-font-caption);
-  fill: var(--ion-color-medium, #999);
+  fill: var(--adv-text-tertiary);
 }
 
 .ftc-tooltip {

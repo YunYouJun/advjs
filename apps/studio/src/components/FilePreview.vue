@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--adv-border-subtle, #e5e5e5);
-  background: var(--adv-surface-card, var(--ion-background-color));
+  background: var(--adv-surface-card);
   min-height: 36px;
   flex-shrink: 0;
 }

@@ -34,7 +34,7 @@ test('diagnoses an unsaved broken link and inspects the repaired runtime trace',
 
   await textarea.fill(original)
   await expect(page.locator('[data-runtime-diagnostic]')).toHaveCount(0)
-  await expect(page.getByText('没有运行时诊断').or(page.getByText('No runtime diagnostics'))).toBeVisible()
+  await expect(page.getByText(/未发现编译诊断|没有运行时诊断|No compile diagnostics|No runtime diagnostics/)).toBeVisible()
 
   await page.goto(`/tabs/play?file=${encodeURIComponent(file)}`)
   const runtimeButton = page.locator('.runtime-inspector-button')

@@ -84,17 +84,17 @@ const classes = computed(() => [
 
 /* ── Variants ── */
 .s-button--primary {
-  background: var(--adv-gradient-primary, var(--ion-color-primary));
-  color: var(--ion-color-primary-contrast);
+  background: var(--adv-gradient-primary, var(--adv-primary));
+  color: #ffffff;
   box-shadow:
     var(--adv-shadow-subtle),
-    0 2px 12px rgba(var(--ion-color-primary-rgb), 0.2);
+    0 2px 12px rgba(var(--adv-primary-rgb), 0.2);
 }
 
 .s-button--primary:hover:not(:disabled) {
   box-shadow:
     var(--adv-shadow-medium),
-    0 4px 20px rgba(var(--ion-color-primary-rgb), 0.3);
+    0 4px 20px rgba(var(--adv-primary-rgb), 0.3);
   filter: brightness(1.05);
 }
 
@@ -123,12 +123,12 @@ const classes = computed(() => [
 
 .s-button--outline {
   background: transparent;
-  color: var(--ion-color-primary);
-  border: 1.5px solid var(--ion-color-primary);
+  color: var(--adv-primary);
+  border: 1.5px solid var(--adv-primary);
 }
 
 .s-button--outline:hover:not(:disabled) {
-  background: rgba(var(--ion-color-primary-rgb), 0.06);
+  background: rgba(var(--adv-primary-rgb), 0.06);
 }
 
 .s-button--ghost {
@@ -142,7 +142,7 @@ const classes = computed(() => [
 }
 
 .s-button--danger {
-  background: var(--ion-color-danger, #ef4444);
+  background: var(--adv-danger, #ef4444);
   color: #fff;
 }
 

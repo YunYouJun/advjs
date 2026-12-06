@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { IonButton, IonIcon, IonTextarea, IonToolbar } from '@ionic/vue'
-import { sendOutline, stopOutline } from 'ionicons/icons'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SIcon from './ui/SIcon.vue'
+import STextarea from './ui/STextarea.vue'
 
 defineProps<{
   modelValue: string
@@ -28,46 +30,39 @@ function handleKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <IonToolbar>
-    <div class="chat-input-bar">
-      <slot name="prepend" />
-      <IonTextarea
-        :value="modelValue"
-        :placeholder="placeholder || t('world.chatPlaceholder')"
-        :disabled="disabled"
-        :auto-grow="true"
-        :rows="1"
-        class="chat-input"
-        @ion-input="emit('update:modelValue', ($event.detail.value ?? ''))"
-        @keydown="handleKeydown"
-        @ion-focus="emit('focus')"
-      />
-      <IonButton
-        v-if="isLoading"
-        shape="round"
-        fill="solid"
-        color="danger"
-        class="chat-send-btn"
-        :aria-label="t('world.stopGeneration')"
-        @click="emit('stop')"
-      >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="stopOutline" />
-      </IonButton>
-      <IonButton
-        v-else
-        shape="round"
-        fill="solid"
-        class="chat-send-btn"
-        :disabled="!modelValue.trim() || disabled"
-        :aria-label="t('world.send')"
-        @click="emit('send')"
-      >
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="sendOutline" />
-      </IonButton>
-    </div>
-  </IonToolbar>
+  <div class="chat-input-bar">
+    <slot name="prepend" />
+    <STextarea
+      :model-value="modelValue"
+      :placeholder="placeholder || t('world.chatPlaceholder')"
+      :disabled="disabled"
+      :auto-grow="true"
+      :rows="1"
+      class="chat-input"
+      @update:model-value="emit('update:modelValue', $event)"
+      @keydown="handleKeydown"
+      @focus="emit('focus')"
+    />
+    <SButton
+      v-if="isLoading"
+      variant="danger"
+      class="chat-send-btn"
+      :aria-label="t('world.stopGeneration')"
+      @click="emit('stop')"
+    >
+      <SIcon :icon="studioIcons.stop" />
+    </SButton>
+    <SButton
+      v-else
+      variant="primary"
+      class="chat-send-btn"
+      :disabled="!modelValue.trim() || disabled"
+      :aria-label="t('world.send')"
+      @click="emit('send')"
+    >
+      <SIcon :icon="studioIcons.send" />
+    </SButton>
+  </div>
 </template>
 
 <style scoped>
@@ -80,19 +75,20 @@ function handleKeydown(event: KeyboardEvent) {
 
 .chat-input {
   flex: 1;
-  --background: var(--adv-surface-elevated);
-  --border-radius: var(--adv-radius-xl);
-  --padding-start: var(--adv-space-md);
-  --padding-end: var(--adv-space-md);
-  --min-height: 44px;
-  height: 44px;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 140px;
+  padding: 10px var(--adv-space-md);
+  background: var(--adv-surface-elevated);
+  border-radius: var(--adv-radius-xl);
 }
 
 .chat-send-btn {
-  --padding-start: 10px;
-  --padding-end: 10px;
   width: 44px;
   height: 44px;
+  padding: 0;
+  border-radius: var(--adv-radius-full);
   flex-shrink: 0;
+  font-size: var(--adv-font-icon-sm);
 }
 </style>

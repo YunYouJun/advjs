@@ -1,24 +1,35 @@
 <script setup lang="ts">
 import type { SceneFormData } from '@advjs/parser'
-import {
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonSelect,
-  IonSelectOption,
-  IonTextarea,
-} from '@ionic/vue'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useProjectContent } from '../composables/useProjectContent'
 import TagsInput from './TagsInput.vue'
+import SFormField from './ui/SFormField.vue'
+import SInput from './ui/SInput.vue'
+import SList from './ui/SList.vue'
+import SListHeader from './ui/SListHeader.vue'
+import SSelect from './ui/SSelect.vue'
+import STextarea from './ui/STextarea.vue'
+
+const NONE_LOCATION = '__none__'
 
 const { t } = useI18n()
 const model = defineModel<SceneFormData>({ required: true })
 const { locations } = useProjectContent()
 const inheritedHint = ref(false)
+
+const sceneTypeOptions = computed(() => [
+  { value: 'image', label: t('contentEditor.sceneTypeImage') },
+  { value: 'model', label: t('contentEditor.sceneTypeModel') },
+])
+
+const locationOptions = computed(() => [
+  { value: NONE_LOCATION, label: t('common.none') },
+  ...locations.value.map(loc => ({
+    value: loc.id || loc.name,
+    label: loc.name,
+  })),
+])
 
 function updateField<K extends keyof SceneFormData>(field: K, value: SceneFormData[K]) {
   model.value = { ...model.value, [field]: value }
@@ -39,107 +50,93 @@ watch(() => model.value.linkedLocation, (locId) => {
 
 <template>
   <div class="scene-editor-form">
-    <IonListHeader>
-      <IonLabel>{{ t('contentEditor.basicInfo') }}</IonLabel>
-    </IonListHeader>
-    <IonList>
-      <IonItem>
-        <IonInput
-          :value="model.id"
-          :label="t('contentEditor.sceneId')"
-          label-placement="stacked"
-          :placeholder="t('contentEditor.sceneIdPlaceholder')"
-          @ion-input="updateField('id', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-      <IonItem>
-        <IonInput
-          :value="model.name || ''"
-          :label="t('contentEditor.sceneName')"
-          label-placement="stacked"
-          :placeholder="t('contentEditor.sceneNamePlaceholder')"
-          @ion-input="updateField('name', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-      <IonItem>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonSelect
-          :value="model.type || 'image'"
-          :label="t('contentEditor.sceneType')"
-          label-placement="stacked"
-          interface="popover"
-          @ion-change="updateField('type', ($event.detail.value ?? 'image') as 'image' | 'model')"
-        >
-          <IonSelectOption value="image">
-            {{ t('contentEditor.sceneTypeImage') }}
-          </IonSelectOption>
-          <IonSelectOption value="model">
-            {{ t('contentEditor.sceneTypeModel') }}
-          </IonSelectOption>
-        </IonSelect>
-      </IonItem>
-      <IonItem>
-        <div class="form-field">
-          <IonLabel position="stacked">
-            {{ t('contentEditor.tags') }}
-          </IonLabel>
+    <SListHeader>
+      {{ t('contentEditor.basicInfo') }}
+    </SListHeader>
+    <SList>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.sceneId')">
+          <SInput
+            class="form-control"
+            :model-value="model.id"
+            :placeholder="t('contentEditor.sceneIdPlaceholder')"
+            @update:model-value="updateField('id', $event)"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.sceneName')">
+          <SInput
+            class="form-control"
+            :model-value="model.name || ''"
+            :placeholder="t('contentEditor.sceneNamePlaceholder')"
+            @update:model-value="updateField('name', $event)"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.sceneType')">
+          <SSelect
+            class="form-control"
+            :model-value="model.type || 'image'"
+            :options="sceneTypeOptions"
+            @update:model-value="updateField('type', ($event || 'image') as 'image' | 'model')"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.tags')">
           <TagsInput
+            class="form-control"
             :model-value="model.tags || []"
             :placeholder="t('contentEditor.tagsPlaceholder')"
             @update:model-value="updateField('tags', $event)"
           />
-        </div>
-      </IonItem>
-      <IonItem v-if="locations.length > 0">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonSelect
-          :value="model.linkedLocation || ''"
-          :label="t('contentEditor.linkedLocation')"
-          label-placement="stacked"
-          interface="popover"
-          :placeholder="t('contentEditor.linkedLocationPlaceholder')"
-          @ion-change="updateField('linkedLocation', ($event.detail.value ?? '') || undefined)"
-        >
-          <IonSelectOption value="">
-            {{ t('common.none') }}
-          </IonSelectOption>
-          <IonSelectOption v-for="loc in locations" :key="loc.file" :value="loc.id || loc.name">
-            {{ loc.name }}
-          </IonSelectOption>
-        </IonSelect>
-      </IonItem>
-    </IonList>
+        </SFormField>
+      </div>
+      <div v-if="locations.length > 0" class="form-row">
+        <SFormField :label="t('contentEditor.linkedLocation')">
+          <SSelect
+            class="form-control"
+            :model-value="model.linkedLocation || NONE_LOCATION"
+            :options="locationOptions"
+            :placeholder="t('contentEditor.linkedLocationPlaceholder')"
+            @update:model-value="updateField('linkedLocation', $event === NONE_LOCATION ? undefined : $event)"
+          />
+        </SFormField>
+      </div>
+    </SList>
 
-    <IonListHeader>
-      <IonLabel>{{ t('contentEditor.description') }}</IonLabel>
-    </IonListHeader>
-    <IonList>
-      <IonItem>
-        <IonTextarea
-          :value="model.description || ''"
-          :label="t('contentEditor.sceneDescription')"
-          label-placement="stacked"
-          :placeholder="t('contentEditor.sceneDescriptionPlaceholder')"
-          :auto-grow="true"
-          :rows="3"
-          @ion-input="updateField('description', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-      <IonItem>
-        <IonTextarea
-          :value="model.imagePrompt || ''"
-          :label="t('contentEditor.imagePrompt')"
-          label-placement="stacked"
-          :placeholder="t('contentEditor.imagePromptPlaceholder')"
-          :auto-grow="true"
-          :rows="3"
-          @ion-input="updateField('imagePrompt', ($event.detail.value ?? ''))"
-        />
-      </IonItem>
-      <p v-if="inheritedHint" class="inherited-hint">
-        {{ t('contentEditor.imagePromptInherited') }}
-      </p>
-    </IonList>
+    <SListHeader>
+      {{ t('contentEditor.description') }}
+    </SListHeader>
+    <SList>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.sceneDescription')">
+          <STextarea
+            :model-value="model.description || ''"
+            :placeholder="t('contentEditor.sceneDescriptionPlaceholder')"
+            :auto-grow="true"
+            :rows="3"
+            @update:model-value="updateField('description', $event)"
+          />
+        </SFormField>
+      </div>
+      <div class="form-row">
+        <SFormField :label="t('contentEditor.imagePrompt')">
+          <STextarea
+            :model-value="model.imagePrompt || ''"
+            :placeholder="t('contentEditor.imagePromptPlaceholder')"
+            :auto-grow="true"
+            :rows="3"
+            @update:model-value="updateField('imagePrompt', $event)"
+          />
+        </SFormField>
+        <p v-if="inheritedHint" class="inherited-hint">
+          {{ t('contentEditor.imagePromptInherited') }}
+        </p>
+      </div>
+    </SList>
   </div>
 </template>
 
@@ -148,15 +145,18 @@ watch(() => model.value.linkedLocation, (locId) => {
   padding-bottom: var(--adv-space-lg);
 }
 
-.form-field {
+.form-row {
+  padding: var(--adv-space-sm) var(--adv-space-md);
+}
+
+.form-control {
+  flex: 1;
   width: 100%;
-  padding: var(--adv-space-sm) 0;
 }
 
 .inherited-hint {
-  padding: 0 var(--adv-space-lg);
-  margin: calc(-1 * var(--adv-space-xs)) 0 var(--adv-space-sm);
+  margin: var(--adv-space-xs) 0 0;
   font-size: var(--adv-font-caption, 12px);
-  color: var(--ion-color-success);
+  color: var(--adv-success);
 }
 </style>

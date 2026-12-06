@@ -8,7 +8,7 @@ test.describe('Project Management', () => {
     if (await createBtn.isVisible()) {
       await createBtn.click()
       // Fill project name
-      const nameInput = page.locator('ion-input[label*="名称"], ion-input[label*="Name"]').first()
+      const nameInput = page.locator('.s-modal-content input').first()
       await nameInput.waitFor({ state: 'visible', timeout: 5000 })
       await nameInput.click()
       await page.keyboard.type('Test Project E2E')
@@ -17,12 +17,12 @@ test.describe('Project Management', () => {
       if (await template.isVisible())
         await template.click()
       // Confirm creation
-      const confirmBtn = page.locator('ion-button').filter({ hasText: /创建|Create/ }).first()
+      const confirmBtn = page.locator('.s-modal-content button').filter({ hasText: /创建|Create/ }).first()
       if (await confirmBtn.isVisible())
         await confirmBtn.click()
       // Verify workspace or overview loads
       await page.waitForTimeout(2000)
-      await expect(page.locator('ion-content').first()).toBeVisible()
+      await expect(page.locator('.s-content').first()).toBeVisible()
     }
   })
 
@@ -30,9 +30,9 @@ test.describe('Project Management', () => {
     await page.goto('/tabs/workspace')
     await page.waitForTimeout(1000)
     // Verify workspace page renders
-    await expect(page.locator('ion-content').first()).toBeVisible()
+    await expect(page.locator('.s-content').first()).toBeVisible()
     // Check project list area is present
-    const content = page.locator('ion-content').first()
+    const content = page.locator('.s-content').first()
     await expect(content).toBeVisible()
   })
 

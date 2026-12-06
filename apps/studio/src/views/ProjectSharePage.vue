@@ -16,17 +16,14 @@
  */
 import type { AdvCharacter } from '@advjs/types'
 import { parseCharacterMd } from '@advjs/parser'
-import {
-  IonButton,
-  IonIcon,
-} from '@ionic/vue'
-import { chatbubbleOutline, linkOutline, openOutline, shareOutline } from 'ionicons/icons'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import LayoutPage from '../components/common/LayoutPage.vue'
 import QRCodeGenerator from '../components/QRCodeGenerator.vue'
+import { studioIcons } from '../components/ui/icons'
 import SButton from '../components/ui/SButton.vue'
+import SIcon from '../components/ui/SIcon.vue'
 import { useShortLink } from '../composables/useShortLink'
 import { createFileSystem } from '../utils/fs'
 import { buildImportUrl, setProjectOgMeta } from '../utils/ogMeta'
@@ -197,9 +194,9 @@ async function handleShare() {
 <template>
   <LayoutPage :title="summary?.name || 'Shared Project'" show-back-button default-href="/">
     <template #end>
-      <IonButton fill="clear" @click="handleShare">
-        <IonIcon :icon="shareOutline" />
-      </IonButton>
+      <SButton variant="icon" size="sm" @click="handleShare">
+        <SIcon :icon="studioIcons.share" />
+      </SButton>
     </template>
     <!-- Loading -->
     <div v-if="isLoading" class="share-loading">
@@ -249,7 +246,7 @@ async function handleShare() {
       <!-- Primary CTA -->
       <div class="share-cta">
         <SButton variant="primary" block @click="handleOpenInStudio">
-          <IonIcon :icon="openOutline" />
+          <SIcon :icon="studioIcons.open" />
           {{ t('sharePreview.openInStudio') || 'Open in Studio' }}
         </SButton>
       </div>
@@ -286,7 +283,7 @@ async function handleShare() {
         </h2>
         <ol class="share-chapter-list">
           <li v-for="file in summary.chapterFiles.slice(0, 20)" :key="file">
-            <IonIcon :icon="chatbubbleOutline" class="share-chapter-list__icon" />
+            <SIcon :icon="studioIcons.chatbubble" class="share-chapter-list__icon" />
             {{ file.replace(/\.adv\.md$/, '') }}
           </li>
         </ol>
@@ -311,7 +308,7 @@ async function handleShare() {
               {{ shortUrl }}
             </div>
             <SButton variant="ghost" size="sm" @click="handleCopyShortLink">
-              <IonIcon :icon="linkOutline" />
+              <SIcon :icon="studioIcons.link" />
               {{ t('sharePreview.copyShortLink') }}
             </SButton>
           </template>
@@ -322,7 +319,7 @@ async function handleShare() {
             :disabled="isCreatingShortLink"
             @click="handleGenerateShortLink"
           >
-            <IonIcon :icon="linkOutline" />
+            <SIcon :icon="studioIcons.link" />
             {{ t('sharePreview.generateShortLink') }}
           </SButton>
         </div>

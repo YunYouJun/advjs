@@ -1,23 +1,10 @@
 <script setup lang="ts">
-import {
-  IonBackButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonPage,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import {
-  bookOutline,
-  logoGithub,
-  openOutline,
-  sparklesOutline,
-} from 'ionicons/icons'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SIcon from '../../components/ui/SIcon.vue'
+import { showToast } from '../../composables/useStudioOverlay'
 import { useSettingsStore } from '../../stores/useSettingsStore'
 
 const { t } = useI18n()
@@ -42,103 +29,86 @@ async function onLogoTap() {
 
   const remaining = TAP_TARGET - tapCount.value
   if (remaining > 0 && remaining <= 3) {
-    const toast = await toastController.create({
+    showToast({
       message: t('developer.stepsRemaining', { n: remaining }),
       duration: 800,
       position: 'top',
     })
-    await toast.present()
   }
 
   if (tapCount.value >= TAP_TARGET) {
     tapCount.value = 0
     settingsStore.developerMode = true
-    const toast = await toastController.create({
+    showToast({
       message: t('developer.enabled'),
       duration: 2000,
       position: 'top',
     })
-    await toast.present()
   }
 }
 </script>
 
 <template>
-  <IonPage>
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonBackButton :text="t('common.back')" default-href="/tabs/me/settings" />
-        </IonButtons>
-        <IonTitle>{{ t('settings.about') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent :fullscreen="true">
-      <IonHeader collapse="condense">
-        <IonToolbar>
-          <IonTitle size="large">
-            {{ t('settings.about') }}
-          </IonTitle>
-        </IonToolbar>
-      </IonHeader>
-
-      <div class="page-container">
-        <!-- App Identity -->
-        <div class="identity-card">
-          <div class="identity-card__logo" @click="onLogoTap">
-            <IonIcon :icon="sparklesOutline" />
-          </div>
-          <h2 class="identity-card__name">
-            ADV.JS Studio
-          </h2>
-          <span class="identity-card__version">v0.1.0</span>
-          <p class="identity-card__tagline">
-            Visual Novel Engine
-          </p>
+  <LayoutPage
+    :title="t('settings.about')"
+    show-back-button
+    default-href="/tabs/me/settings"
+  >
+    <div class="page-container">
+      <!-- App Identity -->
+      <div class="identity-card">
+        <div class="identity-card__logo" @click="onLogoTap">
+          <SIcon :icon="studioIcons.sparkles" />
         </div>
-
-        <!-- Links -->
-        <div class="links-card">
-          <a
-            href="https://advjs.org"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="link-item"
-          >
-            <span class="link-item__icon link-item__icon--docs">
-              <IonIcon :icon="bookOutline" />
-            </span>
-            <span class="link-item__text">
-              <span class="link-item__label">{{ t('settings.docs') }}</span>
-              <span class="link-item__url">advjs.org</span>
-            </span>
-            <IonIcon :icon="openOutline" class="link-item__open" />
-          </a>
-          <a
-            href="https://github.com/YunYouJun/advjs"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="link-item"
-          >
-            <span class="link-item__icon link-item__icon--github">
-              <IonIcon :icon="logoGithub" />
-            </span>
-            <span class="link-item__text">
-              <span class="link-item__label">GitHub</span>
-              <span class="link-item__url">YunYouJun/advjs</span>
-            </span>
-            <IonIcon :icon="openOutline" class="link-item__open" />
-          </a>
-        </div>
-
-        <!-- Footer -->
-        <p class="footer-text">
-          MPL-2.0 License
+        <h2 class="identity-card__name">
+          ADV.JS Studio
+        </h2>
+        <span class="identity-card__version">v0.1.0</span>
+        <p class="identity-card__tagline">
+          Visual Novel Engine
         </p>
       </div>
-    </IonContent>
-  </IonPage>
+
+      <!-- Links -->
+      <div class="links-card">
+        <a
+          href="https://advjs.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link-item"
+        >
+          <span class="link-item__icon link-item__icon--docs">
+            <SIcon :icon="studioIcons.book" />
+          </span>
+          <span class="link-item__text">
+            <span class="link-item__label">{{ t('settings.docs') }}</span>
+            <span class="link-item__url">advjs.org</span>
+          </span>
+          <SIcon :icon="studioIcons.open" class="link-item__open" />
+        </a>
+        <a
+          href="https://github.com/YunYouJun/advjs"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link-item"
+        >
+          <span class="link-item__icon link-item__icon--github">
+            <SIcon :icon="studioIcons.logoGithub" />
+          </span>
+          <span class="link-item__text">
+            <span class="link-item__label">GitHub</span>
+            <span class="link-item__url">YunYouJun/advjs</span>
+          </span>
+          <SIcon :icon="studioIcons.open" class="link-item__open" />
+        </a>
+      </div>
+
+      <!-- Footer -->
+      <p class="footer-text">
+        MPL-2.0 License
+      </p>
+    </div>
+  </LayoutPage>
 </template>
 
 <style scoped>
@@ -197,8 +167,8 @@ async function onLogoTap() {
   display: inline-block;
   font-size: var(--adv-font-caption);
   font-weight: 600;
-  color: var(--ion-color-primary);
-  background: rgba(99, 102, 241, 0.08);
+  color: var(--adv-primary);
+  background: rgba(var(--adv-primary-rgb), 0.1);
   padding: 2px 10px;
   border-radius: var(--adv-radius-full);
   margin-bottom: var(--adv-space-xs);
@@ -250,8 +220,8 @@ async function onLogoTap() {
 }
 
 .link-item__icon--docs {
-  background: rgba(99, 102, 241, 0.1);
-  color: var(--ion-color-primary);
+  background: rgba(var(--adv-primary-rgb), 0.1);
+  color: var(--adv-primary);
 }
 
 .link-item__icon--github {

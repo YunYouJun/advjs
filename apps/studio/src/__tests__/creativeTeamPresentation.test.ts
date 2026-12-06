@@ -9,7 +9,7 @@ import CreativeTeamRunPanel from '../components/creative-team/CreativeTeamRunPan
 import { creativeTeamMessages } from '../i18n/locales/creativeTeam'
 
 function options() {
-  return { global: { plugins: [createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': { creativeTeam: creativeTeamMessages['zh-CN'] } } })], stubs: { IonIcon: true, RouterLink: { template: '<a><slot /></a>' } } } }
+  return { global: { plugins: [createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': { creativeTeam: creativeTeamMessages['zh-CN'] } } })], stubs: { RouterLink: { template: '<a><slot /></a>' } } } }
 }
 describe('creative partner presentation', () => {
   it('offers bounded rework for a stale task even when none of its old candidates can be selected', async () => {

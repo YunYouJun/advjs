@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import {
-  IonButton,
-  IonIcon,
-  IonLabel,
-  IonListHeader,
-} from '@ionic/vue'
-import { chevronForwardOutline } from 'ionicons/icons'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SIcon from './ui/SIcon.vue'
+import SListHeader from './ui/SListHeader.vue'
 
 defineProps<{
   title: string
@@ -23,18 +20,19 @@ const { t } = useI18n()
 
 <template>
   <div class="dashboard-section">
-    <IonListHeader>
-      <IonLabel class="dashboard-section__label">
-        <IonIcon :icon="icon" class="dashboard-section__icon" />
+    <SListHeader>
+      <span class="dashboard-section__label">
+        <SIcon :icon="icon" class="dashboard-section__icon" />
         {{ title }}
         <span class="dashboard-section__count">({{ count }})</span>
-      </IonLabel>
-      <IonButton fill="clear" size="small" class="dashboard-section__view-all" @click="$emit('viewAll')">
-        {{ t('common.viewAll') }}
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="end" :icon="chevronForwardOutline" />
-      </IonButton>
-    </IonListHeader>
+      </span>
+      <template #end>
+        <SButton variant="ghost" size="sm" class="dashboard-section__view-all" @click="$emit('viewAll')">
+          {{ t('common.viewAll') }}
+          <SIcon :icon="studioIcons.chevronForward" />
+        </SButton>
+      </template>
+    </SListHeader>
     <slot />
   </div>
 </template>

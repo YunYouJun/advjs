@@ -14,25 +14,15 @@
 -->
 <script setup lang="ts">
 import type { SourceType } from '../../utils/sourceParser'
-import {
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonNote,
-  IonSegment,
-  IonSegmentButton,
-  IonTextarea,
-} from '@ionic/vue'
-import {
-  cloudUploadOutline,
-  documentTextOutline,
-  imageOutline,
-  micOutline,
-} from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { estimateTokens } from '../../utils/tokenEstimate'
+import { studioIcons } from '../ui/icons'
+import SFormField from '../ui/SFormField.vue'
+import SIcon from '../ui/SIcon.vue'
+import SInput from '../ui/SInput.vue'
+import SSegment from '../ui/SSegment.vue'
+import STextarea from '../ui/STextarea.vue'
 
 export interface SourceInputModel {
   sourceType: SourceType
@@ -62,6 +52,16 @@ const audioFileInput = ref<HTMLInputElement | null>(null)
 const pdfFileName = ref('')
 const imagePreviewUrl = ref('')
 const audioFileName = ref('')
+
+const sourceTypeItems = computed(() => [
+  { key: 'text', label: t('importSource.sourceTypeText') },
+  { key: 'markdown', label: t('importSource.sourceTypeMarkdown') },
+  { key: 'chat-log', label: t('importSource.sourceTypeChatLog') },
+  { key: 'pdf', label: t('importSource.sourceTypePdf') },
+  { key: 'url', label: t('importSource.sourceTypeUrl') },
+  { key: 'image', label: t('importSource.sourceTypeImage') },
+  { key: 'audio', label: t('importSource.sourceTypeAudio') },
+])
 
 // ----- Two-way bindings ------------------------------------------------------
 
@@ -203,46 +203,25 @@ function handleAudioDrop(ev: DragEvent) {
 <template>
   <div class="source-input">
     <!-- Source type segment -->
-    <IonItem lines="none" class="source-input__type">
-      <IonLabel position="stacked">
-        {{ t('importSource.sourceType') }}
-      </IonLabel>
-      <IonSegment v-model="sourceType" :value="sourceType" :scrollable="true">
-        <IonSegmentButton value="text">
-          <IonLabel>{{ t('importSource.sourceTypeText') }}</IonLabel>
-        </IonSegmentButton>
-        <IonSegmentButton value="markdown">
-          <IonLabel>{{ t('importSource.sourceTypeMarkdown') }}</IonLabel>
-        </IonSegmentButton>
-        <IonSegmentButton value="chat-log">
-          <IonLabel>{{ t('importSource.sourceTypeChatLog') }}</IonLabel>
-        </IonSegmentButton>
-        <IonSegmentButton value="pdf">
-          <IonLabel>{{ t('importSource.sourceTypePdf') }}</IonLabel>
-        </IonSegmentButton>
-        <IonSegmentButton value="url">
-          <IonLabel>{{ t('importSource.sourceTypeUrl') }}</IonLabel>
-        </IonSegmentButton>
-        <IonSegmentButton value="image">
-          <IonLabel>{{ t('importSource.sourceTypeImage') }}</IonLabel>
-        </IonSegmentButton>
-        <IonSegmentButton value="audio">
-          <IonLabel>{{ t('importSource.sourceTypeAudio') }}</IonLabel>
-        </IonSegmentButton>
-      </IonSegment>
-    </IonItem>
+    <SFormField :label="t('importSource.sourceType')" class="source-input__type">
+      <div class="source-input__segment-scroll">
+        <SSegment
+          :model-value="sourceType"
+          :items="sourceTypeItems"
+          @update:model-value="sourceType = $event as SourceType"
+        />
+      </div>
+    </SFormField>
 
     <!-- Project name -->
-    <IonItem>
-      <IonLabel position="stacked">
-        {{ t('importSource.projectName') }}
-      </IonLabel>
-      <IonInput
+    <SFormField :label="t('importSource.projectName')">
+      <SInput
         v-model="projectName"
         :placeholder="t('importSource.projectNamePlaceholder')"
-        clear-input
+        clearable
+        class="source-input__control"
       />
-    </IonItem>
+    </SFormField>
 
     <!-- PDF file upload -->
     <div v-if="sourceType === 'pdf'" class="source-input__drop-wrapper">
@@ -254,7 +233,7 @@ function handleAudioDrop(ev: DragEvent) {
         @drop.prevent="handlePdfDrop"
         @click="pdfFileInput?.click()"
       >
-        <IonIcon :icon="documentTextOutline" aria-hidden="true" />
+        <SIcon :icon="studioIcons.documentText" class="source-input__drop-icon" />
         <span>{{ pdfFileName || t('importSource.dropPdfHint') }}</span>
       </button>
       <input
@@ -268,17 +247,15 @@ function handleAudioDrop(ev: DragEvent) {
     </div>
 
     <!-- URL input -->
-    <IonItem v-else-if="sourceType === 'url'">
-      <IonLabel position="stacked">
-        {{ t('importSource.urlInput') }}
-      </IonLabel>
-      <IonInput
+    <SFormField v-else-if="sourceType === 'url'" :label="t('importSource.urlInput')">
+      <SInput
         v-model="sourceText"
         type="url"
         :placeholder="t('importSource.urlPlaceholder')"
-        clear-input
+        clearable
+        class="source-input__control"
       />
-    </IonItem>
+    </SFormField>
 
     <!-- Image file upload -->
     <div v-else-if="sourceType === 'image'" class="source-input__drop-wrapper">
@@ -292,7 +269,7 @@ function handleAudioDrop(ev: DragEvent) {
       >
         <img v-if="imagePreviewUrl" :src="imagePreviewUrl" class="source-input__image-preview" alt="">
         <template v-else>
-          <IonIcon :icon="imageOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.image" class="source-input__drop-icon" />
           <span>{{ t('importSource.dropImageHint') }}</span>
         </template>
       </button>
@@ -316,7 +293,7 @@ function handleAudioDrop(ev: DragEvent) {
         @drop.prevent="handleAudioDrop"
         @click="audioFileInput?.click()"
       >
-        <IonIcon :icon="micOutline" aria-hidden="true" />
+        <SIcon :icon="studioIcons.mic" class="source-input__drop-icon" />
         <span>{{ audioFileName || t('importSource.dropAudioHint') }}</span>
       </button>
       <input
@@ -331,23 +308,20 @@ function handleAudioDrop(ev: DragEvent) {
 
     <!-- Source text (text / markdown / chat-log) -->
     <template v-else>
-      <IonItem class="source-input__text-item">
-        <IonLabel position="stacked">
-          {{ t('importSource.sourceInput') }}
-        </IonLabel>
-        <IonTextarea
+      <SFormField :label="t('importSource.sourceInput')" class="source-input__text-item">
+        <STextarea
           v-model="sourceText"
           :placeholder="t('importSource.sourcePlaceholder')"
           auto-grow
           :rows="8"
           class="source-input__textarea"
         />
-      </IonItem>
+      </SFormField>
 
       <!-- Upload + stats row -->
       <div class="source-input__actions">
         <button type="button" class="source-input__upload" @click="fileInput?.click()">
-          <IonIcon :icon="cloudUploadOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.cloudUpload" />
           <span>{{ t('importSource.uploadFile') }}</span>
         </button>
         <input
@@ -359,7 +333,7 @@ function handleAudioDrop(ev: DragEvent) {
         >
 
         <span v-if="sourceText" class="source-input__stats">
-          <IonIcon :icon="documentTextOutline" />
+          <SIcon :icon="studioIcons.documentText" />
           <span>{{ t('importSource.tokensEstimated', { tokens: tokensEstimate.toLocaleString() }) }}</span>
           <span class="source-input__stats-sep">&middot;</span>
           <span>{{ t('importSource.segments', { count: segmentsEstimate }) }}</span>
@@ -367,9 +341,9 @@ function handleAudioDrop(ev: DragEvent) {
       </div>
     </template>
 
-    <IonNote class="source-input__hint">
+    <p class="source-input__hint">
       {{ t('importSource.sourceInputHint') }}
-    </IonNote>
+    </p>
   </div>
 </template>
 
@@ -380,12 +354,14 @@ function handleAudioDrop(ev: DragEvent) {
   gap: var(--adv-space-md, 12px);
 }
 
-.source-input__type ion-segment {
-  margin-top: 6px;
+.source-input__segment-scroll {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 2px;
 }
 
-.source-input__text-item {
-  --background: var(--adv-surface-card, var(--ion-background-color));
+.source-input__control {
+  width: 100%;
 }
 
 .source-input__textarea {
@@ -408,14 +384,14 @@ function handleAudioDrop(ev: DragEvent) {
   gap: 6px;
   padding: 7px 12px;
   border-radius: var(--adv-radius-sm);
-  background: color-mix(in srgb, var(--ion-color-primary) 10%, transparent);
-  color: var(--ion-color-primary);
-  border: 1px dashed color-mix(in srgb, var(--ion-color-primary) 40%, transparent);
+  background: color-mix(in srgb, var(--adv-primary) 10%, transparent);
+  color: var(--adv-primary);
+  border: 1px dashed color-mix(in srgb, var(--adv-primary) 40%, transparent);
   cursor: pointer;
   font-size: 0.85rem;
 }
 .source-input__upload:hover {
-  background: color-mix(in srgb, var(--ion-color-primary) 18%, transparent);
+  background: color-mix(in srgb, var(--adv-primary) 18%, transparent);
 }
 
 .source-input__file-input {
@@ -426,7 +402,7 @@ function handleAudioDrop(ev: DragEvent) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   font-size: 0.8rem;
 }
 
@@ -435,6 +411,8 @@ function handleAudioDrop(ev: DragEvent) {
 }
 
 .source-input__hint {
+  margin: 0;
+  color: var(--adv-text-secondary);
   font-size: 0.75rem;
   padding: 0 var(--adv-space-sm, 8px);
 }
@@ -453,13 +431,13 @@ function handleAudioDrop(ev: DragEvent) {
   width: 100%;
   min-height: 160px;
   box-sizing: border-box;
-  border: 2px dashed color-mix(in srgb, var(--ion-color-primary) 35%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--adv-primary) 35%, transparent);
   border-radius: var(--adv-radius-md);
-  background: color-mix(in srgb, var(--ion-color-primary) 5%, transparent);
+  background: color-mix(in srgb, var(--adv-primary) 5%, transparent);
   cursor: pointer;
   padding: var(--adv-space-lg, 24px);
   text-align: center;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   font: inherit;
   font-size: 0.9rem;
   transition:
@@ -467,18 +445,18 @@ function handleAudioDrop(ev: DragEvent) {
     background 0.15s;
 }
 .source-input__drop-zone:focus-visible {
-  outline: 2px solid var(--ion-color-primary);
+  outline: 2px solid var(--adv-primary);
   outline-offset: 2px;
 }
 
 .source-input__drop-zone:hover {
-  border-color: var(--ion-color-primary);
-  background: color-mix(in srgb, var(--ion-color-primary) 10%, transparent);
+  border-color: var(--adv-primary);
+  background: color-mix(in srgb, var(--adv-primary) 10%, transparent);
 }
 
-.source-input__drop-zone ion-icon {
+.source-input__drop-icon {
   font-size: var(--adv-font-display);
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   opacity: 0.6;
 }
 

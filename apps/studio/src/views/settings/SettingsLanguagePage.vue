@@ -1,14 +1,6 @@
 <script setup lang="ts">
-import {
-  IonBackButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonPage,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
 import { useI18n } from 'vue-i18n'
+import LayoutPage from '../../components/common/LayoutPage.vue'
 import { useSettingsStore } from '../../stores/useSettingsStore'
 
 const { t } = useI18n()
@@ -21,43 +13,29 @@ const localeOptions = [
 </script>
 
 <template>
-  <IonPage>
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonBackButton :text="t('common.back')" default-href="/tabs/me/settings" />
-        </IonButtons>
-        <IonTitle>{{ t('settings.language') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent :fullscreen="true">
-      <IonHeader collapse="condense">
-        <IonToolbar>
-          <IonTitle size="large">
-            {{ t('settings.language') }}
-          </IonTitle>
-        </IonToolbar>
-      </IonHeader>
-
-      <div class="page-container">
-        <div class="locale-list">
-          <button
-            v-for="opt in localeOptions"
-            :key="opt.value"
-            class="locale-item"
-            :class="{ 'locale-item--active': settingsStore.locale === opt.value }"
-            @click="settingsStore.locale = opt.value"
-          >
-            <span class="locale-item__label">{{ opt.label }}</span>
-            <span v-if="settingsStore.locale === opt.value" class="locale-item__check">
-              &#10003;
-            </span>
-          </button>
-        </div>
+  <LayoutPage
+    :title="t('settings.language')"
+    show-back-button
+    default-href="/tabs/me/settings"
+  >
+    <div class="page-container">
+      <div class="locale-list">
+        <button
+          v-for="opt in localeOptions"
+          :key="opt.value"
+          type="button"
+          class="locale-item"
+          :class="{ 'locale-item--active': settingsStore.locale === opt.value }"
+          @click="settingsStore.locale = opt.value"
+        >
+          <span class="locale-item__label">{{ opt.label }}</span>
+          <span v-if="settingsStore.locale === opt.value" class="locale-item__check">
+            &#10003;
+          </span>
+        </button>
       </div>
-    </IonContent>
-  </IonPage>
+    </div>
+  </LayoutPage>
 </template>
 
 <style scoped>
@@ -106,13 +84,13 @@ const localeOptions = [
 }
 
 .locale-item--active .locale-item__label {
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-weight: 600;
 }
 
 .locale-item__check {
   font-size: var(--adv-font-body);
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-weight: 700;
 }
 </style>

@@ -2,14 +2,13 @@ import type { CreativeArtifact, CreativePartnerOutput, CreativePlaytestReport, C
 import { assertCreativePlaytestNarrativeSource, computeAgentProjectRevision, createCreativeBootstrapPlan, createCreativeTeamHandoff, createCreativeTeamRun, creativeMediaCanonical, creativeMilestoneChanges, creativeOutputFileChanges, creativePlaytestCandidateFiles, ManagedCreativeTeamClient, nextCreativeTeamTask, overlayCreativeChanges, parseCreativeCandidateEditRequest, parseCreativeDeliveryRequest, parseCreativeMilestoneCommand, parseCreativePartnerOutput, parseCreativePlaytestReport, parseCreativeProject, parseCreativeTeamPublicDecision, parseCreativeTeamRun, parseCreativeTeamStartRequest, prepareCreativeCandidateEdit, prepareCreativeDirectorSummaryEvidence, prepareCreativeMilestone, prepareCreativePlaytestRepair, reduceCreativeTeamRun, requiredCreativeReviewCapabilities } from '@advjs/agent'
 import { audioProjectMediaPath } from '@advjs/audio'
 import { compileProject } from '@advjs/core'
-import { IonApp, IonContent, IonHeader, IonicVue, IonPage, IonTitle, IonToolbar } from '@ionic/vue'
-import { createRouter as createIonicRouter } from '@ionic/vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import frozenProject from '../../../../../packages/agent/test/fixtures/creative-team/v2/project.json'
 import CreativeTeamWorkspace from '../../../src/components/creative-team/CreativeTeamWorkspace.vue'
+import { SContent, SHeader, SPage, SToolbar, StudioOverlayHost } from '../../../src/components/ui'
 import { useProjectContent } from '../../../src/composables/useProjectContent'
 import { creativeTeamMessages } from '../../../src/i18n/locales/creativeTeam'
 import { useAuthStore } from '../../../src/stores/useAuthStore'
@@ -18,10 +17,6 @@ import { useStudioStore } from '../../../src/stores/useStudioStore'
 import { MemoryFsAdapter } from '../../../src/utils/fs/MemoryFsAdapter'
 import { createProjectFromTemplate } from '../../../src/utils/projectTemplate'
 import { productionStartFixtureOutput } from './production-start-output'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/structure.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import 'virtual:uno.css'
@@ -410,15 +405,15 @@ async function main() {
   await useStudioStore().switchProject({ projectId, name: '候选编辑 UI fixture', source: 'local', lastOpened: Date.now() })
   const store = useCreativeTeamStore()
   store.configure({ accountId, projectId, client })
-  const router = (sourceSyncMode ? createIonicRouter : createRouter)({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] })
   await router.push('/')
   const Host = defineComponent({
     setup: () => () => {
-      const page = h(IonPage, {}, () => [
-        h(IonHeader, {}, () => h(IonToolbar, {}, () => h(IonTitle, {}, () => '本地 UI fixture · 未调用模型／未扣点'))),
-        h(IonContent, {}, () => [h('p', { role: 'note', style: 'padding:16px;background:var(--adv-accent-subtle);margin:0' }, '仅验证界面与创作协议，不作为六角色真实交付。'), h(CreativeTeamWorkspace)]),
+      const page = h(SPage, {}, () => [
+        h(SHeader, {}, () => h(SToolbar, { title: '本地 UI fixture · 未调用模型／未扣点' })),
+        h(SContent, {}, () => [h('p', { role: 'note', style: 'padding:16px;background:var(--adv-accent-subtle);margin:0' }, '仅验证界面与创作协议，不作为六角色真实交付。'), h(CreativeTeamWorkspace)]),
       ])
-      return sourceSyncMode ? page : h(IonApp, {}, () => page)
+      return sourceSyncMode ? page : h('div', { class: 'studio-fixture-root', style: 'height:100%' }, [page, h(StudioOverlayHost)])
     },
   })
   if (sourceSyncMode) {
@@ -427,16 +422,17 @@ async function main() {
     await router.replace('/')
   }
   const app = createApp(sourceSyncMode
-    ? defineComponent({ setup: () => () => h(IonApp, {}, () => [
+    ? defineComponent({ setup: () => () => h('div', { class: 'studio-fixture-root', style: 'height:100%' }, [
         h(RouterView),
         h('nav', { 'style': 'position:fixed;bottom:0;right:0;z-index:10000;background:white;padding:4px', 'aria-label': '本地 fixture 导航' }, [
           h('button', { onClick: () => router.push({ path: '/editor', query: { file: 'adv/chapters/station.adv.md' } }) }, '普通章节编辑器'),
           h('button', { onClick: () => router.push('/') }, '返回制作组 fixture'),
         ]),
+        h(StudioOverlayHost),
       ]) })
     : Host)
   const i18n = sourceSyncMode ? (await import('../../../src/i18n')).default : createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': { creativeTeam: creativeTeamMessages['zh-CN'] } } })
-  app.use(pinia).use(IonicVue, { mode: 'ios', animated: false }).use(router).use(i18n)
+  app.use(pinia).use(router).use(i18n)
   app.mount('#app')
   await store.refresh()
   const content = app.runWithContext(() => useProjectContent())

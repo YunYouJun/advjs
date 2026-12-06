@@ -1,41 +1,28 @@
 <script setup lang="ts">
 import type { MarketplaceRecord, ReportReason, ReviewRecord, SortMode } from '../../composables/useMarketplace'
 import type { MarketDuration, MarketGenre, MarketStyle } from '../../utils/marketTaxonomy'
-import {
-  IonButtons,
-  IonChip,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonSearchbar,
-  IonSpinner,
-  IonTextarea,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import {
-  cloudDownloadOutline,
-  cloudUploadOutline,
-  flagOutline,
-  heartOutline,
-  optionsOutline,
-  personOutline,
-  shareSocialOutline,
-  starOutline,
-  star as starSolid,
-} from 'ionicons/icons'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import LayoutPage from '../../components/common/LayoutPage.vue'
 import MarketPublishModal from '../../components/marketplace/MarketPublishModal.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SButton from '../../components/ui/SButton.vue'
+import SChip from '../../components/ui/SChip.vue'
+import SContent from '../../components/ui/SContent.vue'
+import SHeader from '../../components/ui/SHeader.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SModal from '../../components/ui/SModal.vue'
+import SSearchbar from '../../components/ui/SSearchbar.vue'
+import SSpinner from '../../components/ui/SSpinner.vue'
+import STextarea from '../../components/ui/STextarea.vue'
+import SToolbar from '../../components/ui/SToolbar.vue'
 import { useCloudbase } from '../../composables/useCloudbase'
 import { useMarketplace } from '../../composables/useMarketplace'
 import { useProjectContent } from '../../composables/useProjectContent'
 import { exportProject, importProject } from '../../composables/useProjectExport'
 import { useShortLink } from '../../composables/useShortLink'
+import { showToast } from '../../composables/useStudioOverlay'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useStudioStore } from '../../stores/useStudioStore'
 import { MemoryFsAdapter } from '../../utils/fs/MemoryFsAdapter'
@@ -241,20 +228,18 @@ async function handleInstall() {
       await incrementDownloads(cloudApp, selectedItem.value._id)
 
     selectedItem.value = null
-    const toast = await toastController.create({
+    showToast({
       message: t('marketplace.installSuccess'),
       duration: 2000,
       position: 'top',
     })
-    await toast.present()
   }
   catch (err) {
-    const toast = await toastController.create({
+    showToast({
       message: `${t('marketplace.installFailed')}: ${err instanceof Error ? err.message : String(err)}`,
       duration: 3000,
       position: 'top',
     })
-    await toast.present()
   }
   finally {
     isInstalling.value = false
@@ -275,21 +260,19 @@ async function handleShare() {
     })
     if (result?.url) {
       await navigator.clipboard.writeText(result.url)
-      const toast = await toastController.create({
+      showToast({
         message: t('marketplace.shareUrlCopied'),
         duration: 2000,
         color: 'success',
       })
-      await toast.present()
     }
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('marketplace.shareFailed'),
       duration: 2000,
       color: 'danger',
     })
-    await toast.present()
   }
   finally {
     isSharing.value = false
@@ -310,21 +293,19 @@ async function handleSubmitReview() {
   if (ok) {
     reviewComment.value = ''
     reviews.value = await fetchReviews(cloudApp, selectedItem.value._id)
-    const toast = await toastController.create({
+    showToast({
       message: t('marketplace.reviewSubmitted'),
       duration: 1500,
       position: 'top',
     })
-    await toast.present()
   }
   else {
-    const toast = await toastController.create({
+    showToast({
       message: marketplaceError.value || t('marketplace.reviewFailed'),
       duration: 2000,
       color: 'danger',
       position: 'top',
     })
-    await toast.present()
   }
 }
 
@@ -342,13 +323,12 @@ async function handleReplyReview(reviewId: string) {
     replyingReviewId.value = null
     replyDraft.value = ''
   }
-  const toast = await toastController.create({
+  showToast({
     message: ok ? t('marketplace.replySaved') : (marketplaceError.value || t('marketplace.replyFailed')),
     duration: 1800,
     color: ok ? 'success' : 'danger',
     position: 'top',
   })
-  await toast.present()
 }
 
 async function handleReportProject() {
@@ -357,13 +337,12 @@ async function handleReportProject() {
   const ok = await reportProject(cloudApp, selectedItem.value._id, reportReason.value, reportDetails.value)
   if (ok)
     reportSubmitted.value = true
-  const toast = await toastController.create({
+  showToast({
     message: ok ? t('marketplace.reportSubmitted') : (marketplaceError.value || t('marketplace.reportFailed')),
     duration: 1800,
     color: ok ? 'success' : 'danger',
     position: 'top',
   })
-  await toast.present()
 }
 
 async function openPublishModal() {
@@ -372,12 +351,11 @@ async function openPublishModal() {
 
   const project = studioStore.currentProject
   if (!project) {
-    const toast = await toastController.create({
+    showToast({
       message: t('portfolio.noProject'),
       duration: 2000,
       position: 'top',
     })
-    await toast.present()
     return
   }
 
@@ -446,21 +424,19 @@ async function doPublish(payload: {
       throw new Error(t('marketplace.publishFailed'))
 
     showPublishModal.value = false
-    const toast = await toastController.create({
+    showToast({
       message: t('marketplace.publishSuccess'),
       duration: 2000,
       position: 'top',
     })
-    await toast.present()
     await loadMarket()
   }
   catch (err) {
-    const toast = await toastController.create({
+    showToast({
       message: `${t('marketplace.publishFailed')}: ${err instanceof Error ? err.message : String(err)}`,
       duration: 3000,
       position: 'top',
     })
-    await toast.present()
   }
   finally {
     isPublishing.value = false
@@ -523,12 +499,11 @@ async function handleToggleFeatured() {
     const inList = items.value.find(i => i._id === selectedItem.value!._id)
     if (inList)
       inList.featured = next
-    const toast = await toastController.create({
+    showToast({
       message: next ? t('marketplace.featuredOn') : t('marketplace.featuredOff'),
       duration: 1500,
       position: 'top',
     })
-    await toast.present()
   }
 }
 
@@ -541,27 +516,34 @@ function onSortChange(mode: SortMode) {
 <template>
   <LayoutPage :title="t('marketplace.title')" show-back-button default-href="/tabs/workspace">
     <template #header-extra>
-      <IonToolbar>
-        <IonSearchbar
+      <SToolbar>
+        <SSearchbar
           v-model="searchQuery"
+          class="search-bar"
           :placeholder="t('marketplace.search')"
           :debounce="200"
         />
-      </IonToolbar>
+      </SToolbar>
     </template>
 
     <div class="market-toolbar">
       <!-- Sort -->
       <div class="sort-chips">
-        <IonChip :color="sortMode === 'newest' ? 'primary' : undefined" @click="onSortChange('newest')">
-          {{ t('marketplace.sortNewest') }}
-        </IonChip>
-        <IonChip :color="sortMode === 'popular' ? 'primary' : undefined" @click="onSortChange('popular')">
-          {{ t('marketplace.sortPopular') }}
-        </IonChip>
-        <IonChip :color="sortMode === 'rating' ? 'primary' : undefined" @click="onSortChange('rating')">
-          {{ t('marketplace.sortRating') }}
-        </IonChip>
+        <button type="button" class="chip-btn" @click="onSortChange('newest')">
+          <SChip :variant="sortMode === 'newest' ? 'primary' : 'neutral'">
+            {{ t('marketplace.sortNewest') }}
+          </SChip>
+        </button>
+        <button type="button" class="chip-btn" @click="onSortChange('popular')">
+          <SChip :variant="sortMode === 'popular' ? 'primary' : 'neutral'">
+            {{ t('marketplace.sortPopular') }}
+          </SChip>
+        </button>
+        <button type="button" class="chip-btn" @click="onSortChange('rating')">
+          <SChip :variant="sortMode === 'rating' ? 'primary' : 'neutral'">
+            {{ t('marketplace.sortRating') }}
+          </SChip>
+        </button>
       </div>
 
       <!-- Publish button -->
@@ -572,9 +554,9 @@ function onSortChange(mode: SortMode) {
         :disabled="isPublishing || !studioStore.currentProject"
         @click="openPublishModal"
       >
-        <IonIcon :icon="cloudUploadOutline" />
+        <SIcon :icon="studioIcons.cloudUpload" />
         {{ t('marketplace.publish') }}
-        <IonSpinner v-if="isPublishing" name="dots" />
+        <SSpinner v-if="isPublishing" size="sm" />
       </button>
     </div>
 
@@ -586,7 +568,7 @@ function onSortChange(mode: SortMode) {
         :class="{ 'filter-toggle--active': activeFilterCount > 0 }"
         @click="showFilters = !showFilters"
       >
-        <IonIcon :icon="optionsOutline" />
+        <SIcon :icon="studioIcons.options" />
         {{ t('marketplace.filters') }}
         <span v-if="activeFilterCount > 0" class="filter-badge">{{ activeFilterCount }}</span>
       </button>
@@ -605,65 +587,76 @@ function onSortChange(mode: SortMode) {
       <div class="filter-group">
         <span class="filter-group__label">{{ t('marketplace.genreLabel') }}</span>
         <div class="filter-group__chips">
-          <IonChip
+          <button
             v-for="opt in GENRE_OPTIONS"
             :key="opt.id"
-            :color="selectedGenre === opt.id ? 'primary' : undefined"
+            type="button"
+            class="chip-btn"
             @click="toggleGenre(opt.id)"
           >
-            {{ opt.icon }} {{ t(opt.labelKey) }}
-          </IonChip>
+            <SChip :variant="selectedGenre === opt.id ? 'primary' : 'neutral'">
+              {{ opt.icon }} {{ t(opt.labelKey) }}
+            </SChip>
+          </button>
         </div>
       </div>
       <div class="filter-group">
         <span class="filter-group__label">{{ t('marketplace.styleLabel') }}</span>
         <div class="filter-group__chips">
-          <IonChip
+          <button
             v-for="opt in STYLE_OPTIONS"
             :key="opt.id"
-            :color="selectedStyle === opt.id ? 'primary' : undefined"
+            type="button"
+            class="chip-btn"
             @click="toggleStyle(opt.id)"
           >
-            {{ opt.icon }} {{ t(opt.labelKey) }}
-          </IonChip>
+            <SChip :variant="selectedStyle === opt.id ? 'primary' : 'neutral'">
+              {{ opt.icon }} {{ t(opt.labelKey) }}
+            </SChip>
+          </button>
         </div>
       </div>
       <div class="filter-group">
         <span class="filter-group__label">{{ t('marketplace.durationLabel') }}</span>
         <div class="filter-group__chips">
-          <IonChip
+          <button
             v-for="opt in DURATION_OPTIONS"
             :key="opt.id"
-            :color="selectedDuration === opt.id ? 'primary' : undefined"
+            type="button"
+            class="chip-btn"
             @click="toggleDuration(opt.id)"
           >
-            {{ opt.icon }} {{ t(opt.labelKey) }}
-          </IonChip>
+            <SChip :variant="selectedDuration === opt.id ? 'primary' : 'neutral'">
+              {{ opt.icon }} {{ t(opt.labelKey) }}
+            </SChip>
+          </button>
         </div>
       </div>
     </div>
 
     <!-- Tag filter chips -->
     <div v-if="allTags.length > 0" class="tag-chips">
-      <IonChip
-        :color="selectedTag === null ? 'primary' : undefined"
-        @click="onTagChange(null)"
-      >
-        {{ t('world.timelineFilterAll') }}
-      </IonChip>
-      <IonChip
+      <button type="button" class="chip-btn" @click="onTagChange(null)">
+        <SChip :variant="selectedTag === null ? 'primary' : 'neutral'">
+          {{ t('world.timelineFilterAll') }}
+        </SChip>
+      </button>
+      <button
         v-for="tag in allTags"
         :key="tag"
-        :color="selectedTag === tag ? 'primary' : undefined"
+        type="button"
+        class="chip-btn"
         @click="onTagChange(tag)"
       >
-        {{ tag }}
-      </IonChip>
+        <SChip :variant="selectedTag === tag ? 'primary' : 'neutral'">
+          {{ tag }}
+        </SChip>
+      </button>
     </div>
 
     <!-- Loading -->
     <div v-if="isLoading" class="market-loading">
-      <IonSpinner name="crescent" />
+      <SSpinner />
     </div>
 
     <!-- Featured section -->
@@ -736,18 +729,23 @@ function onSortChange(mode: SortMode) {
     </div>
 
     <!-- Detail Modal -->
-    <IonModal :is-open="!!selectedItem" @did-dismiss="selectedItem = null">
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>{{ selectedItem?.name }}</IonTitle>
-          <IonButtons slot="end">
-            <button type="button" class="market-close-btn" @click="selectedItem = null">
-              ✕
-            </button>
-          </IonButtons>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent v-if="selectedItem" class="ion-padding">
+    <SModal
+      :open="!!selectedItem"
+      :title="selectedItem?.name || ''"
+      size="lg"
+      @update:open="(v: boolean) => { if (!v) selectedItem = null }"
+      @did-dismiss="selectedItem = null"
+    >
+      <SHeader bordered>
+        <SToolbar :title="selectedItem?.name || ''">
+          <template #end>
+            <SButton variant="icon" size="sm" :aria-label="t('common.close')" @click="selectedItem = null">
+              <SIcon :icon="studioIcons.close" />
+            </SButton>
+          </template>
+        </SToolbar>
+      </SHeader>
+      <SContent v-if="selectedItem" padded>
         <div class="market-detail">
           <div class="market-detail__cover">
             <img v-if="selectedItem.cover" :src="selectedItem.cover" alt="">
@@ -757,7 +755,7 @@ function onSortChange(mode: SortMode) {
             {{ selectedItem.name }}
           </h2>
           <button type="button" class="market-detail__author-link" @click="navigateToCreator(selectedItem.ownerId)">
-            <IonIcon :icon="personOutline" />
+            <SIcon :icon="studioIcons.person" />
             {{ selectedItem.authorName }}
           </button>
           <p class="market-detail__desc">
@@ -789,21 +787,42 @@ function onSortChange(mode: SortMode) {
             v-if="selectedItem.genre || selectedItem.style || selectedItem.duration"
             class="market-detail__tags"
           >
-            <IonChip v-if="selectedItem.genre" color="primary" @click="toggleGenre(selectedItem.genre); selectedItem = null; showFilters = true">
-              {{ t(genreLabelKey(selectedItem.genre)) }}
-            </IonChip>
-            <IonChip v-if="selectedItem.style" color="primary" @click="toggleStyle(selectedItem.style); selectedItem = null; showFilters = true">
-              {{ t(styleLabelKey(selectedItem.style)) }}
-            </IonChip>
-            <IonChip v-if="selectedItem.duration" color="primary" @click="toggleDuration(selectedItem.duration); selectedItem = null; showFilters = true">
-              {{ t(durationLabelKey(selectedItem.duration)) }}
-            </IonChip>
+            <button
+              v-if="selectedItem.genre"
+              type="button"
+              class="chip-btn"
+              @click="toggleGenre(selectedItem.genre); selectedItem = null; showFilters = true"
+            >
+              <SChip variant="primary">
+                {{ t(genreLabelKey(selectedItem.genre)) }}
+              </SChip>
+            </button>
+            <button
+              v-if="selectedItem.style"
+              type="button"
+              class="chip-btn"
+              @click="toggleStyle(selectedItem.style); selectedItem = null; showFilters = true"
+            >
+              <SChip variant="primary">
+                {{ t(styleLabelKey(selectedItem.style)) }}
+              </SChip>
+            </button>
+            <button
+              v-if="selectedItem.duration"
+              type="button"
+              class="chip-btn"
+              @click="toggleDuration(selectedItem.duration); selectedItem = null; showFilters = true"
+            >
+              <SChip variant="primary">
+                {{ t(durationLabelKey(selectedItem.duration)) }}
+              </SChip>
+            </button>
           </div>
 
           <div v-if="selectedItem.tags.length" class="market-detail__tags">
-            <IonChip v-for="tag in selectedItem.tags" :key="tag" color="medium">
+            <SChip v-for="tag in selectedItem.tags" :key="tag" variant="neutral">
               {{ tag }}
-            </IonChip>
+            </SChip>
           </div>
 
           <!-- Install button -->
@@ -814,8 +833,8 @@ function onSortChange(mode: SortMode) {
               :disabled="isInstalling || !selectedItem.packageKey"
               @click="handleInstall"
             >
-              <IonSpinner v-if="isInstalling" name="dots" />
-              <IonIcon v-else :icon="cloudDownloadOutline" />
+              <SSpinner v-if="isInstalling" size="sm" />
+              <SIcon v-else :icon="studioIcons.cloudDownload" />
               {{ isInstalling ? t('marketplace.installing') : t('marketplace.install') }}
             </button>
             <button
@@ -824,8 +843,8 @@ function onSortChange(mode: SortMode) {
               :disabled="isSharing"
               @click="handleShare"
             >
-              <IonSpinner v-if="isSharing" name="dots" />
-              <IonIcon v-else :icon="shareSocialOutline" />
+              <SSpinner v-if="isSharing" size="sm" />
+              <SIcon v-else :icon="studioIcons.shareSocial" />
               {{ t('marketplace.share') }}
             </button>
           </div>
@@ -837,14 +856,14 @@ function onSortChange(mode: SortMode) {
             class="market-detail__feature"
             @click="handleToggleFeatured"
           >
-            <IonIcon :icon="selectedItem.featured ? starSolid : starOutline" />
+            <SIcon :icon="selectedItem.featured ? studioIcons.starFilled : studioIcons.star" />
             {{ selectedItem.featured ? t('marketplace.unfeature') : t('marketplace.feature') }}
           </button>
 
           <!-- Minimal report form: one pending report per user/project. -->
           <details v-if="authStore.isLoggedIn && !isOwner" class="market-report">
             <summary>
-              <IonIcon :icon="flagOutline" />
+              <SIcon :icon="studioIcons.flag" />
               {{ t('marketplace.report') }}
             </summary>
             <select v-model="reportReason" :aria-label="t('marketplace.reportReason')">
@@ -861,8 +880,9 @@ function onSortChange(mode: SortMode) {
                 {{ t('marketplace.reportReasons.other') }}
               </option>
             </select>
-            <IonTextarea
+            <STextarea
               v-model="reportDetails"
+              class="market-report__textarea"
               :placeholder="t('marketplace.reportDetails')"
               :rows="2"
               :auto-grow="true"
@@ -890,7 +910,7 @@ function onSortChange(mode: SortMode) {
                   ★
                 </button>
               </div>
-              <IonTextarea
+              <STextarea
                 v-model="reviewComment"
                 :placeholder="t('marketplace.reviewPlaceholder')"
                 :rows="2"
@@ -908,7 +928,7 @@ function onSortChange(mode: SortMode) {
 
             <!-- Review list -->
             <div v-if="isReviewLoading" class="market-loading">
-              <IonSpinner name="dots" />
+              <SSpinner size="sm" />
             </div>
             <div v-else class="review-list">
               <div v-for="review in reviews" :key="review._id" class="review-item">
@@ -934,7 +954,7 @@ function onSortChange(mode: SortMode) {
                   {{ review.authorReply ? t('marketplace.editReply') : t('marketplace.reply') }}
                 </button>
                 <div v-if="review._id && replyingReviewId === review._id" class="review-reply-form">
-                  <IonTextarea
+                  <STextarea
                     v-model="replyDraft"
                     :placeholder="t('marketplace.replyPlaceholder')"
                     :rows="2"
@@ -952,7 +972,7 @@ function onSortChange(mode: SortMode) {
                 <div class="review-item__footer">
                   <span>{{ new Date(review.createdAt).toLocaleDateString() }}</span>
                   <button type="button" class="review-like-btn" @click="handleLikeReview(review._id!)">
-                    <IonIcon :icon="heartOutline" />
+                    <SIcon :icon="studioIcons.heart" />
                     {{ review.likes }}
                   </button>
                 </div>
@@ -963,8 +983,8 @@ function onSortChange(mode: SortMode) {
             </div>
           </div>
         </div>
-      </IonContent>
-    </IonModal>
+      </SContent>
+    </SModal>
 
     <!-- Publish modal: taxonomy + tags + AI auto-tag -->
     <MarketPublishModal
@@ -982,6 +1002,18 @@ function onSortChange(mode: SortMode) {
 </template>
 
 <style scoped>
+.search-bar {
+  width: 100%;
+}
+
+.chip-btn {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
 .market-toolbar {
   display: flex;
   align-items: center;
@@ -992,7 +1024,7 @@ function onSortChange(mode: SortMode) {
 
 .sort-chips {
   display: flex;
-  gap: 4px;
+  gap: 6px;
 }
 
 .publish-btn {
@@ -1001,9 +1033,9 @@ function onSortChange(mode: SortMode) {
   gap: 4px;
   padding: 6px 12px;
   border-radius: var(--adv-radius-sm);
-  border: 1.5px solid var(--ion-color-primary);
+  border: 1.5px solid var(--adv-primary);
   background: transparent;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
   cursor: pointer;
@@ -1018,7 +1050,7 @@ function onSortChange(mode: SortMode) {
 
 .tag-chips {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   padding: var(--adv-space-sm) var(--adv-space-md);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -1046,8 +1078,8 @@ function onSortChange(mode: SortMode) {
 }
 
 .filter-toggle--active {
-  border-color: var(--ion-color-primary);
-  color: var(--ion-color-primary);
+  border-color: var(--adv-primary);
+  color: var(--adv-primary);
 }
 
 .filter-badge {
@@ -1058,7 +1090,7 @@ function onSortChange(mode: SortMode) {
   height: 18px;
   padding: 0 4px;
   border-radius: 9px;
-  background: var(--ion-color-primary);
+  background: var(--adv-primary);
   color: #fff;
   font-size: var(--adv-font-caption);
 }
@@ -1081,7 +1113,7 @@ function onSortChange(mode: SortMode) {
 .filter-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .filter-group__label {
@@ -1092,7 +1124,7 @@ function onSortChange(mode: SortMode) {
 
 .filter-group__chips {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -1106,7 +1138,7 @@ function onSortChange(mode: SortMode) {
 
 .market-card__taxonomy span {
   font-size: var(--adv-font-caption);
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   background: var(--adv-surface-elevated);
   border-radius: var(--adv-radius-sm);
   padding: 1px 6px;
@@ -1240,15 +1272,6 @@ function onSortChange(mode: SortMode) {
 }
 
 /* Detail modal */
-.market-close-btn {
-  background: none;
-  border: none;
-  font-size: var(--adv-font-subtitle);
-  color: var(--adv-text-secondary);
-  cursor: pointer;
-  padding: 8px;
-}
-
 .market-detail {
   display: flex;
   flex-direction: column;
@@ -1293,7 +1316,7 @@ function onSortChange(mode: SortMode) {
   gap: 4px;
   background: none;
   border: none;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-body-sm);
   cursor: pointer;
 }
@@ -1327,7 +1350,7 @@ function onSortChange(mode: SortMode) {
 
 .market-detail__tags {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   flex-wrap: wrap;
   justify-content: center;
 }
@@ -1390,6 +1413,10 @@ function onSortChange(mode: SortMode) {
   cursor: pointer;
 }
 
+.market-report__textarea {
+  margin-top: 8px;
+}
+
 .market-report select,
 .market-report button {
   margin-top: 8px;
@@ -1448,7 +1475,7 @@ function onSortChange(mode: SortMode) {
   padding: 6px 16px;
   border-radius: var(--adv-radius-sm);
   border: none;
-  background: var(--ion-color-primary);
+  background: var(--adv-primary);
   color: #fff;
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
@@ -1499,9 +1526,9 @@ function onSortChange(mode: SortMode) {
 .review-reply {
   margin: 8px 0;
   padding: 8px;
-  border-left: 3px solid var(--ion-color-primary);
+  border-left: 3px solid var(--adv-primary);
   border-radius: 0 var(--adv-radius-sm) var(--adv-radius-sm) 0;
-  background: color-mix(in srgb, var(--ion-color-primary) 8%, transparent);
+  background: color-mix(in srgb, var(--adv-primary) 8%, transparent);
   font-size: var(--adv-font-body-sm);
 }
 
@@ -1513,7 +1540,7 @@ function onSortChange(mode: SortMode) {
 .review-reply-form button {
   border: none;
   background: none;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   cursor: pointer;
 }
 
@@ -1525,6 +1552,7 @@ function onSortChange(mode: SortMode) {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  margin-top: 6px;
 }
 .review-item__footer {
   display: flex;

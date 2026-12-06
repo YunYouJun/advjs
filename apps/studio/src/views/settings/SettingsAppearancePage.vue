@@ -1,76 +1,50 @@
 <script setup lang="ts">
-import {
-  IonBackButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonPage,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import {
-  moonOutline,
-  phonePortraitOutline,
-  sunnyOutline,
-} from 'ionicons/icons'
 import { useI18n } from 'vue-i18n'
+import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SIcon from '../../components/ui/SIcon.vue'
 import { useSettingsStore } from '../../stores/useSettingsStore'
 
 const { t } = useI18n()
 const settingsStore = useSettingsStore()
 
 const themeOptions = [
-  { value: 'light' as const, key: 'colorModeLight', icon: sunnyOutline },
-  { value: 'dark' as const, key: 'colorModeDark', icon: moonOutline },
-  { value: 'system' as const, key: 'colorModeSystem', icon: phonePortraitOutline },
+  { value: 'light' as const, key: 'colorModeLight', icon: studioIcons.sunny },
+  { value: 'dark' as const, key: 'colorModeDark', icon: studioIcons.moon },
+  { value: 'system' as const, key: 'colorModeSystem', icon: studioIcons.phonePortrait },
 ]
 </script>
 
 <template>
-  <IonPage>
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonBackButton :text="t('common.back')" default-href="/tabs/me/settings" />
-        </IonButtons>
-        <IonTitle>{{ t('settings.appearance') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent :fullscreen="true">
-      <IonHeader collapse="condense">
-        <IonToolbar>
-          <IonTitle size="large">
-            {{ t('settings.appearance') }}
-          </IonTitle>
-        </IonToolbar>
-      </IonHeader>
-
-      <div class="page-container">
-        <!-- Color Mode -->
-        <div class="section-card">
-          <h3 class="section-card__title">
-            {{ t('settings.colorMode') }}
-          </h3>
-          <div class="theme-grid">
-            <button
-              v-for="opt in themeOptions"
-              :key="opt.value"
-              class="theme-option"
-              :class="{ 'theme-option--active': settingsStore.theme === opt.value }"
-              @click="settingsStore.theme = opt.value"
-            >
-              <span class="theme-option__icon">
-                <IonIcon :icon="opt.icon" />
-              </span>
-              <span class="theme-option__label">{{ t(`settings.${opt.key}`) }}</span>
-            </button>
-          </div>
+  <LayoutPage
+    :title="t('settings.appearance')"
+    show-back-button
+    default-href="/tabs/me/settings"
+  >
+    <div class="page-container">
+      <!-- Color Mode -->
+      <div class="section-card">
+        <h3 class="section-card__title">
+          {{ t('settings.colorMode') }}
+        </h3>
+        <div class="theme-grid">
+          <button
+            v-for="opt in themeOptions"
+            :key="opt.value"
+            type="button"
+            class="theme-option"
+            :class="{ 'theme-option--active': settingsStore.theme === opt.value }"
+            @click="settingsStore.theme = opt.value"
+          >
+            <span class="theme-option__icon">
+              <SIcon :icon="opt.icon" />
+            </span>
+            <span class="theme-option__label">{{ t(`settings.${opt.key}`) }}</span>
+          </button>
         </div>
       </div>
-    </IonContent>
-  </IonPage>
+    </div>
+  </LayoutPage>
 </template>
 
 <style scoped>
@@ -127,7 +101,7 @@ const themeOptions = [
 }
 
 .theme-option:hover {
-  border-color: var(--ion-color-primary-tint);
+  border-color: var(--adv-primary-tint);
 }
 
 .theme-option:active {
@@ -135,8 +109,8 @@ const themeOptions = [
 }
 
 .theme-option--active {
-  border-color: var(--ion-color-primary);
-  background: rgba(99, 102, 241, 0.06);
+  border-color: var(--adv-primary);
+  background: rgba(var(--adv-primary-rgb), 0.06);
 }
 
 .theme-option__icon {
@@ -167,7 +141,7 @@ const themeOptions = [
 }
 
 .theme-option--active .theme-option__label {
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-weight: 600;
 }
 </style>

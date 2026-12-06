@@ -4,6 +4,7 @@ import { createApp, defineComponent, h, onMounted, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AudioWorkspace from '../../../src/components/audio/AudioWorkspace.vue'
+import { StudioOverlayHost } from '../../../src/components/ui'
 import { cloudbaseAuthInjectionKey } from '../../../src/composables/useCloudbase'
 import { useManagedVoiceSession } from '../../../src/composables/useManagedVoiceSession'
 import { useProjectContent } from '../../../src/composables/useProjectContent'
@@ -13,9 +14,6 @@ import { useAuthStore } from '../../../src/stores/useAuthStore'
 import { useStudioStore } from '../../../src/stores/useStudioStore'
 import { MemoryFsAdapter } from '../../../src/utils/fs/MemoryFsAdapter'
 import { createStudioAudioService } from '../../../src/utils/projectAudio'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import '../../../src/theme/shared.css'
@@ -79,6 +77,7 @@ async function main() {
           h('button', { onClick: save }, '保存对白'),
         ]),
         h(AudioWorkspace, { active: true, key: key.value }),
+        h(StudioOverlayHost),
       ])
     },
   }))

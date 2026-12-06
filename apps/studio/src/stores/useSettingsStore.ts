@@ -109,9 +109,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function setDarkClass(isDark: boolean) {
-    const el = document.documentElement
-    el.classList.toggle('dark', isDark)
-    el.classList.toggle('ion-palette-dark', isDark)
+    document.documentElement.classList.toggle('dark', isDark)
   }
 
   function applyTheme(value: 'light' | 'dark' | 'system') {

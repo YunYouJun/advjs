@@ -1,29 +1,21 @@
 <script setup lang="ts">
 import type { NotificationRecord } from '../stores/useNotificationsStore'
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonSpinner,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import {
-  checkmarkDoneOutline,
-  closeOutline,
-  notificationsOffOutline,
-  personAddOutline,
-  sparklesOutline,
-} from 'ionicons/icons'
+import type { StudioIconKey } from './ui'
 import { storeToRefs } from 'pinia'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useCloudbase } from '../composables/useCloudbase'
 import { useNotificationsStore } from '../stores/useNotificationsStore'
+import {
+  SButton,
+  SContent,
+  SHeader,
+  SIcon,
+  SModal,
+  SSpinner,
+  SToolbar,
+} from './ui'
 
 const props = defineProps<{
   open: boolean
@@ -57,11 +49,11 @@ function close() {
   emit('update:open', false)
 }
 
-function iconFor(type: NotificationRecord['type']) {
+function iconFor(type: NotificationRecord['type']): StudioIconKey {
   switch (type) {
-    case 'new_project': return sparklesOutline
-    case 'follow_received': return personAddOutline
-    default: return sparklesOutline
+    case 'new_project': return 'sparkles'
+    case 'follow_received': return 'personAdd'
+    default: return 'sparkles'
   }
 }
 
@@ -118,30 +110,30 @@ async function handleMarkAll() {
 </script>
 
 <template>
-  <IonModal :is-open="open" @did-dismiss="close">
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>
+  <SModal :open="open" :title="t('notifications.title')" @update:open="val => !val && close()">
+    <SHeader>
+      <SToolbar>
+        <span class="notification-title">
           {{ t('notifications.title') }}
           <span v-if="unreadCount > 0" class="notification-badge">{{ unreadCount }}</span>
-        </IonTitle>
-        <IonButtons slot="end">
-          <IonButton v-if="unreadCount > 0" fill="clear" size="small" @click="handleMarkAll">
-            <IonIcon slot="start" :icon="checkmarkDoneOutline" />
+        </span>
+        <template #end>
+          <SButton v-if="unreadCount > 0" variant="ghost" size="sm" @click="handleMarkAll">
+            <SIcon icon="checkmarkDone" />
             {{ t('notifications.markAllRead') }}
-          </IonButton>
-          <IonButton fill="clear" @click="close">
-            <IonIcon slot="icon-only" :icon="closeOutline" />
-          </IonButton>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent class="ion-padding-vertical">
+          </SButton>
+          <SButton variant="icon" size="sm" :aria-label="t('common.close')" @click="close">
+            <SIcon icon="close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
+    <SContent class="notification-content">
       <div v-if="isLoading && !hasNotifications" class="state">
-        <IonSpinner name="crescent" />
+        <SSpinner />
       </div>
       <div v-else-if="!hasNotifications" class="state">
-        <IonIcon :icon="notificationsOffOutline" />
+        <SIcon icon="notificationsOff" class="state__icon" />
         <p>{{ t('notifications.empty') }}</p>
       </div>
       <ul v-else class="notification-list">
@@ -157,7 +149,7 @@ async function handleMarkAll() {
             @click="handleClick(n)"
           >
             <span class="notification-item__icon">
-              <IonIcon :icon="iconFor(n.type)" />
+              <SIcon :icon="iconFor(n.type)" />
             </span>
             <span class="notification-item__body">
               <span class="notification-item__text">{{ labelFor(n) }}</span>
@@ -167,11 +159,21 @@ async function handleMarkAll() {
           </button>
         </li>
       </ul>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
+.notification-title {
+  display: inline-flex;
+  align-items: center;
+}
+
+.notification-content {
+  padding-top: var(--adv-space-sm);
+  padding-bottom: var(--adv-space-sm);
+}
+
 .notification-badge {
   display: inline-flex;
   align-items: center;
@@ -181,7 +183,7 @@ async function handleMarkAll() {
   padding: 0 6px;
   margin-left: 6px;
   border-radius: 9px;
-  background: var(--ion-color-danger);
+  background: var(--adv-danger);
   color: white;
   font-size: 11px;
   font-weight: 700;
@@ -197,7 +199,7 @@ async function handleMarkAll() {
   color: var(--adv-text-secondary);
 }
 
-.state ion-icon {
+.state__icon {
   font-size: 48px;
   color: var(--adv-text-tertiary);
 }
@@ -232,7 +234,7 @@ async function handleMarkAll() {
 }
 
 .notification-item--unread .notification-item__button {
-  background: rgba(99, 102, 241, 0.04);
+  background: rgba(var(--adv-primary-rgb), 0.05);
 }
 
 .notification-item__icon {
@@ -243,12 +245,9 @@ async function handleMarkAll() {
   height: 36px;
   border-radius: 18px;
   background: var(--adv-surface-elevated);
-  color: var(--ion-color-primary);
-  flex-shrink: 0;
-}
-
-.notification-item__icon ion-icon {
+  color: var(--adv-primary);
   font-size: 18px;
+  flex-shrink: 0;
 }
 
 .notification-item__body {
@@ -274,7 +273,7 @@ async function handleMarkAll() {
   width: 8px;
   height: 8px;
   border-radius: 4px;
-  background: var(--ion-color-primary);
+  background: var(--adv-primary);
   flex-shrink: 0;
 }
 </style>

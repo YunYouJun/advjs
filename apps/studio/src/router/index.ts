@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router'
-import { createRouter, createWebHistory } from '@ionic/vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import { resetOgMeta, setProjectOgMeta } from '../utils/ogMeta'
 import TabsPage from '../views/TabsPage.vue'
 

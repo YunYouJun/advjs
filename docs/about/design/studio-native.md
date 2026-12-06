@@ -1,6 +1,6 @@
 # Studio 原生设计规范（iPhone／iPad）
 
-本页定义 SwiftUI 原生 Studio（`apps/studio-ios`）的界面规则。总分层见 [ADV.JS 设计体系](./design-system)；Web／PWA 版 Studio 的 Ionic 实现遵循 [Studio 设计规范](./studio-design) 与 [Studio 组件规范](./studio-components)；App 内的游戏试玩画面遵循 [游戏 UI 规范](./game-ui)。实施范围与验收见[原生 App 实施计划](/plans/2026-10-21-studio-native-ios)。
+本页定义 SwiftUI 原生 Studio（`apps/studio-ios`）的界面规则。总分层见 [ADV.JS 设计体系](./design-system)；Web／PWA 版 Studio 实现遵循 [Studio 设计规范](./studio-design) 与 [Studio 组件规范](./studio-components)；App 内的游戏试玩画面遵循 [游戏 UI 规范](./game-ui)。实施范围与验收见[原生 App 实施计划](/plans/2026-10-21-studio-native-ios)。
 
 ## 与 Web 版 Studio 的关系
 
@@ -8,7 +8,7 @@
 
 | 共享                                                                 | 各自独立                                                                     |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| 功能清单、术语（中英文用词与 `apps/studio/src/i18n/locales` 一致）   | 控件：原生端只用 SwiftUI 与系统组件，不模仿 Ionic 卡片、按钮或页签           |
+| 功能清单、术语（中英文用词与 `apps/studio/src/i18n/locales` 一致）   | 控件：原生端只用 SwiftUI 与系统组件，不模仿 Web 端 `S*` 卡片、按钮或页签     |
 | 品牌色值（晴空蓝 `#2563eb`、冒险金 `#f59e0b`）及其语义               | 字体、字号、间距、圆角、材质与动效：原生端完全跟随系统                       |
 | 项目格式与引擎（`@advjs/parser`、`@advjs/core/project`，见设计规格） | 布局：iPhone 用标签栏，iPad 用三栏 `NavigationSplitView`，Web 用移动优先页面 |
 

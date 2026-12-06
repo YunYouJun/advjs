@@ -1,10 +1,10 @@
 import { computeAgentProjectRevision, createCreativeTeamRun, creativeOutputFileChanges, ManagedCreativeTeamClient } from '@advjs/agent'
-import { IonApp, IonContent, IonHeader, IonicVue, IonPage, IonTitle, IonToolbar } from '@ionic/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import CreativeTeamWorkspace from '../../../src/components/creative-team/CreativeTeamWorkspace.vue'
+import { SContent, SHeader, SPage, SToolbar, StudioOverlayHost } from '../../../src/components/ui'
 import { useProjectContent } from '../../../src/composables/useProjectContent'
 import { creativeTeamMessages } from '../../../src/i18n/locales/creativeTeam'
 import { useAuthStore } from '../../../src/stores/useAuthStore'
@@ -15,10 +15,6 @@ import { creativeArtImportCache } from '../../../src/utils/creativeArtImportCach
 import { creativePlaytestCache } from '../../../src/utils/creativePlaytestCache'
 import { creativeVoiceImportCache } from '../../../src/utils/creativeVoiceImportCache'
 import { MemoryFsAdapter } from '../../../src/utils/fs/MemoryFsAdapter'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/structure.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import 'virtual:uno.css'
@@ -189,12 +185,13 @@ async function main() {
   store.configure({ accountId, projectId, client })
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] })
   await router.push('/')
-  const Host = defineComponent({ setup: () => () => h(IonApp, {}, () => h(IonPage, {}, () => [
-    h(IonHeader, {}, () => h(IonToolbar, {}, () => h(IonTitle, {}, () => '明确的本地服务 fixture · 真实媒体统一采用'))),
-    h(IonContent, {}, () => [h('p', { role: 'note' }, '方案、身份与服务存储是 fixture；共享协议、HTTP 客户端、媒体解码、项目事务和 IndexedDB 使用实际实现。无模型或计费。'), h(CreativeTeamWorkspace)]),
-  ])) })
+  const Host = defineComponent({ setup: () => () => h(SPage, {}, () => [
+    h(SHeader, {}, () => h(SToolbar, { title: '明确的本地服务 fixture · 真实媒体统一采用' })),
+    h(SContent, {}, () => [h('p', { role: 'note' }, '方案、身份与服务存储是 fixture；共享协议、HTTP 客户端、媒体解码、项目事务和 IndexedDB 使用实际实现。无模型或计费。'), h(CreativeTeamWorkspace)]),
+    h(StudioOverlayHost),
+  ]) })
   const app = createApp(Host)
-  app.use(pinia).use(IonicVue, { mode: 'ios', animated: false }).use(router).use(createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': { creativeTeam: creativeTeamMessages['zh-CN'] } } }))
+  app.use(pinia).use(router).use(createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': { creativeTeam: creativeTeamMessages['zh-CN'] } } }))
   app.mount('#app')
   mark('mounted')
   await store.refresh()

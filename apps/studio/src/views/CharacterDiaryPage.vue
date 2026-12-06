@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import {
-  alertController,
-} from '@ionic/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import LayoutPage from '../components/common/LayoutPage.vue'
 import DiaryEntryContent from '../components/DiaryEntryContent.vue'
 import { useProjectContent } from '../composables/useProjectContent'
+import { showAlert } from '../composables/useStudioOverlay'
 import { useCharacterDiaryStore } from '../stores/useCharacterDiaryStore'
 
 const { t } = useI18n()
@@ -20,7 +18,7 @@ const characterName = computed(() => characters.value.find(c => c.id === charact
 const diaryEntries = computed(() => [...diaryStore.getDiaries(characterId.value)].reverse())
 
 async function confirmDelete(diaryId: string) {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('common.confirm'),
     message: t('world.diaryDeleteConfirm'),
     buttons: [
@@ -32,7 +30,6 @@ async function confirmDelete(diaryId: string) {
       },
     ],
   })
-  await alert.present()
 }
 </script>
 

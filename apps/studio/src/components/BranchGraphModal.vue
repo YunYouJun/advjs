@@ -1,19 +1,15 @@
 <script setup lang="ts">
 import type { AdvAst } from '@advjs/types'
 import { analyzeBranches, formatMermaid } from '@advjs/core'
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import { closeOutline } from 'ionicons/icons'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   open: boolean
@@ -105,18 +101,22 @@ watch(() => props.open, (open) => {
 </script>
 
 <template>
-  <IonModal :is-open="open" @did-dismiss="close">
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>{{ t('preview.branchGraphTitle') }}</IonTitle>
-        <IonButtons slot="end">
-          <IonButton fill="clear" @click="close">
-            <IonIcon slot="icon-only" :icon="closeOutline" />
-          </IonButton>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent class="ion-padding">
+  <SModal
+    :open="open"
+    :title="t('preview.branchGraphTitle')"
+    size="lg"
+    @update:open="(v: boolean) => emit('update:open', v)"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('preview.branchGraphTitle')">
+        <template #end>
+          <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="close">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
+    <SContent padded>
       <div v-if="loading" class="branch-status">
         {{ t('preview.branchGraphLoading') }}
       </div>
@@ -127,8 +127,8 @@ watch(() => props.open, (open) => {
         {{ t('preview.branchGraphLegend') }}
       </div>
       <div class="branch-canvas" v-html="svgHtml" />
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
@@ -140,7 +140,7 @@ watch(() => props.open, (open) => {
 }
 
 .branch-error {
-  color: #f44336;
+  color: var(--adv-danger);
   font-size: var(--adv-font-body-sm);
 }
 

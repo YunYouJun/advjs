@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
   height: 100%;
   flex-direction: column;
   border-left: 1px solid var(--adv-border-subtle);
-  background: var(--ion-background-color, #fff);
+  background: var(--adv-surface-card);
 }
 
 .runtime-authoring-panel__tabs {
@@ -314,7 +314,7 @@ onBeforeUnmount(() => {
   padding: 0.3rem;
   border: 1px solid var(--adv-border-subtle);
   border-radius: 0.35rem;
-  background: var(--ion-background-color, #fff);
+  background: var(--adv-surface-card);
   color: inherit;
 }
 
@@ -332,7 +332,7 @@ onBeforeUnmount(() => {
 
 .runtime-authoring-panel__tabs button[aria-selected='true'] {
   background: rgb(99 102 241 / 12%);
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
 }
 
 .runtime-authoring-panel__tabs button span {
@@ -388,12 +388,12 @@ onBeforeUnmount(() => {
 }
 
 .runtime-authoring-panel__row--current {
-  border-left: 3px solid var(--ion-color-primary) !important;
+  border-left: 3px solid var(--adv-primary) !important;
 }
 
 .runtime-authoring-panel__diagnostics button {
   grid-template-columns: 1fr;
-  border-left: 3px solid var(--ion-color-danger);
+  border-left: 3px solid var(--adv-danger);
   border-radius: var(--adv-radius-sm);
 }
 
@@ -405,7 +405,7 @@ onBeforeUnmount(() => {
 }
 
 .runtime-authoring-panel__diagnostic--warning {
-  border-left-color: var(--ion-color-warning) !important;
+  border-left-color: var(--adv-warning) !important;
 }
 
 .runtime-authoring-panel__empty {

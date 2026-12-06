@@ -18,7 +18,7 @@ test.describe('MemoryFs Persistence', () => {
     }
 
     // 3. Verify project loaded — should be on world page or workspace overview
-    const content = page.locator('ion-content').first()
+    const content = page.locator('.s-content').first()
     await expect(content).toBeVisible()
 
     // 4. Check localStorage has project data
@@ -45,7 +45,7 @@ test.describe('MemoryFs Persistence', () => {
     expect(restoredId).toBe(currentId)
 
     // 7. Verify workspace content is visible (not stuck on empty welcome page)
-    await expect(page.locator('ion-content').first()).toBeVisible()
+    await expect(page.locator('.s-content').first()).toBeVisible()
   })
 
   test('IndexedDB data survives page reload', async ({ page }) => {

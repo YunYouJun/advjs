@@ -44,7 +44,7 @@ const isBusy = computed(() => props.nodes.some(n => n.status === 'running'))
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--adv-surface-card, var(--ion-background-color));
+  background: var(--adv-surface-card);
   border-radius: var(--adv-radius-lg, 12px);
   padding: var(--adv-space-md, 16px);
   border: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
@@ -53,7 +53,7 @@ const isBusy = computed(() => props.nodes.some(n => n.status === 'running'))
 .progress-tree__title {
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: var(--adv-space-sm, 8px);

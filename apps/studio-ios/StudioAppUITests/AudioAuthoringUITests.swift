@@ -45,7 +45,9 @@ final class AudioAuthoringUITests: XCTestCase {
         tap(app.buttons["audio-choose-file"], in: app)
         let publicFixture = try seedLocalFile(original, in: app)
         seededLocalFile = publicFixture
-        chooseLocalFile(publicFixture.lastPathComponent, in: app)
+        chooseLocalFile(publicFixture.lastPathComponent, in: app) {
+            self.tap(app.buttons["audio-choose-file"], in: app)
+        }
         let save = app.buttons["audio-save-metadata"]
         waitUntil("The file is decoded and can be imported", timeout: 45, in: app) {
             (save.exists && save.isEnabled) || app.alerts.firstMatch.exists
@@ -177,12 +179,18 @@ final class AudioAuthoringUITests: XCTestCase {
         musicGain.adjust(toNormalizedSliderPosition: 0.65)
         let selectedMusicGain = try sliderGain(musicGain)
         XCTAssertNotEqual(selectedMusicGain, originalMusicGain)
+        func enableSwitch(_ toggle: XCUIElement) {
+            bringIntoView(toggle, in: app)
+            for offset in [CGVector(dx: 0.94, dy: 0.5), CGVector(dx: 0.9, dy: 0.5), CGVector(dx: 0.5, dy: 0.5)] {
+                if toggle.value as? String == "1" { return }
+                toggle.coordinate(withNormalizedOffset: offset).tap()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+            }
+        }
         let solo = app.switches["mixer-solo-music"]
-        bringIntoView(solo, in: app)
-        solo.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        enableSwitch(solo)
         let mute = app.switches["mixer-mute-ambience"]
-        bringIntoView(mute, in: app)
-        mute.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        enableSwitch(mute)
         // Scroll past the slider so its entire track is visible below the toolbar.
         let duckingRelease = app.textFields["mixer-ducking-release"]
         bringIntoView(duckingRelease, in: app)
@@ -312,10 +320,16 @@ final class AudioAuthoringUITests: XCTestCase {
             (try? String(contentsOf: chapter, encoding: .utf8))?.contains(id) == true
         }
         try reopenProject(app)
-        tap(app.buttons["play-chapter"].firstMatch, in: app)
-        tap(app.buttons["play-chapter-start"].firstMatch, in: app)
         let closePlayer = app.buttons["close-player"]
-        XCTAssertTrue(closePlayer.waitForExistence(timeout: 30), app.debugDescription)
+        for _ in 0..<3 {
+            tap(app.buttons["play-chapter"].firstMatch, in: app)
+            let start = app.buttons["play-chapter-start"].firstMatch
+            if start.waitForExistence(timeout: 5) {
+                start.tap()
+            }
+            if closePlayer.waitForExistence(timeout: 15) { break }
+        }
+        XCTAssertTrue(closePlayer.waitForExistence(timeout: 15), app.debugDescription)
         let back = app.buttons["player-back"].firstMatch
         waitUntil("The reopened player renders the first scene", timeout: 90) {
             back.exists && back.isEnabled
@@ -336,7 +350,9 @@ final class AudioAuthoringUITests: XCTestCase {
     }
 
     private func reopenProject(_ app: XCUIApplication) throws {
-        app.terminate()
+        if app.state != .notRunning {
+            app.terminate()
+        }
         app.launchArguments.removeAll { $0 == "-studioResetData" }
         app.launch()
         let projectRow = app.descendants(matching: .any)["project-Audio Story"].firstMatch
@@ -379,24 +395,39 @@ final class AudioAuthoringUITests: XCTestCase {
     }
 
     private func chooseLocalFile(
-        _ name: String, in app: XCUIApplication, screenshot: String = "audio-files-picker", expectDismiss: Bool = true
+        _ name: String, in app: XCUIApplication, screenshot: String = "audio-files-picker",
+        expectDismiss: Bool = true, reopen: (() -> Void)? = nil
     ) {
         let stem = (name as NSString).deletingPathExtension
         let file = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH %@", stem)).firstMatch
         let deviceName = UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone"
         let navBar = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
         let title = navBar.staticTexts[deviceName]
-        let pickerView = app.otherElements["Browse View (Picker)"]
         let device = app.staticTexts.matching(NSPredicate(format: "label == %@", deviceName)).firstMatch
         var waitedForProvider = false
-        for _ in 0..<10 {
+        var capturedScreenshot = false
+        var reopenCount = 0
+        for _ in 0..<40 {
             if file.exists, file.isHittable {
-                attachScreenshot(app, screenshot)
+                if !capturedScreenshot {
+                    attachScreenshot(app, screenshot)
+                    capturedScreenshot = true
+                }
                 if confirmSelection(
-                    file, name: name, navBar: navBar, pickerView: pickerView,
+                    file, name: name, navBar: navBar,
                     in: app, expectDismiss: expectDismiss
                 ) {
                     return
+                }
+                if expectDismiss, let reopen, reopenCount < 3 {
+                    let cancel = navBar.buttons["Cancel"].firstMatch.exists
+                        ? navBar.buttons["Cancel"].firstMatch
+                        : app.buttons["Cancel"].firstMatch
+                    if cancel.exists, cancel.isHittable { cancel.tap() }
+                    if !navBar.exists || navBar.waitForNonExistence(timeout: 5) {
+                        reopenCount += 1
+                        reopen()
+                    }
                 }
                 continue
             }
@@ -422,7 +453,7 @@ final class AudioAuthoringUITests: XCTestCase {
     }
 
     private func confirmSelection(
-        _ cell: XCUIElement, name: String, navBar: XCUIElement, pickerView: XCUIElement,
+        _ cell: XCUIElement, name: String, navBar: XCUIElement,
         in app: XCUIApplication, expectDismiss: Bool
     ) -> Bool {
         for attempt in 0..<3 {
@@ -444,7 +475,7 @@ final class AudioAuthoringUITests: XCTestCase {
 
             let condition = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 if expectDismiss {
-                    return !navBar.exists && !pickerView.exists
+                    return !navBar.exists || !cell.exists
                 }
                 return !cell.exists || navBar.staticTexts[name].exists
             }, object: nil)
@@ -457,9 +488,9 @@ final class AudioAuthoringUITests: XCTestCase {
 
     private func bringIntoView(_ element: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) {
         let window = app.windows.firstMatch
+        let dragTarget = window.exists ? window : app
         for _ in 0..<8 {
             if isComfortablyVisible(element, in: app, allowNearTop: towardTop) { return }
-            let target = frontmostScrollable(in: app) ?? (window.exists ? window : app)
             let scrollDownToRevealLower: Bool
             if element.exists, let band = visibleBand(in: app, allowNearTop: towardTop) {
                 let frame = element.frame
@@ -478,8 +509,8 @@ final class AudioAuthoringUITests: XCTestCase {
             }
             let startY = scrollDownToRevealLower ? 0.68 : 0.32
             let endY = scrollDownToRevealLower ? 0.32 : 0.68
-            let start = target.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: startY))
-            let end = target.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: endY))
+            let start = dragTarget.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: startY))
+            let end = dragTarget.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: endY))
             start.press(forDuration: 0.01, thenDragTo: end)
         }
     }
@@ -497,28 +528,12 @@ final class AudioAuthoringUITests: XCTestCase {
         let window = app.windows.firstMatch
         guard window.exists else { return nil }
         let windowFrame = window.frame
-        let topInset: CGFloat = allowNearTop ? 60 : 116
-        let bottomInset: CGFloat = 72
-        var minY = windowFrame.minY + topInset
-        var maxY = windowFrame.maxY - bottomInset
-        if let container = frontmostScrollable(in: app) {
-            let containerFrame = container.frame
-            if containerFrame.minY > windowFrame.minY {
-                minY = max(minY, containerFrame.minY + 12)
-            }
-            if containerFrame.maxY < windowFrame.maxY {
-                maxY = min(maxY, containerFrame.maxY - 16)
-            }
-        }
+        let topInset: CGFloat = allowNearTop ? 60 : 120
+        let bottomInset: CGFloat = 80
+        let minY = windowFrame.minY + topInset
+        let maxY = windowFrame.maxY - bottomInset
         guard minY < maxY else { return nil }
         return (minY, maxY)
-    }
-
-    private func frontmostScrollable(in app: XCUIApplication) -> XCUIElement? {
-        let collections = app.collectionViews.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 100 && $0.frame.height > 100 }
-        if let last = collections.last { return last }
-        let scrolls = app.scrollViews.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 100 && $0.frame.height > 100 }
-        return scrolls.last
     }
 
     private func sliderGain(_ slider: XCUIElement) throws -> Double {

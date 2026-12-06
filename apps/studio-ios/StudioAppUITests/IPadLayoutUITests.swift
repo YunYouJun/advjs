@@ -66,9 +66,12 @@ final class IPadLayoutUITests: XCTestCase {
         screenshot(app, "ipad-three-columns")
 
         let moonlit = app.descendants(matching: .any)["project-Moonlit"].firstMatch
-        moonlit.press(forDuration: 1.2)
         let newWindow = app.buttons["Open in New Window"]
-        XCTAssertTrue(newWindow.waitForExistence(timeout: 10))
+        for _ in 0..<3 {
+            moonlit.press(forDuration: 1.2)
+            if newWindow.waitForExistence(timeout: 5) { break }
+        }
+        XCTAssertTrue(newWindow.waitForExistence(timeout: 5))
         screenshot(app, "ipad-context-menu")
         newWindow.tap()
         // The project window shows the second project's sections.
@@ -83,7 +86,11 @@ final class IPadLayoutUITests: XCTestCase {
         let web = app.webViews.firstMatch
         waitForPlayerDialogue("Second window moonlit", in: app)
         screenshot(app, "ipad-focused-project-playtest")
-        app.buttons["close-player"].firstMatch.tap()
+        let close = app.buttons["close-player"].firstMatch
+        for _ in 0..<3 where web.exists {
+            if close.exists { close.tap() }
+            if web.waitForNonExistence(timeout: 6) { break }
+        }
         XCTAssertTrue(web.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.navigationBars["Moonlit"].firstMatch.exists, app.debugDescription)
 

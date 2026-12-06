@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IonButton } from '@ionic/vue'
+import SButton from '../ui/SButton.vue'
 
 defineProps<{
   message: string
@@ -16,12 +16,12 @@ defineEmits<{
     <div class="draft-banner">
       <span>{{ message }}</span>
       <div class="draft-banner__actions">
-        <IonButton fill="solid" size="small" @click="$emit('restore')">
+        <SButton variant="primary" size="sm" @click="$emit('restore')">
           {{ $t('contentEditor.restoreDraft') }}
-        </IonButton>
-        <IonButton fill="clear" size="small" color="medium" @click="$emit('discard')">
+        </SButton>
+        <SButton variant="ghost" size="sm" @click="$emit('discard')">
           {{ $t('contentEditor.discardDraft') }}
-        </IonButton>
+        </SButton>
       </div>
     </div>
   </div>

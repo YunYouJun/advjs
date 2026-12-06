@@ -13,26 +13,18 @@
 -->
 <script setup lang="ts">
 import type { ConflictFile } from '../utils/cloudSync'
-import {
-  IonButton,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import {
-  closeOutline,
-  cloudDownloadOutline,
-  cloudUploadOutline,
-  removeOutline,
-  warningOutline,
-} from 'ionicons/icons'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { computeLineDiff } from '../utils/lineDiff'
 import FileDiffPreview from './FileDiffPreview.vue'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SFooter from './ui/SFooter.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 export type ResolutionChoice = 'use-local' | 'use-cloud' | 'skip'
 
@@ -105,31 +97,36 @@ function handleDismiss() {
 </script>
 
 <template>
-  <IonModal :is-open="isOpen" @did-dismiss="handleDismiss">
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>
-          <span class="conflict-modal__title">
-            <IonIcon :icon="warningOutline" aria-hidden="true" />
-            {{ t('syncConflict.title', { count: conflicts.length }) }}
-          </span>
-        </IonTitle>
-        <IonButton slot="end" fill="clear" :aria-label="t('common.cancel')" @click="handleDismiss">
-          <IonIcon :icon="closeOutline" />
-        </IonButton>
-      </IonToolbar>
-    </IonHeader>
+  <SModal
+    :open="isOpen"
+    :title="t('syncConflict.title', { count: conflicts.length })"
+    size="lg"
+    @update:open="(next: boolean) => { if (!next) handleDismiss() }"
+  >
+    <SHeader bordered>
+      <SToolbar>
+        <span class="conflict-modal__title">
+          <SIcon :icon="studioIcons.warning" class="conflict-modal__title-icon" />
+          {{ t('syncConflict.title', { count: conflicts.length }) }}
+        </span>
+        <template #end>
+          <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="handleDismiss">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent>
+    <SContent>
       <div class="conflict-modal__intro">
         <p>{{ t('syncConflict.intro') }}</p>
         <div class="conflict-modal__bulk">
           <button type="button" class="conflict-modal__bulk-btn" @click="setAll('use-local')">
-            <IonIcon :icon="cloudUploadOutline" aria-hidden="true" />
+            <SIcon :icon="studioIcons.cloudUpload" />
             {{ t('syncConflict.applyAllLocal') }}
           </button>
           <button type="button" class="conflict-modal__bulk-btn" @click="setAll('use-cloud')">
-            <IonIcon :icon="cloudDownloadOutline" aria-hidden="true" />
+            <SIcon :icon="studioIcons.cloudDownload" />
             {{ t('syncConflict.applyAllCloud') }}
           </button>
         </div>
@@ -165,7 +162,7 @@ function handleDismiss() {
               :aria-checked="choices.get(c.path) === 'use-local' ? 'true' : 'false'"
               @click="setChoice(c.path, 'use-local')"
             >
-              <IonIcon :icon="cloudUploadOutline" aria-hidden="true" />
+              <SIcon :icon="studioIcons.cloudUpload" />
               {{ t('syncConflict.useLocal') }}
             </button>
             <button
@@ -176,7 +173,7 @@ function handleDismiss() {
               :aria-checked="choices.get(c.path) === 'use-cloud' ? 'true' : 'false'"
               @click="setChoice(c.path, 'use-cloud')"
             >
-              <IonIcon :icon="cloudDownloadOutline" aria-hidden="true" />
+              <SIcon :icon="studioIcons.cloudDownload" />
               {{ t('syncConflict.useCloud') }}
             </button>
             <button
@@ -187,26 +184,28 @@ function handleDismiss() {
               :aria-checked="choices.get(c.path) === 'skip' ? 'true' : 'false'"
               @click="setChoice(c.path, 'skip')"
             >
-              <IonIcon :icon="removeOutline" aria-hidden="true" />
+              <SIcon :icon="studioIcons.remove" />
               {{ t('syncConflict.skip') }}
             </button>
           </div>
         </article>
       </div>
+    </SContent>
 
-      <footer class="conflict-modal__footer">
+    <SFooter>
+      <div class="conflict-modal__footer">
         <span class="conflict-modal__pending">
           {{ t('syncConflict.unresolved', { count: unresolvedCount }) }}
         </span>
-        <IonButton fill="clear" @click="handleDismiss">
+        <SButton variant="ghost" @click="handleDismiss">
           {{ t('common.cancel') }}
-        </IonButton>
-        <IonButton color="primary" @click="handleApply">
+        </SButton>
+        <SButton variant="primary" @click="handleApply">
           {{ t('syncConflict.apply') }}
-        </IonButton>
-      </footer>
-    </IonContent>
-  </IonModal>
+        </SButton>
+      </div>
+    </SFooter>
+  </SModal>
 </template>
 
 <style scoped>
@@ -215,18 +214,18 @@ function handleDismiss() {
   align-items: center;
   gap: 6px;
 }
-.conflict-modal__title ion-icon {
-  color: var(--ion-color-warning, #ffc409);
+.conflict-modal__title-icon {
+  color: var(--adv-warning);
 }
 
 .conflict-modal__intro {
   padding: var(--adv-space-md, 16px);
-  border-bottom: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
+  border-bottom: 1px solid var(--adv-border-subtle);
 }
 .conflict-modal__intro p {
   margin: 0 0 var(--adv-space-sm, 8px);
   font-size: 0.85rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   line-height: 1.5;
 }
 
@@ -240,17 +239,17 @@ function handleDismiss() {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.2));
+  border: 1px solid var(--adv-border-subtle);
   border-radius: var(--adv-radius-md, 8px);
   background: transparent;
-  color: var(--ion-text-color, inherit);
+  color: var(--adv-text-primary);
+  font: inherit;
   font-size: 0.82rem;
   cursor: pointer;
-  font: inherit;
 }
 .conflict-modal__bulk-btn:hover {
-  border-color: var(--ion-color-primary);
-  color: var(--ion-color-primary);
+  border-color: var(--adv-primary);
+  color: var(--adv-primary);
 }
 
 .conflict-modal__list {
@@ -261,16 +260,16 @@ function handleDismiss() {
 }
 
 .conflict-card {
-  border: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.2));
+  border: 1px solid var(--adv-border-subtle);
   border-radius: var(--adv-radius-lg, 12px);
   overflow: hidden;
-  background: var(--adv-surface-card, var(--ion-background-color));
+  background: var(--adv-surface-card);
 }
 .conflict-card[data-choice='use-local'] {
-  border-color: color-mix(in srgb, var(--ion-color-primary) 60%, transparent);
+  border-color: color-mix(in srgb, var(--adv-primary) 60%, transparent);
 }
 .conflict-card[data-choice='use-cloud'] {
-  border-color: color-mix(in srgb, var(--ion-color-success, #2dd36f) 60%, transparent);
+  border-color: color-mix(in srgb, var(--adv-success) 60%, transparent);
 }
 
 .conflict-card__head {
@@ -278,17 +277,17 @@ function handleDismiss() {
   flex-direction: column;
   gap: 4px;
   padding: var(--adv-space-sm, 8px) var(--adv-space-md, 12px);
-  border-bottom: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
-  background: color-mix(in srgb, var(--ion-color-warning, #ffc409) 8%, transparent);
+  border-bottom: 1px solid var(--adv-border-subtle);
+  background: var(--adv-warning-light);
 }
 .conflict-card__path {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--adv-font-mono);
   font-size: 0.85rem;
   font-weight: 600;
 }
 .conflict-card__times {
   font-size: 0.72rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   display: inline-flex;
   gap: 6px;
   flex-wrap: wrap;
@@ -297,7 +296,7 @@ function handleDismiss() {
 .conflict-card__binary {
   margin: 0;
   padding: var(--adv-space-md, 16px);
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   font-size: 0.82rem;
   line-height: 1.5;
 }
@@ -306,7 +305,7 @@ function handleDismiss() {
   display: flex;
   gap: var(--adv-space-xs, 6px);
   padding: var(--adv-space-sm, 8px) var(--adv-space-md, 12px);
-  border-top: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
+  border-top: 1px solid var(--adv-border-subtle);
   flex-wrap: wrap;
 }
 
@@ -315,10 +314,10 @@ function handleDismiss() {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.2));
+  border: 1px solid var(--adv-border-subtle);
   border-radius: var(--adv-radius-md, 8px);
   background: transparent;
-  color: var(--ion-text-color, inherit);
+  color: var(--adv-text-primary);
   font: inherit;
   font-size: 0.82rem;
   cursor: pointer;
@@ -327,16 +326,16 @@ function handleDismiss() {
     background 0.15s;
 }
 .conflict-card__action:hover {
-  border-color: var(--ion-color-primary);
+  border-color: var(--adv-primary);
 }
 .conflict-card__action.is-active {
-  background: color-mix(in srgb, var(--ion-color-primary) 14%, transparent);
-  border-color: var(--ion-color-primary);
-  color: var(--ion-color-primary);
+  background: var(--adv-primary-light);
+  border-color: var(--adv-primary);
+  color: var(--adv-primary);
   font-weight: 600;
 }
 .conflict-card__action:focus-visible {
-  outline: 2px solid var(--ion-color-primary);
+  outline: 2px solid var(--adv-primary);
   outline-offset: 2px;
 }
 
@@ -345,15 +344,10 @@ function handleDismiss() {
   align-items: center;
   gap: var(--adv-space-sm, 8px);
   padding: var(--adv-space-md, 12px);
-  padding-bottom: calc(var(--adv-space-md, 12px) + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
-  background: var(--ion-background-color);
-  position: sticky;
-  bottom: 0;
 }
 .conflict-modal__pending {
   margin-right: auto;
   font-size: 0.78rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
 }
 </style>
