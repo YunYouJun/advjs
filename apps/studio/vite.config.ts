@@ -190,9 +190,6 @@ export default async function createViteConfig({ command }: { command: 'serve' |
             // Monaco Editor — largest dependency, cache separately
             if (id.includes('monaco-editor'))
               return 'monaco-editor'
-            // Ionic UI — shared across almost every page
-            if (id.includes('@ionic/vue') || id.includes('@ionic/core') || id.includes('ionicons'))
-              return 'ionic'
           },
         },
       },

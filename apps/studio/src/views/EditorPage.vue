@@ -1,20 +1,17 @@
 <script setup lang="ts">
 import type { StudioGameSettings } from '../utils/projectRuntimeFiles'
-import {
-  IonBackButton,
-  IonButton,
-  IonIcon,
-  IonNote,
-  toastController,
-} from '@ionic/vue'
-import { arrowRedoOutline, arrowUndoOutline, createOutline } from 'ionicons/icons'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import LayoutPage from '../components/common/LayoutPage.vue'
 import RuntimeAuthoringPanel from '../components/RuntimeAuthoringPanel.vue'
+import { studioIcons } from '../components/ui/icons'
+import SBackButton from '../components/ui/SBackButton.vue'
+import SButton from '../components/ui/SButton.vue'
+import SIcon from '../components/ui/SIcon.vue'
 import { useCloudSync } from '../composables/useCloudSync'
 import { useProjectContent } from '../composables/useProjectContent'
+import { showToast } from '../composables/useStudioOverlay'
 import { useTextDocument } from '../composables/useTextDocument'
 import { useUndoHistory } from '../composables/useUndoHistory'
 import { useSettingsStore } from '../stores/useSettingsStore'
@@ -217,13 +214,12 @@ async function loadFile(path: string) {
     }
     else {
       content.value = ''
-      const toast = await toastController.create({
+      showToast({
         message: t('editor.readFailed', { file: filePath.value }),
         duration: 2000,
         position: 'bottom',
         color: 'danger',
       })
-      await toast.present()
     }
   }
 }
@@ -316,13 +312,12 @@ async function save() {
       // Save to COS (immediate, bypasses debounce)
       await cloudSaveNow(filePath.value, content.value)
       initialContent.value = content.value
-      const toast = await toastController.create({
+      showToast({
         message: t('editor.saved'),
         duration: 1000,
         position: 'top',
         color: 'success',
       })
-      await toast.present()
     }
     else if (project && filePath.value) {
       // Write back to file system
@@ -341,34 +336,31 @@ async function save() {
         await cloudSaveNow(prefix + savedPath, savedContent)
       }
 
-      const toast = await toastController.create({
+      showToast({
         message: t('editor.saved'),
         duration: 1000,
         position: 'top',
         color: 'success',
       })
-      await toast.present()
     }
     else {
       // Fallback: download as file
       downloadAsFile(content.value, fileName.value)
 
-      const toast = await toastController.create({
+      showToast({
         message: t('editor.downloaded'),
         duration: 1500,
         position: 'top',
       })
-      await toast.present()
     }
   }
   catch (error) {
-    const toast = await toastController.create({
+    showToast({
       message: t(isStudioContentConflict(error) ? 'editor.sourceChanged' : 'editor.saveFailed'),
       duration: 2000,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
   finally {
     isSaving.value = false
@@ -377,24 +369,24 @@ async function save() {
 </script>
 
 <template>
-  <LayoutPage :title="fileName">
+  <LayoutPage :title="fileName" :scroll-y="false">
     <template #start>
-      <IonBackButton :text="t('editor.back')" default-href="/tabs/play" />
+      <SBackButton :text="t('editor.back')" default-href="/tabs/play" />
     </template>
     <template #end>
-      <IonNote v-if="saveStatusText && !fileNotFound" class="save-status" :class="saveStatusClass">
+      <span v-if="saveStatusText && !fileNotFound" class="save-status" :class="saveStatusClass">
         {{ saveStatusText }}
-      </IonNote>
-      <IonButton v-if="!fileNotFound" :disabled="isSaving" @click="save">
+      </span>
+      <SButton v-if="!fileNotFound" variant="ghost" size="sm" :disabled="isSaving" @click="save">
         {{ isSaving ? t('editor.saving') : t('editor.save') }}
-      </IonButton>
+      </SButton>
     </template>
 
     <!-- File not found: creation guide -->
     <div v-if="fileNotFound" class="create-guide">
       <div class="create-guide__header">
         <div class="create-guide__icon">
-          <IonIcon :icon="createOutline" />
+          <SIcon :icon="studioIcons.create" />
         </div>
         <h2 class="create-guide__title">
           {{ t('editor.fileNotFound') }}
@@ -409,11 +401,10 @@ async function save() {
 
       <!-- Actions -->
       <div class="create-guide__actions">
-        <IonButton expand="block" fill="outline" @click="createEmpty">
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonIcon slot="start" :icon="createOutline" />
+        <SButton variant="outline" block @click="createEmpty">
+          <SIcon :icon="studioIcons.create" />
           {{ t('editor.createEmpty') }}
-        </IonButton>
+        </SButton>
       </div>
     </div>
 
@@ -427,25 +418,28 @@ async function save() {
       <!-- Quick-insert toolbar -->
       <div class="editor-toolbar">
         <button
+          type="button"
           class="editor-toolbar__btn"
           :title="t('editor.undo')"
           :disabled="!canUndo"
           @click="undo()"
         >
-          <IonIcon :icon="arrowUndoOutline" />
+          <SIcon :icon="studioIcons.arrowUndo" class="editor-toolbar__icon" />
         </button>
         <button
+          type="button"
           class="editor-toolbar__btn"
           :title="t('editor.redo')"
           :disabled="!canRedo"
           @click="redo()"
         >
-          <IonIcon :icon="arrowRedoOutline" />
+          <SIcon :icon="studioIcons.arrowRedo" class="editor-toolbar__icon" />
         </button>
         <span class="editor-toolbar__divider" />
         <button
           v-for="item in toolbarItems"
           :key="item.label"
+          type="button"
           class="editor-toolbar__btn"
           :title="t(item.title)"
           @click="insertAtCursor(item.insert)"
@@ -578,9 +572,9 @@ async function save() {
 }
 
 .editor-toolbar__btn--active {
-  background: rgba(99, 102, 241, 0.15);
-  border-color: rgba(99, 102, 241, 0.4);
-  color: var(--ion-color-primary);
+  background: rgba(var(--adv-primary-rgb), 0.15);
+  border-color: rgba(var(--adv-primary-rgb), 0.4);
+  color: var(--adv-primary);
 }
 
 .editor-toolbar__btn:disabled {
@@ -589,7 +583,7 @@ async function save() {
   pointer-events: none;
 }
 
-.editor-toolbar__btn ion-icon {
+.editor-toolbar__icon {
   font-size: var(--adv-font-body);
 }
 
@@ -612,8 +606,8 @@ async function save() {
   font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
   font-size: var(--adv-font-body-sm);
   line-height: 1.6;
-  background: var(--ion-background-color, #fff);
-  color: var(--ion-text-color, #000);
+  background: var(--adv-surface-card, #fff);
+  color: var(--adv-text-primary, #000);
   box-sizing: border-box;
   transition: background-color var(--adv-duration-slow) var(--adv-ease-default);
 }
@@ -636,8 +630,8 @@ async function save() {
   }
 
   .editor-mobile-tabs button[aria-pressed='true'] {
-    background: rgb(99 102 241 / 12%);
-    color: var(--ion-color-primary);
+    background: rgba(var(--adv-primary-rgb), 0.12);
+    color: var(--adv-primary);
   }
 
   .editor-container--split .editor-main {
@@ -673,15 +667,15 @@ async function save() {
 }
 
 .save-status--saving::before {
-  background: var(--ion-color-warning);
+  background: var(--adv-warning);
 }
 
 .save-status--saved::before {
-  background: var(--ion-color-success);
+  background: var(--adv-success);
 }
 
 .save-status--unsaved::before {
-  background: var(--ion-color-danger);
+  background: var(--adv-danger);
 }
 
 /* ── Create guide ── */
@@ -706,12 +700,12 @@ async function save() {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: rgba(99, 102, 241, 0.08);
+  background: rgba(var(--adv-primary-rgb), 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: var(--adv-font-lg);
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
 }
 
 .create-guide__title {

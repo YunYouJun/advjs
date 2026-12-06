@@ -1,24 +1,18 @@
 <script setup lang="ts">
 import type { ChapterFormData } from '@advjs/parser'
 import { toManagedChapterPath } from '@advjs/agent'
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonModal,
-  IonNote,
-  IonSpinner,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useManagedAuthoring } from '../composables/useManagedAuthoring'
 import { showToast } from '../utils/toast'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SHeader from './ui/SHeader.vue'
+import SList from './ui/SList.vue'
+import SListItem from './ui/SListItem.vue'
+import SModal from './ui/SModal.vue'
+import SSpinner from './ui/SSpinner.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   isOpen: boolean
@@ -57,55 +51,82 @@ async function run() {
 </script>
 
 <template>
-  <IonModal :is-open="isOpen" @did-dismiss="emit('close')">
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonButton @click="emit('close')">
+  <SModal
+    :open="isOpen"
+    :title="t('aiAuthoring.consistency.modalTitle')"
+    size="md"
+    @update:open="(open: boolean) => { if (!open) emit('close') }"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('aiAuthoring.consistency.modalTitle')">
+        <template #start>
+          <SButton variant="ghost" size="sm" @click="emit('close')">
             {{ t('common.close') }}
-          </IonButton>
-        </IonButtons>
-        <IonTitle>{{ t('aiAuthoring.consistency.modalTitle') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent>
-      <IonList>
-        <IonItem>
-          <IonLabel>
-            <h3>{{ chapter.title || chapter.filename }}</h3>
-            <p v-if="chapter.plotSummary">
-              {{ chapter.plotSummary }}
-            </p>
-          </IonLabel>
-        </IonItem>
-      </IonList>
+    <SContent>
+      <SList>
+        <SListItem :interactive="false">
+          <h3 class="managed-modal__title">
+            {{ chapter.title || chapter.filename }}
+          </h3>
+          <p v-if="chapter.plotSummary" class="managed-modal__desc">
+            {{ chapter.plotSummary }}
+          </p>
+        </SListItem>
+      </SList>
 
-      <div style="padding: var(--adv-space-md);">
-        <IonButton
+      <div class="managed-modal__actions">
+        <SButton
+          variant="primary"
+          block
           :disabled="!canRun"
-          expand="block"
           @click="run"
         >
-          <IonSpinner v-if="managed.isSubmitting.value" name="crescent" style="margin-right: 8px; width: 16px; height: 16px;" />
+          <SSpinner v-if="managed.isSubmitting.value" size="sm" />
           {{ t('aiAuthoring.consistency.run') }}
-        </IonButton>
-        <IonNote v-if="managed.errorCode.value" color="danger" class="managed-note">
+        </SButton>
+        <p v-if="managed.errorCode.value" class="managed-note managed-note--danger">
           {{ t(`managedAuthoring.errors.${managed.errorCode.value}`) }}
-        </IonNote>
-        <IonNote v-else class="managed-note">
+        </p>
+        <p v-else class="managed-note">
           {{ t('managedAuthoring.consistencyResult') }}
-        </IonNote>
+        </p>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
+.managed-modal__title {
+  margin: 0;
+  font-size: var(--adv-font-body);
+  font-weight: 600;
+  color: var(--adv-text-primary);
+}
+
+.managed-modal__desc {
+  margin: 0;
+  font-size: var(--adv-font-body-sm);
+  color: var(--adv-text-secondary);
+}
+
+.managed-modal__actions {
+  padding: var(--adv-space-md);
+}
+
 .managed-note {
   display: block;
-  margin-top: var(--adv-space-xs);
+  margin: var(--adv-space-xs) 0 0;
+  color: var(--adv-text-secondary);
+  font-size: var(--adv-font-body-sm);
   line-height: 1.5;
+}
+
+.managed-note--danger {
+  color: var(--adv-danger);
 }
 </style>

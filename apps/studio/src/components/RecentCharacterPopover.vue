@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import { IonIcon } from '@ionic/vue'
-import { chatbubbleOutline } from 'ionicons/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useProjectContent } from '../composables/useProjectContent'
 import { useCharacterChatStore } from '../stores/useCharacterChatStore'
 import { getValidAvatarUrl } from '../utils/chatUtils'
+import { studioIcons } from './ui/icons'
+import SIcon from './ui/SIcon.vue'
 
 const props = withDefaults(defineProps<{
   /** Maximum number of recent characters to show */
@@ -93,7 +93,7 @@ function getAvatar(entry: RecentCharacterEntry): string {
 <template>
   <div v-if="hasRecent || showEmpty" class="recent-chars">
     <div class="recent-chars__header">
-      <IonIcon :icon="chatbubbleOutline" class="recent-chars__header-icon" />
+      <SIcon :icon="studioIcons.chatbubble" class="recent-chars__header-icon" />
       <span class="recent-chars__title">{{ t('world.recentChats') }}</span>
     </div>
     <div v-if="hasRecent" class="recent-chars__list">
@@ -135,7 +135,7 @@ function getAvatar(entry: RecentCharacterEntry): string {
 
 .recent-chars__header-icon {
   font-size: var(--adv-font-body-sm);
-  color: var(--ion-color-primary, #2563eb);
+  color: var(--adv-primary);
 }
 
 .recent-chars__title {

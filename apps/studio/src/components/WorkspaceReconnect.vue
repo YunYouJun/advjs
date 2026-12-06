@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { IonButton, IonIcon } from '@ionic/vue'
-import { folderOpenOutline } from 'ionicons/icons'
 import { useI18n } from 'vue-i18n'
+import { SButton, SIcon } from './ui'
 
 defineEmits<{
   reconnect: []
@@ -13,16 +12,15 @@ const { t } = useI18n()
 <template>
   <div class="workspace-reconnect">
     <div class="workspace-reconnect__icon">
-      <IonIcon :icon="folderOpenOutline" />
+      <SIcon icon="folderOpen" />
     </div>
     <p class="workspace-reconnect__text">
       {{ t('workspace.reSelectDir') }}
     </p>
-    <IonButton size="default" @click="$emit('reconnect')">
-      <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-      <IonIcon slot="start" :icon="folderOpenOutline" />
+    <SButton @click="$emit('reconnect')">
+      <SIcon icon="folderOpen" />
       {{ t('workspace.reconnect') }}
-    </IonButton>
+    </SButton>
   </div>
 </template>
 

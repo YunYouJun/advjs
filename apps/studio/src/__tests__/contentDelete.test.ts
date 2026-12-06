@@ -2,8 +2,8 @@ import type { IFileSystem } from '../utils/fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useContentDelete } from '../composables/useContentDelete'
 
-const state = vi.hoisted(() => ({ fs: null as IFileSystem | null, projectId: 'original', create: vi.fn(), toast: vi.fn(), reload: vi.fn() }))
-vi.mock('@ionic/vue', () => ({ alertController: { create: state.create } }))
+const state = vi.hoisted(() => ({ fs: null as IFileSystem | null, projectId: 'original', alert: vi.fn(), toast: vi.fn(), reload: vi.fn() }))
+vi.mock('../composables/useStudioOverlay', () => ({ showAlert: state.alert }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('../composables/useProjectContent', () => ({ useProjectContent: () => ({ getFs: () => state.fs, reload: state.reload }) }))
 vi.mock('../utils/projectScope', () => ({ getCurrentProjectId: () => state.projectId }))
@@ -24,10 +24,9 @@ function fixture() {
   const dismiss = new Promise<{ role?: string }>((resolve) => {
     confirm = resolve
   })
-  const present = vi.fn(async () => {})
-  state.create.mockResolvedValue({ present, onDidDismiss: () => dismiss })
+  state.alert.mockReturnValue(dismiss)
   state.fs = fs
-  return { fs, files, path, confirm, present, remove: () => useContentDelete().deleteFile(path, 'Delete original character?') }
+  return { fs, files, path, confirm, remove: () => useContentDelete().deleteFile(path, 'Delete original character?') }
 }
 
 beforeEach(() => {
@@ -39,7 +38,7 @@ describe('author deletion confirmation scope', () => {
   it('preserves a file changed while its delete dialog was open', async () => {
     const f = fixture()
     const pending = f.remove()
-    await vi.waitFor(() => expect(f.present).toHaveBeenCalled())
+    await vi.waitFor(() => expect(state.alert).toHaveBeenCalled())
     f.files[f.path] = 'A newly adopted character'
     f.confirm({ role: 'destructive' })
     expect(await pending).toBe(false)
@@ -51,7 +50,7 @@ describe('author deletion confirmation scope', () => {
   it('never redirects an old delete confirmation to the newly active filesystem', async () => {
     const f = fixture()
     const pending = f.remove()
-    await vi.waitFor(() => expect(f.present).toHaveBeenCalled())
+    await vi.waitFor(() => expect(state.alert).toHaveBeenCalled())
     const other = { ...f.fs, deleteFile: vi.fn() }
     state.fs = other
     state.projectId = 'other'
@@ -64,7 +63,7 @@ describe('author deletion confirmation scope', () => {
   it.each([undefined, 'cancel', 'backdrop', 'escape'])('does not delete for dismissal role %s', async (role) => {
     const f = fixture()
     const pending = f.remove()
-    await vi.waitFor(() => expect(f.present).toHaveBeenCalled())
+    await vi.waitFor(() => expect(state.alert).toHaveBeenCalled())
     f.confirm({ role })
     expect(await pending).toBe(false)
     expect(f.fs.deleteFile).not.toHaveBeenCalled()
@@ -77,7 +76,7 @@ describe('author deletion confirmation scope', () => {
       release = resolve
     }))
     const pending = f.remove()
-    await vi.waitFor(() => expect(f.present).toHaveBeenCalled())
+    await vi.waitFor(() => expect(state.alert).toHaveBeenCalled())
     f.confirm({ role: 'destructive' })
     await vi.waitFor(() => expect(f.fs.flush).toHaveBeenCalled())
     expect(state.reload).not.toHaveBeenCalled()
@@ -91,7 +90,7 @@ describe('author deletion confirmation scope', () => {
     const f = fixture()
     vi.mocked(f.fs.flush!).mockRejectedValueOnce(new Error('Storage failed'))
     const pending = f.remove()
-    await vi.waitFor(() => expect(f.present).toHaveBeenCalled())
+    await vi.waitFor(() => expect(state.alert).toHaveBeenCalled())
     f.confirm({ role: 'destructive' })
     expect(await pending).toBe(false)
     expect(f.files[f.path]).toBe('Original author character')
@@ -102,7 +101,7 @@ describe('author deletion confirmation scope', () => {
     const f = fixture()
     vi.mocked(f.fs.readFile).mockRejectedValueOnce(new Error('Permission unknown'))
     expect(await f.remove()).toBe(false)
-    expect(state.create).not.toHaveBeenCalled()
+    expect(state.alert).not.toHaveBeenCalled()
     expect(f.fs.deleteFile).not.toHaveBeenCalled()
   })
 })

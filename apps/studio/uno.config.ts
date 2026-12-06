@@ -9,6 +9,7 @@ import {
   transformerVariantGroup,
 } from 'unocss'
 import { safelist } from '../../packages/gui/unocss'
+import { studioIcons } from './src/components/ui/icons'
 
 /**
  * Studio embeds the `@advjs/client` game runtime (Play tab) and the
@@ -51,5 +52,6 @@ export default defineConfig({
   },
   safelist: [
     ...safelist,
+    ...new Set(Object.values(studioIcons)),
   ],
 })

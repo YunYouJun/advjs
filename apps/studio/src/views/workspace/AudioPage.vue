@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { onIonViewWillEnter, onIonViewWillLeave } from '@ionic/vue'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AudioWorkspace from '../../components/audio/AudioWorkspace.vue'
@@ -13,8 +12,12 @@ const router = useRouter()
 const workflow = computed(() => readVoiceWorkflowQuery(route.query))
 const previewActive = shallowRef(true)
 watch(() => route.path, path => previewActive.value = path === '/tabs/workspace/audio', { immediate: true })
-onIonViewWillEnter(() => previewActive.value = true)
-onIonViewWillLeave(() => previewActive.value = false)
+onMounted(() => {
+  previewActive.value = route.path === '/tabs/workspace/audio'
+})
+onBeforeUnmount(() => {
+  previewActive.value = false
+})
 </script>
 
 <template>

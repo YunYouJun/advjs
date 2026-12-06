@@ -1,29 +1,15 @@
 <script setup lang="ts">
 import type { CloudProjectRecord } from '../../composables/useCloudBinding'
-import {
-  IonBackButton,
-  IonButtons,
-  IonHeader,
-  IonIcon,
-  IonSpinner,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import {
-  bookOutline,
-  cloudUploadOutline,
-  eyeOffOutline,
-  eyeOutline,
-  peopleOutline,
-  ribbonOutline,
-} from 'ionicons/icons'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SIcon from '../../components/ui/SIcon.vue'
+import SSpinner from '../../components/ui/SSpinner.vue'
 import { useCloudbase } from '../../composables/useCloudbase'
 import { useCloudBinding } from '../../composables/useCloudBinding'
 import { useProjectContent } from '../../composables/useProjectContent'
+import { showToast } from '../../composables/useStudioOverlay'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useStudioStore } from '../../stores/useStudioStore'
 
@@ -85,12 +71,11 @@ async function handleBindCurrent() {
 
   const project = studioStore.currentProject
   if (!project) {
-    const toast = await toastController.create({
+    showToast({
       message: t('portfolio.noProject'),
       duration: 2000,
       position: 'top',
     })
-    await toast.present()
     return
   }
 
@@ -105,21 +90,19 @@ async function handleBindCurrent() {
   })
 
   if (cloudId) {
-    const toast = await toastController.create({
+    showToast({
       message: t('portfolio.bindSuccess'),
       duration: 1500,
       position: 'top',
     })
-    await toast.present()
     await loadProjects()
   }
   else if (error.value) {
-    const toast = await toastController.create({
+    showToast({
       message: `${t('portfolio.bindFailed')}: ${error.value}`,
       duration: 2000,
       position: 'top',
     })
-    await toast.present()
   }
 }
 
@@ -139,22 +122,11 @@ function formatDate(ts: number): string {
 </script>
 
 <template>
-  <LayoutPage :title="t('portfolio.title')">
-    <IonHeader collapse="condense">
-      <IonToolbar>
-        <IonButtons slot="start">
-          <IonBackButton default-href="/tabs/me" />
-        </IonButtons>
-        <IonTitle size="large">
-          {{ t('portfolio.title') }}
-        </IonTitle>
-      </IonToolbar>
-    </IonHeader>
-
+  <LayoutPage :title="t('portfolio.title')" show-back-button default-href="/tabs/me">
     <div class="page-container">
       <!-- Not logged in -->
       <div v-if="!authStore.isLoggedIn" class="empty-state">
-        <IonIcon :icon="ribbonOutline" class="empty-state__icon" />
+        <SIcon :icon="studioIcons.ribbon" class="empty-state__icon" />
         <h3>{{ t('portfolio.loginRequired') }}</h3>
         <p>{{ t('portfolio.loginRequiredDesc') }}</p>
       </div>
@@ -186,14 +158,14 @@ function formatDate(ts: number): string {
           :disabled="isBusy || !studioStore.currentProject"
           @click="handleBindCurrent"
         >
-          <IonIcon :icon="cloudUploadOutline" />
+          <SIcon :icon="studioIcons.cloudUpload" />
           <span>{{ t('portfolio.bindCurrent') }}</span>
-          <IonSpinner v-if="isBusy" name="dots" />
+          <SSpinner v-if="isBusy" size="sm" />
         </button>
 
         <!-- Loading -->
         <div v-if="isLoading" class="loading-state">
-          <IonSpinner name="crescent" />
+          <SSpinner />
         </div>
 
         <!-- Project List -->
@@ -205,16 +177,16 @@ function formatDate(ts: number): string {
           >
             <div class="project-item__cover">
               <img v-if="record.cover" :src="record.cover" alt="">
-              <IonIcon v-else :icon="bookOutline" />
+              <SIcon v-else :icon="studioIcons.book" />
             </div>
             <div class="project-item__info">
               <span class="project-item__name">{{ record.name }}</span>
               <span class="project-item__desc">{{ record.description || t('portfolio.noDescription') }}</span>
               <span class="project-item__meta">
                 <template v-if="record.stats">
-                  <IonIcon :icon="peopleOutline" />
+                  <SIcon :icon="studioIcons.people" class="project-item__meta-icon" />
                   {{ record.stats.characters }}
-                  <IonIcon :icon="bookOutline" />
+                  <SIcon :icon="studioIcons.book" class="project-item__meta-icon" />
                   {{ record.stats.chapters }}
                 </template>
                 · {{ formatDate(record.updatedAt) }}
@@ -225,14 +197,14 @@ function formatDate(ts: number): string {
               :title="record.published ? t('portfolio.unpublish') : t('portfolio.publish')"
               @click="handleTogglePublished(record)"
             >
-              <IonIcon :icon="record.published ? eyeOutline : eyeOffOutline" />
+              <SIcon :icon="record.published ? studioIcons.eye : studioIcons.eyeOff" />
             </button>
           </div>
         </div>
 
         <!-- Empty -->
         <div v-else class="empty-state">
-          <IonIcon :icon="ribbonOutline" class="empty-state__icon" />
+          <SIcon :icon="studioIcons.ribbon" class="empty-state__icon" />
           <h3>{{ t('portfolio.empty') }}</h3>
           <p>{{ t('portfolio.emptyDesc') }}</p>
         </div>
@@ -289,9 +261,9 @@ function formatDate(ts: number): string {
   width: 100%;
   height: 44px;
   border-radius: var(--adv-radius-md);
-  border: 1.5px dashed var(--ion-color-primary);
+  border: 1.5px dashed var(--adv-primary);
   background: transparent;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
   cursor: pointer;
@@ -299,7 +271,7 @@ function formatDate(ts: number): string {
 }
 
 .bind-btn:hover:not(:disabled) {
-  background: rgba(var(--ion-color-primary-rgb), 0.06);
+  background: rgba(var(--adv-primary-rgb), 0.06);
 }
 
 .bind-btn:disabled {
@@ -377,7 +349,7 @@ function formatDate(ts: number): string {
   gap: 4px;
 }
 
-.project-item__meta ion-icon {
+.project-item__meta-icon {
   font-size: var(--adv-font-body-sm);
 }
 

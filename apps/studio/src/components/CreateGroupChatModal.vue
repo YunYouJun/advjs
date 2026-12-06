@@ -1,23 +1,18 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import {
-  IonButton,
-  IonButtons,
-  IonCheckbox,
-  IonContent,
-  IonHeader,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useGroupChatStore } from '../stores/useGroupChatStore'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SFormField from './ui/SFormField.vue'
+import SHeader from './ui/SHeader.vue'
+import SInput from './ui/SInput.vue'
+import SList from './ui/SList.vue'
+import SListItem from './ui/SListItem.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   isOpen: boolean
@@ -79,59 +74,110 @@ function generateDefaultName(ids: string[]): string {
 </script>
 
 <template>
-  <IonModal :is-open="isOpen" @did-dismiss="emit('close')">
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonButton @click="emit('close')">
+  <SModal
+    :open="isOpen"
+    :title="t('world.createGroupChat')"
+    @close="emit('close')"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('world.createGroupChat')" centered>
+        <template #start>
+          <SButton variant="ghost" size="sm" @click="emit('close')">
             {{ t('common.cancel') }}
-          </IonButton>
-        </IonButtons>
-        <IonTitle>{{ t('world.createGroupChat') }}</IonTitle>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="end">
-          <IonButton :disabled="!canCreate" :strong="true" @click="handleCreate">
+          </SButton>
+        </template>
+        <template #end>
+          <SButton variant="primary" size="sm" :disabled="!canCreate" @click="handleCreate">
             {{ t('common.ok') }}
-          </IonButton>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent>
-      <IonList>
-        <IonItem>
-          <IonInput
+    <SContent>
+      <div class="cgcm-name">
+        <SFormField class="cgcm-field" :label="t('world.groupChatName')">
+          <SInput
             v-model="roomName"
-            :label="t('world.groupChatName')"
-            label-placement="stacked"
             :placeholder="t('world.groupChatNamePlaceholder')"
           />
-        </IonItem>
-      </IonList>
+        </SFormField>
+      </div>
 
-      <div style="padding: 8px 16px;">
-        <p style="font-size: var(--adv-font-body-sm); font-weight: 600; color: var(--adv-text-secondary);">
+      <div class="cgcm-section-head">
+        <p class="cgcm-section-title">
           {{ t('world.selectCharacters') }}
         </p>
-        <p v-if="!canCreate && selectedIds.size > 0" style="font-size: var(--adv-font-caption); color: var(--adv-text-tertiary);">
+        <p v-if="!canCreate && selectedIds.size > 0" class="cgcm-section-hint">
           {{ t('world.minParticipants') }}
         </p>
       </div>
 
-      <IonList>
-        <IonItem v-for="char in characters" :key="char.id" @click="toggleCharacter(char.id)">
-          <IonCheckbox
-            :checked="selectedIds.has(char.id)"
-            :disabled="!selectedIds.has(char.id) && selectedIds.size >= maxParticipants"
-            @ion-change="toggleCharacter(char.id)"
-          />
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonLabel slot="end">
-            {{ char.name }}
-          </IonLabel>
-        </IonItem>
-      </IonList>
-    </IonContent>
-  </IonModal>
+      <SList>
+        <SListItem v-for="char in characters" :key="char.id" @click="toggleCharacter(char.id)">
+          <div class="cgcm-char-row">
+            <input
+              type="checkbox"
+              class="cgcm-checkbox"
+              :checked="selectedIds.has(char.id)"
+              :disabled="!selectedIds.has(char.id) && selectedIds.size >= maxParticipants"
+              @click.stop
+              @change="toggleCharacter(char.id)"
+            >
+            <span class="cgcm-char-name">{{ char.name }}</span>
+          </div>
+        </SListItem>
+      </SList>
+    </SContent>
+  </SModal>
 </template>
+
+<style scoped>
+.cgcm-name {
+  padding: var(--adv-space-md);
+  border-bottom: 1px solid var(--adv-border-subtle);
+}
+
+.cgcm-field :deep(.s-form-field__control > *) {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.cgcm-section-head {
+  padding: var(--adv-space-sm) var(--adv-space-md);
+}
+
+.cgcm-section-title {
+  margin: 0;
+  font-size: var(--adv-font-body-sm);
+  font-weight: 600;
+  color: var(--adv-text-secondary);
+}
+
+.cgcm-section-hint {
+  margin: var(--adv-space-xs) 0 0;
+  font-size: var(--adv-font-caption);
+  color: var(--adv-text-tertiary);
+}
+
+.cgcm-char-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--adv-space-sm);
+  width: 100%;
+}
+
+.cgcm-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--adv-primary);
+  cursor: pointer;
+}
+
+.cgcm-char-name {
+  font-size: var(--adv-font-body);
+  color: var(--adv-text-primary);
+}
+</style>

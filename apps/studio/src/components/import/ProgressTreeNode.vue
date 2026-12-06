@@ -7,14 +7,9 @@
   than a projectGenerator-specific type.
 -->
 <script setup lang="ts">
-import { IonIcon } from '@ionic/vue'
-import {
-  alertCircleOutline,
-  checkmarkCircleOutline,
-  ellipseOutline,
-  refreshOutline,
-} from 'ionicons/icons'
 import { computed } from 'vue'
+import { studioIcons } from '../ui/icons'
+import SIcon from '../ui/SIcon.vue'
 
 export interface ProgressTreeNodeView {
   key: string
@@ -36,10 +31,10 @@ defineEmits<{
 
 const statusIcon = computed(() => {
   switch (props.node.status) {
-    case 'complete': return checkmarkCircleOutline
-    case 'failed': return alertCircleOutline
+    case 'complete': return studioIcons.checkmarkCircle
+    case 'failed': return studioIcons.alertCircle
     case 'running': return null // rendered as animated dot
-    default: return ellipseOutline
+    default: return studioIcons.ellipse
   }
 })
 </script>
@@ -49,7 +44,7 @@ const statusIcon = computed(() => {
     <div class="progress-node__head">
       <span class="progress-node__icon" :aria-hidden="true">
         <span v-if="node.status === 'running'" class="progress-node__dot" />
-        <IonIcon v-else-if="statusIcon" :icon="statusIcon" />
+        <SIcon v-else-if="statusIcon" :icon="statusIcon" />
       </span>
       <span class="progress-node__label">{{ node.label }}</span>
       <button
@@ -60,7 +55,7 @@ const statusIcon = computed(() => {
         :aria-label="$t('importSource.retryStep')"
         @click="$emit('retry', node.key)"
       >
-        <IonIcon :icon="refreshOutline" aria-hidden="true" />
+        <SIcon :icon="studioIcons.refresh" />
       </button>
     </div>
     <div v-if="node.message" class="progress-node__message">
@@ -73,8 +68,8 @@ const statusIcon = computed(() => {
         class="progress-node__child"
         :data-status="child.status"
       >
-        <IonIcon
-          :icon="child.status === 'complete' ? checkmarkCircleOutline : alertCircleOutline"
+        <SIcon
+          :icon="child.status === 'complete' ? studioIcons.checkmarkCircle : studioIcons.alertCircle"
           class="progress-node__child-icon"
         />
         <span>{{ child.label }}</span>
@@ -112,16 +107,16 @@ const statusIcon = computed(() => {
 }
 
 .progress-node[data-status='complete'] .progress-node__icon {
-  color: var(--ion-color-success, #2dd36f);
+  color: var(--adv-success);
 }
 .progress-node[data-status='failed'] .progress-node__icon {
-  color: var(--ion-color-danger, #eb445a);
+  color: var(--adv-danger);
 }
 .progress-node[data-status='pending'] .progress-node__icon {
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
 }
 .progress-node[data-status='running'] .progress-node__icon {
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
 }
 
 .progress-node__dot {
@@ -145,13 +140,13 @@ const statusIcon = computed(() => {
 
 .progress-node__label {
   flex: 1;
-  color: var(--ion-text-color, inherit);
+  color: var(--adv-text-primary);
 }
 
 .progress-node__retry {
   background: transparent;
   border: none;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   cursor: pointer;
   padding: 4px;
   border-radius: var(--adv-radius-xs);
@@ -166,7 +161,7 @@ const statusIcon = computed(() => {
   margin-left: 28px;
   margin-top: 4px;
   font-size: 0.8rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   line-height: 1.4;
 }
 
@@ -182,12 +177,12 @@ const statusIcon = computed(() => {
   gap: 6px;
   padding: 2px 0;
   font-size: 0.8rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   animation: progress-node-child-in 0.3s ease-out;
 }
 
 .progress-node__child[data-status='failed'] {
-  color: var(--ion-color-danger, #eb445a);
+  color: var(--adv-danger);
 }
 
 .progress-node__child-icon {

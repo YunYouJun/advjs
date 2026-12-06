@@ -1,25 +1,20 @@
 <script setup lang="ts">
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonModal,
-  IonNote,
-  IonSpinner,
-  IonTextarea,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useManagedAuthoring } from '../composables/useManagedAuthoring'
 import { useProjectContent } from '../composables/useProjectContent'
 import { useProjectDescription } from '../composables/useProjectDescription'
 import { showToast } from '../utils/toast'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SFormField from './ui/SFormField.vue'
+import SHeader from './ui/SHeader.vue'
+import SList from './ui/SList.vue'
+import SListItem from './ui/SListItem.vue'
+import SModal from './ui/SModal.vue'
+import SSpinner from './ui/SSpinner.vue'
+import STextarea from './ui/STextarea.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   isOpen: boolean
@@ -61,68 +56,99 @@ async function runGenerate() {
 </script>
 
 <template>
-  <IonModal :is-open="isOpen" @did-dismiss="emit('close')">
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonButton @click="emit('close')">
+  <SModal
+    :open="isOpen"
+    :title="t('aiAuthoring.outline.modalTitle')"
+    size="md"
+    @update:open="(open: boolean) => { if (!open) emit('close') }"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('aiAuthoring.outline.modalTitle')">
+        <template #start>
+          <SButton variant="ghost" size="sm" @click="emit('close')">
             {{ t('common.cancel') }}
-          </IonButton>
-        </IonButtons>
-        <IonTitle>{{ t('aiAuthoring.outline.modalTitle') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent>
-      <IonList>
-        <IonItem>
-          <IonLabel>
-            <h3>{{ t('aiAuthoring.outline.contextTitle') }}</h3>
-            <p>
-              {{ t('aiAuthoring.outline.contextWorld', { n: worldMd.length }) }}
-              ·
-              {{ t('aiAuthoring.outline.contextCharacters', { n: characters.length }) }}
-            </p>
-          </IonLabel>
-        </IonItem>
-        <IonItem>
-          <IonTextarea
-            v-model="hint"
-            :label="t('aiAuthoring.outline.hintLabel')"
-            label-placement="stacked"
-            :placeholder="t('aiAuthoring.outline.hintPlaceholder')"
-            :auto-grow="true"
-            :rows="2"
-            :disabled="managed.isSubmitting.value"
-          />
-        </IonItem>
-      </IonList>
+    <SContent>
+      <SList>
+        <SListItem :interactive="false">
+          <h3 class="managed-modal__title">
+            {{ t('aiAuthoring.outline.contextTitle') }}
+          </h3>
+          <p class="managed-modal__desc">
+            {{ t('aiAuthoring.outline.contextWorld', { n: worldMd.length }) }}
+            ·
+            {{ t('aiAuthoring.outline.contextCharacters', { n: characters.length }) }}
+          </p>
+        </SListItem>
+        <div class="managed-modal__field">
+          <SFormField :label="t('aiAuthoring.outline.hintLabel')">
+            <STextarea
+              v-model="hint"
+              :placeholder="t('aiAuthoring.outline.hintPlaceholder')"
+              :auto-grow="true"
+              :rows="2"
+              :disabled="managed.isSubmitting.value"
+            />
+          </SFormField>
+        </div>
+      </SList>
 
-      <div style="padding: var(--adv-space-md);">
-        <IonButton
+      <div class="managed-modal__actions">
+        <SButton
+          variant="primary"
+          block
           :disabled="!canGenerate"
-          expand="block"
           @click="runGenerate"
         >
-          <IonSpinner v-if="managed.isSubmitting.value" name="crescent" style="margin-right: 8px; width: 16px; height: 16px;" />
+          <SSpinner v-if="managed.isSubmitting.value" size="sm" />
           {{ t('aiAuthoring.outline.generate') }}
-        </IonButton>
-        <IonNote v-if="managed.errorCode.value" color="danger" class="managed-note">
+        </SButton>
+        <p v-if="managed.errorCode.value" class="managed-note managed-note--danger">
           {{ t(`managedAuthoring.errors.${managed.errorCode.value}`) }}
-        </IonNote>
-        <IonNote v-else class="managed-note">
+        </p>
+        <p v-else class="managed-note">
           {{ t('managedAuthoring.handoff') }}
-        </IonNote>
+        </p>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
+.managed-modal__title {
+  margin: 0;
+  font-size: var(--adv-font-body);
+  font-weight: 600;
+  color: var(--adv-text-primary);
+}
+
+.managed-modal__desc {
+  margin: 0;
+  font-size: var(--adv-font-body-sm);
+  color: var(--adv-text-secondary);
+}
+
+.managed-modal__field {
+  padding: 12px 14px;
+}
+
+.managed-modal__actions {
+  padding: var(--adv-space-md);
+}
+
 .managed-note {
   display: block;
-  margin-top: var(--adv-space-sm);
+  margin: var(--adv-space-sm) 0 0;
+  color: var(--adv-text-secondary);
+  font-size: var(--adv-font-body-sm);
   line-height: 1.5;
+}
+
+.managed-note--danger {
+  color: var(--adv-danger);
 }
 </style>

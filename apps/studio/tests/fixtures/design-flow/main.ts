@@ -8,6 +8,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import AudioWorkspace from '../../../src/components/audio/AudioWorkspace.vue'
 import FlowWorkspace from '../../../src/components/flow/FlowWorkspace.vue'
 import GamePlayer from '../../../src/components/GamePlayer.vue'
+import { StudioOverlayHost } from '../../../src/components/ui'
 import { cloudbaseAuthInjectionKey } from '../../../src/composables/useCloudbase'
 import { useManagedVoiceSession } from '../../../src/composables/useManagedVoiceSession'
 import { useProjectContent } from '../../../src/composables/useProjectContent'
@@ -18,9 +19,6 @@ import { useAuthStore } from '../../../src/stores/useAuthStore'
 import { useStudioStore } from '../../../src/stores/useStudioStore'
 import { MemoryFsAdapter } from '../../../src/utils/fs/MemoryFsAdapter'
 import { createStudioAudioService } from '../../../src/utils/projectAudio'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import '../../../src/theme/shared.css'
@@ -81,6 +79,7 @@ async function main() {
     return () => h('main', [
       h('nav', { style: tab.value === 'player' ? 'display:none' : 'display:flex;flex-wrap:wrap;gap:8px;padding:16px' }, ['flow', 'audio', 'player'].map(value => h('button', { 'type': 'button', 'aria-pressed': tab.value === value, 'style': 'min-height:48px;padding:8px 16px', 'onClick': () => tab.value = value }, value === 'flow' ? '编辑 Flow' : value === 'audio' ? '音频工作区' : '实际播放器'))),
       tab.value === 'flow' ? h(FlowWorkspace, { active: true, onPlay: () => tab.value = 'player' }) : tab.value === 'audio' ? h(AudioWorkspace, { active: true }) : h('section', { style: 'height:100dvh;min-height:360px' }, [h(GamePlayer, { ref: player, chapterFile: 'adv/chapters/intro.chapter.json' })]),
+      h(StudioOverlayHost),
     ])
   } }))
   app.use(pinia)

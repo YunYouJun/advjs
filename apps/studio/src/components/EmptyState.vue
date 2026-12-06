@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IonIcon } from '@ionic/vue'
+import SIcon from './ui/SIcon.vue'
 
 defineProps<{
   icon?: string
@@ -11,7 +11,7 @@ defineProps<{
 <template>
   <div class="empty-state">
     <div v-if="icon" class="empty-state__illustration">
-      <IonIcon :icon="icon" />
+      <SIcon :icon="icon" />
     </div>
     <p v-if="title" class="empty-state__title">
       {{ title }}

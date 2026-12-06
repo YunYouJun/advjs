@@ -1,8 +1,7 @@
-import { IonApp, IonicVue } from '@ionic/vue'
-import { createRouter } from '@ionic/vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h } from 'vue'
-import { createMemoryHistory } from 'vue-router'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { StudioOverlayHost } from '../../../src/components/ui'
 import { useContentDelete } from '../../../src/composables/useContentDelete'
 import { useProjectContent } from '../../../src/composables/useProjectContent'
 import i18n from '../../../src/i18n'
@@ -11,10 +10,6 @@ import { db, dbReady } from '../../../src/utils/db'
 import { MemoryFsAdapter } from '../../../src/utils/fs/MemoryFsAdapter'
 import { whenStudioProjectWritesSettle } from '../../../src/utils/projectWriteQueue'
 import EditorPage from '../../../src/views/EditorPage.vue'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/structure.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import 'virtual:uno.css'
@@ -48,12 +43,13 @@ async function main() {
   await router.push({ path: '/editor', query: { file: path } })
   const Host = defineComponent({ setup() {
     const deletion = useContentDelete()
-    return () => h(IonApp, {}, () => [
+    return () => h('div', { class: 'studio-fixture-root', style: 'height:100%' }, [
       h(EditorPage),
       h('button', { 'data-testid': 'delete-file', 'style': { position: 'fixed', bottom: '8px', right: '8px', zIndex: 10 }, 'onClick': () => void deletion.deleteFile(deletedPath, '删除当前林舟档案？') }, '删除林舟档案'),
+      h(StudioOverlayHost),
     ])
   } })
-  const app = createApp(Host).use(pinia).use(IonicVue, { mode: 'ios', animated: false }).use(router).use(i18n)
+  const app = createApp(Host).use(pinia).use(router).use(i18n)
   i18n.global.locale.value = 'zh-CN'
   app.mount('#app')
   const content = app.runWithContext(() => useProjectContent())

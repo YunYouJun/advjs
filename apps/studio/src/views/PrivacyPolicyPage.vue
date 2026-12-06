@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { IonContent, IonPage } from '@ionic/vue'
+import SContent from '../components/ui/SContent.vue'
+import SPage from '../components/ui/SPage.vue'
 </script>
 
 <template>
-  <IonPage>
-    <IonContent :fullscreen="true">
+  <SPage>
+    <SContent :fullscreen="true">
       <main class="policy-page">
         <article class="policy-document">
           <header class="policy-header">
@@ -160,8 +161,8 @@ import { IonContent, IonPage } from '@ionic/vue'
           </footer>
         </article>
       </main>
-    </IonContent>
-  </IonPage>
+    </SContent>
+  </SPage>
 </template>
 
 <style scoped>

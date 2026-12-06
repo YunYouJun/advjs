@@ -21,9 +21,10 @@ test.describe('Play Tab — Phase 17a', () => {
 
     if (!hasProject) {
       const quickStartBtn = page.getByRole('button', { name: /立即体验|一键体验|Quick Start|quick-start/ })
-      if (await quickStartBtn.isVisible({ timeout: 3000 })) {
+      const visible = await quickStartBtn.waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false)
+      if (visible) {
         await quickStartBtn.click()
-        await page.waitForTimeout(2500)
+        await page.waitForURL(/\/tabs\/world/, { timeout: 10000 })
       }
       else {
         test.skip()
@@ -43,7 +44,7 @@ test.describe('Play Tab — Phase 17a', () => {
       ['剧情统计', 'Stats'],
       ['分支图', 'Branch Graph'],
     ]) {
-      const btn = page.locator(`ion-button[aria-label="${labels[0]}"], ion-button[aria-label="${labels[1]}"]`).first()
+      const btn = page.locator(`button[aria-label="${labels[0]}"], button[aria-label="${labels[1]}"]`).first()
       await expect(btn).toBeVisible({ timeout: 5000 })
     }
   })
@@ -52,7 +53,7 @@ test.describe('Play Tab — Phase 17a', () => {
     await page.goto('/tabs/play')
     await page.waitForTimeout(2500)
 
-    const cgBtn = page.locator('ion-button[aria-label="CG 回廊"], ion-button[aria-label="CG Gallery"]').first()
+    const cgBtn = page.locator('button[aria-label="CG 回廊"], button[aria-label="CG Gallery"]').first()
     await cgBtn.click()
     await page.waitForTimeout(500)
 
@@ -67,7 +68,7 @@ test.describe('Play Tab — Phase 17a', () => {
     await page.goto('/tabs/play')
     await page.waitForTimeout(2500)
 
-    const statsBtn = page.locator('ion-button[aria-label="剧情统计"], ion-button[aria-label="Stats"]').first()
+    const statsBtn = page.locator('button[aria-label="剧情统计"], button[aria-label="Stats"]').first()
     await statsBtn.click()
     await page.waitForTimeout(500)
 
@@ -85,9 +86,9 @@ test.describe('Play Tab — Phase 17a', () => {
     await expect(firstNode).toBeVisible({ timeout: 5000 })
     await firstNode.click()
 
-    await expect(page.getByText(/创作跳转预览中|Authoring seek preview/)).toBeVisible()
+    await expect(page.getByText(/节点预览|Node preview|创作跳转预览中|Authoring seek preview/)).toBeVisible()
     await page.getByRole('button', { name: /返回游玩|Return to play/ }).click()
-    await expect(page.getByText(/创作跳转预览中|Authoring seek preview/)).toBeHidden()
+    await expect(page.getByText(/节点预览|Node preview|创作跳转预览中|Authoring seek preview/)).toBeHidden()
   })
 
   test('Play progress persists in localStorage across reload', async ({ page }) => {

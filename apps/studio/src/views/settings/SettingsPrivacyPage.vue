@@ -1,18 +1,9 @@
 <script setup lang="ts">
-import {
-  alertController,
-  IonBackButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonPage,
-  IonTitle,
-  IonToggle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LayoutPage from '../../components/common/LayoutPage.vue'
+import SToggle from '../../components/ui/SToggle.vue'
+import { showAlert, showToast } from '../../composables/useStudioOverlay'
 import { flush as flushTelemetry, getOptIn, setOptIn } from '../../utils/telemetry'
 
 const { t } = useI18n()
@@ -31,8 +22,7 @@ onMounted(() => {
   telemetryEnabled.value = getOptIn() === 'allow'
 })
 
-function onTelemetryChange(event: CustomEvent) {
-  const checked = (event.detail as { checked: boolean }).checked
+function onTelemetryChange(checked: boolean) {
   telemetryEnabled.value = checked
   setOptIn(checked ? 'allow' : 'deny')
   // Best-effort flush so a user who just enabled telemetry doesn't accumulate
@@ -42,7 +32,7 @@ function onTelemetryChange(event: CustomEvent) {
 }
 
 async function clearTelemetryQueue() {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('settings.privacy.clearQueueTitle'),
     message: t('settings.privacy.clearQueueMessage'),
     buttons: [
@@ -55,124 +45,108 @@ async function clearTelemetryQueue() {
             localStorage.removeItem('advjs-studio:telemetry-queue')
           }
           catch { /* private mode */ }
-          const toast = await toastController.create({
+          showToast({
             message: t('settings.privacy.clearQueueDone'),
             duration: 1500,
             position: 'top',
           })
-          await toast.present()
         },
       },
     ],
   })
-  await alert.present()
 }
 </script>
 
 <template>
-  <IonPage>
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonBackButton :text="t('common.back')" default-href="/tabs/me/settings" />
-        </IonButtons>
-        <IonTitle>{{ t('settings.privacy.title') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent :fullscreen="true">
-      <IonHeader collapse="condense">
-        <IonToolbar>
-          <IonTitle size="large">
-            {{ t('settings.privacy.title') }}
-          </IonTitle>
-        </IonToolbar>
-      </IonHeader>
+  <LayoutPage
+    :title="t('settings.privacy.title')"
+    show-back-button
+    default-href="/tabs/me/settings"
+  >
+    <div class="page-container">
+      <!-- Anonymous telemetry toggle -->
+      <section class="card">
+        <header class="card__header">
+          <h3 class="card__title">
+            {{ t('settings.privacy.telemetryTitle') }}
+          </h3>
+          <p class="card__desc">
+            {{ t('settings.privacy.telemetryDesc') }}
+          </p>
+        </header>
+        <div class="card__row">
+          <span class="card__row-label">{{ t('settings.privacy.telemetryEnable') }}</span>
+          <SToggle
+            :model-value="telemetryEnabled"
+            :aria-label="t('settings.privacy.telemetryEnable')"
+            @update:model-value="onTelemetryChange"
+          />
+        </div>
+      </section>
 
-      <div class="page-container">
-        <!-- Anonymous telemetry toggle -->
-        <section class="card">
-          <header class="card__header">
-            <h3 class="card__title">
-              {{ t('settings.privacy.telemetryTitle') }}
-            </h3>
-            <p class="card__desc">
-              {{ t('settings.privacy.telemetryDesc') }}
-            </p>
-          </header>
-          <div class="card__row">
-            <span class="card__row-label">{{ t('settings.privacy.telemetryEnable') }}</span>
-            <IonToggle
-              :checked="telemetryEnabled"
-              @ion-change="onTelemetryChange"
-            />
-          </div>
-        </section>
+      <!-- What's collected -->
+      <section class="card">
+        <header class="card__header">
+          <h3 class="card__title">
+            {{ t('settings.privacy.collectedTitle') }}
+          </h3>
+          <p class="card__desc">
+            {{ t('settings.privacy.collectedDesc') }}
+          </p>
+        </header>
+        <ul class="bullets">
+          <li>{{ t('settings.privacy.collected1') }}</li>
+          <li>{{ t('settings.privacy.collected2') }}</li>
+          <li>{{ t('settings.privacy.collected3') }}</li>
+        </ul>
+        <ul class="bullets bullets--negative">
+          <li>{{ t('settings.privacy.notCollected1') }}</li>
+          <li>{{ t('settings.privacy.notCollected2') }}</li>
+          <li>{{ t('settings.privacy.notCollected3') }}</li>
+        </ul>
+      </section>
 
-        <!-- What's collected -->
-        <section class="card">
-          <header class="card__header">
-            <h3 class="card__title">
-              {{ t('settings.privacy.collectedTitle') }}
-            </h3>
-            <p class="card__desc">
-              {{ t('settings.privacy.collectedDesc') }}
-            </p>
-          </header>
-          <ul class="bullets">
-            <li>{{ t('settings.privacy.collected1') }}</li>
-            <li>{{ t('settings.privacy.collected2') }}</li>
-            <li>{{ t('settings.privacy.collected3') }}</li>
-          </ul>
-          <ul class="bullets bullets--negative">
-            <li>{{ t('settings.privacy.notCollected1') }}</li>
-            <li>{{ t('settings.privacy.notCollected2') }}</li>
-            <li>{{ t('settings.privacy.notCollected3') }}</li>
-          </ul>
-        </section>
+      <!-- Local storage explainer -->
+      <section class="card">
+        <header class="card__header">
+          <h3 class="card__title">
+            {{ t('settings.privacy.localStorageTitle') }}
+          </h3>
+          <p class="card__desc">
+            {{ t('settings.privacy.localStorageDesc') }}
+          </p>
+        </header>
+      </section>
 
-        <!-- Local storage explainer -->
-        <section class="card">
-          <header class="card__header">
-            <h3 class="card__title">
-              {{ t('settings.privacy.localStorageTitle') }}
-            </h3>
-            <p class="card__desc">
-              {{ t('settings.privacy.localStorageDesc') }}
-            </p>
-          </header>
-        </section>
+      <!-- Danger zone: clear telemetry queue -->
+      <section class="card card--danger">
+        <header class="card__header">
+          <h3 class="card__title">
+            {{ t('settings.privacy.clearQueueTitle') }}
+          </h3>
+          <p class="card__desc">
+            {{ t('settings.privacy.clearQueueDesc') }}
+          </p>
+        </header>
+        <div class="card__row">
+          <button class="danger-btn" type="button" @click="clearTelemetryQueue">
+            {{ t('common.clear') }}
+          </button>
+        </div>
+      </section>
 
-        <!-- Danger zone: clear telemetry queue -->
-        <section class="card card--danger">
-          <header class="card__header">
-            <h3 class="card__title">
-              {{ t('settings.privacy.clearQueueTitle') }}
-            </h3>
-            <p class="card__desc">
-              {{ t('settings.privacy.clearQueueDesc') }}
-            </p>
-          </header>
-          <div class="card__row">
-            <button class="danger-btn" type="button" @click="clearTelemetryQueue">
-              {{ t('common.clear') }}
-            </button>
-          </div>
-        </section>
-
-        <!-- External links -->
-        <p class="footer-text">
-          <a
-            href="/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {{ t('settings.privacy.policyLink') }}
-          </a>
-        </p>
-      </div>
-    </IonContent>
-  </IonPage>
+      <!-- External links -->
+      <p class="footer-text">
+        <a
+          href="/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ t('settings.privacy.policyLink') }}
+        </a>
+      </p>
+    </div>
+  </LayoutPage>
 </template>
 
 <style scoped>
@@ -262,13 +236,13 @@ async function clearTelemetryQueue() {
 
 .bullets--negative li::before {
   content: '✕';
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
 }
 
 .danger-btn {
   border: 1.5px solid rgba(239, 68, 68, 0.25);
   background: transparent;
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
   font-size: var(--adv-font-body-sm);
   font-weight: 600;
   padding: 8px 16px;
@@ -291,7 +265,7 @@ async function clearTelemetryQueue() {
 }
 
 .footer-text a {
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   text-decoration: none;
 }
 

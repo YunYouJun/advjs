@@ -1,19 +1,8 @@
-/* For information on how to create your own theme, please refer to:
-   http://ionicframework.com/docs/theming/ */
-
 /* ADV.JS Studio 「晴空金章」design tokens.
    Primary = Sky Blue #2563eb (云乐坊晴空蓝, 品牌主色), Accent = Adventure Gold #f59e0b.
    See docs/about/design/studio-design.md for Studio's visual specification. */
 
 :root {
-  /* Ionic primary — 晴空 Sky Blue */
-  --ion-color-primary: #2563eb;
-  --ion-color-primary-rgb: 37, 99, 235;
-  --ion-color-primary-contrast: #ffffff;
-  --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #1d4ed8;
-  --ion-color-primary-tint: #3b82f6;
-
   /* Brand — Primary (晴空蓝) */
   --adv-primary: #2563eb;
   --adv-primary-rgb: 37, 99, 235;

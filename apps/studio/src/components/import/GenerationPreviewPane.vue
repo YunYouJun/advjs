@@ -12,10 +12,10 @@
 -->
 <script setup lang="ts">
 import type { TemplateFile } from '../../utils/projectTemplate'
-import { IonIcon } from '@ionic/vue'
-import { documentOutline, documentTextOutline, folderOutline } from 'ionicons/icons'
 import { computed, ref, watch } from 'vue'
 import MarkdownMessage from '../MarkdownMessage.vue'
+import { studioIcons } from '../ui/icons'
+import SIcon from '../ui/SIcon.vue'
 
 const props = defineProps<{
   files: TemplateFile[]
@@ -49,12 +49,12 @@ watch(() => props.files.length, (n) => {
 
 function iconForPath(path: string) {
   if (path.endsWith('.character.md'))
-    return documentTextOutline
+    return studioIcons.documentText
   if (path.startsWith('adv/chapters/'))
-    return documentOutline
+    return studioIcons.document
   if (path.startsWith('adv/scenes/') || path.startsWith('adv/locations/'))
-    return folderOutline
-  return documentOutline
+    return studioIcons.folder
+  return studioIcons.document
 }
 
 function labelForPath(path: string): string {
@@ -102,7 +102,7 @@ const groupedFiles = computed(() => {
 <template>
   <section class="preview-pane" role="region" :aria-label="$t('importSource.previewTitle')">
     <div v-if="files.length === 0" class="preview-pane__empty">
-      <IonIcon :icon="documentOutline" class="preview-pane__empty-icon" />
+      <SIcon :icon="studioIcons.document" class="preview-pane__empty-icon" />
       <p>{{ emptyLabel ?? $t('importSource.previewEmpty') }}</p>
     </div>
     <div v-else class="preview-pane__layout">
@@ -129,7 +129,7 @@ const groupedFiles = computed(() => {
                 :aria-current="f.path === effectivePath ? 'true' : undefined"
                 @click="userSelectedPath = f.path"
               >
-                <IonIcon :icon="iconForPath(f.path)" aria-hidden="true" />
+                <SIcon :icon="iconForPath(f.path)" />
                 <span class="preview-pane__item-label">{{ labelForPath(f.path) }}</span>
               </button>
             </li>
@@ -156,7 +156,7 @@ const groupedFiles = computed(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--adv-surface-card, var(--ion-background-color));
+  background: var(--adv-surface-card);
   border-radius: var(--adv-radius-lg, 12px);
   border: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
   overflow: hidden;
@@ -169,7 +169,7 @@ const groupedFiles = computed(() => {
   align-items: center;
   justify-content: center;
   padding: var(--adv-space-lg, 24px);
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   gap: 12px;
 }
 .preview-pane__empty-icon {
@@ -217,7 +217,7 @@ const groupedFiles = computed(() => {
   gap: 6px;
   font-size: 0.7rem;
   font-weight: 600;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 4px 8px;
@@ -247,14 +247,14 @@ const groupedFiles = computed(() => {
   cursor: pointer;
   text-align: left;
   font-size: 0.8rem;
-  color: var(--ion-text-color, inherit);
+  color: var(--adv-text-primary, inherit);
 }
 .preview-pane__item:hover {
-  background: color-mix(in srgb, var(--ion-color-primary) 8%, transparent);
+  background: color-mix(in srgb, var(--adv-primary) 8%, transparent);
 }
 .preview-pane__item.is-active {
-  background: color-mix(in srgb, var(--ion-color-primary) 15%, transparent);
-  color: var(--ion-color-primary);
+  background: color-mix(in srgb, var(--adv-primary) 15%, transparent);
+  color: var(--adv-primary);
   font-weight: 500;
 }
 
@@ -275,7 +275,7 @@ const groupedFiles = computed(() => {
 .preview-pane__content-header {
   padding: 10px 14px;
   font-size: 0.75rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   border-bottom: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
   font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   white-space: nowrap;

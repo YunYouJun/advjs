@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import { IonIcon } from '@ionic/vue'
-import { imageOutline } from 'ionicons/icons'
 import { computed } from 'vue'
 import { getCharacterInitials, getDomainIcon, getMoodEmoji, getValidAvatarUrl } from '../utils/chatUtils'
+import { studioIcons } from './ui/icons'
+import SIcon from './ui/SIcon.vue'
 
 const props = defineProps<{
   character: AdvCharacter
@@ -70,7 +70,7 @@ const domainIcon = computed(() => getDomainIcon(props.character.knowledgeDomain 
           </div>
 
           <div v-if="tachieCount > 0" class="cc-sprites">
-            <IonIcon :icon="imageOutline" />
+            <SIcon :icon="studioIcons.image" class="cc-sprites__icon" />
             <span>{{ tachieCount }}</span>
           </div>
         </div>
@@ -127,7 +127,7 @@ const domainIcon = computed(() => getDomainIcon(props.character.knowledgeDomain 
 }
 
 .cc:focus-visible {
-  outline: 2px solid var(--ion-color-primary);
+  outline: 2px solid var(--adv-primary);
   outline-offset: -2px;
 }
 
@@ -296,7 +296,7 @@ const domainIcon = computed(() => getDomainIcon(props.character.knowledgeDomain 
   flex-shrink: 0;
 }
 
-.cc-sprites ion-icon {
+.cc-sprites__icon {
   font-size: var(--adv-font-body-sm);
 }
 

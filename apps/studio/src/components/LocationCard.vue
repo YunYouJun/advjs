@@ -1,14 +1,9 @@
 <script setup lang="ts">
 import type { LocationInfo } from '../composables/useProjectContent'
-import {
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardTitle,
-  IonIcon,
-} from '@ionic/vue'
-import { businessOutline, leafOutline, locationOutline, prismOutline } from 'ionicons/icons'
 import { computed } from 'vue'
+import { studioIcons } from './ui/icons'
+import SCard from './ui/SCard.vue'
+import SIcon from './ui/SIcon.vue'
 
 const props = defineProps<{
   location: LocationInfo
@@ -20,23 +15,23 @@ defineEmits<{
 
 const typeIcon = computed(() => {
   switch (props.location.type) {
-    case 'indoor': return businessOutline
-    case 'outdoor': return leafOutline
-    case 'virtual': return prismOutline
-    default: return locationOutline
+    case 'indoor': return studioIcons.business
+    case 'outdoor': return studioIcons.leaf
+    case 'virtual': return studioIcons.prism
+    default: return studioIcons.location
   }
 })
 </script>
 
 <template>
-  <IonCard class="location-card" button @click="$emit('click', location)">
-    <IonCardHeader>
-      <IonCardTitle class="location-card__title">
-        <IonIcon :icon="typeIcon" class="location-card__icon" />
-        {{ location.name }}
-      </IonCardTitle>
-    </IonCardHeader>
-    <IonCardContent>
+  <SCard class="location-card" padding="md" interactive @click="$emit('click', location)">
+    <div class="location-card__header">
+      <h3 class="location-card__title">
+        <SIcon :icon="typeIcon" class="location-card__icon" />
+        <span>{{ location.name }}</span>
+      </h3>
+    </div>
+    <div class="location-card__content">
       <p v-if="location.description" class="location-card__desc">
         {{ location.description }}
       </p>
@@ -51,8 +46,8 @@ const typeIcon = computed(() => {
       <div v-if="location.linkedScenes?.length" class="location-card__meta">
         {{ $t('locations.linkedScenesCount', { count: location.linkedScenes.length }) }}
       </div>
-    </IonCardContent>
-  </IonCard>
+    </div>
+  </SCard>
 </template>
 
 <style scoped>
@@ -61,12 +56,18 @@ const typeIcon = computed(() => {
   overflow: hidden;
 }
 
+.location-card__header {
+  margin-bottom: var(--adv-space-sm);
+}
+
 .location-card__title {
   display: flex;
   align-items: center;
   gap: var(--adv-space-sm);
+  margin: 0;
   font-size: var(--adv-font-body);
   font-weight: 600;
+  color: var(--adv-text-primary);
 }
 
 .location-card__icon {

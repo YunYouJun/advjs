@@ -2,7 +2,6 @@ import type { AGUIFileMutationRequest, AGUIFileTransferResult } from '@advjs/gui
 import type { WorkspaceFileEntry } from '../utils/workspaceFileSnapshot'
 import type { WorkspaceMutationRecord } from '../utils/workspaceMutationJournal'
 import type { useWorkspaceTextEditor, WorkspaceTextScope } from './useWorkspaceTextEditor'
-import { alertController, toastController } from '@ionic/vue'
 import JSZip from 'jszip'
 import { onScopeDispose, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -12,8 +11,7 @@ import { commitWorkspaceFileMutation, recoverWorkspaceFileMutation, reviewWorksp
 import { assertWorkspacePath, snapshotWorkspaceFiles, validateWorkspaceEntries, workspaceBytesHash, workspaceContains, workspaceEntryEqual } from '../utils/workspaceFileSnapshot'
 import { isLocalWorkspaceMutation, refreshWorkspaceMutationBarrier, subscribeWorkspaceMutationChanges, validateWorkspaceMutationRecord } from '../utils/workspaceMutationJournal'
 import { snapshotWorkspaceMutation, workspaceMutationAfter } from '../utils/workspaceTransferRecord'
-
-const html = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[char]!)
+import { showAlert, showToast } from './useStudioOverlay'
 
 /** Native file CRUD, author confirmation and persistent interrupted-operation recovery. */
 export function useWorkspaceFileMutations(getScope: () => WorkspaceTextScope | null, editor: ReturnType<typeof useWorkspaceTextEditor>, reloadContent: () => Promise<void>, refreshFiles: () => void = () => {}) {
@@ -96,22 +94,20 @@ export function useWorkspaceFileMutations(getScope: () => WorkspaceTextScope | n
   }))
   async function failure(cause: unknown) {
     const message = cause instanceof Error ? cause.message : String(cause)
-    const toast = await toastController.create({
+    showToast({
       message: t(/RECOVERY|JOURNAL/.test(message) ? 'workspace.recoveryRequired' : /STORAGE_LIMIT/.test(message) ? 'workspace.mutationLimit' : /CONFLICT|SCOPE_CHANGED|OVERLAP/.test(message) ? 'workspace.fileTransferConflict' : 'workspace.fileTransferFailed'),
       duration: 6000,
       color: 'warning',
       position: 'top',
     })
-    await toast.present()
   }
   async function confirm(message: string, button: string, destructive = false) {
-    const alert = await alertController.create({
+    const { role } = await showAlert({
       header: t(destructive ? 'common.confirmDelete' : 'workspace.recoveryTitle'),
       message,
       buttons: [{ text: t('common.cancel'), role: 'cancel' }, { text: button, role: 'confirm', cssClass: destructive ? 'danger' : undefined }],
     })
-    await alert.present()
-    return (await alert.onDidDismiss()).role === 'confirm'
+    return role === 'confirm'
   }
   async function makeRecord(scope: WorkspaceTextScope, kind: WorkspaceMutationRecord['kind'], roots: string[], before: WorkspaceFileEntry[], after: WorkspaceFileEntry[], drafts: WorkspaceMutationRecord['drafts'] = []): Promise<WorkspaceMutationRecord> {
     const bytes = await validateWorkspaceEntries(roots, before, drafts) + await validateWorkspaceEntries(roots, after)
@@ -144,7 +140,7 @@ export function useWorkspaceFileMutations(getScope: () => WorkspaceTextScope | n
           throw new Error('ADV_STUDIO_SOURCE_CONFLICT')
         deletion = await editor.prepareDeletion(scope, roots)
         const record = await makeRecord(scope, 'delete', roots, before, [], deletion.drafts)
-        const message = [t('workspace.deleteFilesMessage', { count: roots.length }), ...roots, ...(deletion.drafts.length ? [t('workspace.deletePrivateDrafts', { count: deletion.drafts.length })] : [])].map(html).join('<br>')
+        const message = [t('workspace.deleteFilesMessage', { count: roots.length }), ...roots, ...(deletion.drafts.length ? [t('workspace.deletePrivateDrafts', { count: deletion.drafts.length })] : [])].join('\n')
         if (!await confirm(message, t('common.delete'), true))
           return { success: false }
         await commitWorkspaceFileMutation(scope.fs, async () => record, {
@@ -241,9 +237,9 @@ export function useWorkspaceFileMutations(getScope: () => WorkspaceTextScope | n
           }
           catch { text = t('workspace.recoveryBinary', { bytes: entry.data!.byteLength }) }
         }
-        return `<p><strong>${html(path)}</strong><br>${html(t(status))}${text ? `<br>${html(text).replace(/\n/g, '<br>')}` : ''}</p>`
+        return [path, t(status), ...(text ? [text] : [])].join('\n')
       })
-      const review = [...record.roots, t('workspace.recoveryCurrentFiles', { count: actual.filter(entry => entry.kind === 'file').length }), ...(paths.length > 16 ? [t('workspace.recoveryRemaining', { count: paths.length - 16 })] : []), t(mode === 'restore' ? 'workspace.recoveryRestoreMessage' : 'workspace.recoveryKeepMessage')].map(html).join('<br>') + previews.join('')
+      const review = [...record.roots, t('workspace.recoveryCurrentFiles', { count: actual.filter(entry => entry.kind === 'file').length }), ...(paths.length > 16 ? [t('workspace.recoveryRemaining', { count: paths.length - 16 })] : []), t(mode === 'restore' ? 'workspace.recoveryRestoreMessage' : 'workspace.recoveryKeepMessage'), ...previews].join('\n\n')
       if (!await confirm(review, t(mode === 'restore' ? 'workspace.restoreOperation' : 'workspace.keepCurrentFiles'), mode === 'keep'))
         return
       await recoverWorkspaceFileMutation(scope.fs, record, actual, mode, { check: validate, applied: restoration?.commit })

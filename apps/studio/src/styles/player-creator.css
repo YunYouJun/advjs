@@ -33,7 +33,7 @@
 }
 
 .pc-step--done {
-  color: var(--ion-color-success);
+  color: var(--adv-success);
 }
 
 .pc-step__dot {
@@ -57,8 +57,8 @@
 }
 
 .pc-step--done .pc-step__dot {
-  background: var(--ion-color-success);
-  border-color: var(--ion-color-success);
+  background: var(--adv-success);
+  border-color: var(--adv-success);
   color: white;
 }
 
@@ -174,7 +174,7 @@
 }
 
 .pc-warning a {
-  color: var(--ion-color-warning);
+  color: var(--adv-warning);
   font-weight: 600;
   text-decoration: none;
 }
@@ -296,7 +296,7 @@
   border-radius: var(--adv-radius-lg);
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.3);
-  color: var(--ion-color-danger);
+  color: var(--adv-danger);
   font-size: var(--adv-font-body-sm);
   text-align: center;
 }

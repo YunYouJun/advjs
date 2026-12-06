@@ -1,34 +1,17 @@
 <script setup lang="ts">
 import type { CollabRole } from '../../stores/useCollabStore'
-import {
-  IonBackButton,
-  IonBadge,
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonItemOption,
-  IonItemOptions,
-  IonItemSliding,
-  IonLabel,
-  IonList,
-  IonNote,
-  IonPage,
-  IonSelect,
-  IonSelectOption,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import {
-  personAddOutline,
-  personRemoveOutline,
-  shieldCheckmarkOutline,
-} from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SBadge from '../../components/ui/SBadge.vue'
+import SButton from '../../components/ui/SButton.vue'
+import SFormField from '../../components/ui/SFormField.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SInput from '../../components/ui/SInput.vue'
+import SList from '../../components/ui/SList.vue'
+import SSelect from '../../components/ui/SSelect.vue'
+import SSwipeActions from '../../components/ui/SSwipeActions.vue'
 import { useCloudbaseApp } from '../../composables/useCloudbase'
 import { useCollabStore } from '../../stores/useCollabStore'
 
@@ -56,16 +39,21 @@ const onlineUids = computed(() =>
   new Set(collabStore.onlineUsers.filter(u => u.online).map(u => u.uid)),
 )
 
+const editableRoleOptions = computed(() => [
+  { value: 'editor', label: t('collabSettings.roleEditor') },
+  { value: 'viewer', label: t('collabSettings.roleViewer') },
+])
+
 const roleLabelMap: Record<CollabRole, string> = {
   owner: 'collabSettings.roleOwner',
   editor: 'collabSettings.roleEditor',
   viewer: 'collabSettings.roleViewer',
 }
 
-const roleColorMap: Record<CollabRole, string> = {
-  owner: 'warning',
+const roleBadgeVariantMap: Record<CollabRole, 'gold' | 'primary' | 'neutral'> = {
+  owner: 'gold',
   editor: 'primary',
-  viewer: 'medium',
+  viewer: 'neutral',
 }
 
 async function handleInvite() {
@@ -109,156 +97,133 @@ async function handleRoleChange(uid: string, newRole: CollabRole) {
 </script>
 
 <template>
-  <IonPage>
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonBackButton :text="t('common.back')" default-href="/tabs/workspace" />
-        </IonButtons>
-        <IonTitle>{{ t('collabSettings.title') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
+  <LayoutPage
+    :title="t('collabSettings.title')"
+    show-back-button
+    default-href="/tabs/workspace"
+  >
+    <div class="page-container">
+      <!-- No Room -->
+      <div v-if="!room" class="section-card">
+        <p class="empty-hint">
+          {{ t('collabSettings.noRoom') }}
+        </p>
+      </div>
 
-    <IonContent :fullscreen="true">
-      <IonHeader collapse="condense">
-        <IonToolbar>
-          <IonTitle size="large">
-            {{ t('collabSettings.title') }}
-          </IonTitle>
-        </IonToolbar>
-      </IonHeader>
+      <!-- Room Info -->
+      <template v-else>
+        <!-- Members List -->
+        <div class="section-card">
+          <h3 class="section-card__title">
+            <SIcon :icon="studioIcons.shieldCheckmark" />
+            {{ t('collabSettings.membersTitle', { count: members.length }) }}
+          </h3>
 
-      <div class="page-container">
-        <!-- No Room -->
-        <div v-if="!room" class="section-card">
-          <p class="empty-hint">
-            {{ t('collabSettings.noRoom') }}
-          </p>
+          <SList class="members-list" lines="none">
+            <SSwipeActions
+              v-for="member in members"
+              :key="member.uid"
+              :disabled="!(collabStore.isOwner && member.role !== 'owner')"
+            >
+              <div class="member-item" role="listitem">
+                <!-- Avatar placeholder -->
+                <div class="member-avatar" :class="{ 'member-avatar--online': onlineUids.has(member.uid) }">
+                  {{ (member.displayName || member.uid).charAt(0).toUpperCase() }}
+                </div>
+                <div class="member-info">
+                  <h4 class="member-name">
+                    {{ member.displayName || member.uid }}
+                  </h4>
+                  <p class="member-uid">
+                    {{ member.uid }}
+                  </p>
+                </div>
+                <!-- Role badge / selector -->
+                <div class="member-role-area">
+                  <span v-if="onlineUids.has(member.uid)" class="online-dot" />
+                  <SBadge
+                    v-if="member.role === 'owner'"
+                    :variant="roleBadgeVariantMap[member.role]"
+                  >
+                    {{ t(roleLabelMap[member.role]) }}
+                  </SBadge>
+                  <SSelect
+                    v-else-if="collabStore.isOwner"
+                    size="sm"
+                    :model-value="member.role"
+                    :options="editableRoleOptions"
+                    @update:model-value="(val: string) => handleRoleChange(member.uid, val as CollabRole)"
+                  />
+                  <SBadge v-else :variant="roleBadgeVariantMap[member.role]">
+                    {{ t(roleLabelMap[member.role]) }}
+                  </SBadge>
+                </div>
+              </div>
+
+              <!-- Slide to remove (owner only, can't remove self) -->
+              <template v-if="collabStore.isOwner && member.role !== 'owner'" #actions="{ close }">
+                <button
+                  type="button"
+                  class="swipe-remove-btn"
+                  @click="close(); handleRemove(member.uid)"
+                >
+                  <SIcon :icon="studioIcons.personRemove" />
+                  <span>{{ t('collabSettings.remove') }}</span>
+                </button>
+              </template>
+            </SSwipeActions>
+          </SList>
         </div>
 
-        <!-- Room Info -->
-        <template v-else>
-          <!-- Members List -->
-          <div class="section-card">
-            <h3 class="section-card__title">
-              <IonIcon :icon="shieldCheckmarkOutline" />
-              {{ t('collabSettings.membersTitle', { count: members.length }) }}
-            </h3>
+        <!-- Invite Form (owner only) -->
+        <div v-if="collabStore.isOwner" class="section-card">
+          <h3 class="section-card__title">
+            <SIcon :icon="studioIcons.personAdd" />
+            {{ t('collabSettings.inviteTitle') }}
+          </h3>
 
-            <IonList class="members-list" lines="none">
-              <IonItemSliding
-                v-for="member in members"
-                :key="member.uid"
-              >
-                <IonItem class="member-item">
-                  <!-- Avatar placeholder -->
-                  <div slot="start" class="member-avatar" :class="{ 'member-avatar--online': onlineUids.has(member.uid) }">
-                    {{ (member.displayName || member.uid).charAt(0).toUpperCase() }}
-                  </div>
-                  <IonLabel>
-                    <h3>{{ member.displayName || member.uid }}</h3>
-                    <p class="member-uid">
-                      {{ member.uid }}
-                    </p>
-                  </IonLabel>
-                  <!-- Role badge / selector -->
-                  <div slot="end" class="member-role-area">
-                    <span v-if="onlineUids.has(member.uid)" class="online-dot" />
-                    <IonBadge
-                      v-if="member.role === 'owner'"
-                      :color="roleColorMap[member.role]"
-                    >
-                      {{ t(roleLabelMap[member.role]) }}
-                    </IonBadge>
-                    <IonSelect
-                      v-else-if="collabStore.isOwner"
-                      :value="member.role"
-                      interface="popover"
-                      @ion-change="handleRoleChange(member.uid, $event.detail.value)"
-                    >
-                      <IonSelectOption value="editor">
-                        {{ t('collabSettings.roleEditor') }}
-                      </IonSelectOption>
-                      <IonSelectOption value="viewer">
-                        {{ t('collabSettings.roleViewer') }}
-                      </IonSelectOption>
-                    </IonSelect>
-                    <IonBadge v-else :color="roleColorMap[member.role]">
-                      {{ t(roleLabelMap[member.role]) }}
-                    </IonBadge>
-                  </div>
-                </IonItem>
-
-                <!-- Slide to remove (owner only, can't remove self) -->
-                <IonItemOptions
-                  v-if="collabStore.isOwner && member.role !== 'owner'"
-                  side="end"
-                >
-                  <IonItemOption color="danger" @click="handleRemove(member.uid)">
-                    <IonIcon :icon="personRemoveOutline" />
-                    {{ t('collabSettings.remove') }}
-                  </IonItemOption>
-                </IonItemOptions>
-              </IonItemSliding>
-            </IonList>
-          </div>
-
-          <!-- Invite Form (owner only) -->
-          <div v-if="collabStore.isOwner" class="section-card">
-            <h3 class="section-card__title">
-              <IonIcon :icon="personAddOutline" />
-              {{ t('collabSettings.inviteTitle') }}
-            </h3>
-
-            <div class="invite-form">
-              <IonInput
+          <div class="invite-form">
+            <SFormField :label="t('collabSettings.uidLabel')">
+              <SInput
                 v-model="inviteUid"
-                :label="t('collabSettings.uidLabel')"
-                label-placement="stacked"
+                class="invite-field-control"
                 :placeholder="t('collabSettings.uidPlaceholder')"
-                fill="outline"
               />
-              <IonInput
+            </SFormField>
+            <SFormField :label="t('collabSettings.nameLabel')">
+              <SInput
                 v-model="inviteDisplayName"
-                :label="t('collabSettings.nameLabel')"
-                label-placement="stacked"
+                class="invite-field-control"
                 :placeholder="t('collabSettings.namePlaceholder')"
-                fill="outline"
               />
-              <IonSelect
-                v-model="inviteRole"
-                :label="t('collabSettings.roleLabel')"
-                label-placement="stacked"
-                fill="outline"
-                interface="popover"
-              >
-                <IonSelectOption value="editor">
-                  {{ t('collabSettings.roleEditor') }}
-                </IonSelectOption>
-                <IonSelectOption value="viewer">
-                  {{ t('collabSettings.roleViewer') }}
-                </IonSelectOption>
-              </IonSelect>
+            </SFormField>
+            <SFormField :label="t('collabSettings.roleLabel')">
+              <SSelect
+                class="invite-field-control"
+                :model-value="inviteRole"
+                :options="editableRoleOptions"
+                @update:model-value="(val: string) => inviteRole = val as CollabRole"
+              />
+            </SFormField>
 
-              <IonNote v-if="inviteError" color="danger" class="invite-error">
-                {{ inviteError }}
-              </IonNote>
+            <p v-if="inviteError" class="invite-error" role="alert">
+              {{ inviteError }}
+            </p>
 
-              <IonButton
-                expand="block"
-                :disabled="isInviting || !inviteUid.trim()"
-                @click="handleInvite"
-              >
-                <IonIcon slot="start" :icon="personAddOutline" />
-                {{ isInviting ? t('collabSettings.inviting') : t('collabSettings.invite') }}
-              </IonButton>
-            </div>
+            <SButton
+              block
+              :disabled="isInviting || !inviteUid.trim()"
+              :loading="isInviting"
+              @click="handleInvite"
+            >
+              <SIcon :icon="studioIcons.personAdd" />
+              {{ isInviting ? t('collabSettings.inviting') : t('collabSettings.invite') }}
+            </SButton>
           </div>
-        </template>
-      </div>
-    </IonContent>
-  </IonPage>
+        </div>
+      </template>
+    </div>
+  </LayoutPage>
 </template>
 
 <style scoped>
@@ -303,12 +268,26 @@ async function handleRoleChange(uid: string, newRole: CollabRole) {
 .members-list {
   background: transparent;
   padding: 0;
+  gap: var(--adv-space-xs);
 }
 
 .member-item {
-  --background: transparent;
-  --padding-start: 0;
-  --inner-padding-end: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--adv-space-sm);
+  padding: 8px 0;
+}
+
+.member-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.member-name {
+  margin: 0;
+  font-size: var(--adv-font-body);
+  font-weight: 600;
+  color: var(--adv-text-primary);
 }
 
 .member-avatar {
@@ -327,10 +306,11 @@ async function handleRoleChange(uid: string, newRole: CollabRole) {
 }
 
 .member-avatar--online {
-  box-shadow: 0 0 0 2px var(--ion-color-success);
+  box-shadow: 0 0 0 2px var(--adv-success);
 }
 
 .member-uid {
+  margin: 2px 0 0;
   font-size: var(--adv-font-body-sm);
   color: var(--adv-text-tertiary);
 }
@@ -345,8 +325,23 @@ async function handleRoleChange(uid: string, newRole: CollabRole) {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--ion-color-success);
+  background: var(--adv-success);
   flex-shrink: 0;
+}
+
+.swipe-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--adv-radius-sm);
+  background: var(--adv-danger);
+  color: #ffffff;
+  font-size: var(--adv-font-body-sm);
+  font-weight: 600;
+  cursor: pointer;
 }
 
 /* ── Invite Form ── */
@@ -356,7 +351,14 @@ async function handleRoleChange(uid: string, newRole: CollabRole) {
   gap: var(--adv-space-sm);
 }
 
+.invite-field-control {
+  flex: 1;
+  width: 100%;
+}
+
 .invite-error {
+  margin: 0;
   font-size: var(--adv-font-body-sm);
+  color: var(--adv-danger);
 }
 </style>

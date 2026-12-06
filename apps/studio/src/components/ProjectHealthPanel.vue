@@ -3,17 +3,11 @@ import type {
   ValidationIssue,
   ValidationResult,
 } from '../utils/projectValidation'
-import { IonIcon } from '@ionic/vue'
-import {
-  alertCircleOutline,
-  buildOutline,
-  checkmarkCircleOutline,
-  chevronForwardOutline,
-  warningOutline,
-} from 'ionicons/icons'
+import type { StudioIconKey } from './ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { SIcon } from './ui'
 
 const props = defineProps<{
   result: ValidationResult
@@ -65,13 +59,13 @@ const categoryLabels: Record<string, string> = {
   runtime: 'Runtime',
 }
 
-const categoryIcons: Record<string, string> = {
-  syntax: alertCircleOutline,
-  character: alertCircleOutline,
-  scene: warningOutline,
-  audio: warningOutline,
-  location: warningOutline,
-  runtime: alertCircleOutline,
+const categoryIcons: Record<string, StudioIconKey> = {
+  syntax: 'alertCircle',
+  character: 'alertCircle',
+  scene: 'warning',
+  audio: 'warning',
+  location: 'warning',
+  runtime: 'alertCircle',
 }
 
 function jumpToIssue(issue: ValidationIssue) {
@@ -144,8 +138,8 @@ function hasCategoryFixable(issues: ValidationIssue[]): boolean {
   <div class="health-panel">
     <!-- Passed state -->
     <div v-if="result.passed" class="health-panel__passed">
-      <IonIcon
-        :icon="checkmarkCircleOutline"
+      <SIcon
+        icon="checkmarkCircle"
         class="health-panel__passed-icon"
       />
       <span>{{ t("projectHealth.noIssues") }}</span>
@@ -159,8 +153,8 @@ function hasCategoryFixable(issues: ValidationIssue[]): boolean {
         class="health-group"
       >
         <div class="health-group__header">
-          <IonIcon
-            :icon="categoryIcons[category] || warningOutline"
+          <SIcon
+            :icon="categoryIcons[category] || 'warning'"
             class="health-group__icon"
             :class="{
               'health-group__icon--error': issues.some(
@@ -178,7 +172,7 @@ function hasCategoryFixable(issues: ValidationIssue[]): boolean {
             :title="t('projectHealth.fixAll')"
             @click.stop="fixCategory(category)"
           >
-            <IonIcon :icon="buildOutline" />
+            <SIcon icon="build" />
             <span>{{ t("projectHealth.fixAll") }}</span>
           </button>
         </div>
@@ -202,11 +196,11 @@ function hasCategoryFixable(issues: ValidationIssue[]): boolean {
             :title="t('projectHealth.fix')"
             @click.stop="fixIssue(issue)"
           >
-            <IonIcon :icon="checkmarkCircleOutline" />
+            <SIcon icon="checkmarkCircle" />
           </button>
-          <IonIcon
+          <SIcon
             v-else
-            :icon="chevronForwardOutline"
+            icon="chevronForward"
             class="health-issue__arrow"
           />
         </button>
@@ -304,7 +298,7 @@ function hasCategoryFixable(issues: ValidationIssue[]): boolean {
   -webkit-tap-highlight-color: transparent;
 }
 
-.health-group__fix-all ion-icon {
+.health-group__fix-all :deep(.s-icon) {
   font-size: var(--adv-font-body-sm);
 }
 

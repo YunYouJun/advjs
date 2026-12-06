@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { IonIcon, IonSpinner } from '@ionic/vue'
-import { checkmarkCircleOutline, cloudOfflineOutline, informationCircleOutline, lockClosedOutline, refreshOutline, serverOutline, walletOutline } from 'ionicons/icons'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
 import SButton from '../../components/ui/SButton.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SSpinner from '../../components/ui/SSpinner.vue'
 import { useAuthStore } from '../../stores/useAuthStore'
 import { useManagedAgentStore } from '../../stores/useManagedAgentStore'
 
@@ -35,25 +36,28 @@ function formatPoints(microPoints: number): string {
       </section>
 
       <section class="managed-settings__status" :data-tone="serviceTone">
-        <IonIcon :icon="serviceTone === 'online' ? checkmarkCircleOutline : cloudOfflineOutline" aria-hidden="true" />
+        <SIcon
+          :icon="serviceTone === 'online' ? studioIcons.checkmarkCircle : studioIcons.cloudOffline"
+          class="managed-settings__status-icon"
+        />
         <div>
           <strong>{{ t(`managedAiSettings.status.${serviceTone}`) }}</strong>
           <span>{{ status ? t(`managedAi.status.${status}`) : t('managedAiSettings.statusDetail') }}</span>
         </div>
         <SButton size="sm" variant="outline" :loading="isRefreshing" :disabled="!isConfigured" @click="managedStore.refreshPoints()">
-          <IonIcon :icon="refreshOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.refresh" />
           {{ t('managedAiSettings.refresh') }}
         </SButton>
       </section>
 
       <section class="managed-settings__grid" :aria-label="t('managedAiSettings.pointsTitle')">
         <article>
-          <IonIcon :icon="walletOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.wallet" class="managed-settings__grid-icon" />
           <span>{{ t('managedAi.available') }}</span>
           <strong>{{ formatPoints(points?.availableMicroPoints ?? 0) }}</strong>
         </article>
         <article>
-          <IonIcon :icon="serverOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.server" class="managed-settings__grid-icon" />
           <span>{{ t('managedAi.reserved') }}</span>
           <strong>{{ formatPoints(points?.reservedMicroPoints ?? 0) }}</strong>
         </article>
@@ -61,7 +65,7 @@ function formatPoints(microPoints: number): string {
 
       <section class="managed-settings__card">
         <div class="managed-settings__card-heading">
-          <IonIcon :icon="informationCircleOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.informationCircle" class="managed-settings__card-icon" />
           <div>
             <h2>{{ t('managedAiSettings.quotaTitle') }}</h2>
             <p>{{ t('managedAiSettings.quotaBody') }}</p>
@@ -76,7 +80,7 @@ function formatPoints(microPoints: number): string {
 
       <section class="managed-settings__card">
         <div class="managed-settings__card-heading">
-          <IonIcon :icon="lockClosedOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.lockClosed" class="managed-settings__card-icon" />
           <div>
             <h2>{{ t('managedAiSettings.privacyTitle') }}</h2>
             <p>{{ t('managedAiSettings.privacyBody') }}</p>
@@ -90,7 +94,7 @@ function formatPoints(microPoints: number): string {
       </section>
 
       <div v-if="isRefreshing" class="managed-settings__live" role="status">
-        <IonSpinner name="crescent" />{{ t('managedAi.recovering') }}
+        <SSpinner size="sm" />{{ t('managedAi.recovering') }}
       </div>
     </main>
   </LayoutPage>
@@ -99,7 +103,7 @@ function formatPoints(microPoints: number): string {
 <style scoped>
 .managed-settings {
   --managed-ink: #17131f;
-  --managed-brand: #2563eb;
+  --managed-brand: var(--adv-primary, #2563eb);
   --managed-gold: #d4a853;
   display: grid;
   gap: 14px;
@@ -153,7 +157,7 @@ function formatPoints(microPoints: number): string {
 .managed-settings__status[data-tone='warning'] {
   border-left-color: #df5b63;
 }
-.managed-settings__status > ion-icon {
+.managed-settings__status-icon {
   font-size: 24px;
 }
 .managed-settings__status div,
@@ -183,7 +187,7 @@ function formatPoints(microPoints: number): string {
   border-radius: 8px;
   background: var(--adv-surface-card);
 }
-.managed-settings__grid ion-icon {
+.managed-settings__grid-icon {
   grid-row: span 2;
   color: var(--managed-brand);
   font-size: 22px;
@@ -208,7 +212,7 @@ function formatPoints(microPoints: number): string {
   gap: 11px;
   align-items: flex-start;
 }
-.managed-settings__card-heading > ion-icon {
+.managed-settings__card-icon {
   flex: 0 0 auto;
   color: var(--managed-brand);
   font-size: 23px;
@@ -251,10 +255,6 @@ function formatPoints(microPoints: number): string {
   align-items: center;
   justify-content: center;
   color: var(--adv-text-secondary);
-}
-.managed-settings__live ion-spinner {
-  width: 18px;
-  height: 18px;
 }
 
 @media (max-width: 560px) {

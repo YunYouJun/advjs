@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { IonIcon } from '@ionic/vue'
-import { wifiOutline } from 'ionicons/icons'
 import { useI18n } from 'vue-i18n'
 import { useNetworkStatus } from '../composables/useNetworkStatus'
+import { studioIcons } from './ui/icons'
+import SIcon from './ui/SIcon.vue'
 
 const { t } = useI18n()
 const { isOnline } = useNetworkStatus()
@@ -11,7 +11,7 @@ const { isOnline } = useNetworkStatus()
 <template>
   <Transition name="offline-banner">
     <div v-if="!isOnline" class="offline-banner">
-      <IonIcon :icon="wifiOutline" class="offline-banner__icon" />
+      <SIcon :icon="studioIcons.wifi" class="offline-banner__icon" />
       <span class="offline-banner__text">{{ t('offline.banner') }}</span>
     </div>
   </Transition>

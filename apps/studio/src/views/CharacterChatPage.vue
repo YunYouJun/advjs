@@ -1,37 +1,8 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
+import type { StudioActionSheetButton } from '../composables/useStudioOverlay'
 import type { DbArchivedBatch } from '../utils/db'
 import type { CharacterAiOverride } from '../utils/resolveAiConfig'
-import {
-  actionSheetController,
-  alertController,
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonTextarea,
-  IonTitle,
-  IonToolbar,
-  toastController,
-} from '@ionic/vue'
-import {
-  archiveOutline,
-  arrowBackOutline,
-  cameraOutline,
-  downloadOutline,
-  ellipsisVertical,
-  informationCircleOutline,
-  micOutline,
-  searchOutline,
-  sendOutline,
-  settingsOutline,
-  stopOutline,
-  trashOutline,
-  volumeHighOutline,
-  volumeMuteOutline,
-} from 'ionicons/icons'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -46,10 +17,18 @@ import MarkdownMessage from '../components/MarkdownMessage.vue'
 import MessageActions from '../components/MessageActions.vue'
 import RetryButton from '../components/RetryButton.vue'
 import SnapshotTree from '../components/SnapshotTree.vue'
+import { studioIcons } from '../components/ui/icons'
 import SButton from '../components/ui/SButton.vue'
+import SContent from '../components/ui/SContent.vue'
+import SHeader from '../components/ui/SHeader.vue'
+import SIcon from '../components/ui/SIcon.vue'
+import SModal from '../components/ui/SModal.vue'
+import STextarea from '../components/ui/STextarea.vue'
+import SToolbar from '../components/ui/SToolbar.vue'
 import VirtualMessageList from '../components/VirtualMessageList.vue'
 import { useProjectContent } from '../composables/useProjectContent'
 import { useSnippetShare } from '../composables/useSnippetShare'
+import { showActionSheet, showAlert, showToast } from '../composables/useStudioOverlay'
 import { useWorldContext } from '../composables/useWorldContext'
 import { useAiSettingsStore } from '../stores/useAiSettingsStore'
 import { useCharacterChatStore } from '../stores/useCharacterChatStore'
@@ -138,14 +117,14 @@ const allMessages = computed(() => {
 // Keep backward-compat alias for template
 const messages = allMessages
 
-// Connect IonContent scroll element to VirtualMessageList
-watch(layoutPageRef, async (page) => {
-  if (!page?.contentRef)
+// Connect SContent scroll element to VirtualMessageList
+watch([layoutPageRef, virtualListRef], async ([page, list]) => {
+  if (!page?.contentRef || !list)
     return
   await nextTick()
-  const scrollEl = await page.contentRef.$el?.getScrollElement?.()
+  const scrollEl = await page.contentRef.getScrollElement?.()
   if (scrollEl)
-    virtualListRef.value?.setScrollElement(scrollEl)
+    list.setScrollElement(scrollEl)
 }, { immediate: true })
 
 const memory = computed(() => {
@@ -229,8 +208,7 @@ function quickSend(text: string) {
 async function handleCopyMessage(content: string) {
   try {
     await navigator.clipboard.writeText(content)
-    const toast = await toastController.create({ message: t('chat.messageCopied'), duration: 1500, position: 'top' })
-    await toast.present()
+    showToast({ message: t('chat.messageCopied'), duration: 1500, position: 'top' })
   }
   catch {
     // silent
@@ -238,7 +216,7 @@ async function handleCopyMessage(content: string) {
 }
 
 async function handleEditMessage(msg: { content: string, timestamp: number }) {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('chat.editMessage'),
     inputs: [{ name: 'content', type: 'textarea', value: msg.content }],
     buttons: [
@@ -246,7 +224,7 @@ async function handleEditMessage(msg: { content: string, timestamp: number }) {
       {
         text: t('chat.editConfirm'),
         handler: (data) => {
-          const newText = (data.content as string || '').trim()
+          const newText = (data.content || '').trim()
           if (!newText || !character.value)
             return
           // Delete everything from this message onward and resend
@@ -273,7 +251,6 @@ async function handleEditMessage(msg: { content: string, timestamp: number }) {
       },
     ],
   })
-  await alert.present()
 }
 
 function handleDeleteMessage(timestamp: number) {
@@ -355,7 +332,7 @@ async function reloadKnowledge() {
 }
 
 async function confirmClear() {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('world.clearChatTitle'),
     message: t('world.clearChatMessage'),
     buttons: [
@@ -371,31 +348,29 @@ async function confirmClear() {
       },
     ],
   })
-  await alert.present()
 }
+
+type MoreActionKey = 'aiSettings' | 'archive' | 'snapshots' | 'batchTts' | 'toggleAutoRead' | 'export' | 'info' | 'clear'
 
 /**
  * Show overflow menu for secondary actions.
  */
 async function showMoreActions() {
-  const buttons: Array<Record<string, any>> = [
+  const buttons: StudioActionSheetButton<MoreActionKey>[] = [
     {
       text: t('world.aiSettings'),
-      icon: settingsOutline,
-      handler: () => { showAiSettings.value = true },
+      icon: studioIcons.settings,
+      data: 'aiSettings',
     },
     {
       text: t('world.viewArchive'),
-      icon: archiveOutline,
-      handler: async () => {
-        archivedBatches.value = await characterChatStore.getArchivedBatches(characterId.value)
-        showArchive.value = true
-      },
+      icon: studioIcons.archive,
+      data: 'archive',
     },
     {
       text: t('world.snapshots'),
-      icon: cameraOutline,
-      handler: () => { showSnapshots.value = !showSnapshots.value },
+      icon: studioIcons.camera,
+      data: 'snapshots',
     },
   ]
 
@@ -403,8 +378,8 @@ async function showMoreActions() {
   if (currentTtsCanGenerateBlob.value) {
     buttons.push({
       text: t('world.generateAllTts'),
-      icon: micOutline,
-      handler: () => { nextTick(() => handleBatchGenerateTts()) },
+      icon: studioIcons.mic,
+      data: 'batchTts',
     })
   }
 
@@ -414,41 +389,65 @@ async function showMoreActions() {
       text: aiSettingsStore.config.ttsAutoRead
         ? t('world.ttsAutoReadOff')
         : t('world.ttsAutoReadOn'),
-      icon: aiSettingsStore.config.ttsAutoRead ? volumeMuteOutline : volumeHighOutline,
-      handler: () => { aiSettingsStore.config.ttsAutoRead = !aiSettingsStore.config.ttsAutoRead },
+      icon: aiSettingsStore.config.ttsAutoRead ? studioIcons.volumeMute : studioIcons.volumeHigh,
+      data: 'toggleAutoRead',
     })
   }
 
   buttons.push(
     {
       text: t('world.exportTitle'),
-      icon: downloadOutline,
-      handler: () => {
-        // Defer to next tick so the action sheet closes first
-        nextTick(() => handleExport())
-      },
+      icon: studioIcons.download,
+      data: 'export',
     },
     {
       text: t('world.characterInfo'),
-      icon: informationCircleOutline,
-      handler: () => { showInfoModal.value = true },
+      icon: studioIcons.informationCircle,
+      data: 'info',
     },
     {
       text: t('world.clearChatTitle'),
       role: 'destructive',
-      icon: trashOutline,
-      handler: () => {
-        nextTick(() => confirmClear())
-      },
+      icon: studioIcons.trash,
+      data: 'clear',
     },
     { text: t('common.cancel'), role: 'cancel' },
   )
 
-  const sheet = await actionSheetController.create({
+  const { data } = await showActionSheet<MoreActionKey>({
     header: t('world.moreActions'),
     buttons,
   })
-  await sheet.present()
+
+  switch (data) {
+    case 'aiSettings':
+      showAiSettings.value = true
+      break
+    case 'archive':
+      archivedBatches.value = await characterChatStore.getArchivedBatches(characterId.value)
+      showArchive.value = true
+      break
+    case 'snapshots':
+      showSnapshots.value = !showSnapshots.value
+      break
+    case 'batchTts':
+      await handleBatchGenerateTts()
+      break
+    case 'toggleAutoRead':
+      aiSettingsStore.config.ttsAutoRead = !aiSettingsStore.config.ttsAutoRead
+      break
+    case 'export':
+      await nextTick()
+      await handleExport()
+      break
+    case 'info':
+      showInfoModal.value = true
+      break
+    case 'clear':
+      await nextTick()
+      await confirmClear()
+      break
+  }
 }
 
 /**
@@ -460,26 +459,24 @@ async function handleExport() {
 
   const charName = character.value?.name || characterId.value
 
-  const sheet = await actionSheetController.create({
+  const { data } = await showActionSheet<'advmd' | 'markdown' | 'html' | 'snippet'>({
     header: t('world.exportTitle'),
     buttons: [
       {
         text: t('world.exportAdvMd'),
-        handler: () => exportAsAdvMd(charName),
+        data: 'advmd',
       },
       {
         text: t('world.exportMarkdown'),
-        handler: () => exportAsMarkdown(charName),
+        data: 'markdown',
       },
       {
         text: t('world.exportHtml'),
-        handler: () => exportAsHtml(charName),
+        data: 'html',
       },
       {
         text: t('world.shareSnippetImage') || 'Share as image',
-        handler: () => {
-          nextTick(() => openSnippetPreview())
-        },
+        data: 'snippet',
       },
       {
         text: t('common.cancel'),
@@ -487,7 +484,20 @@ async function handleExport() {
       },
     ],
   })
-  await sheet.present()
+
+  if (data === 'advmd') {
+    await exportAsAdvMd(charName)
+  }
+  else if (data === 'markdown') {
+    await exportAsMarkdown(charName)
+  }
+  else if (data === 'html') {
+    await exportAsHtml(charName)
+  }
+  else if (data === 'snippet') {
+    await nextTick()
+    openSnippetPreview()
+  }
 }
 
 /**
@@ -508,34 +518,31 @@ async function shareSnippetImage() {
     return
   const blob = await snippet.renderToBlob(snippetCardRef.value)
   if (!blob) {
-    const toast = await toastController.create({
+    showToast({
       message: t('chatSnippet.shareFailed'),
       duration: 2000,
       color: 'danger',
     })
-    await toast.present()
     return
   }
   try {
     await snippet.shareBlob(blob, `${character.value?.name || 'chat'}-snippet.png`)
-    const ok = await toastController.create({
+    showToast({
       message: t('chatSnippet.shareSuccess'),
       duration: 1500,
       color: 'success',
     })
-    await ok.present()
     showSnippetPreview.value = false
   }
   catch (err: unknown) {
     // User cancelled the system share sheet — not an error worth surfacing
     if (err instanceof Error && err.name === 'AbortError')
       return
-    const toast = await toastController.create({
+    showToast({
       message: t('chatSnippet.shareFailed'),
       duration: 2000,
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -624,12 +631,11 @@ async function exportAsMarkdown(charName: string) {
   // Markdown export always downloads (not saved to project structure)
   downloadAsFile(content, filename)
 
-  const toast = await toastController.create({
+  showToast({
     message: t('world.exportSuccess'),
     duration: 2000,
     position: 'top',
   })
-  await toast.present()
 }
 
 async function exportAsHtml(charName: string) {
@@ -644,12 +650,11 @@ async function exportAsHtml(charName: string) {
   const safeName = charName.toLowerCase().replace(SAFE_FILENAME_RE, '_').replace(TRIM_UNDERSCORE_RE, '')
   downloadAsFile(html, `chat-${safeName}.html`, 'text/html;charset=utf-8')
 
-  const toast = await toastController.create({
+  showToast({
     message: t('world.exportSuccess'),
     duration: 2000,
     position: 'top',
   })
-  await toast.present()
 }
 
 async function saveExportedFile(filename: string, content: string) {
@@ -670,22 +675,20 @@ async function saveExportedFile(filename: string, content: string) {
       downloadAsFile(content, filename.split('/').pop() || 'export.md')
     }
 
-    const toast = await toastController.create({
+    showToast({
       message: t('world.exportSavedTo', { file: filename }),
       duration: 2000,
       position: 'top',
       color: 'success',
     })
-    await toast.present()
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('world.exportFailed'),
       duration: 2000,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
@@ -709,17 +712,16 @@ async function handleCreateSnapshot() {
   if (messages.value.length === 0)
     return
   characterChatStore.createSnapshot(characterId.value)
-  const toast = await toastController.create({
+  showToast({
     message: t('world.snapshotCreated'),
     duration: 1500,
     position: 'top',
     color: 'success',
   })
-  await toast.present()
 }
 
 async function handleRestoreSnapshot(snapshotId: string) {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('world.restoreSnapshot'),
     message: t('world.restoreSnapshotConfirm'),
     buttons: [
@@ -732,11 +734,10 @@ async function handleRestoreSnapshot(snapshotId: string) {
       },
     ],
   })
-  await alert.present()
 }
 
 async function handleDeleteSnapshot(snapshotId: string) {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('world.deleteSnapshot'),
     message: t('world.deleteSnapshotConfirm'),
     buttons: [
@@ -750,7 +751,6 @@ async function handleDeleteSnapshot(snapshotId: string) {
       },
     ],
   })
-  await alert.present()
 }
 
 // --- Diary helpers ---
@@ -768,13 +768,12 @@ async function handleSaveAiOverride(config: CharacterAiOverride | undefined) {
     await characterChatStore.clearAiOverride(characterId.value)
   }
   showAiSettings.value = false
-  const toast = await toastController.create({
+  showToast({
     message: t('world.aiSettingsSaved'),
     duration: 1500,
     position: 'top',
     color: 'success',
   })
-  await toast.present()
 }
 
 // --- TTS helpers ---
@@ -851,13 +850,12 @@ async function handleTtsPlay(msg: { role: string, content: string, timestamp: nu
   }
   catch (err) {
     ttsGeneratingIndex.value = -1
-    const toast = await toastController.create({
+    showToast({
       message: err instanceof Error ? err.message : t('world.ttsGenerateFailed'),
       duration: 2500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
   finally {
     ttsPlayingIndex.value = -1
@@ -887,12 +885,11 @@ async function handleBatchGenerateTts() {
 
   for (const msg of assistantMsgs) {
     try {
-      const toast = await toastController.create({
+      showToast({
         message: t('world.ttsGenerateProgress', { current: generated + 1, total: assistantMsgs.length }),
         duration: 3000,
         position: 'top',
       })
-      await toast.present()
 
       const blob = await provider.generate({
         text: msg.content,
@@ -916,13 +913,12 @@ async function handleBatchGenerateTts() {
 
   ttsBatchGenerating.value = false
 
-  const toast = await toastController.create({
+  showToast({
     message: t('world.ttsGenerateComplete', { count: generated }),
     duration: 2000,
     position: 'top',
     color: 'success',
   })
-  await toast.present()
 }
 
 async function handleGenerateDiary() {
@@ -934,30 +930,28 @@ async function handleGenerateDiary() {
   const clockStore = useWorldClockStore()
   const { date, period } = clockStore.clock
   if (diaryStore.hasDiary(characterId.value, date, period)) {
-    const toast = await toastController.create({
+    showToast({
       message: t('world.diaryAlreadyExists'),
       duration: 2500,
       position: 'top',
       color: 'warning',
     })
-    await toast.present()
     return
   }
 
   const entry = await diaryStore.generateDiary(character.value)
   if (!entry) {
-    const toast = await toastController.create({
+    showToast({
       message: t('world.diaryGenerateFailed'),
       duration: 2500,
       position: 'top',
       color: 'danger',
     })
-    await toast.present()
   }
 }
 
 async function handleDeleteDiary(diaryId: string) {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('world.diaryDelete'),
     message: t('world.diaryDeleteConfirm'),
     buttons: [
@@ -971,31 +965,27 @@ async function handleDeleteDiary(diaryId: string) {
       },
     ],
   })
-  await alert.present()
 }
 </script>
 
 <template>
   <LayoutPage ref="layoutPageRef">
     <template #start>
-      <IonButton fill="clear" @click="goBack">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="arrowBackOutline" />
-      </IonButton>
+      <SButton variant="icon" size="sm" :aria-label="t('common.back')" @click="goBack">
+        <SIcon :icon="studioIcons.arrowBack" />
+      </SButton>
     </template>
     <template #title>
       {{ character?.name || characterId }}
       <span v-if="messages.length > 0" class="header-mood">{{ moodEmoji }}</span>
     </template>
     <template #end>
-      <IonButton fill="clear" @click="showSearch = !showSearch">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="searchOutline" />
-      </IonButton>
-      <IonButton fill="clear" @click="showMoreActions">
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="icon-only" :icon="ellipsisVertical" />
-      </IonButton>
+      <SButton variant="icon" size="sm" :aria-label="t('common.search')" @click="showSearch = !showSearch">
+        <SIcon :icon="studioIcons.search" />
+      </SButton>
+      <SButton variant="icon" size="sm" :aria-label="t('world.moreActions')" @click="showMoreActions">
+        <SIcon :icon="studioIcons.ellipsisVertical" />
+      </SButton>
     </template>
 
     <template #header-extra>
@@ -1091,9 +1081,9 @@ async function handleDeleteDiary(diaryId: string) {
           {{ t('world.noCharacters') }}
         </p>
         <div class="empty-state__actions">
-          <IonButton fill="outline" size="small" @click="goBack">
+          <SButton variant="outline" size="sm" @click="goBack">
             {{ t('common.back') }}
-          </IonButton>
+          </SButton>
         </div>
       </div>
 
@@ -1142,7 +1132,7 @@ async function handleDeleteDiary(diaryId: string) {
                 :disabled="ttsGeneratingIndex === index"
                 @click="handleTtsPlay(msg, index)"
               >
-                <IonIcon :icon="ttsPlayingIndex === index ? volumeMuteOutline : volumeHighOutline" />
+                <SIcon :icon="ttsPlayingIndex === index ? studioIcons.volumeMute : studioIcons.volumeHigh" />
               </button>
               <MessageActions
                 :message="{ role: msg.role, content: msg.content, timestamp: msg.timestamp }"
@@ -1190,45 +1180,38 @@ async function handleDeleteDiary(diaryId: string) {
     </div>
 
     <template #footer>
-      <IonToolbar>
-        <div class="chat-input-bar">
-          <IonTextarea
-            v-model="inputText"
-            :placeholder="t('world.chatPlaceholder')"
-            :disabled="!character"
-            :auto-grow="true"
-            :rows="1"
-            class="chat-input"
-            :aria-label="t('world.chatPlaceholder')"
-            @keydown="handleKeydown"
-            @ion-focus="scrollToBottomOnFocus"
-          />
-          <IonButton
-            v-if="characterChatStore.isLoading"
-            shape="round"
-            fill="solid"
-            color="danger"
-            class="chat-send-btn"
-            :aria-label="t('world.stopGeneration')"
-            @click="characterChatStore.stopGeneration()"
-          >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-            <IonIcon slot="icon-only" :icon="stopOutline" />
-          </IonButton>
-          <IonButton
-            v-else
-            shape="round"
-            fill="solid"
-            class="chat-send-btn"
-            :disabled="!inputText.trim() || !character"
-            :aria-label="t('world.send')"
-            @click="send"
-          >
-            <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-            <IonIcon slot="icon-only" :icon="sendOutline" />
-          </IonButton>
-        </div>
-      </IonToolbar>
+      <div class="chat-input-bar">
+        <STextarea
+          v-model="inputText"
+          :placeholder="t('world.chatPlaceholder')"
+          :disabled="!character"
+          :auto-grow="true"
+          :rows="1"
+          class="chat-input"
+          :aria-label="t('world.chatPlaceholder')"
+          @keydown="handleKeydown"
+          @focus="scrollToBottomOnFocus"
+        />
+        <SButton
+          v-if="characterChatStore.isLoading"
+          variant="danger"
+          class="chat-send-btn"
+          :aria-label="t('world.stopGeneration')"
+          @click="characterChatStore.stopGeneration()"
+        >
+          <SIcon :icon="studioIcons.stop" />
+        </SButton>
+        <SButton
+          v-else
+          variant="primary"
+          class="chat-send-btn"
+          :disabled="!inputText.trim() || !character"
+          :aria-label="t('world.send')"
+          @click="send"
+        >
+          <SIcon :icon="studioIcons.send" />
+        </SButton>
+      </div>
     </template>
 
     <!-- Character Info Modal -->
@@ -1250,29 +1233,30 @@ async function handleDeleteDiary(diaryId: string) {
     />
 
     <!-- Snippet Share Preview Modal -->
-    <IonModal :is-open="showSnippetPreview" :initial-breakpoint="0.9" :breakpoints="[0, 0.9, 1]" @did-dismiss="showSnippetPreview = false">
-      <IonHeader>
-        <IonToolbar>
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic requires native slot -->
-          <IonButtons slot="start">
-            <IonButton fill="clear" @click="showSnippetPreview = false">
+    <SModal
+      v-model:open="showSnippetPreview"
+      :title="t('world.shareSnippetImage') || 'Share Snippet'"
+      size="sheet"
+    >
+      <SHeader bordered class="modal-header">
+        <SToolbar :title="t('world.shareSnippetImage') || 'Share Snippet'">
+          <template #start>
+            <SButton variant="ghost" size="sm" @click="showSnippetPreview = false">
               {{ t('common.cancel') }}
-            </IonButton>
-          </IonButtons>
-          <IonTitle>{{ t('world.shareSnippetImage') || 'Share Snippet' }}</IonTitle>
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic requires native slot -->
-          <IonButtons slot="end">
-            <IonButton fill="clear" @click="cycleSnippetTheme">
+            </SButton>
+          </template>
+          <template #end>
+            <SButton variant="ghost" size="sm" @click="cycleSnippetTheme">
               🎨 {{ snippet.theme.value }}
-            </IonButton>
-            <IonButton :strong="true" color="primary" @click="shareSnippetImage">
-              <IonIcon slot="start" :icon="downloadOutline" />
+            </SButton>
+            <SButton variant="primary" size="sm" @click="shareSnippetImage">
+              <SIcon :icon="studioIcons.download" />
               {{ t('common.save') || 'Save' }}
-            </IonButton>
-          </IonButtons>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent class="snippet-preview-content">
+            </SButton>
+          </template>
+        </SToolbar>
+      </SHeader>
+      <SContent class="snippet-preview-content">
         <div class="snippet-preview-wrapper">
           <div ref="snippetCardRef">
             <ChatSnippetShare
@@ -1291,34 +1275,50 @@ async function handleDeleteDiary(diaryId: string) {
             {{ t('world.shareSnippetHint') || 'Saved as PNG. Tap theme button to switch style.' }}
           </p>
         </div>
-      </IonContent>
-    </IonModal>
+      </SContent>
+    </SModal>
 
     <!-- AI Settings Modal -->
-    <IonModal :is-open="showAiSettings" :initial-breakpoint="0.6" :breakpoints="[0, 0.6, 0.85]" @did-dismiss="showAiSettings = false">
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>{{ t('world.aiSettings') }} · {{ character?.name || characterId }}</IonTitle>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent>
+    <SModal
+      v-model:open="showAiSettings"
+      :title="`${t('world.aiSettings')} · ${character?.name || characterId}`"
+      size="sheet"
+    >
+      <SHeader bordered class="modal-header">
+        <SToolbar :title="`${t('world.aiSettings')} · ${character?.name || characterId}`">
+          <template #end>
+            <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="showAiSettings = false">
+              <SIcon :icon="studioIcons.close" />
+            </SButton>
+          </template>
+        </SToolbar>
+      </SHeader>
+      <SContent>
         <CharacterAiSettingsForm
           :character-id="characterId"
           :character-name="character?.name || characterId"
           :override="currentAiOverride"
           @save="handleSaveAiOverride"
         />
-      </IonContent>
-    </IonModal>
+      </SContent>
+    </SModal>
 
     <!-- Archive Viewer Modal -->
-    <IonModal :is-open="showArchive" :initial-breakpoint="0.5" :breakpoints="[0, 0.5, 0.85]" @did-dismiss="showArchive = false">
-      <IonHeader>
-        <IonToolbar>
-          <IonTitle>{{ t('world.archiveTitle') }} · {{ character?.name || characterId }}</IonTitle>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent class="archive-content">
+    <SModal
+      v-model:open="showArchive"
+      :title="`${t('world.archiveTitle')} · ${character?.name || characterId}`"
+      size="sheet"
+    >
+      <SHeader bordered class="modal-header">
+        <SToolbar :title="`${t('world.archiveTitle')} · ${character?.name || characterId}`">
+          <template #end>
+            <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="showArchive = false">
+              <SIcon :icon="studioIcons.close" />
+            </SButton>
+          </template>
+        </SToolbar>
+      </SHeader>
+      <SContent class="archive-content">
         <div v-if="archivedBatches.length === 0" class="archive-empty">
           {{ t('world.archiveEmpty') }}
         </div>
@@ -1352,8 +1352,8 @@ async function handleDeleteDiary(diaryId: string) {
             </div>
           </details>
         </div>
-      </IonContent>
-    </IonModal>
+      </SContent>
+    </SModal>
   </LayoutPage>
 </template>
 
@@ -1363,28 +1363,33 @@ async function handleDeleteDiary(diaryId: string) {
   margin-left: 4px;
 }
 
+.modal-header {
+  padding-top: 0;
+}
+
 .chat-input-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   padding: var(--adv-space-sm) var(--adv-space-md);
   gap: var(--adv-space-sm);
 }
 
 .chat-input {
   flex: 1;
-  --background: var(--adv-surface-elevated);
-  --border-radius: var(--adv-radius-xl);
-  --padding-start: var(--adv-space-md);
-  --padding-end: var(--adv-space-md);
-  --min-height: 44px;
-  height: 44px;
+  min-width: 0;
+  background: var(--adv-surface-elevated);
+  border-radius: var(--adv-radius-xl);
+  padding: 10px var(--adv-space-md);
+  min-height: 44px;
+  max-height: 120px;
+  overflow-y: auto;
 }
 
 .chat-send-btn {
-  --padding-start: 10px;
-  --padding-end: 10px;
   width: 44px;
   height: 44px;
+  padding: 0;
+  border-radius: var(--adv-radius-full);
   flex-shrink: 0;
 }
 
@@ -1570,7 +1575,7 @@ async function handleDeleteDiary(diaryId: string) {
 
 /* Snippet Share Preview */
 .snippet-preview-content {
-  --background: var(--adv-surface-elevated);
+  background: var(--adv-surface-elevated);
 }
 
 .snippet-preview-wrapper {
@@ -1592,9 +1597,7 @@ async function handleDeleteDiary(diaryId: string) {
 
 /* Archive Viewer */
 .archive-content {
-  --padding-start: var(--adv-space-md, 16px);
-  --padding-end: var(--adv-space-md, 16px);
-  --padding-top: var(--adv-space-sm, 8px);
+  padding: var(--adv-space-sm, 8px) var(--adv-space-md, 16px) var(--adv-space-md, 16px);
 }
 
 .archive-empty {

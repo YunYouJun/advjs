@@ -1,7 +1,6 @@
 import type { AgentRequest } from '@advjs/agent'
 import type cloudbase from '@cloudbase/js-sdk'
 import type { StudioSsoSdk } from '../../../src/auth/studio-sso'
-import { IonicVue } from '@ionic/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -9,6 +8,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { createStudioIdentityCoordinator } from '../../../src/auth/identity-coordinator'
 import { STUDIO_SSO_CONFIGS } from '../../../src/auth/sso-config'
 import ManagedAgentConsole from '../../../src/components/agent/ManagedAgentConsole.vue'
+import { StudioOverlayHost } from '../../../src/components/ui'
 import { cloudbaseAuthInjectionKey } from '../../../src/composables/useCloudbase'
 import { useManagedAgentSession } from '../../../src/composables/useManagedAgentSession'
 import { useManagedVoiceSession } from '../../../src/composables/useManagedVoiceSession'
@@ -17,10 +17,6 @@ import en from '../../../src/i18n/locales/en.json'
 import { useAuthStore } from '../../../src/stores/useAuthStore'
 import { useManagedAgentStore } from '../../../src/stores/useManagedAgentStore'
 import { useStudioStore } from '../../../src/stores/useStudioStore'
-import '@ionic/vue/css/core.css'
-import '@ionic/vue/css/normalize.css'
-import '@ionic/vue/css/structure.css'
-import '@ionic/vue/css/typography.css'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
 import 'virtual:uno.css'
@@ -213,10 +209,11 @@ async function main() {
           button('Read voice jobs', () => perform(() => voice.client.value!.request('/jobs'))),
         ]),
         h(ManagedAgentConsole, { loggedIn: auth.isLoggedIn }),
+        h(StudioOverlayHost),
       ])
     },
   }))
-  app.use(pinia).use(IonicVue).use(router).use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
+  app.use(pinia).use(router).use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
   app.provide(cloudbaseAuthInjectionKey, sdk)
   if (identity)
     app.provide(studioIdentityInjectionKey, identity)

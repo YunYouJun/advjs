@@ -7,9 +7,7 @@
   - Tinted: `apps/studio/public/brand/advjs-studio-app-icon-tinted.svg`
   - Standalone mark (transparent, square viewBox, used as the SVG favicon): `apps/studio/public/brand/advjs-studio-mark.svg`
 - Implementations:
-  - Native iOS/iPadOS (`apps/studio-ios/StudioApp/Assets.xcassets/AppIcon.appiconset/`): `AppIcon.png` (Light/Default), `AppIcon-Dark.png` (Dark), `AppIcon-Tinted.png` (Tinted)
-  - Capacitor iOS (`apps/studio/ios/App/App/Assets.xcassets/AppIcon.appiconset/`): `AppIcon-512@2x.png`, `AppIcon-512@2x-Dark.png`, `AppIcon-512@2x-Tinted.png`
-  - Capacitor iOS Launch Screen (`apps/studio/ios/App/App/Assets.xcassets/Splash.imageset/`): `Default@{1x,2x,3x}~universal~anyany.png` (Light) and `Default@{1x,2x,3x}~universal~anyany-dark.png` (Dark)
+  - Native iOS/iPadOS (`apps/studio-ios/StudioApp/Assets.xcassets/AppIcon.appiconset/`): `AppIcon.png` (Light/Default), `AppIcon-Dark.png` (Dark), `AppIcon-Tinted.png` (Tinted); retired Capacitor `apps/studio/ios/` shell removed
   - Web / PWA (`apps/studio/public/` and `apps/studio/icons/`): `pwa-512x512.png`, `pwa-192x192.png`, `favicon.png`, `favicon.ico`, `icon-*.webp`
 - Family reference: the ADV.JS cyan-blue dialogue mark (`docs/public/brand/advjs-mark.svg`) and the 云乐坊 Sky Blue brand color
 - Viewport: full-bleed `1024 × 1024` opaque RGB square for iOS and the maskable PWA icons; `64 × 64` squircle-rounded RGBA for `favicon.png`; square `viewBox="122 124 780 780"` for `advjs-studio-mark.svg`

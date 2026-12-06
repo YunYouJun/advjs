@@ -8,17 +8,16 @@
   and a graceful error if the link is not found.
 -->
 <script setup lang="ts">
-import {
-  IonButton,
-  IonContent,
-  IonPage,
-  IonSpinner,
-} from '@ionic/vue'
 import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import SButton from '../components/ui/SButton.vue'
+import SContent from '../components/ui/SContent.vue'
+import SPage from '../components/ui/SPage.vue'
+import SSpinner from '../components/ui/SSpinner.vue'
 import { useShortLink } from '../composables/useShortLink'
 
 const route = useRoute()
+const router = useRouter()
 const { resolveShortLink } = useShortLink()
 
 const isLoading = ref(true)
@@ -53,10 +52,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <IonPage>
-    <IonContent class="shortlink-page">
+  <SPage>
+    <SContent class="shortlink-page">
       <div v-if="isLoading" class="shortlink-page__loading">
-        <IonSpinner name="crescent" />
+        <SSpinner />
         <p>Redirecting…</p>
       </div>
       <div v-else-if="notFound" class="shortlink-page__error">
@@ -65,12 +64,12 @@ onMounted(async () => {
         </div>
         <h2>Link not found</h2>
         <p>This short link may have expired or does not exist.</p>
-        <IonButton router-link="/" fill="outline">
+        <SButton variant="outline" @click="router.push('/')">
           Go to Studio
-        </IonButton>
+        </SButton>
       </div>
-    </IonContent>
-  </IonPage>
+    </SContent>
+  </SPage>
 </template>
 
 <style scoped>

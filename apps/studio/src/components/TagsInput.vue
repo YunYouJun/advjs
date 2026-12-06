@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import {
-  IonChip,
-  IonIcon,
-  IonInput,
-  IonLabel,
-} from '@ionic/vue'
-import { closeCircle } from 'ionicons/icons'
 import { ref } from 'vue'
+import { studioIcons } from './ui/icons'
+import SChip from './ui/SChip.vue'
+import SIcon from './ui/SIcon.vue'
+import SInput from './ui/SInput.vue'
 
 defineProps<{
   placeholder?: string
@@ -39,23 +36,26 @@ function handleKeydown(e: KeyboardEvent) {
 <template>
   <div class="tags-input">
     <div v-if="model.length > 0" class="tags-input__chips">
-      <IonChip
+      <button
         v-for="(tag, index) in model"
         :key="tag"
-        class="tags-input__chip"
+        type="button"
+        class="tags-input__chip-btn"
         @click="removeTag(index)"
       >
-        <IonLabel>{{ tag }}</IonLabel>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonIcon slot="end" :icon="closeCircle" />
-      </IonChip>
+        <SChip variant="primary" class="tags-input__chip">
+          <span>{{ tag }}</span>
+          <SIcon :icon="studioIcons.closeCircleFilled" class="tags-input__chip-icon" />
+        </SChip>
+      </button>
     </div>
-    <IonInput
+    <SInput
       v-model="inputValue"
+      size="sm"
       :placeholder="placeholder || 'Add tag...'"
       class="tags-input__input"
       @keydown="handleKeydown"
-      @ion-blur="addTag"
+      @focusout="addTag"
     />
   </div>
 </template>
@@ -65,6 +65,7 @@ function handleKeydown(e: KeyboardEvent) {
   display: flex;
   flex-direction: column;
   gap: var(--adv-space-xs);
+  width: 100%;
 }
 
 .tags-input__chips {
@@ -73,14 +74,26 @@ function handleKeydown(e: KeyboardEvent) {
   gap: 4px;
 }
 
+.tags-input__chip-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--adv-radius-full);
+}
+
 .tags-input__chip {
   height: 28px;
   font-size: var(--adv-font-caption);
   margin: 0;
 }
 
+.tags-input__chip-icon {
+  font-size: 14px;
+}
+
 .tags-input__input {
-  --padding-start: 0;
+  width: 100%;
   font-size: var(--adv-font-body-sm);
 }
 </style>

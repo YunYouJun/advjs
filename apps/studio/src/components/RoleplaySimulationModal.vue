@@ -1,26 +1,20 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import {
-  IonButton,
-  IonButtons,
-  IonCheckbox,
-  IonContent,
-  IonHeader,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonModal,
-  IonNote,
-  IonSpinner,
-  IonTextarea,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useManagedAuthoring } from '../composables/useManagedAuthoring'
 import { showToast } from '../utils/toast'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SFormField from './ui/SFormField.vue'
+import SHeader from './ui/SHeader.vue'
+import SInput from './ui/SInput.vue'
+import SList from './ui/SList.vue'
+import SListItem from './ui/SListItem.vue'
+import SModal from './ui/SModal.vue'
+import SSpinner from './ui/SSpinner.vue'
+import STextarea from './ui/STextarea.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   isOpen: boolean
@@ -57,7 +51,15 @@ watch(() => props.isOpen, (open) => {
   }
 })
 
+function onRoundsUpdate(val: string) {
+  const parsed = Number(val)
+  if (val !== '' && Number.isFinite(parsed))
+    rounds.value = Math.min(20, Math.max(1, Math.round(parsed)))
+}
+
 function toggle(id: string) {
+  if (managed.isSubmitting.value)
+    return
   if (selectedIds.value.has(id))
     selectedIds.value.delete(id)
   else
@@ -84,96 +86,156 @@ async function run() {
 </script>
 
 <template>
-  <IonModal :is-open="isOpen" @did-dismiss="emit('close')">
-    <IonHeader>
-      <IonToolbar>
-        <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-        <IonButtons slot="start">
-          <IonButton @click="emit('close')">
+  <SModal
+    :open="isOpen"
+    :title="t('aiAuthoring.roleplay.modalTitle')"
+    @close="emit('close')"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('aiAuthoring.roleplay.modalTitle')" centered>
+        <template #start>
+          <SButton variant="ghost" size="sm" @click="emit('close')">
             {{ t('common.cancel') }}
-          </IonButton>
-        </IonButtons>
-        <IonTitle>{{ t('aiAuthoring.roleplay.modalTitle') }}</IonTitle>
-      </IonToolbar>
-    </IonHeader>
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
 
-    <IonContent>
-      <IonList>
-        <IonItem>
-          <IonTextarea
+    <SContent>
+      <div class="rpm-fields">
+        <SFormField class="rpm-field" :label="t('aiAuthoring.roleplay.goalLabel')">
+          <STextarea
             v-model="goal"
-            :label="t('aiAuthoring.roleplay.goalLabel')"
-            label-placement="stacked"
             :placeholder="t('aiAuthoring.roleplay.goalPlaceholder')"
             :auto-grow="true"
             :rows="2"
             :disabled="managed.isSubmitting.value"
           />
-        </IonItem>
-        <IonItem>
-          <IonInput
-            v-model.number="rounds"
+        </SFormField>
+        <SFormField class="rpm-field" :label="t('aiAuthoring.roleplay.roundsLabel')">
+          <SInput
             type="number"
-            :label="t('aiAuthoring.roleplay.roundsLabel')"
-            label-placement="stacked"
+            :model-value="rounds"
             :disabled="managed.isSubmitting.value"
-            min="1"
-            max="20"
+            @update:model-value="onRoundsUpdate"
           />
-        </IonItem>
-      </IonList>
+        </SFormField>
+      </div>
 
-      <div style="padding: var(--adv-space-md) var(--adv-space-md) 0;">
-        <p style="font-size: var(--adv-font-body-sm); font-weight: 600; margin: 0;">
+      <div class="rpm-section-head">
+        <p class="rpm-section-title">
           {{ t('aiAuthoring.roleplay.selectCharacters') }}
-          <span style="color: var(--adv-text-tertiary); font-weight: 400; margin-left: 4px;">
+          <span class="rpm-section-count">
             ({{ selectedIds.size }}/{{ characters.length }})
           </span>
         </p>
       </div>
 
-      <IonList v-if="characters.length > 0">
-        <IonItem
+      <SList v-if="characters.length > 0">
+        <SListItem
           v-for="char in characters"
           :key="char.id"
           @click="toggle(char.id)"
         >
-          <IonCheckbox
-            :checked="selectedIds.has(char.id)"
-            :disabled="managed.isSubmitting.value"
-            @ion-change="toggle(char.id)"
-          />
-          <!-- eslint-disable-next-line vue/no-deprecated-slot-attribute -- Ionic Web Component requires native slot -->
-          <IonLabel slot="end">
-            {{ char.name }}
-          </IonLabel>
-        </IonItem>
-      </IonList>
+          <div class="rpm-char-row">
+            <input
+              type="checkbox"
+              class="rpm-checkbox"
+              :checked="selectedIds.has(char.id)"
+              :disabled="managed.isSubmitting.value"
+              @click.stop
+              @change="toggle(char.id)"
+            >
+            <span class="rpm-char-name">{{ char.name }}</span>
+          </div>
+        </SListItem>
+      </SList>
 
-      <div style="padding: var(--adv-space-md);">
-        <IonButton
+      <div class="rpm-actions">
+        <SButton
           :disabled="!canRun"
-          expand="block"
+          block
           @click="run"
         >
-          <IonSpinner v-if="managed.isSubmitting.value" name="crescent" style="margin-right: 8px; width: 16px; height: 16px;" />
+          <SSpinner v-if="managed.isSubmitting.value" size="sm" />
           {{ t('aiAuthoring.roleplay.run') }}
-        </IonButton>
-        <IonNote v-if="managed.errorCode.value" color="danger" class="managed-note">
+        </SButton>
+        <p v-if="managed.errorCode.value" class="managed-note managed-note--danger">
           {{ t(`managedAuthoring.errors.${managed.errorCode.value}`) }}
-        </IonNote>
-        <IonNote v-else class="managed-note">
+        </p>
+        <p v-else class="managed-note">
           {{ t('managedAuthoring.nonPatchResult') }}
-        </IonNote>
+        </p>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
+.rpm-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--adv-space-md);
+  padding: var(--adv-space-md);
+  border-bottom: 1px solid var(--adv-border-subtle);
+}
+
+.rpm-field :deep(.s-form-field__control > *) {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.rpm-section-head {
+  padding: var(--adv-space-md) var(--adv-space-md) var(--adv-space-xs);
+}
+
+.rpm-section-title {
+  margin: 0;
+  font-size: var(--adv-font-body-sm);
+  font-weight: 600;
+  color: var(--adv-text-primary);
+}
+
+.rpm-section-count {
+  color: var(--adv-text-tertiary);
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+.rpm-char-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--adv-space-sm);
+  width: 100%;
+}
+
+.rpm-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--adv-primary);
+  cursor: pointer;
+}
+
+.rpm-char-name {
+  font-size: var(--adv-font-body);
+  color: var(--adv-text-primary);
+}
+
+.rpm-actions {
+  padding: var(--adv-space-md);
+}
+
 .managed-note {
   display: block;
-  margin-top: var(--adv-space-sm);
+  margin: var(--adv-space-sm) 0 0;
+  font-size: var(--adv-font-body-sm);
+  color: var(--adv-text-secondary);
   line-height: 1.5;
+}
+
+.managed-note--danger {
+  color: var(--adv-danger);
 }
 </style>

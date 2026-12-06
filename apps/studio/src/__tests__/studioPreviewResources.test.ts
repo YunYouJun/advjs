@@ -22,7 +22,7 @@ describe('studio authoring resources → embedded game', () => {
       'adv/chapters/old.adv.md': '@Hero\nRetained mirror must be ignored.',
     }
     const fs = { exists: async (path: string) => Object.hasOwn(documents, path), readFile: async (path: string) => documents[path], collectAllFiles: async () => Object.entries(documents).map(([path, content]) => ({ path, content, lastModified: new Date() })) } as unknown as IFileSystem
-    project.content = { characters: ref([]), audios: ref([]), chapters: ref([{ file: 'adv/chapters/old.adv.md', name: 'Old', preview: '', content: documents['adv/chapters/old.adv.md'] }]), scenes: ref([]), getFs: () => fs }
+    project.content = { characters: ref([]), audios: ref([]), chapters: ref([{ file: 'adv/chapters/old.adv.md', name: 'Old', preview: '', content: documents['adv/chapters/old.adv.md'] }]), scenes: ref([]), getFs: () => fs, whenReady: async () => {} }
     const config = useStudioAdvConfig()
     try {
       await config.refresh()
@@ -58,7 +58,7 @@ describe('studio authoring resources → embedded game', () => {
     }
     const readBlobUrl = vi.fn(async (path: string) => `blob:${path}`)
     const fs = { exists: async (path: string) => Object.hasOwn(documents, path), readFile: async (path: string) => documents[path], readBlobUrl } as unknown as IFileSystem
-    project.content = { characters: ref([]), audios: ref([]), chapters: ref([]), scenes: ref([]), getFs: () => fs }
+    project.content = { characters: ref([]), audios: ref([]), chapters: ref([]), scenes: ref([]), getFs: () => fs, whenReady: async () => {} }
     const config = useStudioAdvConfig()
     try {
       await config.refresh()
@@ -89,7 +89,7 @@ describe('studio authoring resources → embedded game', () => {
       exists: async () => false,
       readBlobUrl: async (path: string) => `blob:${path}`,
     } as unknown as IFileSystem
-    project.content = { characters, audios, chapters, scenes, getFs: () => fs }
+    project.content = { characters, audios, chapters, scenes, getFs: () => fs, whenReady: async () => {} }
     const config = useStudioAdvConfig()
     try {
       await config.refresh()

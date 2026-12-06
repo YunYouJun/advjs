@@ -1,9 +1,9 @@
-import { alertController } from '@ionic/vue'
 import { useI18n } from 'vue-i18n'
 import { commitStudioContentSource, isStudioContentConflict, readStudioContentSource } from '../utils/projectContentMutation'
 import { getCurrentProjectId } from '../utils/projectScope'
 import { showToast } from '../utils/toast'
 import { useProjectContent } from './useProjectContent'
+import { showAlert } from './useStudioOverlay'
 
 /**
  * Composable for deleting content files with confirmation.
@@ -33,7 +33,7 @@ export function useContentDelete() {
       const source = await readStudioContentSource(fs, filePath, assertCurrent)
       if (source.content === null)
         throw new Error('ADV_STUDIO_CONTENT_MISSING')
-      const alert = await alertController.create({
+      const { role } = await showAlert({
         header: t('common.confirmDelete'),
         message: confirmMessage,
         buttons: [
@@ -44,8 +44,6 @@ export function useContentDelete() {
           },
         ],
       })
-      await alert.present()
-      const { role } = await alert.onDidDismiss()
       if (role !== 'destructive')
         return false
       await commitStudioContentSource(source, null, assertCurrent)

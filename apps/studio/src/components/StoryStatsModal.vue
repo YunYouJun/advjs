@@ -1,17 +1,13 @@
 <script setup lang="ts">
-import {
-  IonButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonModal,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-import { closeOutline } from 'ionicons/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from './ui/icons'
+import SButton from './ui/SButton.vue'
+import SContent from './ui/SContent.vue'
+import SHeader from './ui/SHeader.vue'
+import SIcon from './ui/SIcon.vue'
+import SModal from './ui/SModal.vue'
+import SToolbar from './ui/SToolbar.vue'
 
 const props = defineProps<{
   open: boolean
@@ -73,18 +69,22 @@ function close() {
 </script>
 
 <template>
-  <IonModal :is-open="open" @did-dismiss="close">
-    <IonHeader>
-      <IonToolbar>
-        <IonTitle>{{ t('preview.statsTitle') }}</IonTitle>
-        <IonButtons slot="end">
-          <IonButton fill="clear" @click="close">
-            <IonIcon slot="icon-only" :icon="closeOutline" />
-          </IonButton>
-        </IonButtons>
-      </IonToolbar>
-    </IonHeader>
-    <IonContent class="ion-padding">
+  <SModal
+    :open="open"
+    :title="t('preview.statsTitle')"
+    size="md"
+    @update:open="(v: boolean) => emit('update:open', v)"
+  >
+    <SHeader bordered>
+      <SToolbar :title="t('preview.statsTitle')">
+        <template #end>
+          <SButton variant="icon" size="sm" :aria-label="t('common.cancel')" @click="close">
+            <SIcon :icon="studioIcons.close" />
+          </SButton>
+        </template>
+      </SToolbar>
+    </SHeader>
+    <SContent padded>
       <div v-if="props.chapterTitle" class="stats-header">
         {{ props.chapterTitle }}
       </div>
@@ -127,8 +127,8 @@ function close() {
           <div class="stats-bar__fill" :style="{ width: `${Math.min(100, Math.round((visitedChoices / totalChoices) * 100))}%` }" />
         </div>
       </div>
-    </IonContent>
-  </IonModal>
+    </SContent>
+  </SModal>
 </template>
 
 <style scoped>
@@ -155,7 +155,7 @@ function close() {
 .stats-row__value {
   font-size: var(--adv-font-subtitle);
   font-weight: 700;
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -170,14 +170,14 @@ function close() {
   grid-column: 1 / -1;
   height: 6px;
   border-radius: 3px;
-  background: rgba(var(--adv-text-secondary-rgb, 100, 100, 100), 0.12);
+  background: var(--adv-surface-elevated);
   overflow: hidden;
   margin-top: 4px;
 }
 
 .stats-bar__fill {
   height: 100%;
-  background: var(--ion-color-primary);
+  background: var(--adv-primary);
   transition: width 0.3s ease;
 }
 

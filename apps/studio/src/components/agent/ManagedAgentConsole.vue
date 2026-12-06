@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import type { AgentTaskStatus } from '@advjs/agent'
 import { parseManagedCapabilityResult } from '@advjs/agent'
-import { IonIcon, toastController } from '@ionic/vue'
-import { alertCircleOutline, checkmarkCircleOutline, copyOutline, refreshOutline, stopCircleOutline } from 'ionicons/icons'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { showToast } from '../../composables/useStudioOverlay'
 import { useAgentProposalStore } from '../../stores/useAgentProposalStore'
 import { useManagedAgentStore } from '../../stores/useManagedAgentStore'
+import { studioIcons } from '../ui/icons'
 import SButton from '../ui/SButton.vue'
+import SIcon from '../ui/SIcon.vue'
 
 defineProps<{
   loggedIn: boolean
@@ -69,20 +70,18 @@ async function copyRequestId(): Promise<void> {
     return
   try {
     await navigator.clipboard.writeText(requestId.value)
-    const toast = await toastController.create({
+    showToast({
       message: t('managedAi.requestIdCopied'),
       duration: 1600,
       position: 'top',
     })
-    await toast.present()
   }
   catch {
-    const toast = await toastController.create({
+    showToast({
       message: t('managedAi.copyFailed'),
       duration: 1800,
       position: 'top',
     })
-    await toast.present()
   }
 }
 </script>
@@ -113,7 +112,7 @@ async function copyRequestId(): Promise<void> {
     </p>
 
     <div v-if="!loggedIn" class="agent-console__notice">
-      <IonIcon :icon="alertCircleOutline" aria-hidden="true" />
+      <SIcon :icon="studioIcons.alertCircle" class="agent-console__notice-icon" />
       <div>
         <strong>{{ $t('managedAi.signInTitle') }}</strong>
         <p>{{ $t('managedAi.signInBody') }}</p>
@@ -124,7 +123,7 @@ async function copyRequestId(): Promise<void> {
     </div>
 
     <div v-else-if="!isConfigured" class="agent-console__notice">
-      <IonIcon :icon="alertCircleOutline" aria-hidden="true" />
+      <SIcon :icon="studioIcons.alertCircle" class="agent-console__notice-icon" />
       <div>
         <strong>{{ $t('managedAi.unavailableTitle') }}</strong>
         <p>{{ $t('managedAi.unavailableBody') }}</p>
@@ -179,8 +178,8 @@ async function copyRequestId(): Promise<void> {
       <div class="agent-console__task-card">
         <div class="agent-console__task-heading">
           <span class="agent-console__status" :data-tone="isExceptional ? 'alert' : isCompleted ? 'success' : 'normal'">
-            <IonIcon v-if="isCompleted" :icon="checkmarkCircleOutline" aria-hidden="true" />
-            <IonIcon v-else-if="isExceptional || error" :icon="alertCircleOutline" aria-hidden="true" />
+            <SIcon v-if="isCompleted" :icon="studioIcons.checkmarkCircle" />
+            <SIcon v-else-if="isExceptional || error" :icon="studioIcons.alertCircle" />
             {{ status ? $t(`managedAi.status.${status}`) : $t('managedAi.idle') }}
           </span>
           <span v-if="task?.connecting" class="agent-console__connection">{{ $t('managedAi.live') }}</span>
@@ -236,7 +235,7 @@ async function copyRequestId(): Promise<void> {
         <button v-if="requestId" type="button" class="agent-console__request" @click="copyRequestId">
           <span>{{ $t('managedAi.requestId') }}</span>
           <code>{{ requestId }}</code>
-          <IonIcon :icon="copyOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.copy" />
         </button>
       </div>
 
@@ -256,7 +255,7 @@ async function copyRequestId(): Promise<void> {
           :loading="task.recovering"
           @click="store.reconnect"
         >
-          <IonIcon :icon="refreshOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.refresh" />
           {{ $t('managedAi.reconnect') }}
         </SButton>
         <SButton
@@ -266,7 +265,7 @@ async function copyRequestId(): Promise<void> {
           :loading="isCancelling"
           @click="store.cancelActiveTask"
         >
-          <IonIcon :icon="stopCircleOutline" aria-hidden="true" />
+          <SIcon :icon="studioIcons.stopCircle" />
           {{ $t('managedAi.cancel') }}
         </SButton>
       </div>
@@ -541,8 +540,7 @@ async function copyRequestId(): Promise<void> {
   background: rgba(212, 168, 83, 0.07);
 }
 
-.agent-console__notice > ion-icon,
-.agent-console__error > ion-icon {
+.agent-console__notice-icon {
   flex: 0 0 auto;
   margin-top: 2px;
   color: var(--console-gold);

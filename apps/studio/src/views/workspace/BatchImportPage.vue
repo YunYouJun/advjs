@@ -2,34 +2,19 @@
 import type { SceneFormData } from '@advjs/parser'
 import type { AdvCharacter } from '@advjs/types'
 import { stringifyCharacterMd, stringifySceneMd } from '@advjs/parser'
-import {
-  alertController,
-  IonButton,
-  IonChip,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonNote,
-  IonRadio,
-  IonRadioGroup,
-  IonSegment,
-  IonSegmentButton,
-} from '@ionic/vue'
-import {
-  alertCircleOutline,
-  checkmarkCircleOutline,
-  cloudUploadOutline,
-  documentTextOutline,
-  pricetag,
-  trashOutline,
-  warningOutline,
-} from 'ionicons/icons'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
+import SButton from '../../components/ui/SButton.vue'
+import SChip from '../../components/ui/SChip.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import SInput from '../../components/ui/SInput.vue'
+import SList from '../../components/ui/SList.vue'
+import SRadioGroup from '../../components/ui/SRadioGroup.vue'
+import SSegment from '../../components/ui/SSegment.vue'
 import { useProjectContent } from '../../composables/useProjectContent'
+import { showAlert } from '../../composables/useStudioOverlay'
 import { parseCSV, validateCharacterCSVHeaders } from '../../utils/csvParser'
 import { showToast } from '../../utils/toast'
 
@@ -54,6 +39,36 @@ const parseError = ref('')
 const conflictStrategy = ref<'skip' | 'overwrite' | 'rename'>('skip')
 const isImporting = ref(false)
 const importResults = ref<{ name: string, status: 'created' | 'skipped' | 'overwritten' | 'renamed' | 'error', error?: string }[]>([])
+
+const importTypeItems = computed(() => [
+  { key: 'character', label: t('batchImport.typeCharacter') },
+  { key: 'scene', label: t('batchImport.typeScene') },
+])
+
+const importFormatItems = [
+  { key: 'csv', label: 'CSV' },
+  { key: 'json', label: 'JSON' },
+]
+
+const conflictStrategyOptions = computed(() => [
+  { value: 'skip', label: t('batchImport.strategySkip') },
+  { value: 'overwrite', label: t('batchImport.strategyOverwrite') },
+  { value: 'rename', label: t('batchImport.strategyRename') },
+])
+
+function handleImportTypeChange(value: string) {
+  importType.value = value as 'character' | 'scene'
+  parseContent()
+}
+
+function handleImportFormatChange(value: string) {
+  importFormat.value = value as 'csv' | 'json'
+  parseContent()
+}
+
+function handleConflictStrategyChange(value: string) {
+  conflictStrategy.value = value as 'skip' | 'overwrite' | 'rename'
+}
 
 // --- Batch tag editing ---
 const batchTagInput = ref('')
@@ -114,7 +129,7 @@ async function batchDeleteSelected() {
   if (selectedIndices.value.size === 0)
     return
 
-  const alert = await alertController.create({
+  await showAlert({
     header: t('batchImport.batchDeleteTitle'),
     message: t('batchImport.batchDeleteMessage', { count: selectedIndices.value.size }),
     buttons: [
@@ -138,7 +153,6 @@ async function batchDeleteSelected() {
       },
     ],
   })
-  await alert.present()
 }
 
 // --- Computed ---
@@ -462,33 +476,29 @@ function reset() {
 </script>
 
 <template>
-  <LayoutPage :title="t('batchImport.title')" back-href="/tabs/workspace/characters">
+  <LayoutPage :title="t('batchImport.title')" show-back-button default-href="/tabs/workspace/characters">
     <!-- Import type selector -->
-    <div class="ion-padding">
-      <IonSegment v-model="importType" @ion-change="parseContent">
-        <IonSegmentButton value="character">
-          {{ t('batchImport.typeCharacter') }}
-        </IonSegmentButton>
-        <IonSegmentButton value="scene">
-          {{ t('batchImport.typeScene') }}
-        </IonSegmentButton>
-      </IonSegment>
+    <div class="batch-section">
+      <SSegment
+        :model-value="importType"
+        :items="importTypeItems"
+        class="batch-segment"
+        @update:model-value="handleImportTypeChange"
+      />
     </div>
 
     <!-- Format selector -->
-    <div class="ion-padding-horizontal">
-      <IonSegment v-model="importFormat" @ion-change="parseContent">
-        <IonSegmentButton value="csv">
-          CSV
-        </IonSegmentButton>
-        <IonSegmentButton value="json">
-          JSON
-        </IonSegmentButton>
-      </IonSegment>
+    <div class="batch-section batch-section--horizontal">
+      <SSegment
+        :model-value="importFormat"
+        :items="importFormatItems"
+        class="batch-segment"
+        @update:model-value="handleImportFormatChange"
+      />
     </div>
 
     <!-- File upload area -->
-    <div class="ion-padding">
+    <div class="batch-section">
       <label class="upload-area">
         <input
           type="file"
@@ -496,30 +506,31 @@ function reset() {
           style="display: none"
           @change="handleFileSelect"
         >
-        <IonIcon :icon="cloudUploadOutline" size="large" color="medium" />
-        <p v-if="!fileName" class="ion-text-center" style="color: var(--ion-color-medium)">
+        <SIcon :icon="studioIcons.cloudUpload" :size="36" class="upload-area__icon" />
+        <p v-if="!fileName" class="upload-area__text upload-area__text--muted">
           {{ t('batchImport.selectFile') }}
         </p>
-        <p v-else class="ion-text-center">
-          <IonIcon :icon="documentTextOutline" /> {{ fileName }}
+        <p v-else class="upload-area__text">
+          <SIcon :icon="studioIcons.documentText" /> {{ fileName }}
         </p>
       </label>
     </div>
 
     <!-- Parse error -->
-    <div v-if="parseError" class="ion-padding">
-      <IonNote color="danger">
-        <IonIcon :icon="alertCircleOutline" /> {{ parseError }}
-      </IonNote>
+    <div v-if="parseError" class="batch-section">
+      <p class="parse-error" role="alert">
+        <SIcon :icon="studioIcons.alertCircle" />
+        <span>{{ parseError }}</span>
+      </p>
     </div>
 
     <!-- Preview list -->
-    <div v-if="parsedItems.length > 0" class="ion-padding-horizontal">
-      <h3>
-        {{ t('batchImport.preview') }} ({{ parsedItems.length }})
-        <IonChip v-if="conflictCount > 0" color="warning">
+    <div v-if="parsedItems.length > 0" class="batch-section batch-section--horizontal">
+      <h3 class="batch-heading">
+        <span>{{ t('batchImport.preview') }} ({{ parsedItems.length }})</span>
+        <SChip v-if="conflictCount > 0" variant="gold">
           {{ t('batchImport.conflicts', { count: conflictCount }) }}
-        </IonChip>
+        </SChip>
       </h3>
 
       <!-- Batch operations bar -->
@@ -530,128 +541,189 @@ function reset() {
         </label>
         <div v-if="selectedIndices.size > 0" class="batch-ops__actions">
           <div class="batch-ops__tag-input">
-            <IonInput
+            <SInput
               v-model="batchTagInput"
               :placeholder="t('batchImport.batchTagPlaceholder')"
-              size="small"
+              size="sm"
               class="batch-tag-field"
             />
-            <IonButton size="small" fill="outline" :disabled="!batchTagInput.trim()" @click="applyBatchTags">
-              <IonIcon slot="start" :icon="pricetag" />
+            <SButton size="sm" variant="outline" :disabled="!batchTagInput.trim()" @click="applyBatchTags">
+              <SIcon :icon="studioIcons.pricetag" />
               {{ t('batchImport.applyTags') }}
-            </IonButton>
+            </SButton>
           </div>
-          <IonButton size="small" fill="outline" color="danger" @click="batchDeleteSelected">
-            <IonIcon slot="start" :icon="trashOutline" />
+          <SButton size="sm" variant="danger" @click="batchDeleteSelected">
+            <SIcon :icon="studioIcons.trash" />
             {{ t('batchImport.deleteSelected', { count: selectedIndices.size }) }}
-          </IonButton>
+          </SButton>
         </div>
       </div>
 
-      <IonList>
-        <IonItem v-for="(item, idx) in parsedItems" :key="idx">
+      <SList class="batch-list">
+        <div v-for="(item, idx) in parsedItems" :key="idx" class="batch-row" role="listitem">
           <input
-            slot="start"
             type="checkbox"
             :checked="selectedIndices.has(idx)"
             @change="toggleSelect(idx)"
           >
-          <IonIcon
-            slot="start"
-            :icon="item.conflict ? warningOutline : checkmarkCircleOutline"
-            :color="item.conflict ? 'warning' : 'success'"
+          <SIcon
+            :icon="item.conflict ? studioIcons.warning : studioIcons.checkmarkCircle"
+            class="batch-row__status-icon"
+            :class="item.conflict ? 'batch-row__status-icon--warning' : 'batch-row__status-icon--success'"
           />
-          <IonLabel>
-            <h2>{{ item.name }}</h2>
-            <p>ID: {{ item.id }}</p>
-            <p v-if="item.tags?.length">
+          <div class="batch-row__body">
+            <div class="batch-row__title">
+              {{ item.name }}
+            </div>
+            <div class="batch-row__meta">
+              ID: {{ item.id }}
+            </div>
+            <div v-if="item.tags?.length" class="batch-row__meta">
               {{ item.tags.join(', ') }}
-            </p>
-          </IonLabel>
-          <IonChip v-if="item.conflict" slot="end" color="warning">
+            </div>
+          </div>
+          <SChip v-if="item.conflict" variant="gold">
             {{ t('batchImport.duplicate') }}
-          </IonChip>
-        </IonItem>
-      </IonList>
+          </SChip>
+        </div>
+      </SList>
     </div>
 
     <!-- Conflict strategy -->
-    <div v-if="conflictCount > 0" class="ion-padding">
-      <h4>{{ t('batchImport.conflictStrategy') }}</h4>
-      <IonRadioGroup v-model="conflictStrategy">
-        <IonItem>
-          <IonRadio slot="start" value="skip" />
-          <IonLabel>{{ t('batchImport.strategySkip') }}</IonLabel>
-        </IonItem>
-        <IonItem>
-          <IonRadio slot="start" value="overwrite" />
-          <IonLabel>{{ t('batchImport.strategyOverwrite') }}</IonLabel>
-        </IonItem>
-        <IonItem>
-          <IonRadio slot="start" value="rename" />
-          <IonLabel>{{ t('batchImport.strategyRename') }}</IonLabel>
-        </IonItem>
-      </IonRadioGroup>
+    <div v-if="conflictCount > 0" class="batch-section">
+      <h4 class="batch-subheading">
+        {{ t('batchImport.conflictStrategy') }}
+      </h4>
+      <SRadioGroup
+        :model-value="conflictStrategy"
+        :options="conflictStrategyOptions"
+        @update:model-value="handleConflictStrategyChange"
+      />
     </div>
 
     <!-- Import results -->
-    <div v-if="importResults.length > 0" class="ion-padding">
-      <h4>{{ t('batchImport.results') }}</h4>
-      <IonList>
-        <IonItem v-for="(result, idx) in importResults" :key="idx">
-          <IonIcon
-            slot="start"
-            :icon="result.status === 'error' ? alertCircleOutline : checkmarkCircleOutline"
-            :color="result.status === 'error' ? 'danger' : result.status === 'skipped' ? 'medium' : 'success'"
+    <div v-if="importResults.length > 0" class="batch-section">
+      <h4 class="batch-subheading">
+        {{ t('batchImport.results') }}
+      </h4>
+      <SList class="batch-list">
+        <div v-for="(result, idx) in importResults" :key="idx" class="batch-row" role="listitem">
+          <SIcon
+            :icon="result.status === 'error' ? studioIcons.alertCircle : studioIcons.checkmarkCircle"
+            class="batch-row__status-icon"
+            :class="result.status === 'error' ? 'batch-row__status-icon--danger' : result.status === 'skipped' ? 'batch-row__status-icon--muted' : 'batch-row__status-icon--success'"
           />
-          <IonLabel>
-            <h3>{{ result.name }}</h3>
-            <p>{{ t(`batchImport.status_${result.status}`) }}</p>
-            <p v-if="result.error" style="color: var(--ion-color-danger)">
+          <div class="batch-row__body">
+            <div class="batch-row__title">
+              {{ result.name }}
+            </div>
+            <div class="batch-row__meta">
+              {{ t(`batchImport.status_${result.status}`) }}
+            </div>
+            <div v-if="result.error" class="batch-row__error">
               {{ result.error }}
-            </p>
-          </IonLabel>
-        </IonItem>
-      </IonList>
+            </div>
+          </div>
+        </div>
+      </SList>
     </div>
 
     <!-- Action buttons -->
-    <div class="ion-padding">
-      <IonButton
-        expand="block"
+    <div class="batch-section batch-actions">
+      <SButton
+        block
         :disabled="!canImport || isImporting"
+        :loading="isImporting"
         @click="doImport"
       >
         {{ isImporting ? t('batchImport.importing') : t('batchImport.importButton', { count: parsedItems.length }) }}
-      </IonButton>
-      <IonButton
+      </SButton>
+      <SButton
         v-if="importResults.length > 0"
-        expand="block"
-        fill="outline"
+        block
+        variant="outline"
         @click="reset"
       >
         {{ t('batchImport.reset') }}
-      </IonButton>
+      </SButton>
     </div>
   </LayoutPage>
 </template>
 
 <style scoped>
+.batch-section {
+  padding: var(--adv-space-md);
+}
+
+.batch-section--horizontal {
+  padding: 0 var(--adv-space-md);
+}
+
+.batch-segment {
+  display: flex;
+  width: 100%;
+}
+
+.batch-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--adv-space-sm);
+  margin: var(--adv-space-sm) 0;
+  font-size: var(--adv-font-subtitle);
+  font-weight: 700;
+  color: var(--adv-text-primary);
+}
+
+.batch-subheading {
+  margin: 0 0 var(--adv-space-sm);
+  font-size: var(--adv-font-body);
+  font-weight: 600;
+  color: var(--adv-text-primary);
+}
+
 .upload-area {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: var(--adv-space-sm);
   min-height: 120px;
-  border: 2px dashed var(--ion-color-medium);
+  border: 2px dashed var(--adv-border);
   border-radius: var(--adv-radius-md);
   cursor: pointer;
-  padding: 16px;
-  transition: border-color 0.2s;
+  padding: var(--adv-space-md);
+  transition: border-color var(--adv-duration-fast) var(--adv-ease-default);
 }
 
 .upload-area:hover {
-  border-color: var(--ion-color-primary);
+  border-color: var(--adv-primary);
+}
+
+.upload-area__icon {
+  color: var(--adv-text-tertiary);
+}
+
+.upload-area__text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--adv-space-xs);
+  margin: 0;
+  text-align: center;
+  color: var(--adv-text-primary);
+  font-size: var(--adv-font-body-sm);
+}
+
+.upload-area__text--muted {
+  color: var(--adv-text-secondary);
+}
+
+.parse-error {
+  display: flex;
+  align-items: center;
+  gap: var(--adv-space-xs);
+  margin: 0;
+  color: var(--adv-danger);
+  font-size: var(--adv-font-body-sm);
 }
 
 .batch-ops {
@@ -660,7 +732,7 @@ function reset() {
   gap: 8px;
   padding: 8px 0;
   margin-bottom: 8px;
-  border-bottom: 1px solid var(--adv-border-subtle, #e2e8f0);
+  border-bottom: 1px solid var(--adv-border-subtle);
 }
 
 .batch-ops__select-all {
@@ -685,10 +757,69 @@ function reset() {
 
 .batch-tag-field {
   flex: 1;
-  --padding-start: 8px;
-  --padding-end: 8px;
+}
+
+.batch-list {
+  border: 1px solid var(--adv-border-subtle);
+  border-radius: var(--adv-radius-md);
+  overflow: hidden;
+}
+
+.batch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--adv-space-sm);
+  padding: 12px 14px;
+}
+
+.batch-row__status-icon {
+  flex-shrink: 0;
+  font-size: var(--adv-font-icon-sm);
+}
+
+.batch-row__status-icon--warning {
+  color: var(--adv-warning);
+}
+
+.batch-row__status-icon--success {
+  color: var(--adv-success);
+}
+
+.batch-row__status-icon--danger {
+  color: var(--adv-danger);
+}
+
+.batch-row__status-icon--muted {
+  color: var(--adv-text-tertiary);
+}
+
+.batch-row__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.batch-row__title {
+  font-size: var(--adv-font-body);
+  font-weight: 600;
+  color: var(--adv-text-primary);
+}
+
+.batch-row__meta {
   font-size: var(--adv-font-body-sm);
-  border: 1px solid var(--adv-border-subtle, #e2e8f0);
-  border-radius: var(--adv-radius-sm);
+  color: var(--adv-text-secondary);
+}
+
+.batch-row__error {
+  font-size: var(--adv-font-body-sm);
+  color: var(--adv-danger);
+}
+
+.batch-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--adv-space-sm);
 }
 </style>

@@ -1,15 +1,22 @@
 <script setup lang="ts">
 import type { CreativePartnerId, CreativeTeamAvailability, CreativeTeamRun } from '@advjs/agent'
 import { CREATIVE_PARTNER_DEFAULT_CAPABILITY, CREATIVE_PARTNER_IDS } from '@advjs/agent'
-import { IonIcon } from '@ionic/vue'
-import { brushOutline, clipboardOutline, colorPaletteOutline, micOutline, pencilOutline, peopleOutline } from 'ionicons/icons'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { studioIcons } from '../ui/icons'
+import SIcon from '../ui/SIcon.vue'
 
 const props = defineProps<{ selected: CreativePartnerId, availability?: CreativeTeamAvailability, run?: CreativeTeamRun }>()
 defineEmits<{ select: [partner: CreativePartnerId] }>()
 const { t } = useI18n()
-const icons = { 'director': clipboardOutline, 'writer': pencilOutline, 'character-designer': peopleOutline, 'art-director': colorPaletteOutline, 'voice-director': micOutline, 'playtester': brushOutline }
+const icons = {
+  'director': studioIcons.clipboard,
+  'writer': studioIcons.pencil,
+  'character-designer': studioIcons.people,
+  'art-director': studioIcons.colorPalette,
+  'voice-director': studioIcons.mic,
+  'playtester': studioIcons.brush,
+}
 const partners = computed(() => CREATIVE_PARTNER_IDS.map((id) => {
   const task = props.run?.plan.tasks.findLast(task => task.partner === id)
   const state = props.run?.tasks.find(item => item.taskId === task?.id)
@@ -22,7 +29,7 @@ const partners = computed(() => CREATIVE_PARTNER_IDS.map((id) => {
 <template>
   <div class="partner-roster" role="group" :aria-label="t('creativeTeam.choosePartner')">
     <button v-for="partner in partners" :key="partner.id" type="button" class="partner-roster__item" :class="{ 'partner-roster__item--selected': selected === partner.id }" :aria-pressed="selected === partner.id" @click="$emit('select', partner.id)">
-      <IonIcon :icon="partner.icon" class="partner-roster__icon" aria-hidden="true" />
+      <SIcon :icon="partner.icon" class="partner-roster__icon" />
       <span class="partner-roster__body">
         <strong>{{ t(`creativeTeam.roles.${partner.id}`) }}</strong>
         <span class="partner-roster__subtitle">{{ partner.subtitle }}</span>

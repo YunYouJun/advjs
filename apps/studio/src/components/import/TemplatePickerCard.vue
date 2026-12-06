@@ -7,9 +7,9 @@
 -->
 <script setup lang="ts">
 import type { TemplateDef } from '../../utils/templates/loadTemplate'
-import { IonIcon } from '@ionic/vue'
-import { bookOutline, briefcaseOutline, checkmarkCircle, heartOutline, sparklesOutline } from 'ionicons/icons'
 import { computed } from 'vue'
+import { studioIcons } from '../ui/icons'
+import SIcon from '../ui/SIcon.vue'
 
 const props = defineProps<{
   templates: TemplateDef[]
@@ -24,12 +24,12 @@ const emit = defineEmits<{
 
 function iconFor(id: string) {
   if (id.includes('life'))
-    return heartOutline
+    return studioIcons.heart
   if (id.includes('training') || id.includes('drill'))
-    return briefcaseOutline
+    return studioIcons.briefcase
   if (id.includes('book'))
-    return bookOutline
-  return sparklesOutline
+    return studioIcons.book
+  return studioIcons.sparkles
 }
 
 const selectedId = computed(() => props.modelValue)
@@ -55,7 +55,7 @@ function select(id: string) {
       @click="select(tpl.id)"
     >
       <div class="template-picker__icon">
-        <IonIcon :icon="iconFor(tpl.id)" aria-hidden="true" />
+        <SIcon :icon="iconFor(tpl.id)" />
       </div>
       <div class="template-picker__body">
         <div class="template-picker__title">
@@ -69,7 +69,7 @@ function select(id: string) {
         </div>
       </div>
       <div v-if="tpl.id === selectedId" class="template-picker__check">
-        <IonIcon :icon="checkmarkCircle" />
+        <SIcon :icon="studioIcons.checkmarkCircleFilled" />
       </div>
     </button>
   </div>
@@ -87,7 +87,8 @@ function select(id: string) {
   align-items: flex-start;
   gap: var(--adv-space-md, 12px);
   padding: var(--adv-space-md, 16px);
-  background: var(--adv-surface-card, var(--ion-background-color));
+  background: var(--adv-surface-card);
+  color: var(--adv-text-primary);
   border: 1px solid var(--adv-border-subtle, rgba(120, 120, 120, 0.15));
   border-radius: var(--adv-radius-lg, 12px);
   cursor: pointer;
@@ -99,18 +100,18 @@ function select(id: string) {
 }
 
 .template-picker__card:hover {
-  border-color: color-mix(in srgb, var(--ion-color-primary) 40%, transparent);
+  border-color: color-mix(in srgb, var(--adv-primary) 40%, transparent);
 }
 
 .template-picker__card.is-recommended {
-  border-color: color-mix(in srgb, var(--ion-color-primary) 45%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ion-color-primary) 20%, transparent) inset;
+  border-color: color-mix(in srgb, var(--adv-primary) 45%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--adv-primary) 20%, transparent) inset;
 }
 
 .template-picker__card.is-selected {
-  border-color: var(--ion-color-primary);
-  background: color-mix(in srgb, var(--ion-color-primary) 6%, var(--adv-surface-card, var(--ion-background-color)));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ion-color-primary) 35%, transparent);
+  border-color: var(--adv-primary);
+  background: color-mix(in srgb, var(--adv-primary) 6%, var(--adv-surface-card));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--adv-primary) 35%, transparent);
 }
 
 .template-picker__card:active {
@@ -121,8 +122,8 @@ function select(id: string) {
   width: 40px;
   height: 40px;
   border-radius: var(--adv-radius-md);
-  background: color-mix(in srgb, var(--ion-color-primary) 12%, transparent);
-  color: var(--ion-color-primary);
+  background: color-mix(in srgb, var(--adv-primary) 12%, transparent);
+  color: var(--adv-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -150,21 +151,21 @@ function select(id: string) {
   font-weight: 500;
   padding: 2px 7px;
   border-radius: var(--adv-radius-md);
-  background: color-mix(in srgb, var(--ion-color-primary) 15%, transparent);
-  color: var(--ion-color-primary);
+  background: color-mix(in srgb, var(--adv-primary) 15%, transparent);
+  color: var(--adv-primary);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .template-picker__desc {
   font-size: 0.8rem;
-  color: var(--ion-color-medium, #92949c);
+  color: var(--adv-text-secondary);
   line-height: 1.5;
 }
 
 .template-picker__check {
   font-size: var(--adv-font-lg);
-  color: var(--ion-color-primary);
+  color: var(--adv-primary);
   flex-shrink: 0;
 }
 </style>

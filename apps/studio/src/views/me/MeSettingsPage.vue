@@ -1,29 +1,19 @@
 <script setup lang="ts">
-import {
-  alertController,
-  IonIcon,
-  toastController,
-} from '@ionic/vue'
-import {
-  cloudOutline,
-  colorPaletteOutline,
-  globeOutline,
-  shieldCheckmarkOutline,
-  sparklesOutline,
-  trashOutline,
-} from 'ionicons/icons'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import LayoutPage from '../../components/common/LayoutPage.vue'
+import { studioIcons } from '../../components/ui/icons'
 import NavGroup from '../../components/ui/NavGroup.vue'
 import NavItem from '../../components/ui/NavItem.vue'
 import SButton from '../../components/ui/SButton.vue'
+import SIcon from '../../components/ui/SIcon.vue'
+import { showAlert, showToast } from '../../composables/useStudioOverlay'
 
 const { t } = useI18n()
 const router = useRouter()
 
 async function clearCache() {
-  const alert = await alertController.create({
+  await showAlert({
     header: t('settings.clearCacheTitle'),
     message: t('settings.clearCacheMessage'),
     buttons: [
@@ -31,19 +21,17 @@ async function clearCache() {
       {
         text: t('common.clear'),
         role: 'destructive',
-        handler: async () => {
+        handler: () => {
           localStorage.clear()
-          const toast = await toastController.create({
+          showToast({
             message: t('settings.clearCacheDone'),
             duration: 2000,
             position: 'top',
           })
-          await toast.present()
         },
       },
     ],
   })
-  await alert.present()
 }
 
 const generalItems = [
@@ -51,7 +39,7 @@ const generalItems = [
     key: 'appearance',
     labelKey: 'settings.appearance',
     descKey: 'settings.appearanceDesc',
-    icon: colorPaletteOutline,
+    icon: studioIcons.colorPalette,
     color: '--nav-icon-appearance',
     route: '/tabs/me/settings/appearance',
   },
@@ -59,7 +47,7 @@ const generalItems = [
     key: 'language',
     labelKey: 'settings.language',
     descKey: 'settings.languageDesc',
-    icon: globeOutline,
+    icon: studioIcons.globe,
     color: '--nav-icon-language',
     route: '/tabs/me/settings/language',
   },
@@ -70,7 +58,7 @@ const serviceItems = [
     key: 'ai',
     labelKey: 'settings.ai',
     descKey: 'settings.aiDesc',
-    icon: sparklesOutline,
+    icon: studioIcons.sparkles,
     color: '--nav-icon-ai',
     route: '/tabs/me/settings/ai',
   },
@@ -78,7 +66,7 @@ const serviceItems = [
     key: 'cloudSync',
     labelKey: 'settings.cloudSync',
     descKey: 'settings.cloudSyncDesc',
-    icon: cloudOutline,
+    icon: studioIcons.cloud,
     color: '--nav-icon-cloud',
     route: '/tabs/me/settings/cloud',
   },
@@ -89,7 +77,7 @@ const privacyItems = [
     key: 'privacy',
     labelKey: 'settings.privacy.title',
     descKey: 'settings.privacy.desc',
-    icon: shieldCheckmarkOutline,
+    icon: studioIcons.shieldCheckmark,
     color: '--nav-icon-privacy',
     route: '/tabs/me/settings/privacy',
   },
@@ -138,23 +126,10 @@ const privacyItems = [
         />
       </NavGroup>
 
-      <!-- Privacy & Data -->
-      <NavGroup>
-        <NavItem
-          v-for="item in privacyItems"
-          :key="item.key"
-          :icon="item.icon"
-          :icon-color="`var(${item.color})`"
-          :label="t(item.labelKey)"
-          :desc="t(item.descKey)"
-          @click="router.push(item.route)"
-        />
-      </NavGroup>
-
       <!-- Danger Zone -->
       <div class="danger-section">
         <SButton variant="danger" block @click="clearCache">
-          <IonIcon :icon="trashOutline" />
+          <SIcon :icon="studioIcons.trash" />
           <span>{{ t('settings.clearCache') }}</span>
         </SButton>
       </div>

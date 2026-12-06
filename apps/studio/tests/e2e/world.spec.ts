@@ -5,7 +5,7 @@ test.describe('World Page', () => {
     await page.goto('/tabs/world')
     await page.waitForTimeout(1500)
     // Should show either character cards or "no project/no characters" state
-    const content = page.locator('ion-content').first()
+    const content = page.locator('.s-content').first()
     await expect(content).toBeVisible()
     // Either has characters or shows empty message
     const hasChars = await page.getByText('角色').or(page.getByText('Character')).first().isVisible().catch(() => false)
@@ -21,7 +21,7 @@ test.describe('World Page', () => {
     if (await groupBtn.first().isVisible().catch(() => false)) {
       await groupBtn.first().click()
       await page.waitForTimeout(500)
-      await expect(page.locator('ion-content').first()).toBeVisible()
+      await expect(page.locator('.s-content').first()).toBeVisible()
     }
   })
 
@@ -33,7 +33,7 @@ test.describe('World Page', () => {
       await kbBtn.first().click()
       await page.waitForTimeout(500)
       // Should show knowledge files or empty hint
-      const content = page.locator('ion-content').first()
+      const content = page.locator('.s-content').first()
       await expect(content).toBeVisible()
     }
   })
