@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { EditorPlugin, EditorProjectSnapshot, EditorRegion } from '@advjs/editor-sdk'
 import type { App } from 'vue'
 import type { EditorProjectModel } from '../../../editor/core/app/adapters/browser/project'

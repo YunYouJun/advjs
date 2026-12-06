@@ -12,8 +12,8 @@ export function buildNodeOptions(nodeOptions = '', execArgv = []) {
 }
 
 export function runBuild({ args = process.argv.slice(2), execArgv = process.execArgv, env = process.env, runner = spawnSync } = {}) {
-  // Resolve beside unbuild's public entry instead of relying on shell shims.
-  const cli = fileURLToPath(new URL('cli.mjs', import.meta.resolve('unbuild')))
+  // Resolve beside tsdown's programmatic runner instead of relying on shell shims.
+  const cli = fileURLToPath(import.meta.resolve('tsdown/run'))
   const result = runner(process.execPath, [...execArgv, cli, ...args], {
     env: { ...env, NODE_OPTIONS: buildNodeOptions(env.NODE_OPTIONS, execArgv) },
     stdio: 'inherit',

@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { App } from 'vue'
 import type { JsonHighlightToken } from '../../../packages/shared/json-highlight'
 import { afterEach, describe, expect, it, vi } from 'vitest'

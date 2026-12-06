@@ -29,8 +29,8 @@
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
   "scripts": {
-    "dev": "unbuild --stub",
-    "build": "unbuild",
+    "dev": "tsdown --watch",
+    "build": "tsdown",
     "gen": "tsx scripts/gen.ts",
     "gen:img": "tsx scripts/gen-img.ts",
     "schema": "tsx scripts/schema.ts",
@@ -44,7 +44,7 @@
     "tencentcloud-sdk-nodejs-hunyuan": "catalog:"
   },
   "devDependencies": {
-    "tsx": "catalog:dev",
-    "unbuild": "catalog:build"
+    "tsdown": "catalog:build",
+    "tsx": "catalog:dev"
   }
 }

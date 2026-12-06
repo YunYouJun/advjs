@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { createNativeMenu } from '../../../apps/desktop/src/menu'

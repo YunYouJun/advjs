@@ -80,6 +80,18 @@ export async function packageExists(name: string) {
   return false
 }
 
+function findPackageRoot(startDir: string): string {
+  let dir = startDir
+  while (true) {
+    if (fs.existsSync(join(dir, 'package.json')))
+      return dir
+    const parent = dirname(dir)
+    if (parent === dir)
+      return startDir
+    dir = parent
+  }
+}
+
 /**
  * Get the root directory of the project
  */
@@ -90,7 +102,7 @@ export async function getRoots(options: AdvEntryOptions, config: AdvConfig): Pro
    * cli root
    * `adv.config.ts` should be in this directory
    */
-  const cliRoot = fileURLToPath(new URL('..', import.meta.url))
+  const cliRoot = findPackageRoot(dirname(fileURLToPath(import.meta.url)))
   const clientRoot = await getClientRoot()
   const themeRoot = await getAdvThemeRoot(options.theme)
   const tempRoot = path.resolve(userRoot, '.adv')

@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import AdvAvatarImage from '../../packages/client/components/adv/AdvAvatarImage.vue'

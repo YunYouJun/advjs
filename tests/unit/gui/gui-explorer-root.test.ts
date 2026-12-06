@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { FSDirItem } from '../../../packages/gui/client/components/explorer/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue'

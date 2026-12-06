@@ -44,9 +44,9 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "unbuild",
+    "build": "tsdown",
     "copy": "tsx scripts/copy.ts",
-    "dev": "unbuild --stub",
+    "dev": "tsdown --watch",
     "play": "pnpm -C playground run dev",
     "play:build": "pnpm run copy && pnpm -C playground run build",
     "test": "vitest",
@@ -74,6 +74,6 @@
   },
   "devDependencies": {
     "@types/js-yaml": "catalog:types",
-    "unbuild": "catalog:build"
+    "tsdown": "catalog:build"
   }
 }

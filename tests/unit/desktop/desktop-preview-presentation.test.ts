@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { BrowserWindow, WebContentsView } from 'electron'
 import { EventEmitter } from 'node:events'
 import { expect, it, vi } from 'vitest'

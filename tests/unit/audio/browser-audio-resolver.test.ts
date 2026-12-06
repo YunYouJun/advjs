@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvGameAudioAsset, AdvGameConfig, RuntimeState } from '@advjs/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeAudioBackend } from '../../../packages/audio/src/testing'

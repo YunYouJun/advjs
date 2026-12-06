@@ -27,8 +27,8 @@
     "node": ">=24.15.0"
   },
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepack": "pnpm run build"
   },
   "dependencies": {
@@ -39,7 +39,8 @@
     "prompts": "catalog:cli"
   },
   "devDependencies": {
-    "@types/minimist": "catalog:"
+    "@types/minimist": "catalog:",
+    "tsdown": "catalog:build"
   },
   "publishConfig": {
     "access": "public"

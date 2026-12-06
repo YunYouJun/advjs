@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { RuntimeNode } from '@advjs/types'
 import type { AdvContext } from '../../../packages/client/types'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'

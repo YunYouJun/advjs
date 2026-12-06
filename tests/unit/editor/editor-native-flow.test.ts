@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { FlowEditDocument } from '@advjs/core'
 import { compileProject, parseFlowDocument, serializeFlowDocument } from '@advjs/core'
 import { flushPromises, mount } from '@vue/test-utils'

@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { VoiceListeningPlaybackEvent } from '../../../packages/audio/src/voice-listening'
 import type { VoiceListeningObservedMedia } from '../../../packages/audio/src/voice-listening-player'
 import { describe, expect, it, vi } from 'vitest'

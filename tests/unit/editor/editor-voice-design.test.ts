@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvAssetManifest, VoiceDesignMutation, VoiceDesignPort, VoiceDesignPreview, VoiceDesignSample, VoiceDesignSnapshot } from '@advjs/types'
 import { Blob as NodeBlob } from 'node:buffer'
 import { createHash, webcrypto } from 'node:crypto'

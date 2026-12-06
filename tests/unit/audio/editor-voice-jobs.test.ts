@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { ProjectWorkspace, ProjectWorkspaceSnapshot } from '../../../editor/core/app/workspaces/project'
 import type { EditorBridge } from '../../../packages/advjs/node/editor'
 import { webcrypto } from 'node:crypto'

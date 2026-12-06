@@ -29,9 +29,8 @@ export const WORKSPACE_PREPARATION_PROFILES = Object.freeze({
   // Studio unit tests plus the native engine golden cases, which load demo
   // projects through the CLI (module configs import the built advjs package).
   'studio-ios': Object.freeze([
-    Object.freeze(['pnpm', Object.freeze(['-r', '--filter', '@advjs/studio^...', 'run', 'build'])]),
-    // advjs and its themes depend on each other; build:advjs is the ordered chain.
-    Object.freeze(['pnpm', Object.freeze(['build:advjs'])]),
+    // Build Studio dependencies and the advjs CLI chain through Turborepo in one pass.
+    Object.freeze(['pnpm', Object.freeze(['exec', 'turbo', 'run', 'build', '--filter=@advjs/studio^...', '--filter=advjs', '--filter=!@advjs/editor'])]),
   ]),
   'unit': Object.freeze([
     Object.freeze(['pnpm', Object.freeze(['build'])]),

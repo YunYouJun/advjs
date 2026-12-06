@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvCharacter } from '@advjs/types'
 import type { App } from 'vue'
 import { parseCharacterMd } from '@advjs/parser'

@@ -15,7 +15,14 @@ public actor ProjectStore {
     public let directories: StudioDirectories
     private let engine: EngineBridge
     private let fileManager = FileManager.default
+    private let decoder = JSONDecoder()
+    private let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return encoder
+    }()
     private var records: [ProjectRecord] = []
+    private var lastSavedIndexData: Data?
     private var loaded = false
 
     public init(directories: StudioDirectories, engine: EngineBridge) {
@@ -30,25 +37,37 @@ public actor ProjectStore {
     public func refresh(now: Date = .now) throws -> [ProjectSummary] {
         try directories.prepare()
         if !loaded {
-            records = (try? JSONDecoder().decode([ProjectRecord].self, from: Data(contentsOf: directories.libraryIndex))) ?? []
+            if let data = try? Data(contentsOf: directories.libraryIndex),
+               let decoded = try? decoder.decode([ProjectRecord].self, from: data) {
+                records = decoded
+                lastSavedIndexData = data
+            } else {
+                records = []
+            }
             loaded = true
         }
         let folders = try localProjectFolders()
+        let folderSet = Set(folders.map { $0.lowercased() })
         let known = Set(records.compactMap { record -> String? in
             if case .local(let folder) = record.storage { return folder.lowercased() }
             return nil
         })
+        let countBeforeRemoval = records.count
         records.removeAll { record in
             if case .local(let folder) = record.storage {
-                return !folders.contains { $0.lowercased() == folder.lowercased() }
+                return !folderSet.contains(folder.lowercased())
             }
             return false
         }
+        var changed = records.count != countBeforeRemoval
         for folder in folders where !known.contains(folder.lowercased()) {
             let created = (try? directories.projects.appending(path: folder).resourceValues(forKeys: [.creationDateKey]).creationDate) ?? now
             records.append(ProjectRecord(storage: .local(folder: folder), createdAt: created))
+            changed = true
         }
-        try save()
+        if changed || !fileManager.fileExists(atPath: directories.libraryIndex.path(percentEncoded: false)) {
+            try save()
+        }
         try purgeExpired(now: now)
         return records.map(summary).sorted(by: Self.listOrder)
     }
@@ -153,7 +172,10 @@ public actor ProjectStore {
         let items = try fileManager.contentsOfDirectory(at: directories.recentlyDeleted, includingPropertiesForKeys: nil)
         return items
             .filter { $0.pathExtension == "json" }
-            .compactMap { try? JSONDecoder().decode(DeletedProject.self, from: Data(contentsOf: $0)) }
+            .compactMap { data in
+                guard let content = try? Data(contentsOf: data) else { return nil }
+                return try? decoder.decode(DeletedProject.self, from: content)
+            }
             .sorted { $0.deletedAt > $1.deletedAt }
     }
 
@@ -446,14 +468,16 @@ public actor ProjectStore {
     }
 
     private func save() throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(records).write(to: directories.libraryIndex, options: .atomic)
+        let encoded = try encoder.encode(records)
+        if encoded == lastSavedIndexData,
+           fileManager.fileExists(atPath: directories.libraryIndex.path(percentEncoded: false)) {
+            return
+        }
+        try encoded.write(to: directories.libraryIndex, options: .atomic)
+        lastSavedIndexData = encoded
     }
 
     private func writeDeleted(_ deleted: DeletedProject) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(deleted).write(to: directories.recentlyDeleted.appending(path: "\(deleted.id.uuidString).json"), options: .atomic)
     }
 

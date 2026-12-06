@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { CompileDiagnostic } from '@advjs/core'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'

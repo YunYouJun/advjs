@@ -1,5 +1,5 @@
 import type { AdvAst } from '@advjs/types'
-import type { Content, FootnoteDefinition, Root } from 'mdast'
+import type { Content, FootnoteDefinition, Paragraph, Root } from 'mdast'
 import { remark } from 'remark'
 import { readGlossaryContent } from './glossary-content'
 import { mdParseSync } from './markdown'
@@ -74,6 +74,121 @@ function glossaryContentAst(definition: FootnoteDefinition): AdvAst.GlossaryCont
   return readGlossaryContent(content)
 }
 
+let glossaryRemark: ReturnType<typeof remark> | undefined
+const MAX_FOOTNOTE_LABEL_CACHE = 512
+const MAX_GLOSSARY_CONTENT_CACHE = 16
+const validFootnoteDeclarationCache = new Map<string, boolean>()
+
+interface ExtractedGlossaryItem {
+  identifier: string
+  label?: string | null
+  position: FootnoteDefinition['position']
+  entry: AdvAst.GlossaryDefinition
+}
+
+const glossaryContentCache = new Map<string, ExtractedGlossaryItem[]>()
+
+function extractSafeGlossaryText(
+  node: AdvAst.GlossaryBlock | AdvAst.GlossaryInline | { type: 'listItem', children: AdvAst.GlossaryBlock[] },
+): string {
+  if ('value' in node)
+    return node.value
+  return node.children
+    .map(extractSafeGlossaryText)
+    .join(node.type === 'paragraph' || node.type === 'strong' || node.type === 'emphasis' ? '' : '\n\n')
+}
+
+function extractGlossaryItem(definition: FootnoteDefinition): ExtractedGlossaryItem {
+  const content = glossaryContentAst(definition)
+  // Rich fallback must derive from the same public tree as transport, so
+  // discarded HTML/URLs and block layout cannot alter export hashes.
+  const text = content ? content.map(extractSafeGlossaryText).join('\n\n').trim() : plainText(definition).trim()
+  return {
+    identifier: definition.identifier,
+    label: definition.label,
+    position: definition.position,
+    entry: { text, ...(content ? { content } : {}) },
+  }
+}
+
+function cloneGlossaryNode<T extends AdvAst.GlossaryBlock | AdvAst.GlossaryInline | { type: 'listItem', children: AdvAst.GlossaryBlock[] }>(node: T): T {
+  return 'children' in node
+    ? { ...node, children: node.children.map(child => cloneGlossaryNode(child)) }
+    : { ...node }
+}
+
+function cloneGlossaryEntry(entry: AdvAst.GlossaryDefinition): AdvAst.GlossaryDefinition {
+  return entry.content
+    ? { text: entry.text, content: entry.content.map(node => cloneGlossaryNode(node)) }
+    : { text: entry.text }
+}
+
+function getSharedGlossaryItems(glossaryContent: string): ExtractedGlossaryItem[] {
+  const cached = glossaryContentCache.get(glossaryContent)
+  if (cached)
+    return cached
+  const ast = mdParseSync(glossaryContent)
+  const items: ExtractedGlossaryItem[] = []
+  for (const node of ast.children) {
+    if (node.type === 'footnoteDefinition')
+      items.push(extractGlossaryItem(node as FootnoteDefinition))
+  }
+  if (glossaryContentCache.size >= MAX_GLOSSARY_CONTENT_CACHE)
+    glossaryContentCache.clear()
+  glossaryContentCache.set(glossaryContent, items)
+  return items
+}
+
+function isValidFootnoteDeclaration(declaration: string): boolean {
+  const cached = validFootnoteDeclarationCache.get(declaration)
+  if (cached !== undefined)
+    return cached
+  const parsed = mdParseSync(declaration)
+  const valid = parsed.children.length === 1 && parsed.children[0].type === 'footnoteDefinition'
+  if (validFootnoteDeclarationCache.size >= MAX_FOOTNOTE_LABEL_CACHE)
+    validFootnoteDeclarationCache.clear()
+  validFootnoteDeclarationCache.set(declaration, valid)
+  return valid
+}
+
+function hasUnresolvedFootnoteText(node: Content): boolean {
+  if (node.type === 'text')
+    return node.value.includes('[^')
+  if ('children' in node)
+    return (node.children as Content[]).some(hasUnresolvedFootnoteText)
+  return false
+}
+
+function countNewlines(text: string): number {
+  let count = 0
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) === 10)
+      count++
+  }
+  return count
+}
+
+function remapParagraphPositions(
+  node: Content,
+  startLine: number,
+  startOffset: number,
+  targetPosition: NonNullable<Paragraph['position']>,
+) {
+  if (node.position) {
+    for (const point of [node.position.start, node.position.end]) {
+      if (point.line === startLine)
+        point.column += targetPosition.start.column - 1
+      point.line += targetPosition.start.line - startLine
+      if (point.offset !== undefined)
+        point.offset += (targetPosition.start.offset ?? 0) - startOffset
+    }
+  }
+  if ('children' in node) {
+    for (const child of node.children)
+      remapParagraphPositions(child as Content, startLine, startOffset, targetPosition)
+  }
+}
+
 export function prepareGlossary(content: string, glossaryContent: string): {
   definitions: Map<string, AdvAst.GlossaryDefinition>
   diagnostics: NonNullable<AdvAst.Root['glossaryDiagnostics']>
@@ -82,83 +197,114 @@ export function prepareGlossary(content: string, glossaryContent: string): {
   const ast = mdParseSync(content)
   const definitions = new Map<string, AdvAst.GlossaryDefinition>()
   const diagnostics: NonNullable<AdvAst.Root['glossaryDiagnostics']> = []
-  for (const [document, isShared] of [[ast, false], [mdParseSync(glossaryContent), true]] as const) {
-    for (const node of document.children) {
-      if (node.type !== 'footnoteDefinition')
-        continue
-      const definition = node as FootnoteDefinition
-      if (definitions.has(definition.identifier)) {
-        diagnostics.push({
-          code: 'ADV_RUNTIME_DUPLICATE_GLOSSARY_DEFINITION',
-          message: `Duplicate glossary definition: ${definition.label ?? definition.identifier}`,
-          position: definition.position,
-          source: isShared ? 'glossary' : undefined,
-        })
-      }
-      else {
-        const content = glossaryContentAst(definition)
-        // Rich fallback must derive from the same public tree as transport, so
-        // discarded HTML/URLs and block layout cannot alter export hashes.
-        const safeText = (node: AdvAst.GlossaryBlock | AdvAst.GlossaryInline | { type: 'listItem', children: AdvAst.GlossaryBlock[] }): string =>
-          'value' in node ? node.value : node.children.map(safeText).join(node.type === 'paragraph' || node.type === 'strong' || node.type === 'emphasis' ? '' : '\n\n')
-        const text = content ? content.map(safeText).join('\n\n').trim() : plainText(definition).trim()
-        definitions.set(definition.identifier, { text, ...(content ? { content } : {}) })
-      }
+
+  const recordDefinition = (item: ExtractedGlossaryItem, isShared: boolean) => {
+    if (definitions.has(item.identifier)) {
+      diagnostics.push({
+        code: 'ADV_RUNTIME_DUPLICATE_GLOSSARY_DEFINITION',
+        message: `Duplicate glossary definition: ${item.label ?? item.identifier}`,
+        position: item.position,
+        source: isShared ? 'glossary' : undefined,
+      })
     }
+    else {
+      definitions.set(item.identifier, isShared ? cloneGlossaryEntry(item.entry) : item.entry)
+    }
+  }
+
+  for (const node of ast.children) {
+    if (node.type === 'footnoteDefinition')
+      recordDefinition(extractGlossaryItem(node as FootnoteDefinition), false)
+  }
+  if (glossaryContent && glossaryContent.includes('[^')) {
+    for (const item of getSharedGlossaryItems(glossaryContent))
+      recordDefinition(item, true)
   }
 
   // Resolve only actual paragraph AST nodes. Prepending synthetic declarations
   // lets the native parser decide whether a candidate is an escaped marker,
   // inline code, or a real reference (including unresolved references). Unlike
   // appending to a whole chapter, an unclosed fence cannot swallow declarations.
-  const linkDefinitions = ast.children.filter(node => node.type === 'definition').map(node => content.slice(node.position?.start.offset, node.position?.end.offset)).join('\n\n')
-  for (const paragraph of ast.children) {
-    if (paragraph.type !== 'paragraph' || !paragraph.position)
-      continue
-    const position = paragraph.position
-    const raw = content.slice(position.start.offset, position.end.offset)
-    const declarations: string[] = []
-    // This scan proposes labels only; the native parser validates every
-    // declaration, including escaped brackets and invalid/space-containing IDs.
-    for (let start = raw.indexOf('[^'); start !== -1; start = raw.indexOf('[^', start + 2)) {
-      for (let end = start + 2; end < raw.length && end - start <= 1002; end++) {
-        if (raw[end] === '\\' && ['[', ']', '\\'].includes(raw[end + 1])) {
-          end++
-          continue
-        }
-        if (raw[end] === '[' || raw[end] === '\n' || raw[end] === '\r')
+  if (content.includes('[^')) {
+    const linkDefinitions = ast.children.filter(node => node.type === 'definition').map(node => content.slice(node.position?.start.offset, node.position?.end.offset)).join('\n\n')
+    const allDeclarations = new Set<string>()
+    const batchItems: Array<{
+      paragraph: Paragraph
+      position: NonNullable<Paragraph['position']>
+      raw: string
+      startOffset: number
+      startLine: number
+    }> = []
+
+    for (const paragraph of ast.children) {
+      if (paragraph.type !== 'paragraph' || !paragraph.position || !hasUnresolvedFootnoteText(paragraph))
+        continue
+      const position = paragraph.position
+      const raw = content.slice(position.start.offset, position.end.offset)
+      let hasCandidate = false
+      // This scan proposes labels only; the native parser validates every
+      // declaration, including escaped brackets and invalid/space-containing IDs.
+      for (let start = raw.indexOf('[^'); start !== -1; start = raw.indexOf('[^', start + 2)) {
+        for (let end = start + 2; end < raw.length && end - start <= 1002; end++) {
+          if (raw[end] === '\\' && ['[', ']', '\\'].includes(raw[end + 1])) {
+            end++
+            continue
+          }
+          if (raw[end] === '[' || raw[end] === '\n' || raw[end] === '\r')
+            break
+          if (raw[end] !== ']')
+            continue
+          const declaration = `${raw.slice(start, end + 1)}: .`
+          if (isValidFootnoteDeclaration(declaration)) {
+            allDeclarations.add(declaration)
+            hasCandidate = true
+          }
           break
-        if (raw[end] !== ']')
-          continue
-        const declaration = `${raw.slice(start, end + 1)}: .`
-        const parsed = mdParseSync(declaration)
-        if (parsed.children.length === 1 && parsed.children[0].type === 'footnoteDefinition')
-          declarations.push(declaration)
-        break
-      }
-    }
-    if (!declarations.length)
-      continue
-    const prefix = `${linkDefinitions}\n\n${[...new Set(declarations)].join('\n\n')}\n\n`
-    const prefixLines = prefix.split('\n').length - 1
-    const parsed = mdParseSync(prefix + raw).children.find(node => node.type === 'paragraph' && (node.position?.start.offset ?? -1) >= prefix.length)
-    if (!parsed || parsed.type !== 'paragraph')
-      continue
-    const remap = (node: Content) => {
-      if (node.position) {
-        for (const point of [node.position.start, node.position.end]) {
-          if (point.line === prefixLines + 1)
-            point.column += position.start.column - 1
-          point.line += position.start.line - prefixLines - 1
-          if (point.offset !== undefined)
-            point.offset += (position.start.offset ?? 0) - prefix.length
         }
       }
-      if ('children' in node)
-        node.children.forEach(child => remap(child as Content))
+      if (hasCandidate)
+        batchItems.push({ paragraph, position, raw, startOffset: 0, startLine: 0 })
     }
-    parsed.children.forEach(child => remap(child))
-    paragraph.children = parsed.children
+
+    if (batchItems.length) {
+      const separator = '\n\n<!--adv-p-->\n\n'
+      const prefix = `${linkDefinitions}\n\n${[...allDeclarations].join('\n\n')}\n\n`
+      const prefixLines = countNewlines(prefix)
+      let batched = prefix
+      let currentLine = prefixLines + 1
+      for (let i = 0; i < batchItems.length; i++) {
+        const item = batchItems[i]
+        item.startOffset = batched.length
+        item.startLine = currentLine
+        batched += item.raw
+        currentLine += countNewlines(item.raw)
+        if (i < batchItems.length - 1) {
+          batched += separator
+          currentLine += 4
+        }
+      }
+      const batchedAst = mdParseSync(batched)
+      const parsedByOffset = new Map<number, Paragraph>()
+      for (const node of batchedAst.children) {
+        if (node.type === 'paragraph' && node.position?.start.offset !== undefined)
+          parsedByOffset.set(node.position.start.offset, node)
+      }
+      for (const item of batchItems) {
+        let parsed = parsedByOffset.get(item.startOffset)
+        let startLine = item.startLine
+        let startOffset = item.startOffset
+        if (!parsed) {
+          parsed = mdParseSync(prefix + item.raw).children.find((node): node is Paragraph => node.type === 'paragraph' && (node.position?.start.offset ?? -1) >= prefix.length)
+          startLine = prefixLines + 1
+          startOffset = prefix.length
+        }
+        if (!parsed)
+          continue
+        for (const child of parsed.children)
+          remapParagraphPositions(child, startLine, startOffset, item.position)
+        item.paragraph.children = parsed.children
+      }
+    }
   }
   return { definitions, diagnostics, ast }
 }
@@ -200,7 +346,7 @@ export function projectGlossarySource(content: string, references: ReadonlyMap<s
     // remark escapes literal Markdown punctuation and code delimiters. Only
     // allowlisted AST nodes enter it; raw HTML/URLs/author source never do.
     const markdown = content
-      ? remark().stringify({ type: 'root', children: content } as Root).trimEnd()
+      ? (glossaryRemark ??= remark().freeze()).stringify({ type: 'root', children: content } as Root).trimEnd()
       : escape(text)
     return `[^${id}]: ${markdown.replaceAll('\n', '\n    ')}`
   }).join('\n\n')

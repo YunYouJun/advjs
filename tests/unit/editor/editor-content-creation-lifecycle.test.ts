@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { EditorProjectModel } from '../../../editor/core/app/adapters/browser/project'
 import type { ProjectFileChange } from '../../../editor/core/app/workspaces/project'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'

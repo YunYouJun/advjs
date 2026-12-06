@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CharacterAvatarPanel from '../../../editor/core/app/components/character/CharacterAvatarPanel.vue'

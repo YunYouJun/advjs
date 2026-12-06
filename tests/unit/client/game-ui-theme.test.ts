@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { ThemeConfig } from '@advjs/types'
 import type { App } from 'vue'
 import { themeConfigSymbol } from '@advjs/core'

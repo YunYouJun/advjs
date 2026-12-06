@@ -36,6 +36,9 @@ export default antfu(
       'apps/studio-ios/engine/dist/**',
       'apps/studio-ios/Packages/StudioKit/Sources/StudioKit/EngineBundle/**',
       'apps/studio-ios/Packages/StudioKit/Tests/StudioKitTests/Golden/**',
+      'apps/studio-ios/StudioApp/Samples/**',
+      'apps/studio-ios/StudioApp/OfflinePlayer.bundle/**',
+      'apps/studio-ios/StudioAppUITests/OfflineFixture.bundle/**',
       // Asset catalogs are written by Xcode in its own JSON style.
       'apps/studio-ios/**/*.xcassets/**',
       'MATERIAL_*.md',

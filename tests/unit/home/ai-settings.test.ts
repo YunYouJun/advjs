@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { beforeEach, describe, expect, it } from 'vitest'
 import { checkSettings, clearSettings, defaultSettings, hostOf, loadSettings, saveSettings, SETTINGS_KEY } from '../../../docs/.vitepress/theme/components/home/ai/settings'
 

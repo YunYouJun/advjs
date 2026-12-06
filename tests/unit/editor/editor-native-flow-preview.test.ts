@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { FlowEditDocument } from '@advjs/core'
 import type { AdvGameConfig } from '@advjs/types'
 import { flushPromises, mount } from '@vue/test-utils'

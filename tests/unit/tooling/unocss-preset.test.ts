@@ -60,7 +60,7 @@ describe('@advjs/unocss preset', () => {
 
     expect(packageJson.scripts.prepublishOnly).toBe('pnpm run build')
     expect(packageJson.dependencies).toBeUndefined()
-    expect(read('packages/unocss/build.config.ts')).not.toContain('defu')
+    expect(read('packages/unocss/tsdown.config.ts')).not.toContain('defu')
   })
 
   it('keeps every ADV.JS UnoCSS application on Wind4 without duplicate resets', () => {

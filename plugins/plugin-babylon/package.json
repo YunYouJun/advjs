@@ -23,7 +23,11 @@
     "vrm"
   ],
   "exports": {
-    ".": "./dist/index.mjs",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    },
     "./*": "./*"
   },
   "main": "dist/index.mjs",
@@ -33,8 +37,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepublishOnly": "npm run build",
     "start": "tsx src/index.ts",
     "test": "vitest"
@@ -48,6 +52,6 @@
     "babylon-vrm-loader": "catalog:babylon"
   },
   "devDependencies": {
-    "unbuild": "catalog:build"
+    "tsdown": "catalog:build"
   }
 }

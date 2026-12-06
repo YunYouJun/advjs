@@ -19,6 +19,8 @@ const SCENE_BLOCK_RE = /^【(.+)】$/gm
  * Handles `@Name`, `@Name(status)`, and `@Name（状态）` patterns.
  */
 export function extractCharacterRefs(content: string): string[] {
+  if (!content.includes('@'))
+    return []
   const names = new Set<string>()
   for (const line of content.split('\n')) {
     const trimmed = line.trim()
@@ -36,6 +38,8 @@ export function extractCharacterRefs(content: string): string[] {
  * Extract scene place names from `【place，time，inOrOut】` syntax in `.adv.md` content.
  */
 export function extractSceneRefs(content: string): string[] {
+  if (!content.includes('【'))
+    return []
   const places = new Set<string>()
   let match: RegExpExecArray | null
   SCENE_BLOCK_RE.lastIndex = 0

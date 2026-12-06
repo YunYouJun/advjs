@@ -12,10 +12,15 @@
   },
   "main": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
-  "files": ["README.md", "dist", "examples", "python"],
+  "files": [
+    "README.md",
+    "dist",
+    "examples",
+    "python"
+  ],
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub"
+    "build": "tsdown",
+    "dev": "tsdown --watch"
   },
   "dependencies": {
     "@advjs/assets": "workspace:*",
@@ -23,6 +28,6 @@
     "@advjs/types": "workspace:*"
   },
   "devDependencies": {
-    "unbuild": "catalog:build"
+    "tsdown": "catalog:build"
   }
 }

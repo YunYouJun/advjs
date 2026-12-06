@@ -47,7 +47,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs && node scripts/prepare-skills.mjs",
-    "dev": "unbuild --stub",
+    "dev": "tsdown --watch",
     "prepack": "node scripts/prepare-skills.mjs",
     "prepublishOnly": "npm run build",
     "start": "tsx node/cli/index.ts",
@@ -110,6 +110,6 @@
     "hast-util-to-html": "catalog:unified",
     "mdast-util-to-hast": "catalog:unified",
     "rollup": "catalog:build",
-    "unbuild": "catalog:build"
+    "tsdown": "catalog:build"
   }
 }

@@ -46,7 +46,7 @@
   },
   "scripts": {
     "build": "pnpm run build:lib && pnpm run build:icons && pnpm run build:node",
-    "build:node": "unbuild",
+    "build:node": "tsdown",
     "build:lib": "pnpm run typecheck && vite build",
     "build:icons": "tsx scripts/build.ts",
     "prepublishOnly": "pnpm run build",
@@ -68,8 +68,8 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "catalog:build",
+    "tsdown": "catalog:build",
     "typescript": "catalog:dev",
-    "unbuild": "catalog:build",
     "vite": "catalog:build",
     "vite-plugin-css-injected-by-js": "catalog:build",
     "vite-plugin-dts": "catalog:build",

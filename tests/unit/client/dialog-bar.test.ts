@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { DialogBarMode } from '../../../packages/client/stores/settings/types'
 import { ns } from '@advjs/core'
 import { mount } from '@vue/test-utils'

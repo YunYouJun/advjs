@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { RuntimePendingActivity } from '@advjs/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'

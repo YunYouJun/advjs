@@ -30,8 +30,8 @@
     "node": ">=24.15.0"
   },
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "test": "vitest run --config vitest.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
@@ -41,8 +41,8 @@
     "js-yaml": "catalog:utils"
   },
   "devDependencies": {
+    "tsdown": "catalog:build",
     "typescript": "catalog:dev",
-    "unbuild": "catalog:build",
     "vitest": "catalog:test"
   }
 }

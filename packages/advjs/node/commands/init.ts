@@ -1,5 +1,5 @@
 import { cpSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { consola } from 'consola'
@@ -40,6 +40,18 @@ export class InitError extends AdvCommandError {
   }
 }
 
+function findPackageRoot(startDir: string): string {
+  let dir = startDir
+  while (true) {
+    if (existsSync(join(dir, 'package.json')))
+      return dir
+    const parent = dirname(dir)
+    if (parent === dir)
+      return startDir
+    dir = parent
+  }
+}
+
 /**
  * Resolve the template directory bundled with the CLI package.
  *
@@ -54,8 +66,7 @@ function resolveTemplateDir(template: string = 'default'): string {
   }
 
   const currentDir = fileURLToPath(new URL('.', import.meta.url))
-  // Walk up from node/commands/ to package root, then into the template dir.
-  const packageRoot = resolve(currentDir, '..', '..')
+  const packageRoot = findPackageRoot(currentDir)
   const templateDir = join(packageRoot, dirName)
 
   if (!existsSync(templateDir)) {

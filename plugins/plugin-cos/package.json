@@ -18,13 +18,13 @@
   "main": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub"
+    "build": "tsdown",
+    "dev": "tsdown --watch"
   },
   "dependencies": {
     "cos-nodejs-sdk-v5": "catalog:"
   },
   "devDependencies": {
-    "unbuild": "catalog:build"
+    "tsdown": "catalog:build"
   }
 }

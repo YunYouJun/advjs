@@ -42,8 +42,8 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
@@ -60,5 +60,8 @@
     "unocss": "catalog:build",
     "vue": "catalog:frontend",
     "vue-router": "catalog:frontend"
+  },
+  "devDependencies": {
+    "tsdown": "catalog:build"
   }
 }

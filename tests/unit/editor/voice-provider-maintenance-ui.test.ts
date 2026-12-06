@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { VoiceCleanupPlan, VoiceCleanupResult, VoiceProviderMaintenancePort, VoiceProviderMaintenanceSnapshot } from '@advjs/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
