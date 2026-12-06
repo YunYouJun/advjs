@@ -98,7 +98,47 @@ final class PlaytestCoordinator {
                                         location: request.start.location)])
                     return
                 }
-                launch = PlayerLaunch(projectRoot: root, paths: source.paths, build: result, start: start)
+                let galleryItems = StoryGalleryItem.decode(from: result.gameConfigJSON)
+                let indexedChapters = session.index?.chapters ?? []
+                let chapterSources: [StoryChapterSource] = if !indexedChapters.isEmpty {
+                    indexedChapters.compactMap { chapter in
+                        source.files[chapter.file].map {
+                            StoryChapterSource(path: chapter.file, title: chapter.title ?? chapter.name, source: $0)
+                        }
+                    }
+                }
+                else {
+                    source.paths.filter { $0.hasSuffix(".adv.md") }.sorted().compactMap { path in
+                        source.files[path].map {
+                            let title = URL(filePath: path).deletingPathExtension().lastPathComponent
+                            return StoryChapterSource(path: path, title: title, source: $0)
+                        }
+                    }
+                }
+                let programNodes = result.program?.chapters.values.reduce(0) { $0 + $1.order.count } ?? 0
+                let knowledgeCount = source.paths.filter { $0.hasPrefix("adv/knowledge/") && $0.hasSuffix(".md") }.count
+                let stats = StoryStatsSummary(
+                    chapters: result.program?.chapters.count ?? chapterSources.count,
+                    programNodes: programNodes,
+                    characters: session.index?.characters.count ?? 0,
+                    scenes: session.index?.scenes.count ?? 0,
+                    locations: session.index?.locations.count ?? 0,
+                    audios: session.index?.audios.count ?? 0,
+                    knowledge: knowledgeCount,
+                    diagnostics: result.diagnostics.count,
+                    galleryItems: galleryItems.count
+                )
+                launch = PlayerLaunch(
+                    projectID: session.id,
+                    projectName: session.name,
+                    projectRoot: root,
+                    paths: source.paths,
+                    build: result,
+                    start: start,
+                    chapterSources: chapterSources,
+                    stats: stats,
+                    galleryItems: galleryItems
+                )
             }
             catch {
                 reject([PlayerIssue(code: "PROJECT_PLAYTEST", message: StudioAlert.describe(error))])

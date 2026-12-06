@@ -10,12 +10,91 @@ struct SettingsView: View {
     @State private var confirmingClear = false
     @State private var cleared = false
     @State private var showsPrivacy = false
+    @State private var confirmingSignOut = false
+    @State private var isSigningIn = false
     @State private var versionTaps = 0
+    @State private var showsCommunity = false
     @AppStorage("developerOptions") private var developerOptions = false
 
     var body: some View {
         @Bindable var model = model
         Form {
+            Section("Account") {
+                switch model.account.state {
+                case .signedOut:
+                    Button {
+                        signIn()
+                    } label: {
+                        Label("Sign In with YunleFun", systemImage: "person.crop.circle.badge.plus")
+                    }
+                    .disabled(isSigningIn)
+                    .accessibilityIdentifier("account-sign-in")
+                    Text("All local project authoring and offline playtesting remain available without signing in.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                case .signingIn:
+                    HStack {
+                        ProgressView()
+                        Text("Signing in with YunleFun…")
+                            .foregroundStyle(.secondary)
+                    }
+                case .signedIn(let profile):
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(profile.displayName)
+                            .font(.headline)
+                            .accessibilityIdentifier("account-display-name")
+                        Text(profile.uid)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("Refresh Profile") {
+                        Task {
+                            do { try await model.account.refreshProfile() }
+                            catch { model.report(error) }
+                        }
+                    }
+                    .accessibilityIdentifier("account-refresh-profile")
+                    Button("Sign Out", role: .destructive) {
+                        confirmingSignOut = true
+                    }
+                    .accessibilityIdentifier("account-sign-out")
+                case .expired(let reason):
+                    Label(reason ?? "Your session expired.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                    Button("Sign In Again") {
+                        signIn()
+                    }
+                    .disabled(isSigningIn)
+                    .accessibilityIdentifier("account-sign-in-again")
+                }
+            }
+
+            Section("Cloud & AI") {
+                NavigationLink {
+                    AICreditsView()
+                } label: {
+                    LabeledContent("AI Service & Credits") {
+                        if let points = model.account.points {
+                            Text("\(PointsFormatter.string(fromMicroPoints: points.availableMicroPoints)) pts")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("settings-ai-credits")
+
+                NavigationLink("Cloud Sync") {
+                    CloudSyncSettingsView()
+                }
+                .accessibilityIdentifier("settings-cloud-sync")
+
+                Button {
+                    showsCommunity = true
+                } label: {
+                    Label("Community & Portfolio", systemImage: "sparkles.rectangle.stack")
+                }
+                .accessibilityIdentifier("settings-community")
+            }
+
             Section("Appearance") {
                 Picker("Appearance", selection: $model.appearance) {
                     ForEach(Appearance.allCases) { appearance in
@@ -90,6 +169,13 @@ struct SettingsView: View {
         } message: {
             Text("Preferences, unsaved drafts and caches on this device are removed. Your project files are kept.")
         }
+        .confirmationDialog("Sign out of YunleFun?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+            Button("Sign Out", role: .destructive) {
+                Task { try? await model.account.signOut() }
+            }
+        } message: {
+            Text("Your saved local projects stay on this device.")
+        }
         .alert("Local data cleared", isPresented: $cleared) {
             Button("OK", role: .cancel) {}
         }
@@ -97,11 +183,24 @@ struct SettingsView: View {
             SafariView(url: URL(string: "https://studio.advjs.org/privacy")!)
                 .ignoresSafeArea()
         }
+        .sheet(isPresented: $showsCommunity) {
+            CommunityHubView()
+        }
     }
 
     private var languageName: String {
         let code = Bundle.main.preferredLocalizations.first ?? "en"
         return locale.localizedString(forIdentifier: code) ?? code
+    }
+
+    private func signIn() {
+        isSigningIn = true
+        Task {
+            defer { isSigningIn = false }
+            do { try await model.account.signIn() }
+            catch IdentityError.cancelled {}
+            catch { model.report(error) }
+        }
     }
 
     private func clearLocalData() {

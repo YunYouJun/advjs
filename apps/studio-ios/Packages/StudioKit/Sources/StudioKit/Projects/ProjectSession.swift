@@ -45,6 +45,7 @@ public final class ProjectSession: Identifiable {
     private var pendingDraftWrite: Task<Void, Never>?
     private var stagedDrafts: Set<String> = []
     public private(set) var draftWriteFailed = false
+    public private(set) var lastProposalUndo: ProjectPatchUndoRecord?
     @ObservationIgnored public var sourcePositions: [String: SourceLocation] = [:]
     private var pendingReload: Task<Void, Never>?
     /// Async disk/engine work may finish out of order on this reentrant actor.
@@ -352,6 +353,100 @@ public final class ProjectSession: Identifiable {
         if let text = result.files[path] {
             try CoordinatedFiles.write(Data(text.utf8), to: try fileURL(path), filePresenter: watcher)
         }
+        try await load()
+    }
+
+    /// Preview proposal patches in memory using `project.applyPatches` without writing any files to disk.
+    public func previewProposal(patches: [AgentPatch]) async throws -> [ProposalFilePreview] {
+        guard !patches.isEmpty else { return [] }
+        let baseline = snapshot?.files ?? [:]
+        var workingFiles = baseline
+        for patch in patches {
+            if case .rawText(let path, _) = patch, workingFiles[path] == nil {
+                workingFiles[path] = ""
+            }
+        }
+        let result = try await engine.call(
+            "project.applyPatches",
+            input: EnginePatchInput(files: workingFiles, patches: patches.map(\.enginePatch)),
+            as: EnginePatchResult.self
+        )
+
+        var seenPaths = Set<String>()
+        let touchedPaths = result.changedPaths + patches.map(\.path).filter { result.files[$0] != baseline[$0] }
+        let uniquePaths = touchedPaths.filter { seenPaths.insert($0).inserted }.sorted()
+        return uniquePaths.compactMap { path in
+            guard let after = result.files[path] else { return nil }
+            let before = baseline[path] ?? ""
+            guard before != after else { return nil }
+            let diffLines = AgentLineDiff.diff(before: before, after: after)
+            return ProposalFilePreview(path: path, before: before, after: after, diffLines: diffLines)
+        }
+    }
+
+    /// Apply reviewed proposal patches atomically with rollback on mid-batch write error and full multi-file Undo.
+    @discardableResult
+    public func applyProposal(summary: String, patches: [AgentPatch]) async throws -> [String] {
+        let previews = try await previewProposal(patches: patches)
+        guard !previews.isEmpty else { return [] }
+
+        let baseline = snapshot?.files ?? [:]
+        var previousContents: [String: String?] = [:]
+        var targets: [(path: String, url: URL, previous: String?, next: String)] = []
+        for preview in previews {
+            let url = try fileURL(preview.path)
+            let previous = baseline[preview.path]
+            previousContents[preview.path] = previous
+            targets.append((preview.path, url, previous, preview.after))
+        }
+
+        var written: [(url: URL, previous: String?)] = []
+        do {
+            for target in targets {
+                try CoordinatedFiles.write(Data(target.next.utf8), to: target.url, filePresenter: watcher)
+                written.append((target.url, target.previous))
+            }
+        }
+        catch {
+            for rollback in written.reversed() {
+                if let previous = rollback.previous {
+                    try? CoordinatedFiles.write(Data(previous.utf8), to: rollback.url, filePresenter: watcher)
+                }
+                else {
+                    try? CoordinatedFiles.delete(rollback.url, filePresenter: watcher)
+                }
+            }
+            throw error
+        }
+
+        for target in targets {
+            discardDraft(target.path)
+        }
+        let changedPaths = targets.map(\.path)
+        lastProposalUndo = ProjectPatchUndoRecord(
+            summary: summary,
+            changedPaths: changedPaths,
+            previousContents: previousContents,
+            appliedAt: .now
+        )
+        try await load()
+        return changedPaths
+    }
+
+    /// Undo the last applied AI proposal across every changed file.
+    public func undoLastProposal() async throws {
+        guard let record = lastProposalUndo else { return }
+        for path in record.changedPaths {
+            let url = try fileURL(path)
+            if let previous = record.previousContents[path] ?? nil {
+                try CoordinatedFiles.write(Data(previous.utf8), to: url, filePresenter: watcher)
+            }
+            else {
+                try CoordinatedFiles.delete(url, filePresenter: watcher)
+            }
+            discardDraft(path)
+        }
+        lastProposalUndo = nil
         try await load()
     }
 

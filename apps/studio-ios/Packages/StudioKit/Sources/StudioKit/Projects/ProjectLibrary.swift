@@ -94,6 +94,10 @@ public final class ProjectLibrary {
         try await store.exportPackage(id)
     }
 
+    public func exportStandaloneBundle(_ id: UUID) async throws -> URL {
+        try await store.exportStandaloneBundle(id)
+    }
+
     public func summary(_ id: UUID) -> ProjectSummary? {
         projects.first { $0.id == id }
     }

@@ -21,12 +21,137 @@ struct PlayerIssue: Identifiable {
     }
 }
 
+struct StoryChapterSource: Identifiable, Hashable, Sendable {
+    var id: String { path }
+    let path: String
+    let title: String
+    let source: String
+}
+
+struct StoryGalleryItem: Codable, Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let src: String
+    let thumbnail: String?
+    let alt: String?
+    let chapterId: String?
+
+    static func decode(from gameConfigJSON: Data?) -> [StoryGalleryItem] {
+        struct Wrapper: Decodable {
+            struct Gallery: Decodable {
+                let items: [StoryGalleryItem]?
+            }
+            let gallery: Gallery?
+        }
+        guard let gameConfigJSON,
+              let wrapper = try? JSONDecoder().decode(Wrapper.self, from: gameConfigJSON) else {
+            return []
+        }
+        return wrapper.gallery?.items ?? []
+    }
+}
+
+struct StoryStatsSummary: Equatable, Sendable {
+    let chapters: Int
+    let programNodes: Int
+    let characters: Int
+    let scenes: Int
+    let locations: Int
+    let audios: Int
+    let knowledge: Int
+    let diagnostics: Int
+    let galleryItems: Int
+
+    init(
+        chapters: Int = 0,
+        programNodes: Int = 0,
+        characters: Int = 0,
+        scenes: Int = 0,
+        locations: Int = 0,
+        audios: Int = 0,
+        knowledge: Int = 0,
+        diagnostics: Int = 0,
+        galleryItems: Int = 0
+    ) {
+        self.chapters = chapters
+        self.programNodes = programNodes
+        self.characters = characters
+        self.scenes = scenes
+        self.locations = locations
+        self.audios = audios
+        self.knowledge = knowledge
+        self.diagnostics = diagnostics
+        self.galleryItems = galleryItems
+    }
+}
+
 struct PlayerLaunch: Identifiable {
     let id = UUID()
+    let projectID: UUID
+    let projectName: String
     let projectRoot: URL
     let paths: [String]
     let build: EnginePlayerBuild
     let start: RuntimeAddress
+    let chapterSources: [StoryChapterSource]
+    let stats: StoryStatsSummary
+    let galleryItems: [StoryGalleryItem]
+
+    var programDigest: String {
+        PlaytestSaveStore.programDigest(build.programJSON)
+    }
+}
+
+enum PlayerSessionError: Error {
+    case unavailable
+    case timedOut
+    case restoreRejected
+}
+
+struct CapturedPlaytestSnapshot: Sendable {
+    let chapterId: String
+    let nodeId: String
+    let chapterTitle: String?
+    let previewText: String?
+    let snapshotJSON: Data
+}
+
+struct PlayerInspectorSnapshot: Codable, Sendable {
+    struct Stage: Codable, Sendable {
+        let background: String
+        let cg: String
+        let bgm: String?
+        let tachies: [String: String]
+        let activeActivity: String?
+    }
+
+    struct Choice: Codable, Sendable {
+        let id: String
+        let text: String
+    }
+
+    struct TraceEntry: Codable, Sendable {
+        let chapterId: String
+        let nodeId: String
+        let kind: String?
+        let timestamp: Double
+    }
+
+    struct Diagnostic: Codable, Sendable {
+        let code: String
+        let severity: String
+        let message: String
+    }
+
+    let cursor: RuntimeAddress
+    let chapterTitle: String?
+    let nodeKind: String?
+    let variables: [String: ContentValue]
+    let stage: Stage
+    let choices: [Choice]
+    let checkpointsCount: Int
+    let trace: [TraceEntry]
+    let diagnostics: [Diagnostic]
 }
 
 nonisolated struct PlayerFold: Equatable, Sendable {
@@ -81,14 +206,27 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     }
 
     private struct Event: Decodable {
-        enum Kind: String, Decodable { case ready, loaded, diagnostic }
+        enum Kind: String, Decodable { case ready, loaded, diagnostic, snapshot, restored, inspector }
+        struct SnapshotSummary: Decodable {
+            let chapterId: String
+            let nodeId: String
+            let chapterTitle: String?
+            let text: String?
+        }
+
         let type: Kind
         let `protocol`: Int
+        let requestId: String?
         let chapterId: String?
         let nodeId: String?
         let code: String?
         let severity: EngineDiagnostic.Severity?
         let message: String?
+        let snapshot: ContentValue?
+        let summary: SnapshotSummary?
+        let ok: Bool?
+        let error: String?
+        let inspector: PlayerInspectorSnapshot?
     }
 
     private struct Request: Encodable {
@@ -110,8 +248,11 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     #endif
     private var active = true
     private var mediaSuspended = false
-    @ObservationIgnored private var fold: PlayerFold?
+    private var fold: PlayerFold?
     @ObservationIgnored private var loadedFold: PlayerFold?
+    @ObservationIgnored private var snapshotContinuations: [String: CheckedContinuation<CapturedPlaytestSnapshot, Error>] = [:]
+    @ObservationIgnored private var restoreContinuations: [String: CheckedContinuation<RuntimeAddress, Error>] = [:]
+    @ObservationIgnored private var inspectorContinuations: [String: CheckedContinuation<PlayerInspectorSnapshot, Error>] = [:]
     // Safe to share across windows. The rules contain no project/session data.
     private static var cachedRules: WKContentRuleList?
     private let logger = Logger(subsystem: "org.advjs.studio", category: "OfflinePlayer")
@@ -236,6 +377,7 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         }
         schemeHandler?.close()
         schemeHandler = nil
+        cancelPendingRequests(with: CancellationError())
         Task { [weak releasedView = webView, logger] in
             try? await Task.sleep(for: .seconds(2))
             logger.info("WebView retained after close: \(releasedView != nil, privacy: .public)")
@@ -269,6 +411,84 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
                 fail("PLAYER_BRIDGE", String(localized: "The offline player couldn’t complete the command."))
             }
         }
+    }
+
+    func requestSnapshot() async throws -> CapturedPlaytestSnapshot {
+        guard isPlaying, phase == .playing else { throw PlayerSessionError.unavailable }
+        let requestId = UUID().uuidString
+        return try await withBridgeTimeout(store: { self.snapshotContinuations[requestId] = $0 }, cancel: { [weak self] error in
+            self?.snapshotContinuations.removeValue(forKey: requestId)?.resume(throwing: error)
+        }) { [weak self] in
+            let payload = try JSONSerialization.data(withJSONObject: [
+                "type": "snapshot.request", "protocol": 1, "requestId": requestId,
+            ])
+            try await self?.dispatch(String(decoding: payload, as: UTF8.self))
+        }
+    }
+
+    func restore(snapshotJSON: Data) async throws -> RuntimeAddress {
+        guard isPlaying, phase == .playing else { throw PlayerSessionError.unavailable }
+        let snapshotObject = try JSONSerialization.jsonObject(with: snapshotJSON)
+        let requestId = UUID().uuidString
+        let restored = try await withBridgeTimeout(store: { self.restoreContinuations[requestId] = $0 }, cancel: { [weak self] error in
+            self?.restoreContinuations.removeValue(forKey: requestId)?.resume(throwing: error)
+        }) { [weak self] in
+            let payload = try JSONSerialization.data(withJSONObject: [
+                "type": "restore", "protocol": 1, "requestId": requestId, "snapshot": snapshotObject,
+            ])
+            try await self?.dispatch(String(decoding: payload, as: UTF8.self))
+        }
+        address = restored
+        return restored
+    }
+
+    func requestInspector() async throws -> PlayerInspectorSnapshot {
+        guard isPlaying, phase == .playing else { throw PlayerSessionError.unavailable }
+        let requestId = UUID().uuidString
+        return try await withBridgeTimeout(store: { self.inspectorContinuations[requestId] = $0 }, cancel: { [weak self] error in
+            self?.inspectorContinuations.removeValue(forKey: requestId)?.resume(throwing: error)
+        }) { [weak self] in
+            let payload = try JSONSerialization.data(withJSONObject: [
+                "type": "inspect.request", "protocol": 1, "requestId": requestId,
+            ])
+            try await self?.dispatch(String(decoding: payload, as: UTF8.self))
+        }
+    }
+
+    private func withBridgeTimeout<Value>(
+        store: (CheckedContinuation<Value, Error>) -> Void,
+        cancel: @escaping @MainActor (Error) -> Void,
+        send: @escaping @MainActor () async throws -> Void
+    ) async throws -> Value {
+        try await withCheckedThrowingContinuation { continuation in
+            store(continuation)
+            let timeoutTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(10))
+                guard !Task.isCancelled else { return }
+                cancel(PlayerSessionError.timedOut)
+            }
+            Task { @MainActor in
+                do {
+                    try await send()
+                }
+                catch {
+                    timeoutTask.cancel()
+                    cancel(error)
+                }
+            }
+        }
+    }
+
+    private func cancelPendingRequests(with error: Error) {
+        let snapshots = snapshotContinuations.values
+        snapshotContinuations.removeAll()
+        for continuation in snapshots { continuation.resume(throwing: error) }
+        let restores = restoreContinuations.values
+        restoreContinuations.removeAll()
+        for continuation in restores { continuation.resume(throwing: error) }
+        let inspectors = inspectorContinuations.values
+        inspectorContinuations.removeAll()
+        for continuation in inspectors { continuation.resume(throwing: error) }
     }
 
     func updateFold(_ newValue: PlayerFold?) {
@@ -332,6 +552,38 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             }
             else if severity == .error && !isPlaying { fail(code, text) }
             else { issue = PlayerIssue(code: code, message: text) }
+        case .snapshot:
+            guard let requestId = event.requestId,
+                  let continuation = snapshotContinuations.removeValue(forKey: requestId) else { return }
+            guard let snapshot = event.snapshot, let summary = event.summary,
+                  let encoded = try? JSONEncoder().encode(snapshot) else {
+                continuation.resume(throwing: PlayerSessionError.unavailable)
+                return
+            }
+            continuation.resume(returning: CapturedPlaytestSnapshot(
+                chapterId: summary.chapterId,
+                nodeId: summary.nodeId,
+                chapterTitle: summary.chapterTitle,
+                previewText: summary.text,
+                snapshotJSON: encoded
+            ))
+        case .restored:
+            guard let requestId = event.requestId,
+                  let continuation = restoreContinuations.removeValue(forKey: requestId) else { return }
+            if event.ok == true, let chapter = event.chapterId, let node = event.nodeId {
+                continuation.resume(returning: RuntimeAddress(chapterId: chapter, nodeId: node))
+            }
+            else {
+                continuation.resume(throwing: PlayerSessionError.restoreRejected)
+            }
+        case .inspector:
+            guard let requestId = event.requestId,
+                  let continuation = inspectorContinuations.removeValue(forKey: requestId) else { return }
+            guard let inspector = event.inspector else {
+                continuation.resume(throwing: PlayerSessionError.unavailable)
+                return
+            }
+            continuation.resume(returning: inspector)
         }
     }
 
@@ -409,6 +661,7 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         isPlaying = false
+        cancelPendingRequests(with: PlayerSessionError.unavailable)
         fail("PLAYER_TERMINATED", String(localized: "The game stopped. Close the player and try again."))
     }
 }

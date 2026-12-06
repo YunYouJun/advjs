@@ -78,4 +78,40 @@ final class ContentAuthoringUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["April"].waitForExistence(timeout: 10))
         attachScreenshot(app, "native-content-character-reopened-zh-dark")
     }
+
+    func testSwipeToDeleteContentEntry() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-studioUITesting", "-studioResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let newProject = app.buttons["new-project"].firstMatch
+        XCTAssertTrue(newProject.waitForExistence(timeout: 30), app.debugDescription)
+        newProject.tap()
+        let projectName = app.textFields["project-name"]
+        XCTAssertTrue(projectName.waitForExistence(timeout: 10))
+        projectName.tap()
+        projectName.typeText("Delete Content Fixture")
+        dismissKeyboardIntroduction(in: app)
+        app.buttons["template-school-romance"].tap()
+        app.buttons["create-project"].tap()
+
+        let content = app.descendants(matching: .any)["story-content-section"].firstMatch
+        XCTAssertTrue(content.waitForExistence(timeout: 20))
+        content.tap()
+        let characters = app.buttons["content-list-character"]
+        XCTAssertTrue(characters.waitForExistence(timeout: 10))
+        characters.tap()
+
+        let row = app.buttons["content-entry-adv/characters/ye-qing.character.md"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), app.debugDescription)
+        row.swipeLeft()
+        let swipeDelete = app.buttons["swipe-delete-content-adv/characters/ye-qing.character.md"].firstMatch
+        XCTAssertTrue(swipeDelete.waitForExistence(timeout: 5), app.debugDescription)
+        swipeDelete.tap()
+
+        let confirm = app.buttons["Delete Entry"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), app.debugDescription)
+        confirm.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10), app.debugDescription)
+    }
 }

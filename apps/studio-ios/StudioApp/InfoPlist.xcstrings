@@ -16,6 +16,38 @@
           }
         }
       }
+    },
+    "NSDocumentsFolderUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Store ADV.JS visual novel projects in Documents so you can edit, back up, and share them in the Files app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 ADV.JS 视觉小说项目存储在“文稿”文件夹中，方便你在“文件” App 中编辑、备份和分享。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose photos from your library for project covers, character art and scene backgrounds. Selected images stay inside your project folder on this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从相册选取图片用作项目封面、角色立绘与场景背景，所选图片仅保存在本机项目目录中。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -68,7 +68,7 @@ struct StudioCommands: Commands {
         }
         CommandGroup(after: .textEditing) {
             Button("Find Projects") { findProjects?.perform() }
-                .keyboardShortcut("f", modifiers: .command)
+                .keyboardShortcut("f", modifiers: [.command, .shift])
                 .disabled(findProjects == nil)
         }
         CommandGroup(after: .saveItem) {

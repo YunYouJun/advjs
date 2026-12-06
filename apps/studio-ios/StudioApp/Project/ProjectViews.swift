@@ -5,6 +5,8 @@ import SwiftUI
 /// iPhone: the project's sections as a list, pushed from the project list.
 struct ProjectHomeView: View {
     let session: ProjectSession
+    @State private var showAI = false
+    @State private var showCloudSync = false
 
     var body: some View {
         List {
@@ -19,7 +21,13 @@ struct ProjectHomeView: View {
         }
         .navigationTitle(session.name)
         .projectDestinations(session)
-        .toolbar { ProjectToolbar(session: session) }
+        .toolbar { ProjectToolbar(session: session, showAI: $showAI, showCloudSync: $showCloudSync) }
+        .sheet(isPresented: $showAI) {
+            AgentWorkspaceView(session: session)
+        }
+        .sheet(isPresented: $showCloudSync) {
+            ProjectCloudSyncView(session: session)
+        }
         .refreshable { await session.reload() }
     }
 }
@@ -28,6 +36,8 @@ struct ProjectHomeView: View {
 struct ProjectSectionList: View {
     let session: ProjectSession
     @Binding var selection: ProjectSection?
+    @State private var showAI = false
+    @State private var showCloudSync = false
 
     var body: some View {
         List(selection: $selection) {
@@ -48,7 +58,13 @@ struct ProjectSectionList: View {
             }
         }
         .navigationTitle(session.name)
-        .toolbar { ProjectToolbar(session: session) }
+        .toolbar { ProjectToolbar(session: session, showAI: $showAI, showCloudSync: $showCloudSync) }
+        .sheet(isPresented: $showAI) {
+            AgentWorkspaceView(session: session)
+        }
+        .sheet(isPresented: $showCloudSync) {
+            ProjectCloudSyncView(session: session)
+        }
         .refreshable { await session.reload() }
     }
 }
@@ -159,11 +175,23 @@ struct ProjectSummaryHeader: View {
 
 struct ProjectToolbar: ToolbarContent {
     let session: ProjectSession
+    @Binding var showAI: Bool
+    @Binding var showCloudSync: Bool
     @Environment(PlaytestCoordinator.self) private var playtest
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
+            Button { showAI = true } label: {
+                Label("AI Assistant", systemImage: "sparkles")
+            }
+            .accessibilityIdentifier("project-ai-button")
+        }
+        ToolbarItem(placement: .primaryAction) {
             ExportMenu(session: session)
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            Button("Cloud Sync…", systemImage: "icloud.and.arrow.up") { showCloudSync = true }
+                .accessibilityIdentifier("project-cloud-sync")
         }
         ToolbarItem(placement: .secondaryAction) {
             Button("Play from Project Start", systemImage: "play") { playtest.offer(session, start: .project) }
@@ -184,15 +212,28 @@ struct ExportMenu: View {
     var body: some View {
         Menu {
             Button {
-                export { exported = ExportedPackage(url: $0) }
+                export(standalone: false) { exported = ExportedPackage(url: $0) }
             } label: {
                 Label("Share Package…", systemImage: "square.and.arrow.up")
             }
             Button {
-                export { saving = ExportedPackage(url: $0) }
+                export(standalone: false) { saving = ExportedPackage(url: $0) }
             } label: {
                 Label("Save Package to Files…", systemImage: "folder")
             }
+            Divider()
+            Button {
+                export(standalone: true) { exported = ExportedPackage(url: $0) }
+            } label: {
+                Label("Share Standalone Bundle…", systemImage: "safari")
+            }
+            .accessibilityIdentifier("export-standalone-share")
+            Button {
+                export(standalone: true) { saving = ExportedPackage(url: $0) }
+            } label: {
+                Label("Save Standalone Bundle to Files…", systemImage: "arrow.down.doc")
+            }
+            .accessibilityIdentifier("export-standalone-files")
         } label: {
             if isExporting {
                 ProgressView()
@@ -213,12 +254,15 @@ struct ExportMenu: View {
         }
     }
 
-    private func export(_ done: @escaping (URL) -> Void) {
+    private func export(standalone: Bool, _ done: @escaping (URL) -> Void) {
         isExporting = true
         Task {
             defer { isExporting = false }
             do {
-                done(try await model.library.exportPackage(session.id))
+                let url = standalone
+                    ? try await model.library.exportStandaloneBundle(session.id)
+                    : try await model.library.exportPackage(session.id)
+                done(url)
             }
             catch {
                 model.report(error)
@@ -233,6 +277,8 @@ struct ProjectOverviewView: View {
     @Environment(PlaytestCoordinator.self) private var playtest
     @Environment(AppModel.self) private var model
     @State private var description = ""
+    @State private var showCloudSync = false
+    @State private var showShare = false
     @FocusState private var editingDescription: Bool
 
     private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
@@ -262,6 +308,7 @@ struct ProjectOverviewView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .hoverEffect(.highlight)
                         .accessibilityIdentifier("overview-chapters")
                         StatTile("Characters", value: index.characters.count, systemImage: "person.2")
                         StatTile("Scenes", value: index.scenes.count, systemImage: "photo")
@@ -281,6 +328,12 @@ struct ProjectOverviewView: View {
                     .buttonStyle(.bordered)
                     .disabled(playtest.isPreparing)
                     .accessibilityIdentifier("overview-play")
+                Button("Cloud Sync…", systemImage: "icloud.and.arrow.up") { showCloudSync = true }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("overview-cloud-sync")
+                Button("Share Project & QR…", systemImage: "qrcode") { showShare = true }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("overview-share")
                 HealthSummaryCard(session: session)
 
                 if let date = session.lastReloadedAt {
@@ -299,6 +352,12 @@ struct ProjectOverviewView: View {
         }
         .onChange(of: editingDescription) { _, editing in
             if !editing { saveDescription() }
+        }
+        .sheet(isPresented: $showCloudSync) {
+            ProjectCloudSyncView(session: session)
+        }
+        .sheet(isPresented: $showShare) {
+            ProjectShareSheet(session: session)
         }
     }
 
@@ -353,6 +412,7 @@ struct HealthSummaryCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .hoverEffect(.highlight)
         .accessibilityIdentifier("health-summary")
     }
 }

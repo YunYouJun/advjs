@@ -11,11 +11,18 @@ import SwiftUI
 @Observable
 final class AppModel {
     static let maximumOpenSessions = 4
+    static weak var current: AppModel?
 
     let library: ProjectLibrary
+    let saveStore: PlaytestSaveStore
+    let account: AccountController
+    let agent: AgentCoordinator
     private(set) var sessions: [UUID: ProjectSession] = [:]
     @ObservationIgnored private var lastUsed: [UUID: Date] = [:]
     var lastError: StudioAlert?
+    var activeUniversalLink: StudioUniversalLink?
+    var pendingOpenedProjectID: UUID?
+    var pendingPlaytestProjectID: UUID?
     /// Windows showing the project list, so a project window can tell whether closing leaves one.
     @ObservationIgnored var libraryWindows = 0
 
@@ -26,25 +33,58 @@ final class AppModel {
 
     init(directories: StudioDirectories) {
         library = ProjectLibrary(directories: directories)
+        saveStore = PlaytestSaveStore(directories: directories)
+        let accountController = AccountController(directories: directories)
+        account = accountController
+        agent = AgentCoordinator(account: accountController)
     }
 
     /// The model for the App's real containers, or a temporary one under UI tests.
     static func live() -> AppModel {
         let arguments = ProcessInfo.processInfo.arguments
+        let model: AppModel
         if arguments.contains("-studioUITesting") {
             let root = FileManager.default.temporaryDirectory.appending(path: "ui-tests", directoryHint: .isDirectory)
             if arguments.contains("-studioResetData") {
                 try? FileManager.default.removeItem(at: root)
             }
-            return AppModel(directories: StudioDirectories(root: root))
+            model = AppModel(directories: StudioDirectories(root: root))
         }
-        do {
-            return AppModel(directories: try StudioDirectories.standard())
+        else {
+            do {
+                model = AppModel(directories: try StudioDirectories.standard())
+            }
+            catch {
+                let root = FileManager.default.temporaryDirectory.appending(path: "fallback", directoryHint: .isDirectory)
+                model = AppModel(directories: StudioDirectories(root: root))
+            }
         }
-        catch {
-            let root = FileManager.default.temporaryDirectory.appending(path: "fallback", directoryHint: .isDirectory)
-            return AppModel(directories: StudioDirectories(root: root))
+        AppModel.current = model
+        return model
+    }
+
+    #if DEBUG
+    private var handledLaunchURL = false
+    #endif
+
+    func processLaunchURLIfNeeded() {
+        #if DEBUG
+        guard !handledLaunchURL else { return }
+        handledLaunchURL = true
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-studioOpenURL"),
+           arguments.indices.contains(index + 1),
+           let url = URL(string: arguments[index + 1]) {
+            _ = handleIncomingURL(url)
         }
+        #endif
+    }
+
+    @discardableResult
+    func handleIncomingURL(_ url: URL) -> Bool {
+        guard let parsed = StudioUniversalLink.parse(url) else { return false }
+        activeUniversalLink = parsed
+        return true
     }
 
     /// Open (or reuse) the session for a project.
@@ -183,6 +223,32 @@ struct StudioAlert: Identifiable {
             case .invalidImage: return String(localized: "This image could not be imported. Check the format and file size.")
             case .missingImage: return String(localized: "The image file is missing from the project.")
             }
+        }
+        if let error = error as? PlaytestSaveError {
+            switch error {
+            case .invalidSlot: return String(localized: "Choose a save slot between 1 and 6.")
+            case .missingSlot: return String(localized: "This save slot is empty.")
+            case .incompatibleProgram: return String(localized: "This save was created for an earlier version of the project and cannot be loaded.")
+            }
+        }
+        if let error = error as? PlayerSessionError {
+            switch error {
+            case .unavailable: return String(localized: "Start the game before using save slots or the inspector.")
+            case .timedOut: return String(localized: "The offline player did not respond in time.")
+            case .restoreRejected: return String(localized: "This save snapshot is incompatible with the current chapter structure.")
+            }
+        }
+        if let error = error as? IdentityError {
+            return error.errorDescription ?? error.localizedDescription
+        }
+        if let error = error as? AgentError {
+            return error.message
+        }
+        if let error = error as? CloudSyncError {
+            return error.errorDescription ?? error.localizedDescription
+        }
+        if let error = error as? CommunityServiceError {
+            return error.errorDescription ?? error.localizedDescription
         }
         return error.localizedDescription
     }

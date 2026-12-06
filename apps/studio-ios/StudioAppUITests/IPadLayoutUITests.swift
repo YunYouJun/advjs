@@ -93,5 +93,10 @@ final class IPadLayoutUITests: XCTestCase {
         }
         XCTAssertTrue(web.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.navigationBars["Moonlit"].firstMatch.exists, app.debugDescription)
+
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(window.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(window.buttons["overview-play"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        screenshot(app, "ipad-portrait-window")
     }
 }

@@ -9,9 +9,61 @@ struct ChapterAnalysisView: View {
 
     private var input: EngineProjectInput? { try? session.sourceInput(.draft) }
 
+    private var chapterSources: [StoryChapterSource] {
+        let files = (try? session.sourceInput(.draft).files) ?? session.snapshot?.files ?? [:]
+        let indexed = session.index?.chapters ?? []
+        if !indexed.isEmpty {
+            return indexed.compactMap { chapter in
+                files[chapter.file].map {
+                    StoryChapterSource(path: chapter.file, title: chapter.title ?? chapter.name, source: $0)
+                }
+            }
+        }
+        return files.keys.filter { $0.hasSuffix(".adv.md") }.sorted().compactMap { path in
+            files[path].map {
+                let title = URL(filePath: path).deletingPathExtension().lastPathComponent
+                return StoryChapterSource(path: path, title: title, source: $0)
+            }
+        }
+    }
+
+    private func insightsStats(_ compilation: EngineCompilation) -> StoryStatsSummary {
+        let files = (try? session.sourceInput(.draft).files) ?? session.snapshot?.files ?? [:]
+        let gallery = StoryGalleryItem.decode(from: files["adv/settings/game.json"].map { Data($0.utf8) })
+        let programNodes = compilation.project.program?.chapters.values.reduce(0) { $0 + $1.order.count } ?? 0
+        let knowledge = files.keys.filter { $0.hasPrefix("adv/knowledge/") && $0.hasSuffix(".md") }.count
+        return StoryStatsSummary(
+            chapters: compilation.project.program?.chapters.count ?? chapterSources.count,
+            programNodes: programNodes,
+            characters: session.index?.characters.count ?? 0,
+            scenes: session.index?.scenes.count ?? 0,
+            locations: session.index?.locations.count ?? 0,
+            audios: session.index?.audios.count ?? 0,
+            knowledge: knowledge,
+            diagnostics: compilation.diagnostics.count,
+            galleryItems: gallery.count
+        )
+    }
+
     var body: some View {
         List {
             if let compilation {
+                Section("Story Insights") {
+                    NavigationLink {
+                        BranchGraphView(chapters: chapterSources) { source in
+                            try await session.branchGraph(source: source)
+                        }
+                    } label: {
+                        Label("Branch Graph", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    }
+                    .accessibilityIdentifier("analysis-branch-graph")
+                    NavigationLink {
+                        StoryStatsView(projectName: session.name, stats: insightsStats(compilation))
+                    } label: {
+                        Label("Story Stats", systemImage: "chart.bar")
+                    }
+                    .accessibilityIdentifier("analysis-story-stats")
+                }
                 Section("Diagnostics") {
                     if compilation.diagnostics.isEmpty {
                         Text("No Problems Found").foregroundStyle(.secondary)

@@ -140,6 +140,13 @@ public struct EnginePackagePlan: Decodable, Sendable {
     public let manifestText: String
 }
 
+public struct EngineStandalonePlan: Decodable, Sendable {
+    public let slug: String
+    public let filename: String
+    public let entries: [EnginePackagePlan.Entry]
+    public let shellFiles: [String: String]
+}
+
 public struct EnginePackageInspectInput: Encodable, Sendable {
     public let manifest: String?
     public let paths: [String]
@@ -166,11 +173,41 @@ public struct EnginePatchInput: Encodable, Sendable {
     public struct Patch: Encodable, Sendable {
         public let kind: String
         public let path: String
-        public let key: String
-        public let value: String?
+        public let key: String?
+        public let value: ContentValue?
+        public let content: String?
 
         public static func jsonSet(path: String, key: String, value: String?) -> Patch {
-            Patch(kind: "json-set", path: path, key: key, value: value)
+            Patch(kind: "json-set", path: path, key: key, value: value.map(ContentValue.string) ?? .null, content: nil)
+        }
+
+        public static func jsonSet(path: String, key: String, value: ContentValue) -> Patch {
+            Patch(kind: "json-set", path: path, key: key, value: value, content: nil)
+        }
+
+        public static func frontmatterSet(path: String, key: String, value: ContentValue?) -> Patch {
+            Patch(kind: "frontmatter-set", path: path, key: key, value: value, content: nil)
+        }
+
+        public static func rawText(path: String, content: String) -> Patch {
+            Patch(kind: "raw-text", path: path, key: nil, value: nil, content: content)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case path
+            case key
+            case value
+            case content
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(kind, forKey: .kind)
+            try container.encode(path, forKey: .path)
+            try container.encodeIfPresent(key, forKey: .key)
+            try container.encodeIfPresent(value, forKey: .value)
+            try container.encodeIfPresent(content, forKey: .content)
         }
     }
 

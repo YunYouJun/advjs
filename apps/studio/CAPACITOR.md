@@ -106,4 +106,4 @@ A: `capacitor-resources` 已废弃，统一使用 `pnpm cap:assets`；iOS 原生
 ## 发布
 
 - **Android**：参考 [Capacitor 官方指南](https://capacitorjs.com/docs/android/deploying-to-google-play)
-- **Web / PWA 与原生 iOS**：见 [`RELEASE.md`](./RELEASE.md)
+- **Web / PWA 与原生 iOS（`apps/studio-ios/`）**：见 [`RELEASE.md`](./RELEASE.md)（原生 `StudioApp` target 已内置 `PrivacyInfo.xcprivacy`、`Config/StudioApp-Info.plist`、`InfoPlist.xcstrings` 及 `ITSAppUsesNonExemptEncryption=NO`）

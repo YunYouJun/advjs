@@ -50,14 +50,23 @@ pnpm -C apps/studio cap:open:android
 
 ---
 
-## 3. 原生 iOS（TestFlight / App Store）引用
+## 3. 原生 iOS（TestFlight / App Store）发布
 
-原生 iOS 工程独立位于 `apps/studio-ios/`：
+原生 iOS 工程独立位于 `apps/studio-ios/StudioApp.xcodeproj`：
 
-- 隐私清单与 `Info.plist` 合规键参考：[`apps/studio-ios/Config/compliance-reference/`](../studio-ios/Config/compliance-reference/README.md)
-  - `ITSAppUsesNonExemptEncryption = false`（仅 HTTPS 调用）
-  - `NSPhotoLibraryUsageDescription`、`NSDocumentsFolderUsageDescription`
-  - `PrivacyInfo.xcprivacy`（`NSPrivacyCollectedDataTypes` 为空，声明 Required-Reason APIs）
+- **准备引擎与播放器资源**（仓库根目录）：
+  ```bash
+  pnpm prepare:workspace studio-ios
+  pnpm -C apps/studio-ios build:engine
+  pnpm -C apps/studio-ios build:player
+  pnpm -C apps/studio-ios build:samples
+  ```
+- **已内置进 `StudioApp` target 的合规件**（对照 [`apps/studio-ios/Config/compliance-reference/`](../studio-ios/Config/compliance-reference/README.md)）：
+  - `ITSAppUsesNonExemptEncryption = NO`（仅 HTTPS 调用）
+  - `apps/studio-ios/Config/StudioApp-Info.plist` 与 `apps/studio-ios/StudioApp/InfoPlist.xcstrings`：中英双语 `NSCameraUsageDescription`、`NSPhotoLibraryUsageDescription`、`NSDocumentsFolderUsageDescription`
+  - `apps/studio-ios/StudioApp/PrivacyInfo.xcprivacy`：`NSPrivacyTracking = false`、`NSPrivacyCollectedDataTypes = []` 与 4 类 Required-Reason API（`CA92.1`、`C617.1`、`35F9.1`、`E174.1`）
+  - `apps/studio-ios/Config/StudioApp.entitlements`：`applinks:studio.advjs.org`、`webcredentials:studio.advjs.org`
+- **Xcode 签名与 TestFlight 上传**：在 Xcode 打开 `apps/studio-ios/StudioApp.xcodeproj`，确认 Team（`QT792GAY4C`）为 Bundle ID `org.advjs.studio` 开启 **Associated Domains** 能力后，执行 `Product → Archive → Distribute App → App Store Connect → Upload` 并加入 TestFlight Internal Testing。
 - iOS CI 与真机／模拟器验收标准：[`docs/plans/2026-10-21-studio-native-ios.md`](../../docs/plans/2026-10-21-studio-native-ios.md)
 - 关键审核注意事项：
   - Studio 不做跨 App 追踪，无需 ATT

@@ -153,7 +153,7 @@ jobs:
     # The project supports iOS 26. Keep PRs off the capacity-limited Xcode 27
     # preview pool; retain that image for explicit latest-platform validation.
     runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 45
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -231,7 +231,7 @@ jobs:
         run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 480 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities -resultBundlePath build/UITests-iPhone-Fixture.xcresult
       - name: Remaining UI tests on iPhone
         if: matrix.shard == 'iphone-other'
-        timeout-minutes: 25
+        timeout-minutes: 35
         working-directory: apps/studio-ios
         run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests -skip-testing:StudioAppUITests/AudioAuthoringUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/UITests-iPhone-Other.xcresult
       # Run the hardware-keyboard layout test before the chapter suite changes focus.

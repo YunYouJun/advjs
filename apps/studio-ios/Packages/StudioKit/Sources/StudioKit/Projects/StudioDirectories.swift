@@ -17,6 +17,7 @@ public struct StudioDirectories: Sendable, Equatable {
     public var libraryIndex: URL { support.appending(path: "projects.json") }
     public var recentlyDeleted: URL { support.appending(path: "Recently Deleted", directoryHint: .isDirectory) }
     public var drafts: URL { support.appending(path: "Drafts", directoryHint: .isDirectory) }
+    public var playtestSaves: URL { support.appending(path: "PlaytestSaves", directoryHint: .isDirectory) }
     public var exports: URL { staging.appending(path: "Exports", directoryHint: .isDirectory) }
 
     public init(projects: URL, support: URL, staging: URL) {
@@ -47,7 +48,7 @@ public struct StudioDirectories: Sendable, Equatable {
 
     /// Create every directory; safe to call repeatedly.
     public func prepare(fileManager: FileManager = .default) throws {
-        for directory in [projects, support, staging, recentlyDeleted, drafts, exports] {
+        for directory in [projects, support, staging, recentlyDeleted, drafts, playtestSaves, exports] {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
     }

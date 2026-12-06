@@ -1,10 +1,13 @@
+import CoreSpotlight
 import StudioKit
 import SwiftUI
 
 /// Tab bar on iPhone and in compact iPad widths; three columns otherwise.
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(PlaytestCoordinator.self) private var playtest
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var model = model
@@ -18,12 +21,49 @@ struct RootView: View {
         }
         .task {
             await model.refresh()
+            await model.account.restore()
+            model.processLaunchURLIfNeeded()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await model.agent.reconcileActiveTask() }
+            }
         }
         .onAppear { model.libraryWindows += 1 }
         .onDisappear { model.libraryWindows -= 1 }
         .onOpenURL { url in
+            if model.handleIncomingURL(url) {
+                return
+            }
             Task { await importOpenedFile(url) }
         }
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            if let id = StudioSpotlightIndexer.projectID(from: activity) {
+                model.pendingOpenedProjectID = id
+            }
+        }
+        .onChange(of: model.library.projects) { _, projects in
+            StudioSpotlightIndexer.indexProjects(projects)
+        }
+        .onChange(of: model.pendingPlaytestProjectID) { _, id in
+            guard let id else { return }
+            model.pendingPlaytestProjectID = nil
+            Task {
+                let session = model.session(for: id)
+                if session.state == .loading || session.state == .closed {
+                    await session.open()
+                }
+                if session.state == .ready {
+                    playtest.offer(session, start: .project)
+                }
+            }
+        }
+        .sheet(item: $model.activeUniversalLink) { link in
+            UniversalLinkSheet(link: link) { projectID in
+                model.pendingOpenedProjectID = projectID
+            }
+        }
+        .sensoryFeedback(.error, trigger: model.lastError?.id)
         .alert(item: $model.lastError) { alert in
             Alert(title: Text("Something went wrong"), message: Text(alert.message))
         }
@@ -74,6 +114,12 @@ struct CompactRootView: View {
                 restoredProject = ""
             }
         }
+        .onChange(of: model.pendingOpenedProjectID) { _, id in
+            guard let id else { return }
+            tab = .workspace
+            open(id)
+            model.pendingOpenedProjectID = nil
+        }
         .task(id: model.library.hasLoaded) {
             // Scene restoration: reopen the project this window showed last time.
             guard model.library.hasLoaded, path.isEmpty, let id = UUID(uuidString: restoredProject),
@@ -109,7 +155,9 @@ struct RegularRootView: View {
             case .recentlyDeleted:
                 RecentlyDeletedView()
             case .settings:
-                SettingsView()
+                NavigationStack {
+                    SettingsView()
+                }
             case nil:
                 ContentUnavailableView("Choose a Project", systemImage: "square.stack.3d.up", description: Text("Select a project in the sidebar, or create a new one."))
             }
@@ -134,6 +182,11 @@ struct RegularRootView: View {
         }
         .onChange(of: section) { _, newValue in
             restoredSection = newValue?.rawValue ?? ProjectSection.overview.rawValue
+        }
+        .onChange(of: model.pendingOpenedProjectID) { _, id in
+            guard let id else { return }
+            sidebar = .project(id)
+            model.pendingOpenedProjectID = nil
         }
         .task(id: model.library.hasLoaded) {
             guard model.library.hasLoaded, sidebar == nil else { return }
@@ -226,9 +279,24 @@ struct ProjectContainer<Content: View>: View {
             // Sessions outlive this view (pushing a page hides it); the model closes idle ones.
             session = model.session(for: projectID)
         }
+        .onChange(of: session?.index?.characters) { _, characters in
+            if let characters, let session, session.state == .ready {
+                StudioSpotlightIndexer.indexCharacters(characters, in: projectID, projectName: session.name)
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let session {
                 Task { await session.refreshIfChangedOnDisk() }
+            }
+        }
+        .onChange(of: session?.lastReloadedAt) { _, _ in
+            guard let session,
+                  session.state == .ready,
+                  model.account.isSignedIn,
+                  model.account.cloudSync.baseline(for: session.id)?.autoUploadOnSave == true
+            else { return }
+            Task {
+                _ = try? await model.account.cloudSync.uploadModifiedIfAutoEnabled(session: session)
             }
         }
     }

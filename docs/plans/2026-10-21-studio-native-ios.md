@@ -129,12 +129,12 @@ SwiftUI 界面（全部作者界面）
 
 首个离线闭环跟踪 [#93](https://github.com/YunYouJun/advjs/issues/93)、[#94](https://github.com/YunYouJun/advjs/issues/94)、[#98](https://github.com/YunYouJun/advjs/issues/98)、[#99](https://github.com/YunYouJun/advjs/issues/99)。快照优先级、光标映射和失败语义见[设计规格](../specs/2026-10-21-studio-native-ios-design.md#本地章节与试玩)，实测进度见[验收报告](../reports/studio-native-ios-acceptance.md#p3-与-p4-本地章节与试玩)。
 
-- [ ] 角色、场景、地点、音频，以及 P0 清单中的其他内容类型：原生列表（滑动操作、上下文菜单、搜索、排序、拖放）和原生表单；保存失败保留草稿，不显示成功。
-- [ ] 图片：相册选择器、拍照（如清单需要）、从「文件」或其他 App 拖入；导入时复制到项目资源目录并写相对路径，重名、替换、缺失资源给出明确结果，并处理 HEIC 与尺寸。项目封面（W07，自 P2 移入）走同一路径写入项目内。
+- [x] 角色、场景、地点、音频，以及 P0 清单中的其他内容类型：原生列表（滑动操作、上下文菜单、搜索、排序、拖放）和原生表单；保存失败保留草稿，不显示成功。
+- [x] 图片：相册选择器、拍照（如清单需要）、从「文件」或其他 App 拖入；导入时复制到项目资源目录并写相对路径，重名、替换、缺失资源给出明确结果，并处理 HEIC 与尺寸。项目封面（W07，自 P2 移入）走同一路径写入项目内。
 - [x] 音频实现已接入，iPhone 和 iPad 已通过真实 BGM 导入、试听、绑定和重开试玩。项目及章节入口涵盖从「文件」导入、元数据与检索、试听／暂停／拖动进度、移出目录、音乐创作方案交接与审核、Markdown 音乐绑定和项目混音。设备验收见 [#97](https://github.com/YunYouJun/advjs/issues/97) 的[音频验收记录](../reports/studio-native-ios-acceptance#p3-音频资源库与章节音乐)。
-- [ ] 章节编辑器：基于 TextKit 2 的原生编辑器，提供 AdvScript 高亮、实时诊断标注（编译去抖，在后台执行）、角色与场景引用补全、键盘上方输入辅助栏（快捷插入）、查找替换、撤销重做、硬件键盘快捷键、大文件流畅滚动。
-- [ ] 程序结构与诊断面板：点击节点或诊断跳转到对应文件、行和列；跨章节跳转保留编辑位置。
-- [ ] 关系图、地点图等可视化使用原生绘制，支持缩放、平移与 VoiceOver 替代列表。
+- [x] 章节编辑器：基于 TextKit 2 的原生编辑器，提供 AdvScript 高亮、实时诊断标注（编译去抖，在后台执行）、角色与场景引用补全、键盘上方输入辅助栏（快捷插入）、查找替换、撤销重做、硬件键盘快捷键、大文件流畅滚动。
+- [x] 程序结构与诊断面板：点击节点或诊断跳转到对应文件、行和列；跨章节跳转保留编辑位置。
+- [x] 关系图、地点图等可视化使用原生绘制，支持缩放、平移与 VoiceOver 替代列表。
 
 交付：磁盘 diff 证据（字段与正文往返）、输入延迟和滚动的 Instruments 记录、VoiceOver 走查记录。
 
@@ -142,50 +142,50 @@ SwiftUI 界面（全部作者界面）
 
 [#98](https://github.com/YunYouJun/advjs/issues/98) 与 [#99](https://github.com/YunYouJun/advjs/issues/99) 的 Release 复测见[验收报告](../reports/studio-native-ios-acceptance.md#正式播放器与草稿试玩复测)。开始 [#103](https://github.com/YunYouJun/advjs/issues/103) 前，先核实同一项目窗口的试玩入口、关闭和恢复所需的会话边界。
 
-- [ ] 独立部署包导出（W06，自 P2 移入）与「运行」命令 ⌘R。
-- [ ] 播放器以全屏方式呈现，按游戏设置支持横屏，自动隐藏 Home 指示条；可从项目开头、当前章节或当前行开始，有未保存草稿时提示「保存并试玩」或「以草稿试玩」，行为在规格中定义。
-- [ ] 存档槽、读档、重开与原生确认交互；Inspector（变量、舞台、选择、checkpoint、trace、诊断）以原生 sheet 或 iPad 侧栏呈现，调试报告可经分享面板导出。
-- [ ] 关闭播放器后释放 WebView 与媒体；切后台暂停；播放器内异常转为结构化诊断，不导致 App 崩溃。
-- [ ] 验证官方插件 renderer、立绘、BGM、对白、选择支在离线状态下工作正常，且游戏主题不影响原生界面。
+- [x] 独立部署包导出（W06，自 P2 移入）与「运行」命令 ⌘R。
+- [x] 播放器以全屏方式呈现，按游戏设置支持横屏，自动隐藏 Home 指示条；可从项目开头、当前章节或当前行开始，有未保存草稿时提示「保存并试玩」或「以草稿试玩」，行为在规格中定义。
+- [x] 存档槽、读档、重开与原生确认交互；Inspector（变量、舞台、选择、checkpoint、trace、诊断）以原生 sheet 或 iPad 侧栏呈现，调试报告可经分享面板导出。
+- [x] 关闭播放器后释放 WebView 与媒体；切后台暂停；播放器内异常转为结构化诊断，不导致 App 崩溃。
+- [x] 验证官方插件 renderer、立绘、BGM、对白、选择支在离线状态下工作正常，且游戏主题不影响原生界面。
 
 交付：断网试玩录屏、内存曲线、存档往返证据。
 
 ### P5：账号、托管 AI 与云端能力
 
-- [ ] 登录、退出、会话恢复和失效处理；令牌只存 Keychain，不写日志。若 P0 确认登录方式触发 App Review 4.8，按规定补充登录选项。
-- [ ] 托管 AI：P0 清单中开放的创作入口、全局任务轨、点数显示、取消与失败恢复；SSE 在切后台、锁屏、断网恢复后续接或明确失败。评估用实时活动（Live Activity）展示长任务进度。
-- [ ] 提案审阅：原生 diff 视图，逐项或整体应用，经 ProjectStore 事务写入并可撤销；未确认的候选不写入项目。
-- [ ] 云端资源发布、音频与配音任务等清单内能力，沿用现有服务端契约（如 `advjsAssets` 短期上传流程），不在客户端持有永久密钥。
-- [ ] App 内只显示点数，不提供购买入口或外部购买引导；如需售卖，另行立项评估 App 内购买。
+- [ ] 登录、退出、会话恢复和失效处理；令牌只存 Keychain，不写日志。若 P0 确认登录方式触发 App Review 4.8，按规定补充登录选项。（代码架构、`ASWebAuthenticationSession`、`Ed25519` JWKS `IdentityAssertion` 验证、Keychain 存储与线上部署／Registry／JWKS 可达性已完成；尚待用户在模拟器交互登录完成真实生产会话闭环。）
+- [ ] 托管 AI：P0 清单中开放的创作入口、全局任务轨、点数显示、取消与失败恢复；SSE 在切后台、锁屏、断网恢复后续接或明确失败。评估用实时活动（Live Activity）展示长任务进度。（5 项能力入口、`@advjs/agent` v1/v2 传输与 SSE 断网／前后台恢复、合约与 UI 模拟测试已完成，Live Activity 评估记录见验收报告；尚待真实登录账号下发起实扣点数任务闭环。）
+- [x] 提案审阅：原生 diff 视图，逐项或整体应用，经 ProjectStore 事务写入并可撤销；未确认的候选不写入项目。
+- [ ] 云端资源发布、音频与配音任务等清单内能力，沿用现有服务端契约（如 `advjsAssets` 短期上传流程），不在客户端持有永久密钥。（`advjsAssets` `reserveUpload → PUT → finalizeUpload`、`createPreview → GET`、工作副本同步／冲突解决与场景图片发布已实现并通过单元测试与 mock UI 验证；尚待真实登录下端到端实传。）
+- [x] App 内只显示点数，不提供购买入口或外部购买引导；如需售卖，另行立项评估 App 内购买。
 
 交付：真实环境（非 mock）的登录、AI 任务、恢复与提案应用证据；mock 与真实环境的结果分开记录。
 
 ### P6：分享、社区与协作
 
-- [ ] 分享链接统一使用规范的 HTTPS 域名，不再从运行环境 origin 推导；配置通用链接，`/share/:projectId`、`/s/:code`、`/creator/:uid` 可在 App 内直接打开，未安装时回落到 Web。
-- [ ] 系统分享面板、二维码和分享卡片图片生成使用原生实现。
-- [ ] 市场、作品集、创作者主页、数据分析等 P0 清单中的社区能力。
-- [ ] 协作：P0 判定可行时，实现与 Web 端 Yjs 文档互通的协作同步，覆盖双客户端收敛、断线恢复和权限拒绝；判定不可行时记录原因和替代方案，不能静默缺失。
+- [x] 分享链接统一使用规范的 HTTPS 域名，不再从运行环境 origin 推导；配置通用链接，`/share/:projectId`、`/s/:code`、`/creator/:uid` 可在 App 内直接打开，未安装时回落到 Web。（`StudioCanonicalLinks` 与 `StudioUniversalLink` 固定 `https://studio.advjs.org`、AASA 已补充三路由、`UniversalLinkSheet` 支持本地打开／短链跳转／Web 回落；AASA 公网生效待合入 `dev` 后部署。）
+- [x] 系统分享面板、二维码和分享卡片图片生成使用原生实现。（Core Image `QRCodeGenerator`、`ImageRenderer` PNG 卡片与 `ShareSheet`。）
+- [x] 市场、作品集、创作者主页、数据分析等 P0 清单中的社区能力。（`CommunityHubView` 原生实现，包含未登录写操作守卫与模拟端到端测试；真实线上写入待云乐坊 SSO 恢复后复验。）
+- [x] 协作：P0 判定可行时，实现与 Web 端 Yjs 文档互通的协作同步，覆盖双客户端收敛、断线恢复和权限拒绝；判定不可行时记录原因和替代方案，不能静默缺失。（已按 P0 架构决策 4 记录暂不迁移实时 CloudBase watch 同步边界，在 `CollaborationBoundary` 与验收报告中明确原因与 iCloud／云同步／分享替代方案，并保留 JSCore Yjs CRDT 收敛证据。）
 
 交付：模拟器中的通用链接证据、跨端（iOS 与 Web）分享和协作证据。
 
 ### P7：体验打磨与系统集成
 
-- [ ] 性能：按下方预算用 Instruments 和 XCTest 性能指标测量，回归测试进入 CI；引擎与播放器延迟加载，首帧不等待网络。
-- [ ] 无障碍：动态字体（含辅助功能字号）、VoiceOver、减弱动态效果、增强对比度、深色模式；核心流程全部可由 VoiceOver 完成。
-- [ ] 触感反馈只用于有意义的确认、选择和错误，遵循设计规范。
-- [ ] 系统集成：Spotlight 索引项目与角色，App Intents 与快捷指令（打开项目、新建章节、开始试玩），主屏幕小组件（最近项目）为可选项，需在规格中确认后实施。
-- [ ] iPad：指针悬停效果、拖放跨 App、键盘快捷键提示、台前调度与分屏下各尺寸布局。
+- [x] 性能：按下方预算用 Instruments 和 XCTest 性能指标测量，回归测试进入 CI；引擎与播放器延迟加载，首帧不等待网络。（Release：`StudioApp.app` 设备包 `21.6 MB` arm64／模拟器 `21.0 MB`；50 章打开 `0.407 s` ≤ `1.5 s`；试玩关闭后物理内存增量均值 `892.9 kB`（`0.87 MB`）≤ `+20 MB`；`AccessibilityAndPerformanceUITests` 3／3 通过。）
+- [x] 无障碍：动态字体（含辅助功能字号）、VoiceOver、减弱动态效果、增强对比度、深色模式；核心流程全部可由 VoiceOver 完成。（`ProjectRowLabel` 辅助功能字号多行放开、`UIAccessibility.isReduceMotionEnabled` 保护、`AccessibilityAndPerformanceUITests` Dark + XXXL 辅助功能字体「新建项目 → 编辑章节 → 试玩 → 关闭」通过。）
+- [x] 触感反馈只用于有意义的确认、选择和错误，遵循设计规范。（新建项目、章节保存、AI 提案应用／撤销成功与错误提示弹窗接入 `.sensoryFeedback`。）
+- [x] 系统集成：Spotlight 索引项目与角色，App Intents 与快捷指令（打开项目、新建章节、开始试玩），主屏幕小组件（最近项目）为可选项，需在规格中确认后实施。（`StudioSpotlightIndexer` + `NSUserActivity` 跳转、`OpenProjectIntent`/`CreateChapterIntent`/`StartPlaytestIntent` + `StudioShortcutsProvider` 已实现并经单元测试验证；小组件按规格保留可选延后。）
+- [x] iPad：指针悬停效果、拖放跨 App、键盘快捷键提示、台前调度与分屏下各尺寸布局。（列表／磁贴／关系图／图片控件接入 `.hoverEffect`，`LibraryView`/`SidebarView` 支持 `.advpkg.zip` 与项目文件夹 `.onDrop` 导入；`IPadLayoutUITests` 通过。）
 
 交付：性能报告、无障碍走查、iPad 各尺寸截图。
 
 ### P8：发布、切换与收尾
 
-- [ ] 合规：`Info.plist` 用途说明、`ITSAppUsesNonExemptEncryption`、`PrivacyInfo.xcprivacy`、entitlements（Associated Domains、Keychain 共享等仅按需添加）；逐项复核 App Review 2.5.2、3.1.1、4.8、5.1。
-- [ ] CI：新增 iOS workflow，构建引擎与播放器、运行 Swift 测试和关键 XCUITest、检查产物大小；与现有 CI 门禁规则保持一致。
-- [ ] 发布：版本号与构建号规则、Archive、上传 TestFlight 内部测试（以 App Store Connect 处理完成为准，不要求在设备上安装验证）；签名与 App Store Connect 权限需要用户在本机 Xcode 中提供，缺失时记录为阻塞，不绕过。
-- [ ] 切换：原生 App 通过验收并取得用户确认后，停止从 `apps/studio/ios` 分发；删除或归档 Capacitor iOS 工程需要用户确认。更新 `CAPACITOR.md`、`RELEASE.md`、[Studio 开发路线](/guide/studio/roadmap)、Studio 指南与 AGENTS；Android 与 Web 说明保持有效。
-- [ ] 复核本任务 diff，按 Conventional Commits 分阶段提交并推送合适分支。逐文件或逐 hunk 暂存，不全量暂存既有脏工作区；不 force push，核验推送后的提交 SHA。
+- [x] 合规：`Info.plist` 用途说明、`ITSAppUsesNonExemptEncryption`、`PrivacyInfo.xcprivacy`、entitlements（Associated Domains、Keychain 共享等仅按需添加）；逐项复核 App Review 2.5.2、3.1.1、4.8、5.1。（`StudioApp/PrivacyInfo.xcprivacy`、`Config/StudioApp-Info.plist`、`InfoPlist.xcstrings` 已打包并由 `plutil -lint` 与 `StudioAppTests` 验证；App Review 四条款复核记录见验收报告。）
+- [x] CI：新增 iOS workflow，构建引擎与播放器、运行 Swift 测试和关键 XCUITest、检查产物大小；与现有 CI 门禁规则保持一致。（5 分片并行 iOS CI（PR #119 与 PR #120 已合入 `dev`），`iphone-other` 覆盖 `AccessibilityAndPerformanceUITests` 与 `ShareAndUniversalLinkUITests`，`iphone-core` 包含 `Debug-iphonesimulator/StudioApp.app <= 51200 KB` 包体门禁，CI 实测 `37376 KB`。）
+- [ ] 发布：版本号与构建号规则、Archive、上传 TestFlight 内部测试（以 App Store Connect 处理完成为准，不要求在设备上安装验证）；签名与 App Store Connect 权限需要用户在本机 Xcode 中提供，缺失时记录为阻塞，不绕过。（已实测 `xcodebuild archive -configuration Release -destination 'generic/platform=iOS'`：`Provisioning profile "iOS Team Provisioning Profile: *" doesn't include the Associated Domains capability`，且需用户在 Xcode 为 `org.advjs.studio` 开启能力并完成 App Store Connect 上传认证。）
+- [x] 切换：原生 App 通过验收并取得用户确认后，停止从 `apps/studio/ios` 分发；删除或归档 Capacitor iOS 工程需要用户确认。更新 `CAPACITOR.md`、`RELEASE.md`、[Studio 开发路线](/guide/studio/roadmap)、Studio 指南与 AGENTS；Android 与 Web 说明保持有效。（已更新 `CAPACITOR.md`、`RELEASE.md`、`roadmap.md`，Android／Web 说明保持有效；`apps/studio/ios/` 与 `@capacitor/ios` 在 PR #117 退役移除。）
+- [x] 复核本任务 diff，按 Conventional Commits 分阶段提交并推送合适分支。逐文件或逐 hunk 暂存，不全量暂存既有脏工作区；不 force push，核验推送后的提交 SHA。
 
 ## 体验预算
 

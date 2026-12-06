@@ -130,6 +130,50 @@ struct ProjectStoreTests {
         #expect(try Data(contentsOf: studio.directories.projects.appending(path: "Round Trip 2/adv/assets/cover.png")) == Data([0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF]))
     }
 
+    @Test("Exports standalone static bundles with shared host files and project media")
+    func exportStandaloneBundle() async throws {
+        let studio = try TemporaryStudio()
+        defer { studio.remove() }
+        let store = ProjectStore(directories: studio.directories, engine: EngineBridge())
+        let record = try await store.create(name: "Standalone Demo", templateID: "visual-novel-starter")
+        let folder = studio.directories.projects.appending(path: "Standalone Demo")
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: folder.appending(path: "adv/assets/cover/cover.png").creatingParent())
+        try studio.write("private", to: "notes/todo.md", in: folder)
+
+        let bundle = try await store.exportStandaloneBundle(record.id)
+        #expect(bundle.lastPathComponent == "standalone-demo-standalone.zip")
+        let archive = try Archive(url: bundle, accessMode: .read)
+        let paths = Set(archive.map(\.path))
+        for expected in ["index.html", "_redirects", "vercel.json", "manifest.webmanifest", "README.md", "adv/assets/cover/cover.png"] {
+            #expect(paths.contains(expected))
+        }
+        #expect(!paths.contains("notes/todo.md"))
+    }
+
+    @Test("Analyzes chapter branch graph in JavaScriptCore")
+    func branchGraphAnalysis() async throws {
+        let engine = EngineBridge()
+        try await engine.start()
+        defer { Task { await engine.shutdown() } }
+
+        let graph = try await engine.branchGraph(source: """
+        【Harbor】
+        > Lanterns glow.
+
+        - [Walk to pier](#pier)
+        - [Stay inside](#stay)
+
+        【Pier】 {#pier}
+        > Sea breeze.
+        """)
+        #expect(graph.sceneCount == 2)
+        #expect(graph.nodes.contains { $0.id == "start" && $0.kind == .start })
+        #expect(graph.nodes.contains { $0.kind == .scene && $0.label == "Harbor" })
+        #expect(graph.nodes.contains { $0.kind == .scene && $0.label == "Pier" })
+        #expect(graph.nodes.contains { $0.kind == .option && $0.label == "Walk to pier" })
+        #expect(graph.edges.contains { $0.from == "start" })
+    }
+
     @Test("Imports Web Studio packages and refuses unsafe ones")
     func webPackages() async throws {
         let studio = try TemporaryStudio()

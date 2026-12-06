@@ -60,6 +60,9 @@ struct ContentFormSections: View {
     @Binding var data: ContentData
     let entries: [ContentKind: [ContentEntry]]
     let path: String
+    @Environment(AppModel.self) private var model
+    @State private var isPublishingSceneAsset = false
+    @State private var publishedSceneMessage: String?
     private var fields: ContentFields { ContentFields(data: $data) }
 
     var body: some View {
@@ -113,6 +116,44 @@ struct ContentFormSections: View {
                     ProjectImageControl(session: session, title: "Scene Background", kind: .scene, ownerID: id, fileLabel: "background",
                                         path: data["src"]?.string) { reference in
                         fields.assign(reference.map(ContentValue.string), at: "src")
+                    }
+                    if let src = data["src"]?.string, !src.isEmpty,
+                       !src.hasPrefix("http://"), !src.hasPrefix("https://"),
+                       model.account.isSignedIn {
+                        Button {
+                            isPublishingSceneAsset = true
+                            Task {
+                                defer { isPublishingSceneAsset = false }
+                                do {
+                                    let slug = model.account.cloudSync.baseline(for: session.id)?.remoteProjectSlug
+                                        ?? CloudSyncEngine.sanitizedRemoteSlug(from: session.name)
+                                    let result = try await model.account.cloudSync.publishSceneAsset(
+                                        session: session,
+                                        remoteSlug: slug,
+                                        relativePath: src
+                                    )
+                                    publishedSceneMessage = result.key
+                                }
+                                catch {
+                                    model.report(error)
+                                }
+                            }
+                        } label: {
+                            if isPublishingSceneAsset {
+                                ProgressView()
+                            }
+                            else {
+                                Label("Publish Scene Image to Cloud", systemImage: "icloud.and.arrow.up")
+                            }
+                        }
+                        .disabled(isPublishingSceneAsset)
+                        .accessibilityIdentifier("scene-publish-cloud")
+
+                        if let publishedSceneMessage {
+                            Text("Published: \(publishedSceneMessage)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }

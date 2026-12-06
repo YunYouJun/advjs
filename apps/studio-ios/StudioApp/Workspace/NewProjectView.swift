@@ -9,6 +9,7 @@ struct NewProjectView: View {
     @State private var name = ""
     @State private var selection: StarterChoice = .template("visual-novel-starter")
     @State private var isCreating = false
+    @State private var createdFeedback = 0
     @State private var error: StudioAlert?
     @FocusState private var nameFocused: Bool
 
@@ -69,6 +70,7 @@ struct NewProjectView: View {
             .alert(item: $error) { alert in
                 Alert(title: Text("Couldn’t Create Project"), message: Text(alert.message))
             }
+            .sensoryFeedback(.success, trigger: createdFeedback)
             .task {
                 nameFocused = true
                 try? await model.library.loadTemplates()
@@ -89,6 +91,7 @@ struct NewProjectView: View {
                     guard let sample = SampleProject.bundled.first(where: { $0.id == id }) else { return }
                     record = try await model.library.importPackage(at: sample.url, name: name)
                 }
+                createdFeedback += 1
                 dismiss()
                 created(record.id)
             }

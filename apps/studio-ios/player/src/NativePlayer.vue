@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AdvContext } from '@advjs/client/types'
-import type { AdvConfig, AdvGameConfig, RuntimeAddress, RuntimeProgram } from '@advjs/types'
-import type { PlayerFold } from './bridge'
+import type { AdvConfig, AdvGameConfig, JsonValue, RuntimeAddress, RuntimeProgram, RuntimeSnapshot } from '@advjs/types'
+import type { PlayerFold, PlayerInspectorChoice, PlayerInspectorTraceEntry } from './bridge'
 import { useAppStore } from '@advjs/client'
 import AdvGame from '@advjs/client/components/game/AdvGame.vue'
 import { injectionAdvContext } from '@advjs/client/constants'
@@ -69,8 +69,10 @@ const themeConfig = computed<AdvContext['themeConfig']['value']>(() => ({
     },
   },
 }))
+const MAX_TRACE_ENTRIES = 100
 let start: RuntimeAddress | undefined
 let program: RuntimeProgram | undefined
+let traceEntries: PlayerInspectorTraceEntry[] = []
 
 const config = computed(() => ({
   logLevel: 3,
@@ -102,6 +104,96 @@ const adv = setupAdvContext({
 })
 provide(injectionAdvContext, adv)
 
+function recordTraceStep(cursor: RuntimeAddress, kind?: string) {
+  const last = traceEntries[traceEntries.length - 1]
+  if (last && last.chapterId === cursor.chapterId && last.nodeId === cursor.nodeId)
+    return
+  traceEntries.push({
+    chapterId: cursor.chapterId,
+    nodeId: cursor.nodeId,
+    ...(kind ? { kind } : {}),
+    timestamp: Date.now(),
+  })
+  if (traceEntries.length > MAX_TRACE_ENTRIES)
+    traceEntries = traceEntries.slice(traceEntries.length - MAX_TRACE_ENTRIES)
+}
+
+function currentPreviewText(): string | undefined {
+  const node = adv.runtime.current.value as { kind?: string, data?: Record<string, unknown> } | undefined
+  if (node?.data) {
+    const text = node.data.text ?? node.data.content
+    if (typeof text === 'string' && text.trim())
+      return text.trim().slice(0, 120)
+  }
+  const rendered = document.querySelector('.adv-dialog-box')?.textContent?.trim()
+  return rendered ? rendered.slice(0, 120) : undefined
+}
+
+function validateSnapshotForRestore(candidate: unknown): candidate is RuntimeSnapshot {
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate))
+    return false
+  const record = candidate as Record<string, unknown>
+  const state = record.state as Record<string, unknown> | undefined
+  const cursor = state?.cursor as Record<string, unknown> | undefined
+  if (!cursor || typeof cursor.chapterId !== 'string' || typeof cursor.nodeId !== 'string')
+    return false
+  const chapter = adv.store.program?.chapters[cursor.chapterId]
+  if (!chapter)
+    return false
+  return Boolean(chapter.nodes?.[cursor.nodeId] || chapter.order?.includes(cursor.nodeId))
+}
+
+function buildInspectorPayload() {
+  const runtimeState = adv.runtime.state.value
+  const snapshot = adv.runtime.snapshot()
+  const cursor = snapshot.state.cursor
+  const currentNode = adv.runtime.current.value as { kind?: string, data?: Record<string, unknown> } | undefined
+  const stage = snapshot.state.stage
+  const tachies: Record<string, string> = {}
+  for (const [id, entry] of Object.entries(stage?.tachies ?? {})) {
+    tachies[id] = entry?.status ?? 'active'
+  }
+  const choiceOptions = currentNode?.kind === 'choices' && Array.isArray(currentNode.data?.options)
+    ? (currentNode.data.options as Array<{ id?: string, text?: string }>)
+    : []
+  const choices: PlayerInspectorChoice[] = choiceOptions.map(choice => ({
+    id: String(choice.id ?? ''),
+    text: String(choice.text ?? ''),
+  }))
+  const bgm = stage?.audio?.bgm?.assetId ?? null
+  const activeActivity = runtimeState.pendingActivity?.id
+    ?? (currentNode?.kind === 'activity' && typeof currentNode.data?.activityId === 'string'
+      ? currentNode.data.activityId
+      : undefined)
+
+  return {
+    cursor,
+    chapterTitle: adv.store.program?.chapters[cursor.chapterId]?.title,
+    nodeKind: currentNode?.kind,
+    variables: (snapshot.state.variables ?? {}) as Record<string, JsonValue>,
+    stage: {
+      background: stage?.background ?? '',
+      cg: stage?.cg ?? '',
+      bgm,
+      tachies,
+      ...(activeActivity ? { activeActivity } : {}),
+    },
+    choices,
+    checkpointsCount: snapshot.checkpoints.length,
+    trace: [...traceEntries],
+    diagnostics: adv.compileDiagnostics.value.map(item => ({
+      code: String(item.code),
+      severity: item.severity === 'error' ? 'error' as const : 'warning' as const,
+      message: String(item.message),
+    })),
+  }
+}
+
+watch(() => adv.store.state.cursor, (cursor) => {
+  if (ready.value && cursor?.chapterId && cursor?.nodeId)
+    recordTraceStep(cursor, adv.runtime.current.value?.kind)
+})
+
 watch(adv.compileDiagnostics, (diagnostics, previous) => {
   for (const item of diagnostics.filter(item => !previous.includes(item))) {
     if (item.severity === 'error' || item.severity === 'warning')
@@ -120,6 +212,7 @@ installHostReceiver(async (message) => {
     case 'load': {
       start = message.address
       program = message.program
+      traceEntries = []
       gameConfig.value = message.gameConfig
       colorScheme.value = message.colorScheme
       if (message.locale)
@@ -132,6 +225,7 @@ installHostReceiver(async (message) => {
       // Audio queues its effects until unlock completes.
       void adv.$audio.unlock().catch(() => false)
       await adv.runtime.go(start)
+      recordTraceStep(adv.store.state.cursor, adv.runtime.current.value?.kind)
       await nextTick()
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
       postToHost({ type: 'loaded', ...adv.store.state.cursor })
@@ -142,10 +236,69 @@ installHostReceiver(async (message) => {
       break
     case 'restart':
       if (start && program) {
+        traceEntries = []
         await adv.$audio.reset()
         adv.runtime.install(program, { initialVariables: gameConfig.value.variables })
         await adv.runtime.go(start)
+        recordTraceStep(adv.store.state.cursor, adv.runtime.current.value?.kind)
       }
+      break
+    case 'snapshot.request': {
+      const snapshot = adv.runtime.snapshot()
+      const cursor = snapshot.state.cursor
+      postToHost({
+        type: 'snapshot',
+        requestId: message.requestId,
+        snapshot,
+        summary: {
+          chapterId: cursor.chapterId,
+          nodeId: cursor.nodeId,
+          chapterTitle: adv.store.program?.chapters[cursor.chapterId]?.title,
+          text: currentPreviewText(),
+        },
+      })
+      break
+    }
+    case 'restore': {
+      if (!validateSnapshotForRestore(message.snapshot)) {
+        postToHost({
+          type: 'restored',
+          requestId: message.requestId,
+          ok: false,
+          error: 'SNAPSHOT_INCOMPATIBLE',
+        })
+        break
+      }
+      try {
+        await adv.$audio.reset()
+        adv.runtime.restore(message.snapshot)
+        recordTraceStep(adv.store.state.cursor, adv.runtime.current.value?.kind)
+        await nextTick()
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+        postToHost({
+          type: 'restored',
+          requestId: message.requestId,
+          ok: true,
+          chapterId: adv.store.state.cursor.chapterId,
+          nodeId: adv.store.state.cursor.nodeId,
+        })
+      }
+      catch (error) {
+        postToHost({
+          type: 'restored',
+          requestId: message.requestId,
+          ok: false,
+          error: error instanceof Error ? error.message : 'SNAPSHOT_INCOMPATIBLE',
+        })
+      }
+      break
+    }
+    case 'inspect.request':
+      postToHost({
+        type: 'inspector',
+        requestId: message.requestId,
+        inspector: buildInspectorPayload(),
+      })
       break
     case 'chapter': {
       const chapter = adv.store.program?.chapters[message.chapterId]
