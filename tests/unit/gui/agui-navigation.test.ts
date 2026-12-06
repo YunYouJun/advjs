@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { App } from 'vue'
 import type { FSItem } from '../../../packages/gui/client/components/explorer/types'
 import type { AGUIAssetsExplorerState } from '../../../packages/gui/client/composables/useAssetsExplorer'

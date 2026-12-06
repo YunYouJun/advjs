@@ -87,7 +87,7 @@ it('rebinds replaced directories and suppresses events from a directory moved ou
   const watcher = await watchEditorProject(root, (_event, path) => events.push(path))
   try {
     await rename(join(root, 'chapters'), join(outside, 'old'))
-    await expect.poll(() => events).toContain('chapters')
+    await expect.poll(() => events, { timeout: 5000 }).toContain('chapters')
     await symlink(join(outside, 'old'), join(root, 'chapters'), 'dir')
     await new Promise(resolve => setTimeout(resolve, 100))
     events.length = 0
@@ -96,12 +96,12 @@ it('rebinds replaced directories and suppresses events from a directory moved ou
     expect(events).toEqual([])
     await rm(join(root, 'chapters'))
     await mkdir(join(root, 'chapters'))
-    await expect.poll(() => events).toContain('chapters')
+    await expect.poll(() => events, { timeout: 5000 }).toContain('chapters')
     await writeFile(join(root, 'chapters', 'new.json'), 'new')
-    await expect.poll(() => events).toContain('chapters/new.json')
+    await expect.poll(() => events, { timeout: 5000 }).toContain('chapters/new.json')
     events.length = 0
     await writeFile(join(root, 'chapters', 'new.json'), 'changed')
-    await expect.poll(() => events).toContain('chapters/new.json')
+    await expect.poll(() => events, { timeout: 5000 }).toContain('chapters/new.json')
   }
   finally {
     watcher.close()

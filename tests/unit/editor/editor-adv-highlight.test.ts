@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type * as Monaco from 'monaco-editor'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

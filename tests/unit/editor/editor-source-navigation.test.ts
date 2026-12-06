@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { App } from 'vue'
 import type { ProjectSourcePosition } from '../../../editor/core/app/stores/useMonacoStore'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'

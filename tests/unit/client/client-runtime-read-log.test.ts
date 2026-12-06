@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { FlowEditDocument } from '@advjs/core'
 import type { AdvConfig, AdvGameConfig, RuntimeState } from '@advjs/types'
 import { createPinia, setActivePinia } from 'pinia'

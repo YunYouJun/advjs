@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { VoiceAlignment } from '@advjs/types'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'

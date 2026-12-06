@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { LocaleMessage } from 'vue-i18n'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'

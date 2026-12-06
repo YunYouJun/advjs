@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { RuntimeProgram } from '@advjs/types'
 import { RUNTIME_SCHEMA_VERSION } from '@advjs/types'
 import { mount } from '@vue/test-utils'

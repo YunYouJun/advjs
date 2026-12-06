@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { describe, expect, it } from 'vitest'
 import { comparePcm, observePcm, parseFloat32Pcm } from '../../../scripts/lib/audio-quality.mjs'
 

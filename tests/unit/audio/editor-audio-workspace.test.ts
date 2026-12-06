@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvVoiceCandidate, VoiceAuthoringAdapter } from '@advjs/types'
 import type { ProjectFileChange, ProjectWorkspace } from '../../../editor/core/app/workspaces/project'
 import { Blob as NodeBlob, File as NodeFile } from 'node:buffer'

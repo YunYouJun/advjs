@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { VoiceProviderDiagnosis, VoiceProviderStatusPort, VoiceProviderStatusSnapshot } from '@advjs/types'
 import type { App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'

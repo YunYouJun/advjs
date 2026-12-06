@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { createServer } from 'node:http'
 import { describe, expect, it } from 'vitest'
 import { createDesktopHostApi } from '../../../apps/desktop/src/host-api'

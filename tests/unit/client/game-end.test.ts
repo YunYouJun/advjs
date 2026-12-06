@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { ThemeConfig } from '@advjs/types'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'

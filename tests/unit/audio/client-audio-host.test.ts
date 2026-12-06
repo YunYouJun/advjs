@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvGameConfig, RuntimeState } from '@advjs/types'
 import type { AdvContext } from '../../../packages/client/types'
 import { describe, expect, it, vi } from 'vitest'

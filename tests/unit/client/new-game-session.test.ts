@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvConfig, AdvGameConfig } from '@advjs/types'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'

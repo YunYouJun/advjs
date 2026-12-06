@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { acceptHMRUpdate, createPinia, defineStore, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { computed, ref, shallowRef } from 'vue'

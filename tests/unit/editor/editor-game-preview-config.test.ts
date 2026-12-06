@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvGameConfig } from '@advjs/types'
 import type { AdvContext } from '../../../packages/client/types'
 import { advDataRef } from '@advjs/client/compiler'

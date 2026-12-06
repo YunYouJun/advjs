@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { RuntimeNode } from '@advjs/types'
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'

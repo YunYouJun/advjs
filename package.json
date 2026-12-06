@@ -44,7 +44,7 @@
     "editor": "pnpm -C editor/core run dev",
     "studio:dev": "pnpm -C apps/studio run dev",
     "studio:build": "pnpm prepare:workspace studio && pnpm -C apps/studio run build",
-    "lint": "eslint .",
+    "lint": "eslint --cache --cache-location node_modules/.cache/eslint/.eslintcache .",
     "preview": "pnpm -C packages/advjs preview",
     "advjs:build": "pnpm -C packages/advjs run build",
     "advjs:dev": "pnpm -C packages/advjs run dev",

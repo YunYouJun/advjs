@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvProjectDiagnostic } from '@advjs/types'
 import { expect, it } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
