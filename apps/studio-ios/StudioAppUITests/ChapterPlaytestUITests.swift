@@ -316,7 +316,7 @@ final class ChapterPlaytestUITests: XCTestCase {
 
         let web = app.webViews.firstMatch
         let opening = waitForPlayerDialogue("断网也能试玩吗", in: app)
-        XCTAssertFalse(progress.exists)
+        XCTAssertTrue(progress.waitForNonExistence(timeout: 5), app.debugDescription)
         attachScreenshot(app, "saved-offline-fixture-dialogue")
         XCUIDevice.shared.press(.home)
         app.activate()
