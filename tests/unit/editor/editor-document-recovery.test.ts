@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { ProjectWorkspace } from '../../../editor/core/app/workspaces/project'
 import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

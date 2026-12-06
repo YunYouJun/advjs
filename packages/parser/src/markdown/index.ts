@@ -26,14 +26,23 @@ import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
 
+const mdParser = unified()
+  .use(remarkParse)
+  .use(remarkFrontmatter)
+  .use(remarkGfm)
+  .freeze()
+
+let mdRenderer: { process: (content: string) => Promise<unknown> } | undefined
+
 export async function mdRender(content: string) {
-  const file = await unified()
+  mdRenderer ??= unified()
     .use(remarkParse)
     .use(remarkFrontmatter)
     .use(remarkGfm)
     .use(remarkRehype)
     .use(rehypeStringify)
-    .process(content)
+    .freeze()
+  const file = await mdRenderer.process(content)
   return String(file)
 }
 
@@ -47,10 +56,5 @@ export async function mdParse(content: string): Promise<Root> {
 
 /** Synchronous syntax-only parse for source projection. */
 export function mdParseSync(content: string): Root {
-  const mdAst = unified()
-    .use(remarkParse)
-    .use(remarkFrontmatter)
-    .use(remarkGfm)
-    .parse(content)
-  return mdAst
+  return mdParser.parse(content)
 }

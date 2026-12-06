@@ -10,22 +10,31 @@
   },
   "license": "MPL-2.0",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.mjs" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    },
     "./client/*": "./client/*"
   },
   "main": "dist/index.mjs",
   "types": "dist/index.d.ts",
-  "files": ["client", "dist"],
+  "files": [
+    "client",
+    "dist"
+  ],
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "test": "vitest"
   },
-  "peerDependencies": { "three": "catalog:frontend", "vue": "catalog:frontend" },
+  "peerDependencies": {
+    "three": "catalog:frontend",
+    "vue": "catalog:frontend"
+  },
   "devDependencies": {
     "@types/three": "catalog:types",
     "three": "catalog:frontend",
-    "unbuild": "catalog:build",
+    "tsdown": "catalog:build",
     "vitest": "catalog:test",
     "vue": "catalog:frontend"
   }

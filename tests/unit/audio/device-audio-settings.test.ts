@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it } from 'vitest'
 import { effectScope, nextTick } from 'vue'

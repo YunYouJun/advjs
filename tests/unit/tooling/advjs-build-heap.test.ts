@@ -34,7 +34,7 @@ describe('advjs build process', () => {
     })
     expect(runner).toHaveBeenCalledWith(process.execPath, [
       '--max-old-space-size=3072',
-      expect.stringMatching(/[/\\]unbuild[/\\]dist[/\\]cli\.mjs$/u),
+      expect.stringMatching(/[/\\]tsdown[/\\]dist[/\\]run\.mjs$/u),
       '--stub',
       '--config',
       'custom config.ts',

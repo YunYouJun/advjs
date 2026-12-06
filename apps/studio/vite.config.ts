@@ -187,9 +187,48 @@ export default async function createViteConfig({ command }: { command: 'serve' |
       rollupOptions: {
         output: {
           manualChunks(id: string) {
+            const normalized = id.replace(/\\/g, '/')
             // Monaco Editor — largest dependency, cache separately
-            if (id.includes('monaco-editor'))
+            if (normalized.includes('monaco-editor'))
               return 'monaco-editor'
+            if (normalized.includes('node_modules/pixi.js/') || normalized.includes('node_modules/@pixi/'))
+              return 'pixi'
+            if (
+              normalized.includes('node_modules/three/')
+              || normalized.includes('node_modules/@babylonjs/')
+              || normalized.includes('node_modules/@google/model-viewer/')
+            ) {
+              return '3d-engine'
+            }
+            if (normalized.includes('node_modules/@vue-flow/'))
+              return 'vue-flow'
+            if (
+              normalized.includes('node_modules/unified/')
+              || normalized.includes('node_modules/remark-')
+              || normalized.includes('node_modules/rehype-')
+              || normalized.includes('node_modules/mdast-')
+              || normalized.includes('node_modules/micromark')
+              || normalized.includes('node_modules/unist-')
+              || normalized.includes('node_modules/markdown-it')
+            ) {
+              return 'markdown-parser'
+            }
+            if (
+              normalized.includes('node_modules/dexie/')
+              || normalized.includes('node_modules/jszip/')
+              || normalized.includes('node_modules/zod/')
+            ) {
+              return 'data-utils'
+            }
+            if (
+              normalized.includes('node_modules/vue/')
+              || normalized.includes('node_modules/@vue/')
+              || normalized.includes('node_modules/vue-router/')
+              || normalized.includes('node_modules/pinia/')
+              || normalized.includes('node_modules/vue-i18n/')
+            ) {
+              return 'vue-vendor'
+            }
           },
         },
       },

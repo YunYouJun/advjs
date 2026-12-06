@@ -291,7 +291,8 @@ catalogs:
     oxc-parser: ^0.153.0
     rollup: ^4.64.5
     sass: ^1.105.1
-    unbuild: ^3.6.1
+    tsdown: ^0.23.8
+    turbo: 2.11.13
     unocss: ^66.10.5
     unplugin-auto-import: ^21.1.0
     unplugin-vue-components: ^32.1.0

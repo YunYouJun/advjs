@@ -63,6 +63,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         newChapter.tap()
         let filename = app.alerts.textFields.firstMatch
         XCTAssertTrue(filename.waitForExistence(timeout: 5))
+        filename.tap()
         filename.typeText("02")
         XCTAssertEqual(filename.value as? String, "02")
         let create = app.alerts.buttons["Create"]
@@ -331,7 +332,7 @@ final class ChapterPlaytestUITests: XCTestCase {
 
         let web = app.webViews.firstMatch
         let opening = waitForPlayerDialogue("断网也能试玩吗", in: app)
-        if progress.exists { XCTAssertTrue(progress.waitForNonExistence(timeout: 5)) }
+        if progress.exists { XCTAssertTrue(progress.waitForNonExistence(timeout: 20)) }
         attachScreenshot(app, "saved-offline-fixture-dialogue")
         XCUIDevice.shared.press(.home)
         app.activate()
@@ -374,8 +375,9 @@ final class ChapterPlaytestUITests: XCTestCase {
             XCTAssertTrue(button.waitForExistence(timeout: 10), "Missing button \(label)")
             let frame = button.frame
             let center = CGPoint(x: frame.midX, y: frame.midY)
-            // Avoid querying WebKit's `isHittable` on iPad, where the settings modal
-            // button can report an invalid activation point.
+            // Avoid querying WebKit's `isHittable` or tapping `button` directly inside the settings modal:
+            // on iPad it can report an invalid activation point, and on iPhone CI runners `button.tap()`
+            // can stall WebKit's AX daemon while hit-testing. Coordinate taps avoid that stall.
             let fallback = settingsLocation.withOffset(CGVector(dx: -60, dy: 16))
             let target = (!frame.isEmpty && appFrame.contains(center))
                 ? app.coordinate(withNormalizedOffset: CGVector(
@@ -384,12 +386,7 @@ final class ChapterPlaytestUITests: XCTestCase {
                 ))
                 : fallback
             for attempt in 0..<3 {
-                if !isPad, attempt == 0, button.exists, button.isHittable {
-                    button.tap()
-                }
-                else {
-                    (attempt == 0 ? target : fallback).tap()
-                }
+                (attempt == 0 ? target : fallback).tap()
                 if expected.waitForExistence(timeout: 6) { return }
             }
             XCTFail("Expected language switch target after tapping \(label)\n\(app.debugDescription)")

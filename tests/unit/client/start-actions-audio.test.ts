@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { App } from 'vue'
 import type { Router } from 'vue-router'
 import type { AdvStartTarget } from '../../../packages/client/composables/useAdvStartActions'

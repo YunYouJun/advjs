@@ -5,7 +5,11 @@
   "description": "Lightweight activity plugins for ADV.JS runtime demos",
   "license": "MPL-2.0",
   "exports": {
-    ".": "./dist/index.mjs",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    },
     "./client/*": "./client/*"
   },
   "main": "dist/index.mjs",
@@ -15,8 +19,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "test": "vitest"
   },
   "peerDependencies": {
@@ -31,7 +35,7 @@
     "@advjs/client": "workspace:*",
     "@vue/test-utils": "catalog:test",
     "jsdom": "catalog:",
-    "unbuild": "catalog:build",
+    "tsdown": "catalog:build",
     "vitest": "catalog:test",
     "vue": "catalog:frontend",
     "vue-i18n": "catalog:frontend"

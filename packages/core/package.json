@@ -44,8 +44,8 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
@@ -59,7 +59,7 @@
     "unstorage": "catalog:utils"
   },
   "devDependencies": {
-    "unbuild": "catalog:build",
+    "tsdown": "catalog:build",
     "vue": "catalog:frontend"
   }
 }

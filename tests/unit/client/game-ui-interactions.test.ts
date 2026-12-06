@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { App } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue'

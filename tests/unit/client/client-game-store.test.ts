@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvGameRecord } from '../../../packages/client/stores/useAdvStore'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'

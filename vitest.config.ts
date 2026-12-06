@@ -28,16 +28,33 @@ export default defineConfig({
     },
   },
   test: {
-    name: 'advjs',
     // Desktop and both Studio apps run their own suites. Skip nested checkouts.
     exclude: [...defaultExclude, '.claude/worktrees/**', '**/e2e/**', 'apps/desktop/**', 'apps/studio/**', 'apps/studio-ios/**'],
-    // Several launch tests build and package the same workspace artifacts.
-    // Running test files concurrently races on dist/ and Nuxt's build lock.
-    fileParallelism: false,
 
     reporters: [process.env.CI ? ['html', { outputDir: 'vitest-report' }] : 'default'],
 
-    environment: 'jsdom',
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'advjs',
+          include: ['tests/unit/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
+          environment: 'node',
+          fileParallelism: true,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'advjs:launch',
+          include: ['tests/launch/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', 'tests/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
+          environment: 'node',
+          // Several launch tests build and package the same workspace artifacts.
+          // Running test files concurrently races on dist/ and Nuxt's build lock.
+          fileParallelism: false,
+        },
+      },
+    ],
   },
 
   plugins: [

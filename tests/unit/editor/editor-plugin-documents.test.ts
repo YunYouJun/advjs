@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { createEditorDocumentRegistry } from '../../../editor/core/app/extensions/documents'

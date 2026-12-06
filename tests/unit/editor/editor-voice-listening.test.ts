@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { VoiceReviewRow } from '@advjs/audio'
 import type { VoiceAuthoringSnapshot, VoiceTake } from '@advjs/types'
 import { Blob as NodeBlob } from 'node:buffer'

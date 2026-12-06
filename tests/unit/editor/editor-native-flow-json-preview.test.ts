@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { VueWrapper } from '@vue/test-utils'
 import type { useNativeFlowAuthoring } from '../../../editor/core/app/composables/useNativeFlowAuthoring'
 import type { JsonHighlightToken } from '../../../packages/shared/json-highlight'

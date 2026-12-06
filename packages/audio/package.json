@@ -4,19 +4,44 @@
   "version": "0.1.5",
   "description": "Shared audio runtime and authoring protocols for ADV.JS.",
   "license": "MPL-2.0",
-  "repository": { "type": "git", "url": "git+https://github.com/YunYouJun/advjs.git", "directory": "packages/audio" },
-  "publishConfig": { "access": "public" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YunYouJun/advjs.git",
+    "directory": "packages/audio"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
-    ".": { "types": "./dist/index.d.mts", "default": "./dist/index.mjs" },
-    "./testing": { "types": "./dist/testing.d.mts", "default": "./dist/testing.mjs" },
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.mts",
+      "default": "./dist/testing.mjs"
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
-  "files": ["dist"],
-  "engines": { "node": ">=24.15.0" },
-  "scripts": { "build": "unbuild", "dev": "unbuild --stub", "prepublishOnly": "pnpm run build" },
-  "dependencies": { "@advjs/assets": "workspace:0.1.5", "@advjs/types": "workspace:0.1.5" },
-  "devDependencies": { "unbuild": "catalog:build" }
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "prepublishOnly": "pnpm run build"
+  },
+  "dependencies": {
+    "@advjs/assets": "workspace:0.1.5",
+    "@advjs/types": "workspace:0.1.5"
+  },
+  "devDependencies": {
+    "tsdown": "catalog:build"
+  }
 }

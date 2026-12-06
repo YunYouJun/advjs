@@ -2,7 +2,7 @@
   "name": "@advjs/mcp-server",
   "type": "module",
   "version": "0.1.5",
-  "description": "MCP Server for ADV.JS \u2014 exposes game project context to AI editors",
+  "description": "MCP Server for ADV.JS — exposes game project context to AI editors",
   "author": {
     "name": "YunYouJun",
     "email": "me@yunyoujun.cn",
@@ -35,8 +35,8 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub"
+    "build": "tsdown",
+    "dev": "tsdown --watch"
   },
   "dependencies": {
     "@advjs/core": "workspace:0.1.5",
@@ -49,6 +49,6 @@
   },
   "devDependencies": {
     "@advjs/types": "workspace:0.1.5",
-    "unbuild": "catalog:build"
+    "tsdown": "catalog:build"
   }
 }

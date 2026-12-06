@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import GamePage from '../../../packages/client/pages/game.vue'

@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { WebContainer } from '@webcontainer/api'
 
 import { describe, expect, it, vi } from 'vitest'

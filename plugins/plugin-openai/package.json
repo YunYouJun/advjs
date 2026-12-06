@@ -10,15 +10,24 @@
   },
   "license": "MPL-2.0",
   "exports": {
-    ".": { "types": "./dist/index.d.mts", "default": "./dist/index.mjs" },
-    "./voice": { "types": "./dist/voice.d.mts", "default": "./dist/voice.mjs" }
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./voice": {
+      "types": "./dist/voice.d.mts",
+      "default": "./dist/voice.mjs"
+    }
   },
   "main": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
-  "files": ["README.md", "dist"],
+  "files": [
+    "README.md",
+    "dist"
+  ],
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "start": "tsx scripts/index.ts"
   },
   "dependencies": {
@@ -27,5 +36,7 @@
     "openai": "catalog:ai",
     "pathe": "catalog:utils"
   },
-  "devDependencies": { "unbuild": "catalog:build" }
+  "devDependencies": {
+    "tsdown": "catalog:build"
+  }
 }

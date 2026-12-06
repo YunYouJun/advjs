@@ -558,7 +558,12 @@ export async function compileMarkdownProgram(source: MarkdownProgramSource): Pro
       })
     }
 
-    nodes.push({ id: 'end', kind: 'end', source: { file: chapterSource.sourcePath, line: chapterSource.content.split('\n').length, column: 1 } })
+    let lineCount = 1
+    for (let i = 0; i < chapterSource.content.length; i++) {
+      if (chapterSource.content.charCodeAt(i) === 10)
+        lineCount++
+    }
+    nodes.push({ id: 'end', kind: 'end', source: { file: chapterSource.sourcePath, line: lineCount, column: 1 } })
     nodes.forEach((node, index) => {
       node.source = remap(node.source)
       node.whenSource = remap(node.whenSource)

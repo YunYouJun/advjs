@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import type { AdvCharacter } from '@advjs/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'

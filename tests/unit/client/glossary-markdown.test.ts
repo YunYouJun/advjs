@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { readGlossaryContent } from '@advjs/parser'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
