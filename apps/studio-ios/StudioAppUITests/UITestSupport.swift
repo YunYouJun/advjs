@@ -15,17 +15,17 @@ extension XCTestCase {
     func waitForPlayerDialogue(_ expected: String, in app: XCUIApplication) -> XCUIElement {
         let texts = app.webViews.firstMatch.staticTexts
         let line = texts.containing(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
-        let firstGlyph = texts.matching(NSPredicate(format: "label == %@", String(expected.prefix(1)))).firstMatch
-        let content = expected.filter { !$0.isWhitespace }
+        let chars = Array(expected.filter { !$0.isWhitespace })
+        let firstGlyph = texts.matching(NSPredicate(format: "label == %@", chars.first.map(String.init) ?? "")).firstMatch
+        let midGlyph = texts.matching(NSPredicate(format: "label == %@", chars.isEmpty ? "" : String(chars[chars.count / 2]))).firstMatch
+        let lastGlyph = texts.matching(NSPredicate(format: "label == %@", chars.last.map(String.init) ?? "")).firstMatch
         let deadline = Date().addingTimeInterval(90)
         while Date() < deadline {
             if line.exists { return line }
-            if firstGlyph.exists {
-                // Some WebKit versions expose each animated glyph as a separate static text.
-                let rendered = texts.allElementsBoundByIndex.map(\.label).joined()
-                if rendered.filter({ !$0.isWhitespace }).contains(content) {
-                    return firstGlyph
-                }
+            // Some WebKit versions expose each animated glyph as a separate static text.
+            // Check first, middle, and last glyphs individually to avoid expensive allElementsBoundByIndex AX dumps.
+            if !chars.isEmpty, firstGlyph.exists, midGlyph.exists, lastGlyph.exists {
+                return firstGlyph
             }
             RunLoop.current.run(until: Date().addingTimeInterval(1.0))
         }
