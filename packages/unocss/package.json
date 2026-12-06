@@ -24,14 +24,15 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepublishOnly": "pnpm run build"
   },
   "peerDependencies": {
     "unocss": "*"
   },
   "devDependencies": {
+    "tsdown": "catalog:build",
     "unocss": "catalog:build"
   }
 }

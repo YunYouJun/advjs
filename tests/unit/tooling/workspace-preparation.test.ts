@@ -31,8 +31,7 @@ describe('workspace preparation profiles', () => {
         ['pnpm', ['-r', '--filter', '@advjs/studio^...', 'run', 'build']],
       ],
       'studio-ios': [
-        ['pnpm', ['-r', '--filter', '@advjs/studio^...', 'run', 'build']],
-        ['pnpm', ['build:advjs']],
+        ['pnpm', ['exec', 'turbo', 'run', 'build', '--filter=@advjs/studio^...', '--filter=advjs']],
       ],
       'unit': [
         ['pnpm', ['build']],
@@ -70,9 +69,10 @@ describe('workspace preparation profiles', () => {
     const packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
     const parserPackageJson = JSON.parse(readFileSync(resolve(root, 'packages/parser/package.json'), 'utf8'))
     const sdkPackageJson = JSON.parse(readFileSync(resolve(root, 'packages/editor-sdk/package.json'), 'utf8'))
-    const orderedBuild = packageJson.scripts['build:advjs'].split(' && ')
-    expect(orderedBuild).toContain('pnpm --filter @advjs/editor-sdk build')
-    expect(orderedBuild.indexOf('pnpm --filter @advjs/editor-sdk build')).toBeLessThan(orderedBuild.indexOf('pnpm advjs:build'))
+    const turboConfig = JSON.parse(readFileSync(resolve(root, 'turbo.json'), 'utf8'))
+    const advjsDependsOn = turboConfig.tasks['advjs#build']?.dependsOn ?? []
+    expect(packageJson.scripts['build:advjs']).toBe('turbo run build --filter=advjs')
+    expect(advjsDependsOn).toContain('@advjs/editor-sdk#build')
     expect(sdkPackageJson.exports['./node']).toMatchObject({ default: './dist/node.mjs' })
 
     expect(packageJson.scripts).toMatchObject({

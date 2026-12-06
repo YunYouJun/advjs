@@ -55,6 +55,7 @@ vitest-report/
 
 # Optional eslint cache
 .eslintcache
+.turbo
 
 # Misc
 .DS_Store

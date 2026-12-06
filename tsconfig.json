@@ -102,6 +102,7 @@
   "exclude": [
     "**/dist/**",
     "**/node_modules/**",
-    "editor/**"
+    "editor/**",
+    "packages/create-adv/templates/**"
   ]
 }

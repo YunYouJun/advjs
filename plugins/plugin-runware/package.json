@@ -20,8 +20,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepublishOnly": "npm run build",
     "start": "tsx src/index.ts",
     "test": "tsx scripts/test.ts"
@@ -31,5 +31,8 @@
     "@aws-sdk/s3-request-presigner": "catalog:",
     "@runware/sdk-js": "catalog:",
     "consola": "catalog:cli"
+  },
+  "devDependencies": {
+    "tsdown": "catalog:build"
   }
 }

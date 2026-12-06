@@ -193,18 +193,18 @@ describe('provider-neutral voice authoring commands', () => {
   it('emits correctly named envelopes for new read-only actions and strict selection failures', async () => {
     const fixture = await project()
     await writeProjectConfig(fixture.root)
-    for (const action of ['providers', 'samples']) {
+    await Promise.all(['providers', 'samples'].map(async (action) => {
       const success = await runCli(['voice', action, '--root', fixture.root, '--json'])
       expect(success.code, success.stderr).toBe(0)
       expect(success.stdout.trim().split('\n')).toHaveLength(1)
       expect(JSON.parse(success.stdout)).toMatchObject({ command: `voice.${action}`, ok: true })
-    }
-    for (const action of ['providers', 'samples', 'select', 'takes', 'generate', 'bind']) {
+    }))
+    await Promise.all(['providers', 'samples', 'select', 'takes', 'generate', 'bind'].map(async (action) => {
       const failure = await runCli(['voice', action, '--root', fixture.root, '--unknown', '--json'])
       expect(failure.code).toBe(1)
       expect(failure.stdout.trim().split('\n')).toHaveLength(1)
       expect(JSON.parse(failure.stdout)).toMatchObject({ command: `voice.${action}`, ok: false, errors: [{ code: 'ADV_USAGE' }] })
-    }
+    }))
     const incompleteRights = await runCli(['voice', 'generate', '--root', fixture.root, '--line', 'line_019b1ca0-0000-7000-8000-000000000001', '--locale', 'zh-CN', '--expected-revision', 'a'.repeat(64), '--license', 'owned', '--json'])
     expect(incompleteRights.code).toBe(1)
     expect(JSON.parse(incompleteRights.stdout)).toMatchObject({ command: 'voice.generate', ok: false, errors: [{ code: 'ADV_USAGE', message: 'Voice rights require --license, --subject and --consent-record together' }] })

@@ -40,6 +40,20 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Cache Turborepo builds
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-quality-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-quality-
+      - name: Cache ESLint cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/eslint
+          key: eslint-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'package.json') }}-${{ github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'package.json') }}-
       # Publication tests deliberately encode and verify real Opus/AAC media.
       - name: Install audio test dependencies
         run: |
@@ -94,6 +108,13 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Cache Turborepo builds
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-studio-pages-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-studio-pages-
       - name: Reproduce Cloudflare Pages build command
         run: pnpm studio:build
       - name: Verify Studio Pages output
@@ -114,6 +135,13 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Cache Turborepo builds
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-studio-unit-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-studio-unit-
       - name: Build Studio and engine fixture dependencies
         run: pnpm prepare:workspace studio-ios
       - name: Run Studio unit tests
@@ -270,6 +298,13 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Cache Turborepo builds
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-vrm-pages-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-vrm-pages-
       - name: Reproduce VRM Cloudflare Pages build command
         run: pnpm run build:advjs && pnpm plugins:build && pnpm run vrm:build
       - name: Verify VRM Pages output
@@ -296,6 +331,13 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Cache Turborepo builds
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-platform-smoke-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-platform-smoke-
       - name: Prepare Editor dependencies
         run: pnpm prepare:workspace editor
       - name: Typecheck Editor
@@ -332,6 +374,13 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Cache Turborepo builds
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-browser-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-browser-
       - name: Install real audio processing tools
         run: |
           sudo apt-get update

@@ -21,8 +21,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepublishOnly": "npm run build",
     "start": "tsx src/index.ts",
     "test": "vitest",
@@ -34,6 +34,6 @@
   },
   "devDependencies": {
     "advjs": "workspace:*",
-    "unbuild": "catalog:build"
+    "tsdown": "catalog:build"
   }
 }

@@ -31,8 +31,8 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "unbuild && vite build",
-    "dev": "unbuild --stub && vite build",
+    "build": "tsdown && vite build",
+    "dev": "tsdown --watch && vite build",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json"
   },
   "peerDependencies": {
@@ -52,8 +52,8 @@
     "@advjs/gui": "workspace:0.1.5",
     "@vitejs/plugin-vue": "catalog:build",
     "sass": "catalog:build",
+    "tsdown": "catalog:build",
     "typescript": "catalog:dev",
-    "unbuild": "catalog:build",
     "vite": "catalog:build",
     "vue": "catalog:frontend",
     "vue-tsc": "catalog:dev"

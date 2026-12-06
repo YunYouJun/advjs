@@ -35,8 +35,8 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "test": "vitest run",
     "prepublishOnly": "npm run build"
   },
@@ -45,7 +45,7 @@
     "@advjs/types": "workspace:^0.1.3"
   },
   "devDependencies": {
-    "unbuild": "catalog:build",
+    "tsdown": "catalog:build",
     "vitest": "catalog:test"
   }
 }

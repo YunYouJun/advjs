@@ -29,16 +29,16 @@
     "dist"
   ],
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepublishOnly": "pnpm run build"
   },
   "peerDependencies": {
     "vue": "catalog:frontend"
   },
   "devDependencies": {
+    "tsdown": "catalog:build",
     "typescript": "catalog:dev",
-    "unbuild": "catalog:build",
     "vue": "catalog:frontend"
   }
 }

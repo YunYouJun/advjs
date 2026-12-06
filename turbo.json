@@ -1,0 +1,27 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!dist/**", "!.output/**"],
+      "outputs": ["dist/**", ".output/**"]
+    },
+    "@advjs/theme-default#build": {
+      "dependsOn": []
+    },
+    "advjs#build": {
+      "dependsOn": [
+        "@advjs/assets#build",
+        "@advjs/audio#build",
+        "@advjs/core#build",
+        "@advjs/devtools#build",
+        "@advjs/editor-sdk#build",
+        "@advjs/parser#build",
+        "@advjs/types#build",
+        "@advjs/unocss#build"
+      ],
+      "inputs": ["$TURBO_DEFAULT$", "!dist/**", "!skills/**"],
+      "outputs": ["dist/**", "skills/**"]
+    }
+  }
+}
