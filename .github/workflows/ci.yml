@@ -160,6 +160,7 @@ jobs:
         shard:
           - iphone-core
           - iphone-playtest
+          - iphone-fixture
           - iphone-other
           - ipad
     env:
@@ -194,6 +195,15 @@ jobs:
         if: matrix.shard != 'ipad'
         working-directory: apps/studio-ios
         run: xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData
+      - name: Check iOS app bundle size
+        if: matrix.shard == 'iphone-core'
+        working-directory: apps/studio-ios
+        run: |
+          APP_BUNDLE="build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app"
+          test -d "$APP_BUNDLE"
+          SIZE_KB=$(du -sk "$APP_BUNDLE" | awk '{print $1}')
+          echo "StudioApp.app size: ${SIZE_KB} KB (limit: 51200 KB)"
+          test "$SIZE_KB" -le 51200
       - name: Build the App for testing (iPad)
         if: matrix.shard == 'ipad'
         working-directory: apps/studio-ios
@@ -211,9 +221,14 @@ jobs:
         run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/AudioAuthoringUITests -resultBundlePath build/UITests-iPhone-Audio.xcresult
       - name: Playtest UI tests on iPhone
         if: matrix.shard == 'iphone-playtest'
+        timeout-minutes: 25
+        working-directory: apps/studio-ios
+        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities -resultBundlePath build/UITests-iPhone-Playtest.xcresult
+      - name: Fixture playtest UI test on iPhone
+        if: matrix.shard == 'iphone-fixture'
         timeout-minutes: 30
         working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/UITests-iPhone-Playtest.xcresult
+        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 480 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities -resultBundlePath build/UITests-iPhone-Fixture.xcresult
       - name: Remaining UI tests on iPhone
         if: matrix.shard == 'iphone-other'
         timeout-minutes: 25

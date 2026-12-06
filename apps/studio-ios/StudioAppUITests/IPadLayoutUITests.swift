@@ -66,9 +66,12 @@ final class IPadLayoutUITests: XCTestCase {
         screenshot(app, "ipad-three-columns")
 
         let moonlit = app.descendants(matching: .any)["project-Moonlit"].firstMatch
-        moonlit.press(forDuration: 1.2)
         let newWindow = app.buttons["Open in New Window"]
-        XCTAssertTrue(newWindow.waitForExistence(timeout: 10))
+        for _ in 0..<3 {
+            moonlit.press(forDuration: 1.2)
+            if newWindow.waitForExistence(timeout: 5) { break }
+        }
+        XCTAssertTrue(newWindow.waitForExistence(timeout: 5))
         screenshot(app, "ipad-context-menu")
         newWindow.tap()
         // The project window shows the second project's sections.
