@@ -45,7 +45,9 @@ final class AudioAuthoringUITests: XCTestCase {
         tap(app.buttons["audio-choose-file"], in: app)
         let publicFixture = try seedLocalFile(original, in: app)
         seededLocalFile = publicFixture
-        chooseLocalFile(publicFixture.lastPathComponent, in: app)
+        chooseLocalFile(publicFixture.lastPathComponent, in: app) {
+            self.tap(app.buttons["audio-choose-file"], in: app)
+        }
         let save = app.buttons["audio-save-metadata"]
         waitUntil("The file is decoded and can be imported", timeout: 45, in: app) {
             (save.exists && save.isEnabled) || app.alerts.firstMatch.exists
@@ -318,10 +320,16 @@ final class AudioAuthoringUITests: XCTestCase {
             (try? String(contentsOf: chapter, encoding: .utf8))?.contains(id) == true
         }
         try reopenProject(app)
-        tap(app.buttons["play-chapter"].firstMatch, in: app)
-        tap(app.buttons["play-chapter-start"].firstMatch, in: app)
         let closePlayer = app.buttons["close-player"]
-        XCTAssertTrue(closePlayer.waitForExistence(timeout: 30), app.debugDescription)
+        for _ in 0..<3 {
+            tap(app.buttons["play-chapter"].firstMatch, in: app)
+            let start = app.buttons["play-chapter-start"].firstMatch
+            if start.waitForExistence(timeout: 5) {
+                start.tap()
+            }
+            if closePlayer.waitForExistence(timeout: 15) { break }
+        }
+        XCTAssertTrue(closePlayer.waitForExistence(timeout: 15), app.debugDescription)
         let back = app.buttons["player-back"].firstMatch
         waitUntil("The reopened player renders the first scene", timeout: 90) {
             back.exists && back.isEnabled
@@ -387,7 +395,8 @@ final class AudioAuthoringUITests: XCTestCase {
     }
 
     private func chooseLocalFile(
-        _ name: String, in app: XCUIApplication, screenshot: String = "audio-files-picker", expectDismiss: Bool = true
+        _ name: String, in app: XCUIApplication, screenshot: String = "audio-files-picker",
+        expectDismiss: Bool = true, reopen: (() -> Void)? = nil
     ) {
         let stem = (name as NSString).deletingPathExtension
         let file = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH %@", stem)).firstMatch
@@ -396,14 +405,29 @@ final class AudioAuthoringUITests: XCTestCase {
         let title = navBar.staticTexts[deviceName]
         let device = app.staticTexts.matching(NSPredicate(format: "label == %@", deviceName)).firstMatch
         var waitedForProvider = false
+        var capturedScreenshot = false
+        var reopenCount = 0
         for _ in 0..<40 {
             if file.exists, file.isHittable {
-                attachScreenshot(app, screenshot)
+                if !capturedScreenshot {
+                    attachScreenshot(app, screenshot)
+                    capturedScreenshot = true
+                }
                 if confirmSelection(
                     file, name: name, navBar: navBar,
                     in: app, expectDismiss: expectDismiss
                 ) {
                     return
+                }
+                if expectDismiss, let reopen, reopenCount < 3 {
+                    let cancel = navBar.buttons["Cancel"].firstMatch.exists
+                        ? navBar.buttons["Cancel"].firstMatch
+                        : app.buttons["Cancel"].firstMatch
+                    if cancel.exists, cancel.isHittable { cancel.tap() }
+                    if !navBar.exists || navBar.waitForNonExistence(timeout: 5) {
+                        reopenCount += 1
+                        reopen()
+                    }
                 }
                 continue
             }
