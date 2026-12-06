@@ -9,7 +9,7 @@
 
 2026-12-06，在 `feat/studio-ios-p5-account-agent-cloud` 分支完成原生 iOS App 合规收口、Archive 实测与切换文档更新：
 
-- **隐私清单与权限声明**：新增 [PrivacyInfo.xcprivacy](../../apps/studio-ios/StudioApp/PrivacyInfo.xcprivacy)（声明 `NSPrivacyTracking = false`、`NSPrivacyCollectedDataTypes = []`，以及 `UserDefaults/CA92.1`、`FileTimestamp/C617.1`、`SystemBootTime/35F9.1`、`DiskSpace/E174.1` 四项 Required-Reason API）；在 [StudioApp-Info.plist](../../apps/studio-ios/Config/StudioApp-Info.plist) 与 [InfoPlist.xcstrings](../../apps/studio-ios/StudioApp/InfoPlist.xcstrings) 补齐中英文 `NSPhotoLibraryUsageDescription` 与 `NSDocumentsFolderUsageDescription`（与 `NSCameraUsageDescription`、`ITSAppUsesNonExemptEncryption = NO` 同包生效）。经 `plutil -lint` 与 `StudioAppTests.privacyManifestAndComplianceKeys()` 验证通过，已打包产物 `Release-iphoneos/StudioApp.app` 与 `Debug-iphonesimulator/StudioApp.app` 均包含 `PrivacyInfo.xcprivacy`（1,246 B）。
+- **隐私清单与权限声明**：新增 `apps/studio-ios/StudioApp/PrivacyInfo.xcprivacy`（声明 `NSPrivacyTracking = false`、`NSPrivacyCollectedDataTypes = []`，以及 `UserDefaults/CA92.1`、`FileTimestamp/C617.1`、`SystemBootTime/35F9.1`、`DiskSpace/E174.1` 四项 Required-Reason API）；在 `apps/studio-ios/Config/StudioApp-Info.plist` 与 `apps/studio-ios/StudioApp/InfoPlist.xcstrings` 补齐中英文 `NSPhotoLibraryUsageDescription` 与 `NSDocumentsFolderUsageDescription`（与 `NSCameraUsageDescription`、`ITSAppUsesNonExemptEncryption = NO` 同包生效）。经 `plutil -lint` 与 `StudioAppTests.privacyManifestAndComplianceKeys()` 验证通过，已打包产物 `Release-iphoneos/StudioApp.app` 与 `Debug-iphonesimulator/StudioApp.app` 均包含 `PrivacyInfo.xcprivacy`（1,246 B）。
 - **App Review 条款逐项复核**：
   - **2.5.2（禁止动态下发可执行代码）**：引擎（`advjs-studio-engine.iife.js`）与离线播放器（`OfflinePlayer.bundle`）随 App 打包，不从网络加载远端 JS，仅支持内置官方插件；通过。
   - **3.1.1（应用内购买与外部充值）**：`AICreditsView` 与 `AgentWorkspaceView` 仅只读展示点数余额／预留／实扣，不包含支付按钮或外部充值链接；通过。
@@ -18,7 +18,7 @@
 - **Archive 与 TestFlight 上传阻塞实测**：执行 `xcodebuild -project apps/studio-ios/StudioApp.xcodeproj -scheme StudioApp -configuration Release -destination 'generic/platform=iOS' -archivePath .../StudioApp.xcarchive archive` 返回退出码 65：
   `error: Provisioning profile "iOS Team Provisioning Profile: *" doesn't include the Associated Domains capability.` / `doesn't include the com.apple.developer.associated-domains entitlement.`
   本机 Keychain 已配置 `Apple Distribution: Lan Yang (QT792GAY4C)` 证书，但在 Apple Developer Portal／本机 Xcode 中尚未为 `org.advjs.studio` 生成包含 Associated Domains 的正式描述文件，且 App Store Connect 交互上传凭据未授予自动会话；按规则记录为环境阻塞，待用户在 Xcode 开启能力后完成上传与 TestFlight 处理验收。
-- **文档与路径切换**：更新 [CAPACITOR.md](../../apps/studio/CAPACITOR.md)、[RELEASE.md](../../apps/studio/RELEASE.md) 与 [roadmap.md](../guide/studio/roadmap.md)，保持 Android／Web 说明有效，并通过 `pnpm docs:check`（52 个文件）。
+- **文档与路径切换**：更新 `apps/studio/CAPACITOR.md`、`apps/studio/RELEASE.md` 与 [roadmap.md](../guide/studio/roadmap.md)，保持 Android／Web 说明有效，并通过 `pnpm docs:check`（52 个文件）。
 
 ## P7 体验打磨、性能、无障碍与系统集成（N1、N10、N11）
 
@@ -43,7 +43,7 @@
 
 2026-12-06，在 `feat/studio-ios-p5-account-agent-cloud` 分支继续完成 P6 原生分享、通用链接与清单内社区能力：
 
-- **规范 HTTPS 链接与通用链接（M06／M03）**：在 [apple-app-site-association](../../apps/studio/public/.well-known/apple-app-site-association) 的 `applinks.components` 补充 `/share/*`、`/s/*`、`/creator/*`（同时覆盖 `QT792GAY4C.org.advjs.studio` 与 `QT792GAY4C.org.advjs.studio.dev`）；`StudioKit/Share/` 新增 `StudioUniversalLink.swift`（`StudioCanonicalLinks` 固定 `https://studio.advjs.org`，严格拒绝非 HTTPS、未知域名及路径遍历）。
+- **规范 HTTPS 链接与通用链接（M06／M03）**：在 `apps/studio/public/.well-known/apple-app-site-association` 的 `applinks.components` 补充 `/share/*`、`/s/*`、`/creator/*`（同时覆盖 `QT792GAY4C.org.advjs.studio` 与 `QT792GAY4C.org.advjs.studio.dev`）；`StudioKit/Share/` 新增 `StudioUniversalLink.swift`（`StudioCanonicalLinks` 固定 `https://studio.advjs.org`，严格拒绝非 HTTPS、未知域名及路径遍历）。
 - **原生分享卡片与二维码（K05／M06）**：`StudioApp/Share/` 新增 `QRCodeGenerator.swift`（Core Image 离线生成高清二维码）与 `ProjectShareSheet.swift`（展示规范 HTTPS 链接、系统分享面板、短链 `/s/:code` 生成，以及基于 `ImageRenderer` 导出 2× PNG 分享卡片 `ProjectShareCardView`），并接入项目概览「Share Project & QR…」。
 - **通用链接原生承接与社区中心（M01–M07／N9）**：`UniversalLinkSheet.swift` 与 `RootView.swift` 的 `.onOpenURL`（及 Debug 启动参数 `-studioOpenURL`）原生承接 `/share/:projectId`（支持直接跳转本地同名项目或展示线上作品摘要与 Web 回落链接）、`/s/:code`（解析目标并跳转）、`/creator/:uid`（展示创作者档案与作品列表）；`CommunityHubView.swift` 原生提供市场浏览筛选／详情／评价／举报、云端作品集公开开关、创作者数据分析、收件箱通知及写操作登录守卫。
 - **协作边界说明（X06）**：依据 P0 架构决策 4，首版在客户端与文档明确声明保持本地文件为唯一真源，暂不迁移基于 CloudBase 实时监听的多端 Yjs 协同房间，并引导使用 iCloud Drive 原地协作、云端同步快照、`.advpkg.zip` 与规范 HTTPS 分享链接替代；JavaScriptCore 端 Yjs CRDT 二进制收敛能力已在 P0 验证保留。
@@ -61,7 +61,7 @@
 
 ### 实现范围
 
-- **Entitlements 与账号 SSO（Keychain + PKCE + Ed25519 JWKS）**：新增 [StudioApp.entitlements](../../apps/studio-ios/Config/StudioApp.entitlements)（仅绑定 `StudioApp` 主目标的 Debug/Release，声明 `webcredentials:studio.advjs.org` 与 `applinks:studio.advjs.org`）。`StudioKit/Identity/` 实现 `SSOConfiguration.studioProduction()`、`SSOTransaction`（PKCE S256 + nonce）、`IdentityAssertion`（使用 `CryptoKit` Curve25519 对 `https://api.yunle.fun/sso-ticket` 的 Ed25519 JWKS 在写入 Keychain 与兑换 `signin/custom` 之前验签）、`KeychainVault`（`AfterFirstUnlockThisDeviceOnly`、`Synchronizable = false`、`IdentitySession` `description` 脱敏）、`CloudbaseIdentityAPI` 与 `YunleWebAuthentication`（`ASWebAuthenticationSession` `.https(host: "studio.advjs.org", path: "/auth/callback")`）。
+- **Entitlements 与账号 SSO（Keychain + PKCE + Ed25519 JWKS）**：新增 `apps/studio-ios/Config/StudioApp.entitlements`（仅绑定 `StudioApp` 主目标的 Debug/Release，声明 `webcredentials:studio.advjs.org` 与 `applinks:studio.advjs.org`）。`StudioKit/Identity/` 实现 `SSOConfiguration.studioProduction()`、`SSOTransaction`（PKCE S256 + nonce）、`IdentityAssertion`（使用 `CryptoKit` Curve25519 对 `https://api.yunle.fun/sso-ticket` 的 Ed25519 JWKS 在写入 Keychain 与兑换 `signin/custom` 之前验签）、`KeychainVault`（`AfterFirstUnlockThisDeviceOnly`、`Synchronizable = false`、`IdentitySession` `description` 脱敏）、`CloudbaseIdentityAPI` 与 `YunleWebAuthentication`（`ASWebAuthenticationSession` `.https(host: "studio.advjs.org", path: "/auth/callback")`）。
 - **托管 AI（`@advjs/agent` v1／v2 与 SSE 恢复）**：`StudioKit/Agent/` 实现 v1 与 v2（`applicationId: "advjs-studio-web"`）协议客户端、跨 UTF-8 分片安全的 `AgentSSEParser`、`AgentLineDiff`、全局任务轨 `AgentCoordinator`（支持 `Last-Event-ID`/`cursor` 自动重连、`scenePhase == .active` 与 `NWPathMonitor` 断网恢复对账）及「我的 → AI 服务与点数」只读页面 `AICreditsView`（仅显示可用／预留／实扣点数，严格遵守 App Review 3.1.1 无任何购买或充值外链）。
 - **Live Activity 评估记录**：首版已评估 WidgetKit / ActivityKit Live Activity 与前景／重连对账的投入产出比——当前托管 AI 单次创作任务耗时多在数秒至数十秒内完成，作者大多停留在编辑器内等待结果并随即审阅提案；且增加 Live Activity 需新建 Widget Extension Target 与 App Group 共享状态并接受 Xcode Signing 审核。决定首版采用 `AgentCoordinator` 全局任务轨 + 断网／切后台恢复对账，不在首版增加 Live Activity 扩展，待后续长时长配音或批量剧集生成上线时再单独评估。
 - **原生 Diff 审阅与事务撤销（`I03`）**：`ProjectSession` 新增只读内存预览 `previewProposal(patches:)`（确认前不写入磁盘）、事务写入与失败回滚 `applyProposal(summary:patches:)`（调用 `@advjs/core` `project.applyPatches`），以及多文件还原 `undoLastProposal()`。
