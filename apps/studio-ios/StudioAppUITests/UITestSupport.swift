@@ -17,14 +17,19 @@ extension XCTestCase {
         let line = texts.containing(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
         let firstGlyph = texts.matching(NSPredicate(format: "label == %@", String(expected.prefix(1)))).firstMatch
         let content = expected.filter { !$0.isWhitespace }
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            if line.exists { return true }
-            guard firstGlyph.exists else { return false }
-            // Some WebKit versions expose each animated glyph as a separate static text.
-            let rendered = texts.allElementsBoundByIndex.map(\.label).joined()
-            return rendered.filter { !$0.isWhitespace }.contains(content)
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 90), .completed, app.debugDescription)
+        let deadline = Date().addingTimeInterval(90)
+        while Date() < deadline {
+            if line.exists { return line }
+            if firstGlyph.exists {
+                // Some WebKit versions expose each animated glyph as a separate static text.
+                let rendered = texts.allElementsBoundByIndex.map(\.label).joined()
+                if rendered.filter({ !$0.isWhitespace }).contains(content) {
+                    return firstGlyph
+                }
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        }
+        XCTFail("Timed out waiting for player dialogue '\(expected)'\n\(app.debugDescription)")
         return line.exists ? line : firstGlyph
     }
 
