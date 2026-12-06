@@ -65,8 +65,13 @@ final class ProjectLifecycleUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Edited"), row.label)
         screenshot(app, "library-with-project")
 
-        row.swipeLeft()
-        app.buttons["Rename"].tap()
+        let renameButton = app.buttons["Rename"]
+        for _ in 0..<3 {
+            row.swipeLeft()
+            if renameButton.waitForExistence(timeout: 3) { break }
+        }
+        XCTAssertTrue(renameButton.exists)
+        renameButton.tap()
         // Alert text fields do not keep custom identifiers.
         let rename = app.alerts.textFields.firstMatch
         XCTAssertTrue(rename.waitForExistence(timeout: 5))
@@ -80,8 +85,13 @@ final class ProjectLifecycleUITests: XCTestCase {
         let renamed = app.buttons["project-Lighthouse Keeper"]
         XCTAssertTrue(renamed.waitForExistence(timeout: 10))
 
-        renamed.swipeLeft()
-        app.buttons["Delete"].tap()
+        let deleteButton = app.buttons["Delete"]
+        for _ in 0..<3 {
+            renamed.swipeLeft()
+            if deleteButton.waitForExistence(timeout: 3) { break }
+        }
+        XCTAssertTrue(deleteButton.exists)
+        deleteButton.tap()
         XCTAssertTrue(app.buttons["undo-delete"].waitForExistence(timeout: 5))
         screenshot(app, "deleted-with-undo")
         app.buttons["undo-delete"].tap()

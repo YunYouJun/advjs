@@ -29,7 +29,7 @@ extension XCTestCase {
             }
             RunLoop.current.run(until: Date().addingTimeInterval(1.0))
         }
-        XCTFail("Timed out waiting for player dialogue '\(expected)'\n\(app.debugDescription)")
+        XCTFail("Timed out waiting for player dialogue '\(expected)'")
         return line.exists ? line : firstGlyph
     }
 
