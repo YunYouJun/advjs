@@ -100,8 +100,7 @@
       "excludes": [
         "editor/core/.env.example",
         "editor/core/.gitignore",
-        "editor/core/README.md",
-        "editor/core/netlify.toml"
+        "editor/core/README.md"
       ]
     },
     "vrm": {
@@ -128,7 +127,6 @@
       "excludes": [
         "editor/vrm/.gitignore",
         "editor/vrm/README.md",
-        "editor/vrm/netlify.toml",
         "editor/vrm/vercel.json"
       ]
     }
