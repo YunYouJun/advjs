@@ -250,8 +250,8 @@ describe('github Actions launch baseline', () => {
     const padPlaytest = commands.find(command => command.includes('--only ipad') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
     expect(stepByCommand(phoneBoot).if).toBe('matrix.shard != \'ipad\'')
     expect(stepByCommand(padBoot).if).toBe('matrix.shard == \'ipad\'')
-    expect(stepByCommand(phoneKit).if).toBe('matrix.shard == \'iphone-playtest\'')
-    expect(stepByCommand(phoneUnit).if).toBe('matrix.shard == \'iphone-playtest\'')
+    expect(stepByCommand(phoneKit).if).toBe('matrix.shard == \'iphone-features\'')
+    expect(stepByCommand(phoneUnit).if).toBe('matrix.shard == \'iphone-features\'')
     expect(stepByCommand(phoneAudioUI).if).toBe('matrix.shard == \'iphone-audio\'')
     expect(stepByCommand(phonePlaytestUI).if).toBe('matrix.shard == \'iphone-playtest\'')
     expect(stepByCommand(phoneLifecycleUI).if).toBe('matrix.shard == \'iphone-lifecycle\'')
