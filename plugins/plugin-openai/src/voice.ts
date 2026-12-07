@@ -8,15 +8,71 @@ import OpenAI from 'openai'
 import { dirname, isAbsolute, relative, resolve } from 'pathe'
 
 const providerId = 'openai-tts'
-const models = ['gpt-4o-mini-tts', 'gpt-4o-mini-tts-2025-12-15', 'tts-1', 'tts-1-hd']
-const voices = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer', 'verse', 'marin', 'cedar']
+const realtimeModels = [
+  'gpt-realtime-2.1-mini',
+  'gpt-realtime-2.1',
+  'gpt-realtime-mini',
+  'gpt-realtime',
+  'gpt-realtime-1.5',
+] as const
+const legacySpeechModels = [
+  'gpt-4o-mini-tts',
+  'gpt-4o-mini-tts-2025-12-15',
+  'tts-1',
+  'tts-1-hd',
+] as const
+const models: readonly string[] = [...realtimeModels, ...legacySpeechModels]
+const realtimeVoices = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar'] as const
+const legacyOnlyVoices = ['fable', 'onyx', 'nova'] as const
+const voices: readonly string[] = [...realtimeVoices, ...legacyOnlyVoices]
 const sampleRate = 24_000
 const maxSampleBytes = 20 * 1024 * 1024
+const defaultRealtimeTimeoutMs = 60_000
+
+function isRealtimeModel(model: string): boolean {
+  return (realtimeModels as readonly string[]).includes(model)
+}
+
+function isLegacyOnlyVoice(voice: string): boolean {
+  return (legacyOnlyVoices as readonly string[]).includes(voice)
+}
 
 /** Injection seam for contract tests and trusted server-owned SDK clients. */
 export interface OpenAiTtsClient {
   audio: { speech: { create: (body: SpeechCreateParams, options: { signal?: AbortSignal, maxRetries: number }) => Promise<{ arrayBuffer: () => Promise<ArrayBuffer> }> } }
 }
+
+/** Minimal server event envelope consumed from OpenAI Realtime API WebSockets. */
+export interface OpenAiRealtimeServerEvent {
+  type: string
+  delta?: string
+  response?: {
+    status?: string
+    status_details?: unknown
+  }
+  error?: {
+    message?: string
+    code?: string
+  }
+}
+
+/** Minimal WebSocket seam for Node Realtime TTS synthesis and contract tests. */
+export interface OpenAiRealtimeSocket {
+  send: (event: JsonObject) => void
+  close: (code?: number, reason?: string) => void
+  onOpen: (handler: () => void) => void
+  onMessage: (handler: (event: OpenAiRealtimeServerEvent) => void) => void
+  onError: (handler: (error: Error) => void) => void
+  onClose: (handler: (code?: number, reason?: string) => void) => void
+}
+
+/** Factory for opening a Node Realtime WebSocket transport. */
+export type OpenAiRealtimeTransport = (params: {
+  model: string
+  apiKey: string
+  baseURL?: string
+  signal?: AbortSignal
+}) => OpenAiRealtimeSocket | Promise<OpenAiRealtimeSocket>
 
 function object(value: unknown, allowed: string[], label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -92,6 +148,7 @@ async function preset(request: AdvVoiceSynthesisRequest) {
     throw new Error('OpenAI voice preset requires schemaVersion 1 and a supported model')
   if (!Array.isArray(config.characters) || !config.characters.length)
     throw new Error('OpenAI voice preset requires characters')
+  const realtime = isRealtimeModel(config.model)
   const ids = new Set<string>()
   const characters = config.characters.map((value) => {
     const item = object(value, ['id', 'name', 'card', 'text', 'voice', 'speed', 'instructions'], 'OpenAI voice character')
@@ -102,13 +159,17 @@ async function preset(request: AdvVoiceSynthesisRequest) {
     const voice = nonempty(item.voice, 'Built-in voice')
     if (!voices.includes(voice))
       throw new Error('OpenAI TTS requires a supported built-in voice; custom voices are not enabled')
+    if (realtime && isLegacyOnlyVoice(voice))
+      throw new Error(`OpenAI Realtime model "${config.model}" does not support Speech API voice "${voice}" (deprecated 2027-01-06). Supported Realtime voices: ${realtimeVoices.join(', ')}`)
     const speed = item.speed ?? config.speed ?? 1
     if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 0.25 || speed > 4)
       throw new Error('OpenAI TTS speed must be between 0.25 and 4')
+    if (realtime && speed > 1.5)
+      throw new Error(`OpenAI Realtime model "${config.model}" supports speed between 0.25 and 1.5 (Speech API supported 0.25–4). Adjust speed to <= 1.5 or guide pacing via instructions`)
     const instructions = item.instructions ?? config.instructions
     if (instructions !== undefined) {
       nonempty(instructions, 'Voice instructions', 4096)
-      if (config.model === 'tts-1' || config.model === 'tts-1-hd')
+      if (!realtime && (config.model === 'tts-1' || config.model === 'tts-1-hd'))
         throw new Error('Voice instructions are unsupported by tts-1 and tts-1-hd')
     }
     return {
@@ -151,9 +212,277 @@ function wave(pcm: Buffer): Buffer {
   return Buffer.concat([header, pcm])
 }
 
+type NodeWebSocketConstructor = new (
+  url: string,
+  options: { headers: Record<string, string> },
+) => WebSocket
+
+function buildRealtimeSocketUrl(model: string, baseURL?: string): string {
+  const url = new URL(baseURL || 'https://api.openai.com/v1')
+  if (url.protocol === 'https:')
+    url.protocol = 'wss:'
+  else if (url.protocol === 'http:')
+    url.protocol = 'ws:'
+  else if (url.protocol !== 'wss:' && url.protocol !== 'ws:')
+    throw new Error('OpenAI Realtime base URL must use https, http, wss, or ws')
+  const basePath = url.pathname.replace(/\/+$/u, '')
+  url.pathname = `${basePath}/realtime`
+  url.search = ''
+  url.searchParams.set('model', model)
+  return url.toString()
+}
+
+const createDefaultRealtimeTransport: OpenAiRealtimeTransport = ({ model, apiKey, baseURL }) => {
+  const WebSocketCtor = (globalThis as unknown as { WebSocket?: NodeWebSocketConstructor }).WebSocket
+  if (typeof WebSocketCtor !== 'function')
+    throw new Error('Node WebSocket runtime is unavailable for OpenAI Realtime TTS')
+  const socket = new WebSocketCtor(buildRealtimeSocketUrl(model, baseURL), {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  })
+  return {
+    send(event) {
+      socket.send(JSON.stringify(event))
+    },
+    close(code, reason) {
+      if (socket.readyState === socket.CLOSED || socket.readyState === socket.CLOSING)
+        return
+      if (code !== undefined)
+        socket.close(code, reason)
+      else
+        socket.close()
+    },
+    onOpen(handler) {
+      socket.addEventListener('open', () => handler())
+    },
+    onMessage(handler) {
+      socket.addEventListener('message', (message) => {
+        try {
+          const raw = typeof message.data === 'string'
+            ? message.data
+            : Buffer.isBuffer(message.data)
+              ? message.data.toString('utf8')
+              : String(message.data)
+          handler(JSON.parse(raw) as OpenAiRealtimeServerEvent)
+        }
+        catch {
+          socket.close()
+        }
+      })
+    },
+    onError(handler) {
+      socket.addEventListener('error', () => {
+        handler(new Error('OpenAI Realtime WebSocket connection error'))
+      })
+    },
+    onClose(handler) {
+      socket.addEventListener('close', (event) => {
+        handler(event.code, event.reason)
+      })
+    },
+  }
+}
+
+function buildRealtimeInstructions(authorInstructions?: string): string {
+  const verbatimGuard = 'You are a voice synthesizer. Read the exact input text verbatim in its original language, without adding, omitting, translating, paraphrasing, or replying conversationally.'
+  return authorInstructions ? `${verbatimGuard}\n\nDelivery instructions: ${authorInstructions}` : verbatimGuard
+}
+
+async function synthesizeRealtimeCharacter(params: {
+  transport: OpenAiRealtimeTransport
+  model: string
+  apiKey: string
+  baseURL?: string
+  character: {
+    text: string
+    voice: string
+    speed: number
+    instructions?: string
+  }
+  timeoutMs: number
+  signal?: AbortSignal
+}): Promise<Buffer> {
+  params.signal?.throwIfAborted()
+  const socket = await params.transport({
+    model: params.model,
+    apiKey: params.apiKey,
+    baseURL: params.baseURL,
+    signal: params.signal,
+  })
+  return new Promise<Buffer>((resolvePcm, rejectPcm) => {
+    let settled = false
+    let sessionUpdateSent = false
+    let responseCreateSent = false
+    let totalBytes = 0
+    const chunks: Buffer[] = []
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const cleanup = () => {
+      if (timer !== undefined) {
+        clearTimeout(timer)
+        timer = undefined
+      }
+      params.signal?.removeEventListener('abort', onAbort)
+      try {
+        socket.close()
+      }
+      catch {}
+    }
+
+    const fail = (error: unknown) => {
+      if (settled)
+        return
+      settled = true
+      cleanup()
+      rejectPcm(error instanceof Error ? error : new Error('OpenAI Realtime TTS request failed; no automatic retry was attempted'))
+    }
+
+    const succeed = (pcm: Buffer) => {
+      if (settled)
+        return
+      settled = true
+      cleanup()
+      resolvePcm(pcm)
+    }
+
+    const resetTimer = () => {
+      if (timer !== undefined)
+        clearTimeout(timer)
+      timer = setTimeout(() => {
+        fail(new Error('OpenAI Realtime TTS request timed out; no automatic retry was attempted'))
+      }, params.timeoutMs)
+    }
+
+    const sendSessionUpdate = () => {
+      if (settled || sessionUpdateSent)
+        return
+      sessionUpdateSent = true
+      socket.send({
+        type: 'session.update',
+        session: {
+          type: 'realtime',
+          output_modalities: ['audio'],
+          instructions: buildRealtimeInstructions(params.character.instructions),
+          audio: {
+            output: {
+              format: { type: 'audio/pcm', rate: sampleRate },
+              voice: params.character.voice,
+              speed: params.character.speed,
+            },
+          },
+        },
+      })
+    }
+
+    function onAbort() {
+      try {
+        socket.send({ type: 'response.cancel' })
+      }
+      catch {}
+      const reason = params.signal?.reason
+      fail(reason instanceof Error ? reason : new Error('Cancelled'))
+    }
+
+    if (params.signal?.aborted) {
+      onAbort()
+      return
+    }
+    params.signal?.addEventListener('abort', onAbort, { once: true })
+    resetTimer()
+
+    socket.onOpen(() => {
+      if (settled)
+        return
+      resetTimer()
+      sendSessionUpdate()
+    })
+
+    socket.onError(() => {
+      if (params.signal?.aborted) {
+        onAbort()
+        return
+      }
+      fail(new Error('OpenAI Realtime TTS request failed; no automatic retry was attempted. Check credentials, quota, and connectivity before retrying'))
+    })
+
+    socket.onClose(() => {
+      if (params.signal?.aborted) {
+        onAbort()
+        return
+      }
+      fail(new Error('OpenAI Realtime TTS connection closed before audio completed; no automatic retry was attempted'))
+    })
+
+    socket.onMessage((event) => {
+      if (settled)
+        return
+      if (params.signal?.aborted) {
+        onAbort()
+        return
+      }
+      resetTimer()
+      switch (event.type) {
+        case 'session.created': {
+          sendSessionUpdate()
+          break
+        }
+        case 'session.updated': {
+          if (!responseCreateSent) {
+            responseCreateSent = true
+            socket.send({
+              type: 'response.create',
+              response: {
+                conversation: 'none',
+                output_modalities: ['audio'],
+                input: [
+                  {
+                    type: 'message',
+                    role: 'user',
+                    content: [{ type: 'input_text', text: params.character.text }],
+                  },
+                ],
+              },
+            })
+          }
+          break
+        }
+        case 'response.output_audio.delta': {
+          if (typeof event.delta !== 'string' || !event.delta)
+            break
+          const chunk = Buffer.from(event.delta, 'base64')
+          totalBytes += chunk.length
+          if (totalBytes + 44 > maxSampleBytes) {
+            fail(new Error('OpenAI TTS returned empty, incomplete, or oversized PCM audio'))
+            return
+          }
+          chunks.push(chunk)
+          break
+        }
+        case 'response.done': {
+          if (event.response?.status !== 'completed') {
+            fail(new Error('OpenAI Realtime TTS response did not complete; no automatic retry was attempted'))
+            return
+          }
+          succeed(Buffer.concat(chunks))
+          break
+        }
+        case 'error': {
+          fail(new Error('OpenAI Realtime TTS request failed; no automatic retry was attempted. Check credentials, quota, and connectivity before retrying'))
+          break
+        }
+      }
+    })
+  })
+}
+
 /** Node-only cloud adapter. Importing and inspecting it never require a key. */
-export function createOpenAiTtsProvider(options: { client?: OpenAiTtsClient } = {}): AdvVoiceSynthesisProvider {
+export function createOpenAiTtsProvider(options: {
+  client?: OpenAiTtsClient
+  realtime?: OpenAiRealtimeTransport
+  realtimeTimeoutMs?: number
+} = {}): AdvVoiceSynthesisProvider {
   let client = options.client
+  const realtimeTransport = options.realtime
+  const realtimeTimeoutMs = options.realtimeTimeoutMs ?? defaultRealtimeTimeoutMs
   return {
     id: providerId,
     capabilities: {
@@ -164,18 +493,32 @@ export function createOpenAiTtsProvider(options: { client?: OpenAiTtsClient } = 
       designSources: ['system'],
       models: models.map(id => ({ id, modes: ['built-in'], maxTextCharacters: 4096, formats: ['audio/wav'], streaming: false })),
     },
-    async listVoices() { return voices.map(id => ({ id, label: id })) },
+    async listVoices() {
+      return voices.map(id => ({
+        id,
+        label: isLegacyOnlyVoice(id) ? `${id} (legacy Speech API only; deprecated 2027-01-06)` : id,
+      }))
+    },
     async buildDesignPreset({ template, characterId, text, definition }) {
-      if (definition.source !== 'system' || !definition.providerVoiceId || !voices.includes(definition.providerVoiceId) || typeof template.model !== 'string' || !models.includes(template.model))
+      if (
+        definition.source !== 'system'
+        || !definition.providerVoiceId
+        || !voices.includes(definition.providerVoiceId)
+        || typeof template.model !== 'string'
+        || !models.includes(template.model)
+        || (isRealtimeModel(template.model) && isLegacyOnlyVoice(definition.providerVoiceId))
+      ) {
         throw new Error('VOICE_DESIGN_SOURCE_UNSUPPORTED')
+      }
       return { ...template, characters: [{ id: characterId, text, voice: definition.providerVoiceId }] }
     },
     async doctor(context) {
       context.signal?.throwIfAborted()
-      const configured = Boolean(client || process.env.OPENAI_API_KEY)
+      const configured = Boolean(client || realtimeTransport || process.env.OPENAI_API_KEY)
       return { provider: providerId, supported: true, ready: false, checks: [
         { id: 'credentials', status: configured ? 'pass' : 'fail', message: configured ? 'A server-owned client or OPENAI_API_KEY is configured' : 'Set OPENAI_API_KEY in the local process or trusted server' },
         { id: 'connectivity', status: 'warn', message: 'Read-only diagnosis does not verify network access, account permissions, or quota' },
+        { id: 'deprecation', status: 'warn', message: 'Legacy Speech API models (gpt-4o-mini-tts, gpt-4o-mini-tts-2025-12-15, tts-1, tts-1-hd) are deprecated on 2027-01-06; migrate presets to gpt-realtime-2.1-mini after voice verification' },
       ] }
     },
     async inspectPreset(request) {
@@ -189,27 +532,53 @@ export function createOpenAiTtsProvider(options: { client?: OpenAiTtsClient } = 
       const directory = resolve(base, runId)
       await mkdir(directory)
       const candidates: AdvVoiceCandidate[] = []
+      const realtime = isRealtimeModel(input.model)
       try {
-        client ??= new OpenAI({ maxRetries: 0 })
+        let realtimeApiKey = ''
+        let realtimeBaseUrl: string | undefined
+        if (realtime) {
+          if (!realtimeTransport) {
+            realtimeApiKey = process.env.OPENAI_API_KEY?.trim() ?? ''
+            if (!realtimeApiKey)
+              throw new Error('OpenAI API key is not configured; set OPENAI_API_KEY before synthesizing')
+            realtimeBaseUrl = process.env.OPENAI_BASE_URL?.trim() || undefined
+          }
+        }
+        else {
+          client ??= new OpenAI({ maxRetries: 0 })
+        }
         for (const character of input.characters) {
           request.signal?.throwIfAborted()
           if (await readFile(input.configPath, 'utf8') !== input.source)
             throw new Error('VOICE_CONFLICT: The OpenAI preset changed during synthesis')
           let pcm: Buffer
-          try {
-            const response = await client.audio.speech.create({
+          if (realtime) {
+            pcm = await synthesizeRealtimeCharacter({
+              transport: realtimeTransport ?? createDefaultRealtimeTransport,
               model: input.model,
-              voice: character.voice,
-              input: character.text,
-              speed: character.speed,
-              response_format: 'pcm',
-              ...(character.instructions ? { instructions: character.instructions } : {}),
-            }, { signal: request.signal, maxRetries: 0 })
-            pcm = Buffer.from(await response.arrayBuffer())
+              apiKey: realtimeApiKey,
+              baseURL: realtimeBaseUrl,
+              character,
+              timeoutMs: realtimeTimeoutMs,
+              signal: request.signal,
+            })
           }
-          catch {
-            request.signal?.throwIfAborted()
-            throw new Error('OpenAI TTS request failed; no automatic retry was attempted. Check credentials, quota, and connectivity before retrying')
+          else {
+            try {
+              const response = await client!.audio.speech.create({
+                model: input.model,
+                voice: character.voice,
+                input: character.text,
+                speed: character.speed,
+                response_format: 'pcm',
+                ...(character.instructions ? { instructions: character.instructions } : {}),
+              }, { signal: request.signal, maxRetries: 0 })
+              pcm = Buffer.from(await response.arrayBuffer())
+            }
+            catch {
+              request.signal?.throwIfAborted()
+              throw new Error('OpenAI TTS request failed; no automatic retry was attempted. Check credentials, quota, and connectivity before retrying')
+            }
           }
           request.signal?.throwIfAborted()
           const bytes = wave(pcm)
