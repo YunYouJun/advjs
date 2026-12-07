@@ -2,14 +2,6 @@ name: ADV.JS CI
 
 on:
   workflow_dispatch:
-    inputs:
-      native-runner:
-        description: Native Apple test image (preview images may queue longer)
-        type: choice
-        default: macos-26
-        options:
-          - macos-26
-          - xcode-27
   push:
     branches:
       - dev
@@ -159,101 +151,6 @@ jobs:
       - name: Build native player, golden cases and sample packages
         if: needs.studio-changes.outputs.native == 'true'
         run: pnpm -C apps/studio-ios golden && pnpm -C apps/studio-ios build:samples && pnpm -C apps/studio-ios build:player
-      # Only portable JS/JSON/sample inputs cross runners, never node_modules.
-      # The shared path root is apps/studio-ios, restored at the same location.
-      - uses: actions/upload-artifact@v7
-        if: needs.studio-changes.outputs.native == 'true'
-        with:
-          name: studio-ios-inputs
-          path: |
-            apps/studio-ios/engine/dist/engine.report.json
-            apps/studio-ios/engine/dist/golden/summary.json
-            apps/studio-ios/Packages/StudioKit/Sources/StudioKit/EngineBundle/
-            apps/studio-ios/Packages/StudioKit/Tests/StudioKitTests/Golden/
-            apps/studio-ios/StudioApp/Samples/
-            apps/studio-ios/StudioApp/OfflinePlayer.bundle/
-            apps/studio-ios/StudioAppUITests/OfflineFixture.bundle/
-          if-no-files-found: error
-          retention-days: 7
-
-  # Fast native verification on PR/dev/main: build + StudioKit/App unit tests.
-  # Full 5-shard iPhone/iPad XCUITest UI suite lives in studio-ios-ui.yml.
-  studio-ios:
-    name: studio-ios
-    needs: [studio-changes, studio-unit]
-    if: needs.studio-changes.outputs.native == 'true'
-    # The project supports iOS 26. Keep PRs off the capacity-limited Xcode 27
-    # preview pool; retain that image for explicit latest-platform validation.
-    runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 20
-    env:
-      DEVELOPER_DIR: ${{ inputs.native-runner == 'xcode-27' && '/Applications/Xcode_27.1.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Inspect Apple toolchain
-        run: |
-          xcodebuild -version
-          xcrun --sdk iphonesimulator --show-sdk-version
-          xcrun simctl list runtimes
-      - name: Download native inputs from this run
-        uses: actions/download-artifact@v8
-        with:
-          name: studio-ios-inputs
-          path: apps/studio-ios
-      - name: Cache Xcode DerivedData and SwiftPM
-        uses: actions/cache@v6
-        with:
-          path: |
-            apps/studio-ios/build/DerivedData
-            apps/studio-ios/build/SourcePackages
-          key: studio-ios-xcode-${{ inputs.native-runner || 'macos-26' }}-${{ hashFiles('apps/studio-ios/StudioApp.xcodeproj/**', 'apps/studio-ios/Packages/**/Package.swift', 'apps/studio-ios/**/*.swift', 'apps/studio-ios/engine/dist/engine.report.json') }}
-          restore-keys: |
-            studio-ios-xcode-${{ inputs.native-runner || 'macos-26' }}-
-      - name: Clean stale xctestrun bundles
-        working-directory: apps/studio-ios
-        run: rm -f build/DerivedData/Build/Products/*.xctestrun
-      - name: Build StudioApp for testing (arm64 simulator)
-        working-directory: apps/studio-ios
-        run: xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
-      - name: Check iOS app bundle size
-        working-directory: apps/studio-ios
-        run: |
-          APP_BUNDLE="build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app"
-          test -d "$APP_BUNDLE"
-          SIZE_KB=$(du -sk "$APP_BUNDLE" | awk '{print $1}')
-          echo "StudioApp.app size: ${SIZE_KB} KB (limit: 51200 KB)"
-          test "$SIZE_KB" -le 51200
-      - name: Build StudioKit for testing (arm64 simulator)
-        working-directory: apps/studio-ios/Packages/StudioKit
-        run: xcodebuild build-for-testing -scheme StudioKit -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath ../../build/DerivedData -clonedSourcePackagesDirPath ../../build/SourcePackages
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 'lts/*'
-      - name: Boot the iPhone and wait for readiness
-        run: node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot
-      - name: StudioKit on iPhone
-        timeout-minutes: 10
-        working-directory: apps/studio-ios
-        run: |
-          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioKit_*.xctestrun | head -n 1)
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO $(node scripts/simulator-destinations.mjs --only iphone) -resultBundlePath build/StudioKit.xcresult
-      - name: App unit tests on iPhone
-        timeout-minutes: 10
-        working-directory: apps/studio-ios
-        run: |
-          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppTests -resultBundlePath build/StudioAppTests.xcresult
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: studio-ios
-          overwrite: true
-          path: |
-            apps/studio-ios/engine/dist/engine.report.json
-            apps/studio-ios/engine/dist/golden/summary.json
-            apps/studio-ios/build/*.xcresult
-          if-no-files-found: warn
-          retention-days: 14
 
   vrm-pages-build:
     name: vrm-pages-build
@@ -433,7 +330,6 @@ jobs:
       - studio-changes
       - studio-pages-build
       - studio-unit
-      - studio-ios
       - vrm-pages-build
       - platform-smoke
       - browser

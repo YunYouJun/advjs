@@ -34,14 +34,14 @@ interface WorkflowJob {
 interface Workflow {
   on: {
     workflow_dispatch?: {
-      inputs?: Record<string, { description?: string, type: string, default: string, options: string[] }>
+      inputs?: Record<string, { description?: string, type: string, default?: string | boolean, options?: string[] }>
     }
     workflow_call?: {
-      inputs?: Record<string, { description?: string, type: string, required?: boolean, default?: string }>
+      inputs?: Record<string, { description?: string, type: string, required?: boolean, default?: string | boolean }>
     }
     schedule?: { cron: string }[]
-    push?: { branches: string[] }
-    pull_request?: { branches: string[] }
+    push?: { branches: string[], paths?: string[] }
+    pull_request?: { branches: string[], paths?: string[] }
   }
   jobs: Record<string, WorkflowJob>
 }
@@ -145,7 +145,7 @@ describe('github Actions launch baseline', () => {
     }
   })
 
-  it('builds native inputs on Linux and runs fast iOS build plus unit parity checks in main CI', () => {
+  it('verifies native Studio engine, golden cases, samples and offline player in Linux CI', () => {
     const ci = readWorkflow('ci')
     const studio = ci.jobs['studio-unit']
     expect(studio['runs-on']).toBe('ubuntu-latest')
@@ -153,9 +153,35 @@ describe('github Actions launch baseline', () => {
     expectCommandBefore(studio, 'pnpm -C apps/studio-ios build:engine', 'pnpm -C apps/studio-ios test:engine')
     const golden = 'pnpm -C apps/studio-ios golden && pnpm -C apps/studio-ios build:samples && pnpm -C apps/studio-ios build:player'
     expectCommandBefore(studio, 'pnpm -C apps/studio-ios test:engine', golden)
-    const upload = studio.steps.find(step => step.with?.name === 'studio-ios-inputs')!
-    expect(studio.steps.indexOf(upload)).toBeGreaterThan(studio.steps.findIndex(step => step.run === golden))
-    expect(upload.if).toBe('needs.studio-changes.outputs.native == \'true\'')
+    const goldenStep = studio.steps.find(step => step.run === golden)!
+    expect(goldenStep.if).toBe('needs.studio-changes.outputs.native == \'true\'')
+
+    expect(ci.jobs['studio-ios-build']).toBeUndefined()
+    expect(ci.jobs['studio-ios']).toBeUndefined()
+  })
+
+  it('keeps native Xcode and simulator suites isolated in dedicated studio-ios workflow', () => {
+    const ios = readWorkflow('studio-ios')
+    expect(ios.on.push).toEqual({ branches: ['dev', 'main'], paths: ['apps/studio-ios/**'] })
+    expect(ios.on.pull_request).toEqual({ branches: ['dev', 'main'], paths: ['apps/studio-ios/**'] })
+    expect(ios.on.workflow_dispatch?.inputs?.['native-runner']).toEqual({
+      description: 'Native Apple test image (preview images may queue longer)',
+      type: 'choice',
+      default: 'macos-26',
+      options: ['macos-26', 'xcode-27'],
+    })
+    expect(ios.on.workflow_dispatch?.inputs?.['run-ui-tests']?.default).toBe(true)
+    expect(ios.on.workflow_call?.inputs?.['native-runner']?.default).toBe('macos-26')
+    expect(ios.on.schedule).toEqual([{ cron: '0 19 * * *' }])
+
+    const inputs = ios.jobs['studio-ios-inputs']
+    expect(inputs['runs-on']).toBe('ubuntu-latest')
+    expectCommandBefore(inputs, 'pnpm prepare:workspace studio-ios', 'pnpm -C apps/studio-ios build:engine')
+    expectCommandBefore(inputs, 'pnpm -C apps/studio-ios build:engine', 'pnpm -C apps/studio-ios test:engine')
+    const golden = 'pnpm -C apps/studio-ios golden && pnpm -C apps/studio-ios build:samples && pnpm -C apps/studio-ios build:player'
+    expectCommandBefore(inputs, 'pnpm -C apps/studio-ios test:engine', golden)
+    const upload = inputs.steps.find(step => step.with?.name === 'studio-ios-inputs')!
+    expect(inputs.steps.indexOf(upload)).toBeGreaterThan(inputs.steps.findIndex(step => step.run === golden))
     expect(upload.with?.['if-no-files-found']).toBe('error')
     expect(String(upload.with?.path).trim().split('\n')).toEqual([
       'apps/studio-ios/engine/dist/engine.report.json',
@@ -167,82 +193,44 @@ describe('github Actions launch baseline', () => {
       'apps/studio-ios/StudioAppUITests/OfflineFixture.bundle/',
     ])
 
-    expect(ci.jobs['studio-ios-build']).toBeUndefined()
-    const native = ci.jobs['studio-ios']
-    expect(native.needs).toEqual(['studio-changes', 'studio-unit'])
-    expect(native.if).toBe('needs.studio-changes.outputs.native == \'true\'')
-    expect(native['runs-on']).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}`)
-    expect(native.strategy).toBeUndefined()
-    const downloads = native.steps.filter(step => step.uses === 'actions/download-artifact@v8')
-    expect(downloads.map(step => step.with)).toEqual([
-      { name: 'studio-ios-inputs', path: 'apps/studio-ios' },
-    ])
-    const commands = runCommands(native)
-    expect(commands.some(command => command.includes('pnpm ') || command.includes('swift test'))).toBe(false)
-    expect(commands).toContain('rm -f build/DerivedData/Build/Products/*.xctestrun')
-    const phoneBuild = commands.find(command => command.includes('xcodebuild build-for-testing') && command.includes('-scheme StudioApp') && command.includes('generic/platform=iOS Simulator'))!
-    const kitBuild = commands.find(command => command.includes('xcodebuild build-for-testing') && command.includes('-scheme StudioKit') && command.includes('generic/platform=iOS Simulator'))!
-    const bundleSize = commands.find(command => command.includes('StudioApp.app') && command.includes('du -sk') && command.includes('51200'))!
-    expectCommandBefore(native, 'rm -f build/DerivedData/Build/Products/*.xctestrun', phoneBuild)
-    expectCommandBefore(native, phoneBuild, bundleSize)
-    expect(kitBuild).toBeDefined()
-
-    const phoneBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot'
-    const xcodeTests = commands.filter(command => command.includes('xcodebuild test-without-building'))
-    expect(xcodeTests).toHaveLength(2)
-    expect(xcodeTests).toEqual([
-      expect.stringMatching(/StudioKit_\*\.xctestrun[\s\S]*--only iphone/u),
-      expect.stringMatching(/StudioApp_\*\.xctestrun[\s\S]*--only iphone[\s\S]*-only-testing:StudioAppTests /u),
-    ])
-    for (const command of xcodeTests) {
-      expect(command).toContain('-parallel-testing-enabled NO')
-      expect(command).toContain('-xctestrun ')
-      expectCommandBefore(native, phoneBoot, command)
-    }
-    const results = native.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))!
-    expect(results.with?.name).toBe('studio-ios')
-    expect(results.with?.overwrite).toBe(true)
-  })
-
-  it('uses the stable Apple pool by default while retaining explicit preview validation and full XCUITests', () => {
-    const ci = readWorkflow('ci')
-    const native = ci.jobs['studio-ios']
-    expect(ci.on.workflow_dispatch?.inputs?.['native-runner']).toEqual({
-      description: 'Native Apple test image (preview images may queue longer)',
-      type: 'choice',
-      default: 'macos-26',
-      options: ['macos-26', 'xcode-27'],
-    })
-    expect(native.env?.DEVELOPER_DIR).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && '/Applications/Xcode_27.1.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}`)
-    const inspection = runCommands(native).find(command => command.includes('xcodebuild -version'))!
-    expect(inspection).toContain('xcrun --sdk iphonesimulator --show-sdk-version')
-    expect(inspection).toContain('xcrun simctl list runtimes')
-    expectCommandBefore(native, inspection, 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot')
-
-    const ui = readWorkflow('studio-ios-ui')
-    expect(ui.on.workflow_dispatch?.inputs?.['native-runner']).toEqual({
-      description: 'Native Apple test image (preview images may queue longer)',
-      type: 'choice',
-      default: 'macos-26',
-      options: ['macos-26', 'xcode-27'],
-    })
-    expect(ui.on.workflow_call?.inputs?.['native-runner']?.default).toBe('macos-26')
-    expect(ui.on.schedule).toEqual([{ cron: '0 19 * * *' }])
-
-    const inputs = ui.jobs['studio-ios-inputs']
-    expect(inputs['runs-on']).toBe('ubuntu-latest')
-    expect(inputs.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))?.with?.name).toBe('studio-ios-inputs')
-
-    const build = ui.jobs['studio-ios-build']
+    const build = ios.jobs['studio-ios-build']
     expect(build.needs).toBe('studio-ios-inputs')
     expect(build['runs-on']).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}`)
-    expect(build.steps.find(step => step.uses?.startsWith('actions/download-artifact@'))?.with).toEqual({
+    expect(build.env?.DEVELOPER_DIR).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && '/Applications/Xcode_27.1.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}`)
+    expect(build.steps.find(step => step.uses === 'actions/download-artifact@v8')?.with).toEqual({
       name: 'studio-ios-inputs',
       path: 'apps/studio-ios',
     })
-    expect(build.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))?.with?.name).toBe('studio-ios-products')
+    const buildCommands = runCommands(build)
+    expect(buildCommands).toContain('rm -f build/DerivedData/Build/Products/*.xctestrun')
+    const phoneBuild = buildCommands.find(command => command.includes('xcodebuild build-for-testing') && command.includes('-scheme StudioApp') && command.includes('generic/platform=iOS Simulator'))!
+    const kitBuild = buildCommands.find(command => command.includes('xcodebuild build-for-testing') && command.includes('-scheme StudioKit') && command.includes('generic/platform=iOS Simulator'))!
+    const bundleSize = buildCommands.find(command => command.includes('StudioApp.app') && command.includes('du -sk') && command.includes('51200'))!
+    expectCommandBefore(build, 'rm -f build/DerivedData/Build/Products/*.xctestrun', phoneBuild)
+    expectCommandBefore(build, phoneBuild, bundleSize)
+    expect(kitBuild).toBeDefined()
+    expect(build.steps.find(step => step.uses === 'actions/upload-artifact@v7')?.with?.name).toBe('studio-ios-products')
 
-    const shards = ui.jobs['studio-ios-ui']
+    const unit = ios.jobs['studio-ios-unit']
+    expect(unit.needs).toEqual(['studio-ios-inputs', 'studio-ios-build'])
+    expect(unit['runs-on']).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}`)
+    const phoneBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot'
+    const unitCommands = runCommands(unit)
+    const unitXcodeTests = unitCommands.filter(command => command.includes('xcodebuild test-without-building'))
+    expect(unitXcodeTests).toEqual([
+      expect.stringMatching(/StudioKit_\*\.xctestrun[\s\S]*--only iphone/u),
+      expect.stringMatching(/StudioApp_\*\.xctestrun[\s\S]*--only iphone[\s\S]*-only-testing:StudioAppTests /u),
+    ])
+    for (const command of unitXcodeTests) {
+      expect(command).toContain('-parallel-testing-enabled NO')
+      expect(command).toContain('-xctestrun ')
+      expectCommandBefore(unit, phoneBoot, command)
+    }
+    const unitUpload = unit.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))!
+    expect(unitUpload.with?.name).toBe('studio-ios-unit')
+    expect(unitUpload.with?.overwrite).toBe(true)
+
+    const shards = ios.jobs['studio-ios-ui']
     expect(shards.needs).toEqual(['studio-ios-inputs', 'studio-ios-build'])
     expect(shards['runs-on']).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}`)
     expect(shards.strategy?.matrix?.shard).toEqual(['iphone-audio', 'iphone-playtest', 'iphone-lifecycle', 'iphone-features', 'ipad'])
@@ -256,7 +244,6 @@ describe('github Actions launch baseline', () => {
     const xcodeTests = commands.filter(command => command.includes('xcodebuild test-without-building'))
     expect(xcodeTests).toHaveLength(6)
     const stepByCommand = (command: string) => shards.steps.find(step => step.run === command)!
-    const phoneBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot'
     const padBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only ipad --boot'
     const phoneAudioUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/AudioAuthoringUITests '))!
     const phonePlaytestUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
@@ -299,7 +286,7 @@ describe('github Actions launch baseline', () => {
       expect(workflow.on.pull_request?.branches).toEqual(['dev', 'main'])
       for (const [jobName, job] of Object.entries(workflow.jobs)) {
         const commands = runCommands(job)
-        const installs = !['launch-required', 'studio-changes', 'studio-ios'].includes(jobName)
+        const installs = !['launch-required', 'studio-changes'].includes(jobName)
         if (installs) {
           expect(commands).toContain('pnpm install --frozen-lockfile')
           expectCurrentActions(job)
@@ -313,8 +300,8 @@ describe('github Actions launch baseline', () => {
         expect(job['continue-on-error']).toBeUndefined()
       }
     }
-    const uiWorkflow = readWorkflow('studio-ios-ui')
-    for (const job of Object.values(uiWorkflow.jobs)) {
+    const iosWorkflow = readWorkflow('studio-ios')
+    for (const job of Object.values(iosWorkflow.jobs)) {
       for (const step of job.steps) {
         if (step.uses?.startsWith('actions/cache@'))
           expect(step.uses).toBe('actions/cache@v6')
@@ -333,6 +320,6 @@ describe('github Actions launch baseline', () => {
       (count, job) => count + Object.values(job.strategy?.matrix ?? {}).reduce((product, values) => product * values.length, 1),
       0,
     )
-    expect(expandedJobs).toBeLessThanOrEqual(12)
+    expect(expandedJobs).toBeLessThanOrEqual(10)
   })
 })

@@ -1,6 +1,18 @@
-name: ADV.JS Studio iOS UI
+name: ADV.JS Studio iOS
 
 on:
+  push:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'apps/studio-ios/**'
+  pull_request:
+    branches:
+      - dev
+      - main
+    paths:
+      - 'apps/studio-ios/**'
   workflow_dispatch:
     inputs:
       native-runner:
@@ -10,6 +22,10 @@ on:
         options:
           - macos-26
           - xcode-27
+      run-ui-tests:
+        description: Run full 5-shard iPhone/iPad XCUITest UI suite
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       native-runner:
@@ -17,6 +33,11 @@ on:
         type: string
         required: false
         default: macos-26
+      run-ui-tests:
+        description: Run full 5-shard iPhone/iPad XCUITest UI suite
+        type: boolean
+        required: false
+        default: true
   schedule:
     - cron: '0 19 * * *'
 
@@ -24,8 +45,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: studio-ios-ui-${{ github.ref }}
-  cancel-in-progress: false
+  group: studio-ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   studio-ios-inputs:
@@ -45,9 +66,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .turbo
-          key: turbo-${{ runner.os }}-studio-ios-ui-${{ github.sha }}
+          key: turbo-${{ runner.os }}-studio-ios-${{ github.sha }}
           restore-keys: |
-            turbo-${{ runner.os }}-studio-ios-ui-
+            turbo-${{ runner.os }}-studio-ios-
             turbo-${{ runner.os }}-
       - name: Build Studio and engine fixture dependencies
         run: pnpm prepare:workspace studio-ios
@@ -71,7 +92,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Build iOS test products once on macOS; 5 zero-compile shards test in parallel.
+  # Build iOS test products once on macOS; unit and UI shards reuse them.
   studio-ios-build:
     name: studio-ios-build
     needs: studio-ios-inputs
@@ -139,9 +160,68 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  studio-ios-unit:
+    name: studio-ios-unit
+    needs: [studio-ios-inputs, studio-ios-build]
+    runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: ${{ inputs.native-runner == 'xcode-27' && '/Applications/Xcode_27.1.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Inspect Apple toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun simctl list runtimes
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+      - name: Download native inputs from this run
+        uses: actions/download-artifact@v8
+        with:
+          name: studio-ios-inputs
+          path: apps/studio-ios
+      - name: Download prebuilt simulator test products
+        uses: actions/download-artifact@v8
+        with:
+          name: studio-ios-products
+          path: apps/studio-ios/build
+      - name: Unpack prebuilt simulator test products
+        working-directory: apps/studio-ios
+        run: |
+          mkdir -p build/DerivedData/Build
+          tar -xf build/studio-ios-products.tar -C build/DerivedData/Build
+      - name: Boot the iPhone and wait for readiness
+        run: node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot
+      - name: StudioKit on iPhone
+        timeout-minutes: 10
+        working-directory: apps/studio-ios
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioKit_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO $(node scripts/simulator-destinations.mjs --only iphone) -resultBundlePath build/StudioKit.xcresult
+      - name: App unit tests on iPhone
+        timeout-minutes: 10
+        working-directory: apps/studio-ios
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppTests -resultBundlePath build/StudioAppTests.xcresult
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: studio-ios-unit
+          overwrite: true
+          path: |
+            apps/studio-ios/engine/dist/engine.report.json
+            apps/studio-ios/engine/dist/golden/summary.json
+            apps/studio-ios/build/*.xcresult
+          if-no-files-found: warn
+          retention-days: 14
+
   studio-ios-ui:
     name: studio-ios-ui (${{ matrix.shard }})
     needs: [studio-ios-inputs, studio-ios-build]
+    if: github.event_name == 'schedule' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && inputs.run-ui-tests != false)
     runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 45
     strategy:
