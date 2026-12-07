@@ -29,13 +29,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(library.waitForExistence(timeout: 30), app.debugDescription)
         library.tap()
 
-        let field = app.textFields["project-name"]
-        XCTAssertTrue(field.waitForExistence(timeout: 15))
-        field.typeText(name)
-        dismissKeyboardIntroduction(in: app)
-        if captureTemplates { attachScreenshot(app, "new-project-template-icons") }
-        app.buttons["template-\(template)"].tap()
-        app.buttons["create-project"].tap()
+        createProjectInSheet(in: app, name: name, template: template, captureTemplates: captureTemplates)
     }
 
     private func openChapters(_ app: XCUIApplication) {
@@ -46,7 +40,7 @@ final class ChapterPlaytestUITests: XCTestCase {
             return
         }
         let overview = app.buttons["Overview"]
-        XCTAssertTrue(overview.waitForExistence(timeout: 30))
+        XCTAssertTrue(overview.waitForExistence(timeout: 30), app.debugDescription)
         overview.tap()
         let tile = app.buttons["overview-chapters"].firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 20), app.debugDescription)
@@ -296,7 +290,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         let root = documents.appending(path: "Offline Fixture")
         let config = root.appending(path: "adv.config.json")
         let valid = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in FileManager.default.fileExists(atPath: config.path) }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [valid], timeout: 20), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [valid], timeout: 20), .completed, app.debugDescription)
         app.terminate()
 
         let fixture = try XCTUnwrap(Bundle(for: Self.self).resourceURL?.appending(path: "OfflineFixture.bundle"))

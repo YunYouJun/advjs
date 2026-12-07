@@ -45,6 +45,44 @@ extension XCTestCase {
         XCTAssertTrue(introduction.waitForNonExistence(timeout: 5), app.debugDescription)
     }
 
+    func createProjectInSheet(
+        in app: XCUIApplication,
+        name: String,
+        template: String = "visual-novel-starter",
+        captureTemplates: Bool = false
+    ) {
+        let field = app.textFields["project-name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), app.debugDescription)
+        let placeholder = field.placeholderValue ?? "My Visual Novel"
+        for _ in 0..<3 {
+            field.tap()
+            dismissKeyboardIntroduction(in: app)
+            let current = field.value as? String ?? ""
+            if current != name {
+                if !current.isEmpty, current != placeholder {
+                    field.typeKey("a", modifierFlags: .command)
+                    field.typeKey(.delete, modifierFlags: [])
+                }
+                field.typeText(name)
+                dismissKeyboardIntroduction(in: app)
+            }
+            if (field.value as? String) == name { break }
+        }
+        XCTAssertEqual(field.value as? String, name, app.debugDescription)
+        if captureTemplates { attachScreenshot(app, "new-project-template-icons") }
+        let templateButton = app.buttons["template-\(template)"].firstMatch
+        XCTAssertTrue(templateButton.waitForExistence(timeout: 10), app.debugDescription)
+        templateButton.tap()
+        let create = app.buttons["create-project"].firstMatch
+        let enabled = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in create.exists && create.isEnabled },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed, app.debugDescription)
+        create.tap()
+        XCTAssertTrue(create.waitForNonExistence(timeout: 25), app.debugDescription)
+    }
+
     /// Documents of the App's UI-testing data directory on this simulator,
     /// found through the container metadata next to the test runner's own.
     func studioUITestingDocuments() throws -> URL {
