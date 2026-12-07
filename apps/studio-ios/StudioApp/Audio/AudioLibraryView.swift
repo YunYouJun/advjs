@@ -25,6 +25,7 @@ struct AudioLibraryView: View {
     @State private var query = ""
     @State private var kind = ""
     @State private var sheet: Sheet?
+    @State private var pendingImportHandoff: ContentData?
     @State private var busy = false
 
     private var visibleAssets: [ProjectAudioAsset] {
@@ -74,7 +75,7 @@ struct AudioLibraryView: View {
                 .id(route.id)
         }
         .alert(item: $error) { Alert(title: Text("Audio"), message: Text($0.message)) }
-        .sheet(item: $sheet) { route in
+        .sheet(item: $sheet, onDismiss: presentPendingImport) { route in
             if let library, let revision = library.revision {
                 NavigationStack {
                     switch route {
@@ -85,7 +86,8 @@ struct AudioLibraryView: View {
                         }
                     case .brief:
                         AudioBriefView(session: session, usages: library.usages) { music in
-                            sheet = .importAudio(music)
+                            pendingImportHandoff = music
+                            sheet = nil
                         }
                     case .mixer:
                         AudioMixerView(session: session, library: library, revision: revision)
@@ -141,6 +143,12 @@ struct AudioLibraryView: View {
                     .accessibilityIdentifier("audio-initialize")
             }
         }
+    }
+
+    private func presentPendingImport() {
+        guard let handoff = pendingImportHandoff else { return }
+        pendingImportHandoff = nil
+        sheet = .importAudio(handoff)
     }
 
     private func load() async {

@@ -300,7 +300,7 @@ jobs:
         working-directory: apps/studio-ios
         run: |
           XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/AudioAuthoringUITests -resultBundlePath build/UITests-iPhone-Audio.xcresult
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/AudioAuthoringUITests -resultBundlePath build/UITests-iPhone-Audio.xcresult
       - name: StudioKit on iPhone
         if: matrix.shard == 'iphone-features'
         timeout-minutes: 10
@@ -321,21 +321,21 @@ jobs:
         working-directory: apps/studio-ios
         run: |
           XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/UITests-iPhone-Playtest.xcresult
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/UITests-iPhone-Playtest.xcresult
       - name: Lifecycle UI tests on iPhone
         if: matrix.shard == 'iphone-lifecycle'
         timeout-minutes: 30
         working-directory: apps/studio-ios
         run: |
           XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/ProjectLifecycleUITests -only-testing:StudioAppUITests/ContentAuthoringUITests -resultBundlePath build/UITests-iPhone-Lifecycle.xcresult
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/ProjectLifecycleUITests -only-testing:StudioAppUITests/ContentAuthoringUITests -resultBundlePath build/UITests-iPhone-Lifecycle.xcresult
       - name: Feature UI tests on iPhone
         if: matrix.shard == 'iphone-features'
         timeout-minutes: 30
         working-directory: apps/studio-ios
         run: |
           XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests -skip-testing:StudioAppUITests/AudioAuthoringUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests -skip-testing:StudioAppUITests/ProjectLifecycleUITests -skip-testing:StudioAppUITests/ContentAuthoringUITests -resultBundlePath build/UITests-iPhone-Features.xcresult
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests -skip-testing:StudioAppUITests/AudioAuthoringUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests -skip-testing:StudioAppUITests/ProjectLifecycleUITests -skip-testing:StudioAppUITests/ContentAuthoringUITests -resultBundlePath build/UITests-iPhone-Features.xcresult
       # Run the hardware-keyboard layout test before the chapter suite changes focus.
       - name: Layout UI tests on iPad
         if: matrix.shard == 'ipad'
@@ -343,14 +343,14 @@ jobs:
         working-directory: apps/studio-ios
         run: |
           XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only ipad) -only-testing:StudioAppUITests/IPadLayoutUITests -resultBundlePath build/UITests-iPad.xcresult
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES $(node scripts/simulator-destinations.mjs --only ipad) -only-testing:StudioAppUITests/IPadLayoutUITests -resultBundlePath build/UITests-iPad.xcresult
       - name: Chapter playtest UI tests on iPad
         if: matrix.shard == 'ipad'
         timeout-minutes: 30
         working-directory: apps/studio-ios
         run: |
           XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only ipad) -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/ChapterPlaytest-iPad.xcresult
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES $(node scripts/simulator-destinations.mjs --only ipad) -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/ChapterPlaytest-iPad.xcresult
       - uses: actions/upload-artifact@v7
         if: always()
         with:

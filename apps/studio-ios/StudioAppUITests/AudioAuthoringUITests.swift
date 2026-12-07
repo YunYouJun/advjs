@@ -25,34 +25,50 @@ final class AudioAuthoringUITests: XCTestCase {
         openChapter(in: app)
         tap(app.buttons["chapter-music"].firstMatch, in: app)
         tap(app.buttons["audio-initialize"], in: app)
-        tap(app.buttons["audio-actions"], in: app)
-        tap(app.buttons["audio-brief"], in: app)
-        let summary = app.textViews["music-brief-summary"].firstMatch
         let briefText = "Rain and piano at night"
-        let summaryField = summary.exists ? summary : app.textFields["music-brief-summary"].firstMatch
-        tap(summaryField, in: app)
-        summaryField.typeText(briefText)
-        let briefLicense = app.textFields["music-brief-license"]
-        bringIntoView(briefLicense, in: app)
-        tap(briefLicense, in: app)
-        briefLicense.typeText("CC0-1.0")
-        XCTAssertEqual(briefLicense.value as? String, "CC0-1.0")
-        bringIntoView(app.buttons["music-brief-use"], in: app)
-        tap(app.buttons["music-brief-copy"], in: app)
-        XCTAssertTrue(app.buttons["music-brief-copy"].label.contains("Copied"))
-        tap(app.buttons["music-brief-use"], in: app)
+        var importedFromFiles = false
+        for sessionAttempt in 0..<3 {
+            if sessionAttempt > 0 {
+                if let previous = seededLocalFile {
+                    try? FileManager.default.removeItem(at: previous)
+                    seededLocalFile = nil
+                }
+                try reopenProject(app)
+                tap(app.buttons["chapter-music"].firstMatch, in: app)
+            }
+            tap(app.buttons["audio-actions"], in: app)
+            tap(app.buttons["audio-brief"], in: app)
+            let summary = app.textViews["music-brief-summary"].firstMatch
+            let summaryField = summary.exists ? summary : app.textFields["music-brief-summary"].firstMatch
+            tap(summaryField, in: app)
+            summaryField.typeText(briefText)
+            let briefLicense = app.textFields["music-brief-license"]
+            bringIntoView(briefLicense, in: app)
+            tap(briefLicense, in: app)
+            briefLicense.typeText("CC0-1.0")
+            XCTAssertEqual(briefLicense.value as? String, "CC0-1.0")
+            bringIntoView(app.buttons["music-brief-use"], in: app)
+            tap(app.buttons["music-brief-copy"], in: app)
+            XCTAssertTrue(app.buttons["music-brief-copy"].label.contains("Copied"))
+            tap(app.buttons["music-brief-use"], in: app)
 
-        let publicFixture = try seedLocalFile(original)
-        seededLocalFile = publicFixture
-        tap(app.buttons["audio-choose-file"], in: app)
-        let fullNavigation = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
-        waitUntil("Files picker is presented", timeout: 25, in: app) {
-            fullNavigation.exists || app.buttons["Browse"].firstMatch.exists ||
-                app.otherElements["Browse View (Picker)"].exists
+            let publicFixture = try seedLocalFile(original)
+            seededLocalFile = publicFixture
+            tap(app.buttons["audio-choose-file"], in: app)
+            let fullNavigation = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+            waitUntil("Files picker is presented", timeout: 25, in: app) {
+                fullNavigation.exists || app.buttons["Browse"].firstMatch.exists ||
+                    app.otherElements["Browse View (Picker)"].exists
+            }
+            if tryChooseLocalFile(publicFixture.lastPathComponent, in: app) {
+                importedFromFiles = true
+                break
+            }
         }
-        chooseLocalFile(publicFixture.lastPathComponent, in: app) {
-            self.tap(app.buttons["audio-choose-file"], in: app)
+        if !importedFromFiles {
+            attachScreenshot(app, "audio-file-picker-failed")
         }
+        XCTAssertTrue(importedFromFiles, app.debugDescription)
         let save = app.buttons["audio-save-metadata"]
         waitUntil("The file is decoded and can be imported", timeout: 45, in: app) {
             (save.exists && save.isEnabled) || app.alerts.firstMatch.exists
@@ -370,7 +386,7 @@ final class AudioAuthoringUITests: XCTestCase {
     private func seedLocalFile(_ bytes: Data) throws -> URL {
         let storage = try localFilesStorage()
         let file = storage.appending(path: "Studio Audit BGM \(UUID().uuidString.prefix(6)).m4a")
-        try bytes.write(to: file, options: .atomic)
+        try coordinatedWrite(bytes, to: file)
         return file
     }
 
@@ -391,8 +407,18 @@ final class AudioAuthoringUITests: XCTestCase {
 
     private func chooseLocalFile(
         _ name: String, in app: XCUIApplication, screenshot: String = "audio-files-picker",
-        expectDismiss: Bool = true, reopen: (() -> Void)? = nil
+        expectDismiss: Bool = true
     ) {
+        if !tryChooseLocalFile(name, in: app, screenshot: screenshot, expectDismiss: expectDismiss) {
+            attachScreenshot(app, "audio-file-picker-failed")
+            XCTFail("Files picker did not accept '\(name)'\n\(app.debugDescription)")
+        }
+    }
+
+    private func tryChooseLocalFile(
+        _ name: String, in app: XCUIApplication, screenshot: String = "audio-files-picker",
+        expectDismiss: Bool = true
+    ) -> Bool {
         let stem = (name as NSString).deletingPathExtension
         let file = app.cells.matching(NSPredicate(format: "identifier BEGINSWITH %@", stem)).firstMatch
         let deviceName = UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone"
@@ -401,14 +427,12 @@ final class AudioAuthoringUITests: XCTestCase {
         let device = app.staticTexts.matching(NSPredicate(format: "label == %@", deviceName)).firstMatch
         var waitedForProvider = false
         var capturedScreenshot = false
-        var reopenCount = 0
         var selectionFailures = 0
         var switchedToList = false
-        var reloadedFolder = false
         let save = app.buttons["audio-save-metadata"]
         for _ in 0..<40 {
             if expectDismiss, (save.exists && save.isEnabled) || app.alerts.firstMatch.exists {
-                return
+                return true
             }
             if file.exists, file.isHittable {
                 if !capturedScreenshot {
@@ -419,55 +443,30 @@ final class AudioAuthoringUITests: XCTestCase {
                     file, name: name, navBar: navBar, save: save,
                     in: app, expectDismiss: expectDismiss
                 ) {
-                    return
+                    return true
                 }
                 selectionFailures += 1
-                if expectDismiss {
-                    if !switchedToList {
-                        switchedToList = true
-                        let overflow = navBar.buttons["OverflowBarButtonItem"].firstMatch
-                        let more = overflow.exists ? overflow : navBar.buttons["More"].firstMatch
-                        if more.exists, more.isHittable {
-                            more.tap()
-                            let list = app.buttons.matching(NSPredicate(format: "label == %@", "List")).firstMatch
-                            if list.waitForExistence(timeout: 3), list.isHittable {
-                                list.tap()
-                            }
-                            else if title.exists, title.isHittable {
-                                title.tap()
-                            }
-                            else {
-                                navBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                            }
-                            continue
+                if expectDismiss, selectionFailures == 1, !switchedToList {
+                    switchedToList = true
+                    let overflow = navBar.buttons["OverflowBarButtonItem"].firstMatch
+                    let more = overflow.exists ? overflow : navBar.buttons["More"].firstMatch
+                    if more.exists, more.isHittable {
+                        more.tap()
+                        let list = app.buttons.matching(NSPredicate(format: "label == %@", "List")).firstMatch
+                        if list.waitForExistence(timeout: 3), list.isHittable {
+                            list.tap()
                         }
-                    }
-                    if !reloadedFolder {
-                        reloadedFolder = true
-                        let navBack = navBar.buttons["BackButton"].firstMatch
-                        let backButton = navBack.exists ? navBack : app.buttons["DOC.navBarButton.backInHistory"].firstMatch
-                        if backButton.exists, backButton.isHittable {
-                            backButton.tap()
-                            continue
+                        else if title.exists, title.isHittable {
+                            title.tap()
                         }
-                    }
-                    if let reopen, reopenCount < 2 {
-                        let pickerCancel = navBar.buttons["Cancel"].firstMatch
-                        if navBar.exists, pickerCancel.exists, pickerCancel.isHittable {
-                            pickerCancel.tap()
+                        else {
+                            navBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                         }
-                        if (!navBar.exists || navBar.waitForNonExistence(timeout: 5)),
-                           app.buttons["audio-choose-file"].exists {
-                            reopenCount += 1
-                            reopen()
-                            continue
-                        }
+                        continue
                     }
                 }
-                if selectionFailures >= 4 {
-                    attachScreenshot(app, "audio-file-picker-failed")
-                    XCTFail("Files picker did not accept '\(name)' after \(selectionFailures) attempts\n\(app.debugDescription)")
-                    return
+                if selectionFailures >= 2 {
+                    return false
                 }
                 continue
             }
@@ -488,8 +487,7 @@ final class AudioAuthoringUITests: XCTestCase {
             if back.exists, back.isHittable { back.tap(); continue }
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
-        attachScreenshot(app, "audio-file-picker")
-        XCTFail(app.debugDescription)
+        return false
     }
 
     private func confirmSelection(
