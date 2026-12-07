@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { ThreeViewport, ThreeViewportOptions } from '../src'
 import { createThreeViewport } from '@advjs/plugin-three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

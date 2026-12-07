@@ -1,6 +1,9 @@
 import XCTest
 
 @MainActor
+private var keyboardIntroductionHandled = false
+
+@MainActor
 extension XCTestCase {
     func attachScreenshot(_ app: XCUIApplication, _ name: String) {
         // Use the main screen snapshot on both idioms to avoid iPhone AX IPC timeouts and iPad landscape cropping.
@@ -37,12 +40,78 @@ extension XCTestCase {
     /// the first keyboard. It accepts typing but intercepts subsequent taps.
     func dismissKeyboardIntroduction(in app: XCUIApplication) {
         let introduction = app.otherElements["UIContinuousPathIntroductionView"].firstMatch
-        guard introduction.waitForExistence(timeout: 3) else { return }
+        if keyboardIntroductionHandled {
+            guard introduction.exists else { return }
+        }
+        else {
+            keyboardIntroductionHandled = true
+            guard introduction.waitForExistence(timeout: 2.5) else { return }
+        }
         attachScreenshot(app, "keyboard-introduction")
         let continueButton = introduction.buttons.firstMatch
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
         continueButton.tap()
         XCTAssertTrue(introduction.waitForNonExistence(timeout: 5), app.debugDescription)
+    }
+
+    func openNewProjectSheet(in app: XCUIApplication) {
+        let field = app.textFields["project-name"].firstMatch
+        let library = app.buttons["new-project"].firstMatch
+        for attempt in 0..<3 {
+            if field.exists { return }
+            if UIDevice.current.userInterfaceIdiom == .pad, !library.exists {
+                let showSidebar = app.buttons["Show Sidebar"].firstMatch
+                if showSidebar.waitForExistence(timeout: attempt == 0 ? 8 : 2) {
+                    showSidebar.tap()
+                }
+            }
+            if library.waitForExistence(timeout: attempt == 0 ? 30 : 8) {
+                library.tap()
+                if field.waitForExistence(timeout: 8) { return }
+            }
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    func createProjectInSheet(
+        in app: XCUIApplication,
+        name: String,
+        template: String = "visual-novel-starter",
+        captureTemplates: Bool = false
+    ) {
+        let field = app.textFields["project-name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), app.debugDescription)
+        let placeholder = field.placeholderValue ?? "My Visual Novel"
+        for _ in 0..<3 {
+            field.tap()
+            if !app.keyboards.firstMatch.waitForExistence(timeout: 2) {
+                field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                _ = app.keyboards.firstMatch.waitForExistence(timeout: 2)
+            }
+            let current = field.value as? String ?? ""
+            if current != name {
+                if !current.isEmpty, current != placeholder {
+                    field.typeKey("a", modifierFlags: .command)
+                    field.typeKey(.delete, modifierFlags: [])
+                }
+                field.typeText(name)
+                dismissKeyboardIntroduction(in: app)
+            }
+            if (field.value as? String) == name { break }
+        }
+        XCTAssertEqual(field.value as? String, name, app.debugDescription)
+        if captureTemplates { attachScreenshot(app, "new-project-template-icons") }
+        let templateButton = app.buttons["template-\(template)"].firstMatch
+        XCTAssertTrue(templateButton.waitForExistence(timeout: 10), app.debugDescription)
+        templateButton.tap()
+        let create = app.buttons["create-project"].firstMatch
+        let enabled = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in create.exists && create.isEnabled },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed, app.debugDescription)
+        create.tap()
+        XCTAssertTrue(create.waitForNonExistence(timeout: 25), app.debugDescription)
     }
 
     /// Documents of the App's UI-testing data directory on this simulator,

@@ -108,13 +108,13 @@ describe('github Actions launch baseline', () => {
       ['pnpm', ['build']],
       ['pnpm', ['-C', 'editor/core', 'exec', 'nuxt', 'prepare']],
     ])
-    for (const command of ['pnpm typecheck', 'pnpm lint', 'pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit', 'pnpm vitest run tests/unit --reporter=default'])
+    for (const command of ['pnpm typecheck', 'pnpm lint', 'pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit', 'pnpm vitest run --project advjs --reporter=default'])
       expectCommandBefore(quality, preparation, command)
     const installAudio = runCommands(quality).find(command => command.includes('apt-get install --yes --no-install-recommends ffmpeg'))!
     expect(installAudio).toContain('sudo apt-get update')
     expect(installAudio).toContain('ffmpeg -version')
     expect(installAudio).toContain('ffprobe -version')
-    expectCommandBefore(quality, installAudio, 'pnpm vitest run tests/unit --reporter=default')
+    expectCommandBefore(quality, installAudio, 'pnpm vitest run --project advjs --reporter=default')
   })
 
   it('checks Editor sources and all installed-package flows on macOS and Windows', async () => {
@@ -162,31 +162,48 @@ describe('github Actions launch baseline', () => {
       'apps/studio-ios/StudioApp/OfflinePlayer.bundle/',
       'apps/studio-ios/StudioAppUITests/OfflineFixture.bundle/',
     ])
+    const build = ci.jobs['studio-ios-build']
+    expect(build.needs).toEqual(['studio-changes', 'studio-unit'])
+    expect(build.if).toBe('needs.studio-changes.outputs.native == \'true\'')
+    expect(build['runs-on']).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}`)
+    const buildDownload = build.steps.find(step => step.uses === 'actions/download-artifact@v8')!
+    expect(buildDownload.with).toEqual({ name: 'studio-ios-inputs', path: 'apps/studio-ios' })
+    const buildCommands = runCommands(build)
+    expect(buildCommands.some(command => command.includes('xcodebuild build-for-testing') && command.includes('-scheme StudioApp') && command.includes('generic/platform=iOS Simulator'))).toBe(true)
+    expect(buildCommands.some(command => command.includes('xcodebuild build-for-testing') && command.includes('-scheme StudioKit') && command.includes('generic/platform=iOS Simulator'))).toBe(true)
+    expect(buildCommands.some(command => command.includes('StudioApp.app') && command.includes('du -sk') && command.includes('51200'))).toBe(true)
+    expect(build.steps.find(step => step.uses === 'actions/upload-artifact@v7')?.with?.name).toBe('studio-ios-products')
+
     const native = ci.jobs['studio-ios']
-    expect(native.needs).toEqual(['studio-changes', 'studio-unit'])
+    expect(native.needs).toEqual(['studio-changes', 'studio-ios-build'])
     expect(native.if).toBe('needs.studio-changes.outputs.native == \'true\'')
     expect(native['runs-on']).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}`)
-    expect(native.strategy?.matrix?.shard).toEqual(['iphone-core', 'iphone-playtest', 'iphone-fixture', 'iphone-other', 'ipad'])
-    const download = native.steps.find(step => step.uses === 'actions/download-artifact@v8')!
+    expect(native.strategy?.matrix?.shard).toEqual(['iphone-audio', 'iphone-playtest', 'iphone-lifecycle', 'iphone-features', 'ipad'])
+    const downloads = native.steps.filter(step => step.uses === 'actions/download-artifact@v8')
     // No token, repository or run-id override: download from this workflow run.
-    expect(download.with).toEqual({ name: 'studio-ios-inputs', path: 'apps/studio-ios' })
+    expect(downloads.map(step => step.with)).toEqual([
+      { name: 'studio-ios-inputs', path: 'apps/studio-ios' },
+      { name: 'studio-ios-products', path: 'apps/studio-ios/build' },
+    ])
     const commands = runCommands(native)
-    expect(commands.some(command => command.includes('pnpm ') || command.includes('swift test'))).toBe(false)
-    const xcodeTests = commands.filter(command => command.startsWith('xcodebuild test'))
+    expect(commands.some(command => command.includes('pnpm ') || command.includes('swift test') || command.includes('build-for-testing'))).toBe(false)
+    const xcodeTests = commands.filter(command => command.includes('xcodebuild test-without-building'))
     expect(xcodeTests).toHaveLength(8)
     expect(xcodeTests).toEqual(expect.arrayContaining([
-      expect.stringMatching(/-scheme StudioKit .*--only iphone/u),
-      expect.stringMatching(/--only iphone.* -only-testing:StudioAppTests /u),
-      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/AudioAuthoringUITests /u),
-      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests -skip-testing:StudioAppUITests\/ChapterPlaytestUITests\/testSavedFixtureShowsBothOfficialActivities /u),
-      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests\/testSavedFixtureShowsBothOfficialActivities /u),
-      expect.stringMatching(/--only iphone.* -only-testing:StudioAppUITests -skip-testing:StudioAppUITests\/AudioAuthoringUITests -skip-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
-      expect.stringMatching(/--only ipad.* -only-testing:StudioAppUITests\/IPadLayoutUITests /u),
-      expect.stringMatching(/--only ipad.* -only-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
+      expect.stringMatching(/StudioKit_\*\.xctestrun[\s\S]*--only iphone/u),
+      expect.stringMatching(/StudioApp_\*\.xctestrun[\s\S]*--only iphone[\s\S]*-only-testing:StudioAppTests /u),
+      expect.stringMatching(/StudioApp_\*\.xctestrun[\s\S]*--only iphone[\s\S]*-only-testing:StudioAppUITests\/AudioAuthoringUITests /u),
+      expect.stringMatching(/StudioApp_\*\.xctestrun[\s\S]*--only iphone[\s\S]*-only-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
+      expect.stringMatching(/StudioApp_\*\.xctestrun[\s\S]*--only iphone[\s\S]*-only-testing:StudioAppUITests\/ProjectLifecycleUITests /u),
+      expect.stringMatching(/StudioApp_\*\.xctestrun[\s\S]*--only iphone[\s\S]*-only-testing:StudioAppUITests -skip-testing:StudioAppUITests\/AudioAuthoringUITests /u),
+      expect.stringMatching(/StudioApp_\*\.xctestrun[\s\S]*--only ipad[\s\S]*-only-testing:StudioAppUITests\/IPadLayoutUITests /u),
+      expect.stringMatching(/StudioApp_\*\.xctestrun[\s\S]*--only ipad[\s\S]*-only-testing:StudioAppUITests\/ChapterPlaytestUITests /u),
     ]))
+    const lastDownload = downloads.at(-1)!
     for (const command of xcodeTests) {
       expect(command).toContain('-parallel-testing-enabled NO')
-      expect(native.steps.indexOf(download)).toBeLessThan(native.steps.findIndex(step => step.run === command))
+      expect(command).toContain('-xctestrun ')
+      expect(native.steps.indexOf(lastDownload)).toBeLessThan(native.steps.findIndex(step => step.run === command))
     }
   })
 
@@ -211,34 +228,37 @@ describe('github Actions launch baseline', () => {
   })
 
   it('runs iPhone and iPad coverage in parallel shards with only the shard simulator booted', () => {
-    const native = readWorkflow('ci').jobs['studio-ios']
+    const ci = readWorkflow('ci')
+    const build = ci.jobs['studio-ios-build']
+    const buildCommands = runCommands(build)
+    const phoneBuild = buildCommands.find(command => command.includes('xcodebuild build-for-testing') && command.includes('-scheme StudioApp'))!
+    const bundleSize = buildCommands.find(command => command.includes('StudioApp.app') && command.includes('du -sk') && command.includes('51200'))!
+    expectCommandBefore(build, phoneBuild, bundleSize)
+
+    const native = ci.jobs['studio-ios']
     const commands = runCommands(native)
     const stepByCommand = (command: string) => native.steps.find(step => step.run === command)!
     const phoneBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only iphone --boot'
     const padBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only ipad --boot'
-    const phoneBuild = commands.find(command => command.includes('xcodebuild build-for-testing') && command.includes('--only iphone'))!
-    const bundleSize = commands.find(command => command.includes('StudioApp.app') && command.includes('du -sk') && command.includes('51200'))!
-    const phoneKit = commands.find(command => command.includes('-scheme StudioKit ') && command.includes('--only iphone'))!
+    const phoneKit = commands.find(command => command.includes('StudioKit_*.xctestrun') && command.includes('--only iphone'))!
     const phoneUnit = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppTests '))!
     const phoneAudioUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/AudioAuthoringUITests '))!
-    const phonePlaytestUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities '))!
-    const phoneFixtureUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities '))!
-    const phoneOtherUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests '))!
+    const phonePlaytestUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
+    const phoneLifecycleUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ProjectLifecycleUITests '))!
+    const phoneFeaturesUI = commands.find(command => command.includes('--only iphone') && command.includes('-skip-testing:StudioAppUITests/AudioAuthoringUITests '))!
     const padLayout = commands.find(command => command.includes('--only ipad') && command.includes('-only-testing:StudioAppUITests/IPadLayoutUITests '))!
     const padPlaytest = commands.find(command => command.includes('--only ipad') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
     expect(stepByCommand(phoneBoot).if).toBe('matrix.shard != \'ipad\'')
     expect(stepByCommand(padBoot).if).toBe('matrix.shard == \'ipad\'')
-    expect(stepByCommand(bundleSize).if).toBe('matrix.shard == \'iphone-core\'')
-    expect(stepByCommand(phoneKit).if).toBe('matrix.shard == \'iphone-core\'')
-    expect(stepByCommand(phoneUnit).if).toBe('matrix.shard == \'iphone-core\'')
-    expect(stepByCommand(phoneAudioUI).if).toBe('matrix.shard == \'iphone-core\'')
+    expect(stepByCommand(phoneKit).if).toBe('matrix.shard == \'iphone-features\'')
+    expect(stepByCommand(phoneUnit).if).toBe('matrix.shard == \'iphone-features\'')
+    expect(stepByCommand(phoneAudioUI).if).toBe('matrix.shard == \'iphone-audio\'')
     expect(stepByCommand(phonePlaytestUI).if).toBe('matrix.shard == \'iphone-playtest\'')
-    expect(stepByCommand(phoneFixtureUI).if).toBe('matrix.shard == \'iphone-fixture\'')
-    expect(stepByCommand(phoneOtherUI).if).toBe('matrix.shard == \'iphone-other\'')
+    expect(stepByCommand(phoneLifecycleUI).if).toBe('matrix.shard == \'iphone-lifecycle\'')
+    expect(stepByCommand(phoneFeaturesUI).if).toBe('matrix.shard == \'iphone-features\'')
     expect(stepByCommand(padLayout).if).toBe('matrix.shard == \'ipad\'')
     expect(stepByCommand(padPlaytest).if).toBe('matrix.shard == \'ipad\'')
-    expectCommandBefore(native, phoneBuild, bundleSize)
-    for (const command of [phoneKit, phoneUnit, phoneAudioUI, phonePlaytestUI, phoneFixtureUI, phoneOtherUI])
+    for (const command of [phoneKit, phoneUnit, phoneAudioUI, phonePlaytestUI, phoneLifecycleUI, phoneFeaturesUI])
       expectCommandBefore(native, phoneBoot, command)
     expectCommandBefore(native, padBoot, padLayout)
     expectCommandBefore(native, padLayout, padPlaytest)
@@ -262,7 +282,7 @@ describe('github Actions launch baseline', () => {
       expect(workflow.on.pull_request.branches).toEqual(['dev', 'main'])
       for (const [jobName, job] of Object.entries(workflow.jobs)) {
         const commands = runCommands(job)
-        const installs = !['launch-required', 'studio-changes', 'studio-ios'].includes(jobName)
+        const installs = !['launch-required', 'studio-changes', 'studio-ios-build', 'studio-ios'].includes(jobName)
         if (installs) {
           expect(commands).toContain('pnpm install --frozen-lockfile')
           expectCurrentActions(job)
@@ -285,6 +305,6 @@ describe('github Actions launch baseline', () => {
       (count, job) => count + Object.values(job.strategy?.matrix ?? {}).reduce((product, values) => product * values.length, 1),
       0,
     )
-    expect(expandedJobs).toBeLessThanOrEqual(15)
+    expect(expandedJobs).toBeLessThanOrEqual(16)
   })
 })

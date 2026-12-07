@@ -68,7 +68,7 @@ External integrations: Babylon.js 3D (`plugin-babylon`), Three.js (`plugin-three
 
 ### Build Tooling
 
-- All packages use **unbuild** for building
+- All packages use **tsdown** for building (orchestrated with Turborepo)
 - The `advjs` main package uses **Vite** for its client-side bundling
 - UnoCSS config at root re-exports from `editor/core/uno.config`
 

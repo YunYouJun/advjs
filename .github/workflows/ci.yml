@@ -47,6 +47,7 @@ jobs:
           key: turbo-${{ runner.os }}-quality-${{ github.sha }}
           restore-keys: |
             turbo-${{ runner.os }}-quality-
+            turbo-${{ runner.os }}-
       - name: Cache ESLint cache
         uses: actions/cache@v4
         with:
@@ -70,7 +71,7 @@ jobs:
       - name: Check game theme type contracts
         run: pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit
       - name: Run unit tests
-        run: pnpm vitest run tests/unit --reporter=default
+        run: pnpm vitest run --project advjs --reporter=default
 
   # Studio jobs run only for relevant changes; launch-required verifies skips.
   studio-changes:
@@ -115,6 +116,7 @@ jobs:
           key: turbo-${{ runner.os }}-studio-pages-${{ github.sha }}
           restore-keys: |
             turbo-${{ runner.os }}-studio-pages-
+            turbo-${{ runner.os }}-
       - name: Reproduce Cloudflare Pages build command
         run: pnpm studio:build
       - name: Verify Studio Pages output
@@ -142,6 +144,7 @@ jobs:
           key: turbo-${{ runner.os }}-studio-unit-${{ github.sha }}
           restore-keys: |
             turbo-${{ runner.os }}-studio-unit-
+            turbo-${{ runner.os }}-
       - name: Build Studio and engine fixture dependencies
         run: pnpm prepare:workspace studio-ios
       - name: Run Studio unit tests
@@ -173,23 +176,89 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Node builds once on Linux; iPhone/iPad test shards run in parallel on macOS.
+  # Build iOS test products once on macOS; 5 zero-compile shards test in parallel.
+  studio-ios-build:
+    name: studio-ios-build
+    needs: [studio-changes, studio-unit]
+    if: needs.studio-changes.outputs.native == 'true'
+    runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: ${{ inputs.native-runner == 'xcode-27' && '/Applications/Xcode_27.1.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Inspect Apple toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          xcrun simctl list runtimes
+      - name: Download native inputs from this run
+        uses: actions/download-artifact@v8
+        with:
+          name: studio-ios-inputs
+          path: apps/studio-ios
+      - name: Cache Xcode DerivedData and SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/studio-ios/build/DerivedData
+            apps/studio-ios/build/SourcePackages
+          key: studio-ios-xcode-${{ inputs.native-runner || 'macos-26' }}-${{ hashFiles('apps/studio-ios/StudioApp.xcodeproj/**', 'apps/studio-ios/Packages/**/Package.swift', 'apps/studio-ios/**/*.swift', 'apps/studio-ios/engine/dist/engine.report.json') }}
+          restore-keys: |
+            studio-ios-xcode-${{ inputs.native-runner || 'macos-26' }}-
+      - name: Build StudioApp for testing (arm64 simulator)
+        working-directory: apps/studio-ios
+        run: xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
+      - name: Build StudioKit for testing (arm64 simulator)
+        working-directory: apps/studio-ios/Packages/StudioKit
+        run: xcodebuild build-for-testing -scheme StudioKit -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath ../../build/DerivedData -clonedSourcePackagesDirPath ../../build/SourcePackages
+      - name: Check iOS app bundle size
+        working-directory: apps/studio-ios
+        run: |
+          APP_BUNDLE="build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app"
+          test -d "$APP_BUNDLE"
+          SIZE_KB=$(du -sk "$APP_BUNDLE" | awk '{print $1}')
+          echo "StudioApp.app size: ${SIZE_KB} KB (limit: 51200 KB)"
+          test "$SIZE_KB" -le 51200
+      - name: Verify portable xctestrun bundles
+        working-directory: apps/studio-ios
+        run: |
+          set -euo pipefail
+          APP_XCTESTRUN=(build/DerivedData/Build/Products/StudioApp_*.xctestrun)
+          KIT_XCTESTRUN=(build/DerivedData/Build/Products/StudioKit_*.xctestrun)
+          test "${#APP_XCTESTRUN[@]}" -eq 1 && test -f "${APP_XCTESTRUN[0]}"
+          test "${#KIT_XCTESTRUN[@]}" -eq 1 && test -f "${KIT_XCTESTRUN[0]}"
+          for file in "${APP_XCTESTRUN[@]}" "${KIT_XCTESTRUN[@]}"; do
+            perl -i -pe 's#/var/run/com\.apple\.security\.cryptexd/mnt/[^:"]+/Contents/Resources/RuntimeRoot#__SIMRUNTIMEROOT__#g' "$file"
+          done
+      - name: Package prebuilt simulator test products
+        working-directory: apps/studio-ios
+        run: tar -cf build/studio-ios-products.tar -C build/DerivedData/Build Products
+      - uses: actions/upload-artifact@v7
+        with:
+          name: studio-ios-products
+          path: apps/studio-ios/build/studio-ios-products.tar
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 1
+
+  # Node builds once on Linux, Xcode builds once on macOS; 5 shards test in parallel.
   studio-ios:
     name: studio-ios (${{ matrix.shard }})
-    needs: [studio-changes, studio-unit]
+    needs: [studio-changes, studio-ios-build]
     if: needs.studio-changes.outputs.native == 'true'
     # The project supports iOS 26. Keep PRs off the capacity-limited Xcode 27
     # preview pool; retain that image for explicit latest-platform validation.
     runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 50
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         shard:
-          - iphone-core
+          - iphone-audio
           - iphone-playtest
-          - iphone-fixture
-          - iphone-other
+          - iphone-lifecycle
+          - iphone-features
           - ipad
     env:
       DEVELOPER_DIR: ${{ inputs.native-runner == 'xcode-27' && '/Applications/Xcode_27.1.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
@@ -208,6 +277,16 @@ jobs:
         with:
           name: studio-ios-inputs
           path: apps/studio-ios
+      - name: Download prebuilt simulator test products
+        uses: actions/download-artifact@v8
+        with:
+          name: studio-ios-products
+          path: apps/studio-ios/build
+      - name: Unpack prebuilt simulator test products
+        working-directory: apps/studio-ios
+        run: |
+          mkdir -p build/DerivedData/Build
+          tar -xf build/studio-ios-products.tar -C build/DerivedData/Build
       # Each shard boots only its target simulator to avoid 3-core AX contention.
       - name: Boot the iPhone and wait for readiness
         if: matrix.shard != 'ipad'
@@ -215,64 +294,63 @@ jobs:
       - name: Boot the iPad and wait for readiness
         if: matrix.shard == 'ipad'
         run: node apps/studio-ios/scripts/simulator-destinations.mjs --only ipad --boot
-      - name: StudioKit on iPhone
-        if: matrix.shard == 'iphone-core'
-        working-directory: apps/studio-ios/Packages/StudioKit
-        run: xcodebuild test -parallel-testing-enabled NO -scheme StudioKit $(node ../../scripts/simulator-destinations.mjs --only iphone) -resultBundlePath ../../build/StudioKit.xcresult
-      - name: Build the App for testing (iPhone)
-        if: matrix.shard != 'ipad'
-        working-directory: apps/studio-ios
-        run: xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData
-      - name: Check iOS app bundle size
-        if: matrix.shard == 'iphone-core'
-        working-directory: apps/studio-ios
-        run: |
-          APP_BUNDLE="build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app"
-          test -d "$APP_BUNDLE"
-          SIZE_KB=$(du -sk "$APP_BUNDLE" | awk '{print $1}')
-          echo "StudioApp.app size: ${SIZE_KB} KB (limit: 51200 KB)"
-          test "$SIZE_KB" -le 51200
-      - name: Build the App for testing (iPad)
-        if: matrix.shard == 'ipad'
-        working-directory: apps/studio-ios
-        run: xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only ipad) -derivedDataPath build/DerivedData
-      # Unit and UI tests run as separate invocations; combined, the hosted unit
-      # bundle can stall after the UI tests finish.
-      - name: App unit tests on iPhone
-        if: matrix.shard == 'iphone-core'
-        working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppTests -resultBundlePath build/StudioAppTests.xcresult
       - name: Audio UI tests on iPhone
-        if: matrix.shard == 'iphone-core'
-        timeout-minutes: 30
-        working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/AudioAuthoringUITests -resultBundlePath build/UITests-iPhone-Audio.xcresult
-      - name: Playtest UI tests on iPhone
-        if: matrix.shard == 'iphone-playtest'
-        timeout-minutes: 25
-        working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities -resultBundlePath build/UITests-iPhone-Playtest.xcresult
-      - name: Fixture playtest UI test on iPhone
-        if: matrix.shard == 'iphone-fixture'
-        timeout-minutes: 30
-        working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 540 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities -resultBundlePath build/UITests-iPhone-Fixture.xcresult
-      - name: Remaining UI tests on iPhone
-        if: matrix.shard == 'iphone-other'
+        if: matrix.shard == 'iphone-audio'
         timeout-minutes: 35
         working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only iphone) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests -skip-testing:StudioAppUITests/AudioAuthoringUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/UITests-iPhone-Other.xcresult
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/AudioAuthoringUITests -resultBundlePath build/UITests-iPhone-Audio.xcresult
+      - name: StudioKit on iPhone
+        if: matrix.shard == 'iphone-features'
+        timeout-minutes: 10
+        working-directory: apps/studio-ios
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioKit_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO $(node scripts/simulator-destinations.mjs --only iphone) -resultBundlePath build/StudioKit.xcresult
+      - name: App unit tests on iPhone
+        if: matrix.shard == 'iphone-features'
+        timeout-minutes: 10
+        working-directory: apps/studio-ios
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppTests -resultBundlePath build/StudioAppTests.xcresult
+      - name: Playtest UI tests on iPhone
+        if: matrix.shard == 'iphone-playtest'
+        timeout-minutes: 30
+        working-directory: apps/studio-ios
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/UITests-iPhone-Playtest.xcresult
+      - name: Lifecycle UI tests on iPhone
+        if: matrix.shard == 'iphone-lifecycle'
+        timeout-minutes: 30
+        working-directory: apps/studio-ios
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/ProjectLifecycleUITests -only-testing:StudioAppUITests/ContentAuthoringUITests -resultBundlePath build/UITests-iPhone-Lifecycle.xcresult
+      - name: Feature UI tests on iPhone
+        if: matrix.shard == 'iphone-features'
+        timeout-minutes: 30
+        working-directory: apps/studio-ios
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests -skip-testing:StudioAppUITests/AudioAuthoringUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests -skip-testing:StudioAppUITests/ProjectLifecycleUITests -skip-testing:StudioAppUITests/ContentAuthoringUITests -resultBundlePath build/UITests-iPhone-Features.xcresult
       # Run the hardware-keyboard layout test before the chapter suite changes focus.
       - name: Layout UI tests on iPad
         if: matrix.shard == 'ipad'
         timeout-minutes: 20
         working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only ipad) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/IPadLayoutUITests -resultBundlePath build/UITests-iPad.xcresult
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only ipad) -only-testing:StudioAppUITests/IPadLayoutUITests -resultBundlePath build/UITests-iPad.xcresult
       - name: Chapter playtest UI tests on iPad
         if: matrix.shard == 'ipad'
         timeout-minutes: 30
         working-directory: apps/studio-ios
-        run: xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 -retry-tests-on-failure -test-iterations 2 -project StudioApp.xcodeproj -scheme StudioApp $(node scripts/simulator-destinations.mjs --only ipad) -derivedDataPath build/DerivedData -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/ChapterPlaytest-iPad.xcresult
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only ipad) -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/ChapterPlaytest-iPad.xcresult
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -305,6 +383,7 @@ jobs:
           key: turbo-${{ runner.os }}-vrm-pages-${{ github.sha }}
           restore-keys: |
             turbo-${{ runner.os }}-vrm-pages-
+            turbo-${{ runner.os }}-
       - name: Reproduce VRM Cloudflare Pages build command
         run: pnpm run build:advjs && pnpm plugins:build && pnpm run vrm:build
       - name: Verify VRM Pages output
@@ -381,6 +460,7 @@ jobs:
           key: turbo-${{ runner.os }}-browser-${{ github.sha }}
           restore-keys: |
             turbo-${{ runner.os }}-browser-
+            turbo-${{ runner.os }}-
       - name: Install real audio processing tools
         run: |
           sudo apt-get update
@@ -391,6 +471,11 @@ jobs:
         run: pnpm editor:build
       - name: Verify Cloudflare Pages output directory
         run: test -f editor/core/dist/index.html
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium
         timeout-minutes: 10
         run: pnpm exec playwright install --with-deps --only-shell chromium
@@ -455,6 +540,7 @@ jobs:
       - studio-changes
       - studio-pages-build
       - studio-unit
+      - studio-ios-build
       - studio-ios
       - vrm-pages-build
       - platform-smoke

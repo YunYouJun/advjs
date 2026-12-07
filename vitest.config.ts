@@ -15,6 +15,7 @@ export default defineConfig({
       '@advjs/parser': fileURLToPath(new URL('./packages/parser/src/index.ts', import.meta.url)),
       '@advjs/types': fileURLToPath(new URL('./packages/types/src/index.ts', import.meta.url)),
       '@advjs/assets': fileURLToPath(new URL('./packages/assets/src/index.ts', import.meta.url)),
+      '@advjs/plugin-three': fileURLToPath(new URL('./plugins/plugin-three/src/index.ts', import.meta.url)),
       '@advjs/template': fileURLToPath(new URL('./packages/advjs/template', import.meta.url)),
       '#advjs/data': fileURLToPath(new URL('./tests/fixtures/adv-data.ts', import.meta.url)),
       '#advjs/game/chapters': fileURLToPath(new URL('./tests/fixtures/empty-list.ts', import.meta.url)),
@@ -38,7 +39,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'advjs',
-          include: ['tests/unit/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
+          include: [
+            'tests/unit/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+            'packages/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+            'plugins/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
+          ],
           environment: 'node',
           fileParallelism: true,
         },

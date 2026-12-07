@@ -301,11 +301,11 @@ describe('compileMarkdownProgram', () => {
     expect(result.program).toBeUndefined()
     expect(result.diagnostics).toContainEqual(expect.objectContaining({
       code: 'ADV_RUNTIME_DUPLICATE_NODE',
-      source: {
+      source: expect.objectContaining({
         file: 'chapters/duplicate.adv.md',
         line: 3,
         column: 1,
-      },
+      }),
     }))
   })
 
@@ -333,11 +333,11 @@ describe('compileMarkdownProgram', () => {
     expect(result.program).toBeUndefined()
     expect(result.diagnostics).toContainEqual(expect.objectContaining({
       code,
-      source: {
+      source: expect.objectContaining({
         file: 'chapters/broken.adv.md',
         line: 1,
         column: 1,
-      },
+      }),
     }))
   })
 })

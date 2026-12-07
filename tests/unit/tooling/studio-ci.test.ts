@@ -105,6 +105,7 @@ describe('launch-required', () => {
       'studio-pages-build': { result: studio === 'true' ? 'success' : 'skipped', outputs: {} },
       'studio-changes': { result: 'success', outputs: { native, studio } },
       'studio-unit': { result: studio === 'true' ? 'success' : 'skipped', outputs: {} },
+      'studio-ios-build': { result: native === 'true' ? 'success' : 'skipped', outputs: {} },
       'studio-ios': { result: native === 'true' ? 'success' : 'skipped', outputs: {} },
       ...overrides,
     }
@@ -123,7 +124,7 @@ describe('launch-required', () => {
   it('fails closed when change detection fails or reports nothing', () => {
     expect(() => assertLaunchChecks(needs('true', 'true', { 'studio-changes': { result: 'failure' } }))).toThrow('studio-changes=failure')
     expect(() => assertLaunchChecks(needs('true', 'true', { 'studio-changes': { result: 'success', outputs: {} } }))).toThrow('studio-changes must report')
-    for (const name of ['quality', 'browser', 'platform-smoke', 'vrm-pages-build', 'agent-install-smoke', 'studio-pages-build', 'studio-unit', 'studio-ios']) {
+    for (const name of ['quality', 'browser', 'platform-smoke', 'vrm-pages-build', 'agent-install-smoke', 'studio-pages-build', 'studio-unit', 'studio-ios-build', 'studio-ios']) {
       const missing = needs('true', 'true')
       delete missing[name]
       expect(() => assertLaunchChecks(missing), name).toThrow(`${name}=missing`)

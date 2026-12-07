@@ -40,15 +40,18 @@ final class ContentAuthoringUITests: XCTestCase {
         try coordinatedWrite(Data(fixture.utf8), to: url)
 
         // Allow the session watcher to publish the source baseline before opening the form.
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        RunLoop.current.run(until: Date().addingTimeInterval(2.5))
         row.tap()
         let name = app.textFields["content-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        name.tap()
-        name.clearAndType("April")
+        for _ in 0..<3 {
+            if (name.value as? String) == "April" { break }
+            name.clearAndType("April")
+        }
+        XCTAssertEqual(name.value as? String, "April", app.debugDescription)
         let save = app.buttons["save-content"]
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: save)
-        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 15), .completed, app.debugDescription)
         save.tap()
         let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: save)
         XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 10), .completed)

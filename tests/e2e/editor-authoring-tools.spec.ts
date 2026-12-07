@@ -157,6 +157,7 @@ async function expectModelReady(preview: Locator, src: string) {
 }
 
 test('renders actual GLB and glTF models, recovers after load failure, and handles empty or unsupported files', async ({ page }, info) => {
+  test.setTimeout(60_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   let fail = true

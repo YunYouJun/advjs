@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { RuntimePendingActivity } from '@advjs/types'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'

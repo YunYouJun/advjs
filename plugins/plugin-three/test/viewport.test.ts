@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { BoxGeometry, Mesh, MeshBasicMaterial, OrthographicCamera, Scene, Texture } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createThreeViewport, disposeThreeResources } from '../src'
