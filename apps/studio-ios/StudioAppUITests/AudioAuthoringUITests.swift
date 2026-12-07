@@ -402,6 +402,9 @@ final class AudioAuthoringUITests: XCTestCase {
         var waitedForProvider = false
         var capturedScreenshot = false
         var reopenCount = 0
+        var selectionFailures = 0
+        var switchedToList = false
+        var reloadedFolder = false
         let save = app.buttons["audio-save-metadata"]
         for _ in 0..<40 {
             if expectDismiss, (save.exists && save.isEnabled) || app.alerts.firstMatch.exists {
@@ -413,21 +416,58 @@ final class AudioAuthoringUITests: XCTestCase {
                     capturedScreenshot = true
                 }
                 if confirmSelection(
-                    file, name: name, navBar: navBar,
+                    file, name: name, navBar: navBar, save: save,
                     in: app, expectDismiss: expectDismiss
                 ) {
                     return
                 }
-                if expectDismiss, let reopen, reopenCount < 3 {
-                    let pickerCancel = navBar.buttons["Cancel"].firstMatch
-                    if navBar.exists, pickerCancel.exists, pickerCancel.isHittable {
-                        pickerCancel.tap()
+                selectionFailures += 1
+                if expectDismiss {
+                    if !switchedToList {
+                        switchedToList = true
+                        let overflow = navBar.buttons["OverflowBarButtonItem"].firstMatch
+                        let more = overflow.exists ? overflow : navBar.buttons["More"].firstMatch
+                        if more.exists, more.isHittable {
+                            more.tap()
+                            let list = app.buttons.matching(NSPredicate(format: "label == %@", "List")).firstMatch
+                            if list.waitForExistence(timeout: 3), list.isHittable {
+                                list.tap()
+                            }
+                            else if title.exists, title.isHittable {
+                                title.tap()
+                            }
+                            else {
+                                navBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                            }
+                            continue
+                        }
                     }
-                    if (!navBar.exists || navBar.waitForNonExistence(timeout: 5)),
-                       app.buttons["audio-choose-file"].exists {
-                        reopenCount += 1
-                        reopen()
+                    if !reloadedFolder {
+                        reloadedFolder = true
+                        let navBack = navBar.buttons["BackButton"].firstMatch
+                        let backButton = navBack.exists ? navBack : app.buttons["DOC.navBarButton.backInHistory"].firstMatch
+                        if backButton.exists, backButton.isHittable {
+                            backButton.tap()
+                            continue
+                        }
                     }
+                    if let reopen, reopenCount < 2 {
+                        let pickerCancel = navBar.buttons["Cancel"].firstMatch
+                        if navBar.exists, pickerCancel.exists, pickerCancel.isHittable {
+                            pickerCancel.tap()
+                        }
+                        if (!navBar.exists || navBar.waitForNonExistence(timeout: 5)),
+                           app.buttons["audio-choose-file"].exists {
+                            reopenCount += 1
+                            reopen()
+                            continue
+                        }
+                    }
+                }
+                if selectionFailures >= 4 {
+                    attachScreenshot(app, "audio-file-picker-failed")
+                    XCTFail("Files picker did not accept '\(name)' after \(selectionFailures) attempts\n\(app.debugDescription)")
+                    return
                 }
                 continue
             }
@@ -453,33 +493,33 @@ final class AudioAuthoringUITests: XCTestCase {
     }
 
     private func confirmSelection(
-        _ cell: XCUIElement, name: String, navBar: XCUIElement,
+        _ cell: XCUIElement, name: String, navBar: XCUIElement, save: XCUIElement,
         in app: XCUIApplication, expectDismiss: Bool
     ) -> Bool {
         for attempt in 0..<3 {
             if attempt == 0 {
                 cell.tap()
             }
-            else if attempt == 1, expectDismiss {
+            else if attempt == 1 {
                 let openButton = app.buttons.matching(NSPredicate(format: "label == %@ AND enabled == 1", "Open")).firstMatch
-                if openButton.exists, openButton.isHittable {
+                if expectDismiss, openButton.exists, openButton.isHittable {
                     openButton.tap()
                 }
                 else if cell.exists, cell.isHittable {
-                    cell.doubleTap()
+                    cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
                 }
             }
             else if cell.exists, cell.isHittable {
-                cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                cell.doubleTap()
             }
 
             let condition = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 if expectDismiss {
-                    return !navBar.exists || !cell.exists
+                    return !navBar.exists || (save.exists && save.isEnabled) || app.alerts.firstMatch.exists
                 }
                 return !cell.exists || navBar.staticTexts[name].exists
             }, object: nil)
-            if XCTWaiter.wait(for: [condition], timeout: 6) == .completed {
+            if XCTWaiter.wait(for: [condition], timeout: 4) == .completed {
                 return true
             }
         }
