@@ -54,6 +54,25 @@ extension XCTestCase {
         XCTAssertTrue(introduction.waitForNonExistence(timeout: 5), app.debugDescription)
     }
 
+    func openNewProjectSheet(in app: XCUIApplication) {
+        let field = app.textFields["project-name"].firstMatch
+        let library = app.buttons["new-project"].firstMatch
+        for attempt in 0..<3 {
+            if field.exists { return }
+            if UIDevice.current.userInterfaceIdiom == .pad, !library.exists {
+                let showSidebar = app.buttons["Show Sidebar"].firstMatch
+                if showSidebar.waitForExistence(timeout: attempt == 0 ? 8 : 2) {
+                    showSidebar.tap()
+                }
+            }
+            if library.waitForExistence(timeout: attempt == 0 ? 30 : 8) {
+                library.tap()
+                if field.waitForExistence(timeout: 8) { return }
+            }
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
+    }
+
     func createProjectInSheet(
         in app: XCUIApplication,
         name: String,
@@ -65,6 +84,10 @@ extension XCTestCase {
         let placeholder = field.placeholderValue ?? "My Visual Novel"
         for _ in 0..<3 {
             field.tap()
+            if !app.keyboards.firstMatch.waitForExistence(timeout: 2) {
+                field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                _ = app.keyboards.firstMatch.waitForExistence(timeout: 2)
+            }
             let current = field.value as? String ?? ""
             if current != name {
                 if !current.isEmpty, current != placeholder {

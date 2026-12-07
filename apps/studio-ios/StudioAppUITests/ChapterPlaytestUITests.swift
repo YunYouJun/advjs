@@ -21,13 +21,7 @@ final class ChapterPlaytestUITests: XCTestCase {
     private func openNewProject(_ app: XCUIApplication, name: String, template: String = "visual-novel-starter", captureTemplates: Bool = false) {
         app.launchArguments = ["-studioUITesting", "-studioResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        let library = app.buttons["new-project"].firstMatch
-        if UIDevice.current.userInterfaceIdiom == .pad, !library.exists {
-            let showSidebar = app.buttons["Show Sidebar"].firstMatch
-            if showSidebar.waitForExistence(timeout: 8) { showSidebar.tap() }
-        }
-        XCTAssertTrue(library.waitForExistence(timeout: 30), app.debugDescription)
-        library.tap()
+        openNewProjectSheet(in: app)
 
         createProjectInSheet(in: app, name: name, template: template, captureTemplates: captureTemplates)
     }

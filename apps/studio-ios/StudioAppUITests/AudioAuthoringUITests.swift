@@ -269,9 +269,7 @@ final class AudioAuthoringUITests: XCTestCase {
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let projectName = "Audio Story"
-        let openNew = app.buttons["new-project"].firstMatch
-        if !openNew.exists, app.buttons["Show Sidebar"].exists { app.buttons["Show Sidebar"].tap() }
-        tap(openNew, in: app, timeout: 30)
+        openNewProjectSheet(in: app)
         createProjectInSheet(in: app, name: projectName, template: "visual-novel-starter")
 
         let documents = try studioUITestingDocuments()

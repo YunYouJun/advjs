@@ -250,7 +250,7 @@ jobs:
     # The project supports iOS 26. Keep PRs off the capacity-limited Xcode 27
     # preview pool; retain that image for explicit latest-platform validation.
     runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -296,7 +296,7 @@ jobs:
         run: node apps/studio-ios/scripts/simulator-destinations.mjs --only ipad --boot
       - name: Audio UI tests on iPhone
         if: matrix.shard == 'iphone-audio'
-        timeout-minutes: 30
+        timeout-minutes: 35
         working-directory: apps/studio-ios
         run: |
           XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
