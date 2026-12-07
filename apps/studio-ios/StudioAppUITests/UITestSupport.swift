@@ -1,6 +1,9 @@
 import XCTest
 
 @MainActor
+private var keyboardIntroductionHandled = false
+
+@MainActor
 extension XCTestCase {
     func attachScreenshot(_ app: XCUIApplication, _ name: String) {
         // Use the main screen snapshot on both idioms to avoid iPhone AX IPC timeouts and iPad landscape cropping.
@@ -37,7 +40,13 @@ extension XCTestCase {
     /// the first keyboard. It accepts typing but intercepts subsequent taps.
     func dismissKeyboardIntroduction(in app: XCUIApplication) {
         let introduction = app.otherElements["UIContinuousPathIntroductionView"].firstMatch
-        guard introduction.waitForExistence(timeout: 3) else { return }
+        if keyboardIntroductionHandled {
+            guard introduction.exists else { return }
+        }
+        else {
+            keyboardIntroductionHandled = true
+            guard introduction.waitForExistence(timeout: 2.5) else { return }
+        }
         attachScreenshot(app, "keyboard-introduction")
         let continueButton = introduction.buttons.firstMatch
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
@@ -56,7 +65,6 @@ extension XCTestCase {
         let placeholder = field.placeholderValue ?? "My Visual Novel"
         for _ in 0..<3 {
             field.tap()
-            dismissKeyboardIntroduction(in: app)
             let current = field.value as? String ?? ""
             if current != name {
                 if !current.isEmpty, current != placeholder {
