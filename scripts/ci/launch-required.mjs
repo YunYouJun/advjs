@@ -8,7 +8,6 @@ export const LAUNCH_CHECKS = Object.freeze({
   'studio-changes': null,
   'studio-pages-build': 'studio',
   'studio-unit': 'studio',
-  'studio-ios-build': 'native',
   'studio-ios': 'native',
   'vrm-pages-build': null,
   'platform-smoke': null,
