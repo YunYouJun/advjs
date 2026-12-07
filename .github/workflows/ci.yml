@@ -70,7 +70,7 @@ jobs:
       - name: Check game theme type contracts
         run: pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit
       - name: Run unit tests
-        run: pnpm vitest run tests/unit --reporter=default
+        run: pnpm vitest run --project advjs --reporter=default
 
   # Studio jobs run only for relevant changes; launch-required verifies skips.
   studio-changes:

@@ -108,13 +108,13 @@ describe('github Actions launch baseline', () => {
       ['pnpm', ['build']],
       ['pnpm', ['-C', 'editor/core', 'exec', 'nuxt', 'prepare']],
     ])
-    for (const command of ['pnpm typecheck', 'pnpm lint', 'pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit', 'pnpm vitest run tests/unit --reporter=default'])
+    for (const command of ['pnpm typecheck', 'pnpm lint', 'pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit', 'pnpm vitest run --project advjs --reporter=default'])
       expectCommandBefore(quality, preparation, command)
     const installAudio = runCommands(quality).find(command => command.includes('apt-get install --yes --no-install-recommends ffmpeg'))!
     expect(installAudio).toContain('sudo apt-get update')
     expect(installAudio).toContain('ffmpeg -version')
     expect(installAudio).toContain('ffprobe -version')
-    expectCommandBefore(quality, installAudio, 'pnpm vitest run tests/unit --reporter=default')
+    expectCommandBefore(quality, installAudio, 'pnpm vitest run --project advjs --reporter=default')
   })
 
   it('checks Editor sources and all installed-package flows on macOS and Windows', async () => {
