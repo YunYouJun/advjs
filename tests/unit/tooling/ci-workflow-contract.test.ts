@@ -162,8 +162,8 @@ describe('github Actions launch baseline', () => {
 
   it('keeps native Xcode and simulator suites isolated in dedicated studio-ios workflow', () => {
     const ios = readWorkflow('studio-ios')
-    expect(ios.on.push).toEqual({ branches: ['dev', 'main'], paths: ['apps/studio-ios/**'] })
-    expect(ios.on.pull_request).toEqual({ branches: ['dev', 'main'], paths: ['apps/studio-ios/**'] })
+    expect(ios.on.push).toEqual({ branches: ['main'], paths: ['apps/studio-ios/**'] })
+    expect(ios.on.pull_request).toEqual({ branches: ['main'], paths: ['apps/studio-ios/**'] })
     expect(ios.on.workflow_dispatch?.inputs?.['native-runner']).toEqual({
       description: 'Native Apple test image (preview images may queue longer)',
       type: 'choice',
@@ -278,12 +278,12 @@ describe('github Actions launch baseline', () => {
     expect(runCommands(ci.jobs['agent-install-smoke'])).toContain('pnpm vitest run tests/launch/agent-install-smoke.test.ts --reporter=default')
   })
 
-  it('preserves frozen installs, current cache actions, and the fail-closed aggregate for dev and main', () => {
+  it('preserves frozen installs, current cache actions, and the fail-closed aggregate for main', () => {
     const workflows = ['ci', 'demo', 'docs'].map(readWorkflow)
     const ci = workflows[0]
     for (const workflow of workflows) {
-      expect(workflow.on.push?.branches).toEqual(['dev', 'main'])
-      expect(workflow.on.pull_request?.branches).toEqual(['dev', 'main'])
+      expect(workflow.on.push?.branches).toEqual(['main'])
+      expect(workflow.on.pull_request?.branches).toEqual(['main'])
       for (const [jobName, job] of Object.entries(workflow.jobs)) {
         const commands = runCommands(job)
         const installs = !['launch-required', 'studio-changes'].includes(jobName)

@@ -4,7 +4,7 @@ ADV.JS 使用 GitHub Actions 检查合并条件，Cloudflare Pages 提供 PR 预
 
 ## 必需合并检查
 
-`config/ci-deployment-policy.json` 是仓库策略的权威配置。`dev` 和 `main` 使用 `Required GitHub Actions checks` ruleset，要求分支与目标分支同步，并要求以下检查由 GitHub Actions 应用报告成功：
+`config/ci-deployment-policy.json` 是仓库策略的权威配置。`main` 使用 `Required GitHub Actions checks` ruleset，要求分支与目标分支同步，并要求以下检查由 GitHub Actions 应用报告成功：
 
 | 检查                   | 覆盖内容                                             |
 | ---------------------- | ---------------------------------------------------- |
@@ -41,7 +41,7 @@ gh api repos/YunYouJun/advjs/rulesets --method POST --input /tmp/advjs-required-
 
 原生的 Apple 构建与测试已拆分为独立工作流 `.github/workflows/studio-ios.yml`（`ADV.JS Studio iOS`）：
 
-- **触发时机**：在 `dev` / `main` 发生 `apps/studio-ios/**` 改动的 `push` / `pull_request`、每日定时（`0 19 * * *`）、手动 `workflow_dispatch` 与 `workflow_call` 时触发。
+- **触发时机**：在 `main` 发生 `apps/studio-ios/**` 改动的 `push` / `pull_request`、每日定时（`0 19 * * *`）、手动 `workflow_dispatch` 与 `workflow_call` 时触发。
 - **输入与构建复用**：`studio-ios-inputs`（Linux）生成引擎、golden 数据、示例包与离线播放器等平台无关产物，通过 `studio-ios-inputs` artifact（保留 7 天）传入 macOS；`studio-ios-build` 统一编译 `StudioApp` 与 `StudioKit` 测试产物并校验 51,200 KB 包体上限；`studio-ios-unit` 在 iPhone 模拟器运行 `StudioKit` 与 `StudioAppTests`。
 - **分片 XCUITest（`studio-ios-ui`）**：包含 `iphone-audio`、`iphone-playtest`、`iphone-lifecycle`、`iphone-features` 与 `ipad` 5 个分片，仅在定时调度、手动触发或 `workflow_call`（`run-ui-tests` 默认为 `true`）时运行，验收结果 artifact 保留 30 天。
 - **Apple 工具链选择**：默认使用 `macos-26` 与固定 Xcode 26.6 在 iOS 26 模拟器运行；需要验证 iOS 27 时，可手动触发 `ADV.JS Studio iOS` 并将 `native-runner` 选择为 `xcode-27`（固定 Xcode 27.1，GitHub 预览镜像可能存在[容量与排队问题](https://github.com/actions/runner-images/issues/14404)）。
@@ -58,13 +58,13 @@ Editor、Studio 和 VRM 使用已有 Git 集成项目。Docs、Demo 和 Parser �
 | Demo   | `advjs-demo-preview`   | `pnpm build:demo`        | `demo/starter/dist`               |
 | Parser | `advjs-parser-preview` | `pnpm parser:play:build` | `packages/parser/playground/dist` |
 
-三个项目关联同一 GitHub 仓库，在特性分支推送时发布受影响站点，并在 PR 中提供预览链接。`dev`、`main` 不触发这些项目；生产发布关闭。Node 与 pnpm 版本取自 `.node-version` 和 `package.json`，预览环境仅设置这两个构建工具版本，不复制生产凭据。
+三个项目关联同一 GitHub 仓库，在特性分支推送时发布受影响站点，并在 PR 中提供预览链接。`main` 不触发这些项目；生产发布关闭。Node 与 pnpm 版本取自 `.node-version` 和 `package.json`，预览环境仅设置这两个构建工具版本，不复制生产凭据。
 
 `pagesPreviewProject(key, repository)` 生成 Pages API 配置；它拒绝其他仓库。管理员可通过 Pages API 创建项目或同步设置，Git 集成自动负责构建，不需要把 Cloudflare 发布凭据交给 PR 的 GitHub Actions 工作流。
 
 ## Vercel 生产与按需预览
 
-Vercel 的 `advjs`、`advjs-demo` 继续从 `main` 自动发布生产；`advjs-parser` 继续从 `dev` 自动发布。项目设置 `previewDeploymentsDisabled: true`，使普通 PR 推送不再自动生成 Vercel 预览。无需修改生产分支、构建目录、域名或环境变量。
+Vercel 的 `advjs`、`advjs-demo` 与 `advjs-parser` 统一从 `main` 自动发布生产。项目设置 `previewDeploymentsDisabled: true`，使普通 PR 推送不再自动生成 Vercel 预览。无需修改构建目录、域名或环境变量。
 
 需要验证 Vercel 特有行为时，在项目控制台显式创建对应提交的预览，或使用已登录的 Vercel CLI：
 
@@ -78,6 +78,6 @@ vercel --scope yunyoujuns-projects
 
 ## 验证
 
-检查 GitHub 的两个目标分支是否应用同名 ruleset、检查来源是否为 GitHub Actions，以及 PR 的五项必需检查是否成功。确认普通 PR 没有自动 Vercel 部署，Cloudflare 预览的提交与 PR head 一致，并验证首页、Demo 路由和 Parser 解析输出。最后显式创建一次 Vercel 预览，确认按需部署仍可执行。
+检查 GitHub 的 `main` 分支是否应用同名 ruleset、检查来源是否为 GitHub Actions，以及 PR 的五项必需检查是否成功。确认普通 PR 没有自动 Vercel 部署，Cloudflare 预览的提交与 PR head 一致，并验证首页、Demo 路由和 Parser 解析输出。最后显式创建一次 Vercel 预览，确认按需部署仍可执行。
 
 参考 [GitHub 必需状态检查](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging)、[Cloudflare 分支控制](https://developers.cloudflare.com/pages/configuration/branch-build-controls/)和 [Vercel 项目 API](https://vercel.com/docs/rest-api/projects/update-an-existing-project)。

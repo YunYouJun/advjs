@@ -3,13 +3,11 @@ name: ADV.JS Studio iOS
 on:
   push:
     branches:
-      - dev
       - main
     paths:
       - 'apps/studio-ios/**'
   pull_request:
     branches:
-      - dev
       - main
     paths:
       - 'apps/studio-ios/**'

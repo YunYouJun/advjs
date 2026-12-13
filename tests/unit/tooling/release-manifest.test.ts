@@ -33,7 +33,6 @@ async function fixture() {
   await git(root, ['commit', '-m', 'chore: initialize release fixture'])
   const mainSha = await git(root, ['rev-parse', 'HEAD'])
   const mainTree = await git(root, ['rev-parse', 'HEAD^{tree}'])
-  await git(root, ['switch', '-c', 'dev'])
   await writeFile(join(root, 'README.md'), 'candidate\n')
   await git(root, ['add', '.'])
   await git(root, ['commit', '-m', 'feat(editor): add launch workflow'])
@@ -99,7 +98,7 @@ describe('immutable release manifests', () => {
     expect(manifest).toMatchObject({
       schemaVersion: 1,
       status: 'candidate',
-      source: { ref: 'dev', sha: data.sourceSha },
+      source: { ref: 'main', sha: data.sourceSha },
       previous: {
         main: { sha: data.mainSha },
         npmDistTags: { advjs: { latest: '0.1.1' } },
