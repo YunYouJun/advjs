@@ -10,7 +10,7 @@
  *
  * Statuses are checked against what is actually published (npm `latest`, GitHub releases, live
  * sites), not against the docs alone. Record the evidence in `note` and the date in `checked`.
- * Last full pass: 2026-10-22, against npm 0.1.4 (published 2026-10-12) and GitHub release v0.1.4.
+ * Last full pass: 2026-12-13, against npm 0.1.6 (published 2026-12-13) and GitHub release v0.1.4.
  */
 export type FeatureStatusKind = 'preview' | 'unreleased' | 'planned'
 
@@ -64,15 +64,6 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
     docs: '/guide/authoring-voice',
     checked: '2026-10-22',
   },
-  'adv-theme': {
-    status: 'unreleased',
-    label: { zh: 'adv theme 命令与 adv-theme Skill', en: 'The adv theme command and adv-theme Skill' },
-    note: {
-      zh: '仓库里的 CLI 有 `adv theme`；npm 上的 advjs@0.1.4 没有这个命令，也不带 adv-theme Skill。',
-      en: 'The CLI in the repository has `adv theme`; advjs@0.1.4 on npm has neither the command nor the adv-theme Skill.',
-    },
-    checked: '2026-10-22',
-  },
 
   // Products
 
@@ -80,11 +71,11 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
     status: 'unreleased',
     label: { zh: 'Editor 桌面客户端', en: 'Editor desktop client' },
     note: {
-      zh: '打包流程在仓库里（apps/desktop 0.1.5）；GitHub Release v0.1.4 还没有附带客户端安装包。',
-      en: 'The packaging pipeline is in the repository (apps/desktop 0.1.5); GitHub release v0.1.4 has no client builds attached yet.',
+      zh: '打包流程在仓库里（apps/desktop 0.1.6）；GitHub Release v0.1.4 还没有附带客户端安装包。',
+      en: 'The packaging pipeline is in the repository (apps/desktop 0.1.6); GitHub release v0.1.4 has no client builds attached yet.',
     },
     docs: '/guide/editor/desktop',
-    checked: '2026-10-22',
+    checked: '2026-12-13',
   },
   'studio': {
     status: 'preview',
