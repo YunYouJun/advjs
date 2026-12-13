@@ -13,7 +13,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import Layouts from 'vite-plugin-vue-layouts-next'
 import VueRouter from 'vue-router/vite'
 
-import { commonAlias } from '../../shared/node'
+import { commonAlias } from '../../../config/monorepo-vite'
 
 const markdownWrapperClasses = 'prose prose-sm m-auto text-left'
 const httpsPattern = /^https?:\/\//

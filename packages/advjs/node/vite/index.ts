@@ -20,6 +20,8 @@ import { createRoutesFolders } from './routes'
 import { createUnocssPlugin } from './unocss'
 import { createVuePlugin } from './vue'
 
+export { advFramework, vitePluginAdv } from './framework'
+
 const httpsPattern = /^https?:\/\//
 
 export async function ViteAdvPlugin(

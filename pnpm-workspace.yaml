@@ -78,6 +78,7 @@ sideEffectsCache: false
 pmOnFail: download
 
 packages:
+  - benchmarks
   - demo/*
   - docs
   - editor/*
@@ -87,6 +88,7 @@ packages:
   - plugins/*
   - templates/*
   - themes/*
+  - tools/*
   - playground
   - apps/*
   - apps/studio/cloudbase/functions/*

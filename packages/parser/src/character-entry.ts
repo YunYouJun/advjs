@@ -1,8 +1,14 @@
-export * from './catalog'
+export {
+  exportCharacterForAI,
+  exportCharacterVisualForAI,
+  parseCharacterMd,
+  stringifyCharacterMd,
+} from './character'
 /**
  * @packageDocumentation
  * Shared character entry point for ADV.JS and character-driven applications.
  */
+export * from './character-catalog'
 export {
   CharacterAttributesAiSchema,
   CharacterAttributesSchema,
@@ -16,13 +22,9 @@ export {
   CharacterRpgStatsSchema,
   CharacterVisualReferenceSchema,
   CharacterVisualSchema,
-  exportCharacterForAI,
-  exportCharacterVisualForAI,
   formatCharacterFrontmatterError,
-  parseCharacterMd,
-  stringifyCharacterMd,
-} from '@advjs/parser'
-export type { CharacterFrontmatterParsed } from '@advjs/parser'
+} from './schemas/character'
+export type { CharacterFrontmatterParsed } from './schemas/character'
 export type {
   AdvCharacter,
   AdvCharacterAttributes,

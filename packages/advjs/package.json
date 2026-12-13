@@ -23,6 +23,10 @@
       "types": "./dist/node/index.d.mts",
       "default": "./dist/node/index.mjs"
     },
+    "./vite": {
+      "types": "./dist/vite/index.d.mts",
+      "default": "./dist/vite/index.mjs"
+    },
     ".": "./dist/node/index.mjs",
     "./*": "./*"
   },

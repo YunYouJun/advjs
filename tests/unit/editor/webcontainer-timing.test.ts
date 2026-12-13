@@ -4,7 +4,7 @@ import type { WebContainer } from '@webcontainer/api'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { createHtmlDownloadFilename, useAdvWebContainer } from '../../../packages/webcontainer/src/composable'
+import { createHtmlDownloadFilename, useAdvWebContainer } from '../../../playground/src/webcontainer/composable'
 
 function createProcess(exitCode = 0) {
   return {

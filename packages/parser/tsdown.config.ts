@@ -5,6 +5,7 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     fs: 'src/fs.ts',
+    character: 'src/character-entry.ts',
   },
   format: ['esm'],
   dts: true,

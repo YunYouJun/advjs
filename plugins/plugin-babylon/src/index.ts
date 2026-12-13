@@ -6,6 +6,7 @@
 import type * as BABYLON from '@babylonjs/core'
 
 export * from './camera'
+export * from './constants'
 
 export * from './light'
 export * from './scene'

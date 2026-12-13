@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import { commonAlias } from '../../packages/shared/node'
+import { commonAlias } from '../../config/monorepo-vite'
 
 export default defineConfig({
   resolve: {

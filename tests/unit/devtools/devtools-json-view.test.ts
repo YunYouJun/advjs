@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { App } from 'vue'
-import type { JsonHighlightToken } from '../../../packages/shared/json-highlight'
+import type { JsonHighlightToken } from '../../../packages/devtools/src/json-highlight'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import { jsonHighlightKey } from '../../../packages/devtools/client/composables/useJsonHighlight'

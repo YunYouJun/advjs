@@ -1,5 +1,6 @@
 import type { AdvCharacter } from '@advjs/types'
-import { CharacterFrontmatterSchema, formatCharacterFrontmatterError, parseCharacterMd } from '@advjs/parser'
+import { parseCharacterMd } from './character'
+import { CharacterFrontmatterSchema, formatCharacterFrontmatterError } from './schemas/character'
 
 export interface CharacterSource {
   /** Identifier used in diagnostics, usually the source file path. */

@@ -9,6 +9,6 @@ export default defineConfig({
   clean: true,
   outExtensions: () => ({ js: '.mjs', dts: '.d.ts' }),
   deps: {
-    neverBundle: ['advjs', '@advjs/client', '@advjs/shared', '@advjs/types', 'vue', 'pinia'],
+    neverBundle: ['advjs', '@advjs/client', '@advjs/types', 'vue', 'pinia'],
   },
 })

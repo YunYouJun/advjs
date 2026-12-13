@@ -1,6 +1,6 @@
 import type { ShikiServiceApi } from '@devframes/service-shiki'
 import theme from 'shiki/themes/vitesse-light.mjs'
-import { canHighlightJson, createJsonHighlightPalette, flattenJsonHighlightTokens } from '../../shared/json-highlight'
+import { canHighlightJson, createJsonHighlightPalette, flattenJsonHighlightTokens } from './json-highlight'
 
 const palette = createJsonHighlightPalette(theme)
 

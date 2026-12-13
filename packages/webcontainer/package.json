@@ -1,9 +1,0 @@
-{
-  "type": "module",
-  "private": true,
-  "dependencies": {
-    "@webcontainer/api": "catalog:build",
-    "@xterm/addon-fit": "catalog:",
-    "@xterm/xterm": "catalog:cli"
-  }
-}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createCharacterCatalog, parseCharacterCatalog } from '../src'
+import { createCharacterCatalog, parseCharacterCatalog } from '../src/character-entry'
 
 describe('character catalog', () => {
   it('parses and indexes character markdown', () => {

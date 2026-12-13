@@ -53,7 +53,6 @@
     "@iconify-json/ri": "catalog:icons"
   },
   "devDependencies": {
-    "@advjs/core": "workspace:0.1.5",
-    "advjs": "workspace:0.1.5"
+    "@advjs/core": "workspace:0.1.5"
   }
 }

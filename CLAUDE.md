@@ -31,7 +31,7 @@ pnpm docs                       # Run docs dev server
 ## Build Order
 
 Packages have dependencies that require ordered builds:
-`@advjs/types` → `@advjs/parser` → `@advjs/core` → `advjs`
+`@advjs/types` → `@advjs/assets` → `@advjs/audio` / `@advjs/parser` → `@advjs/core` → `advjs`
 
 Use `pnpm build:advjs` to build the full chain in order.
 
@@ -42,18 +42,15 @@ Managed with pnpm workspaces. Dependency versions use pnpm catalogs (defined in 
 ### Key Packages (`packages/`)
 
 - **`@advjs/types`** — Shared TypeScript type declarations for the entire project
-- **`@advjs/parser`** — Markdown-to-AST parser using unified/remark ecosystem. Parses `.adv.md` files into a structured AST for the game engine
+- **`@advjs/parser`** — Markdown-to-AST parser using unified/remark ecosystem (with `@advjs/parser/character` for character catalog/frontmatter). Parses `.adv.md` files into a structured AST for the game engine
 - **`@advjs/core`** — Core engine library: game engine runtime, session management, i18n, VRM model support
-- **`advjs`** — Main entry package with CLI (`adv` binary), Vite plugin integration, node/client split architecture, theme resolution
+- **`advjs`** — Main entry package with CLI (`adv` binary), Vite plugin integration (`advjs/vite`), node/client split architecture, theme resolution
 - **`@advjs/client`** — Vue 3 client app: pages, layouts, components, composables, Pixi.js integration
 - **`@advjs/gui`** — GUI components (publishable)
-- **`@advjs/shared`** — Shared utilities between node and client
-- **`@advjs/vite-plugin-adv`** — Vite plugin for ADV.JS
-- **`@advjs/flow`** — Visual flow/node editor using Vue Flow
 
 ### Plugins (`plugins/`)
 
-External integrations: Babylon.js 3D (`plugin-babylon`), Three.js (`plugin-three`), Tencent COS storage (`plugin-cos`), Feishu/Lark (`plugin-feishu`), OBS WebSocket (`plugin-obs`), OpenAI (`plugin-openai`), Runware AI images (`plugin-runware`), Playwright automation (`plugin-playwright`), Pominis characters (`plugin-pominis`).
+External integrations: Babylon.js 3D (`plugin-babylon`), Three.js (`plugin-three`), Tencent COS storage (`plugin-cos`), OBS WebSocket (`plugin-obs`), OpenAI (`plugin-openai`), Runware AI images (`plugin-runware`), Pominis characters (`plugin-pominis`), Breeze TTS (`plugin-breeze-tts`), Qwen TTS (`plugin-qwen-tts`), Interactions (`plugin-interactions`). Internal Feishu bitable scripts live in `tools/feishu/`.
 
 ### Themes (`themes/`)
 
@@ -66,7 +63,7 @@ External integrations: Babylon.js 3D (`plugin-babylon`), Three.js (`plugin-three
 
 ### Build Tooling
 
-- All packages use **unbuild** for building
+- All packages use **tsdown** for building (orchestrated with Turborepo)
 - The `advjs` main package uses **Vite** for its client-side bundling
 - UnoCSS config at root re-exports from `editor/core/uno.config`
 

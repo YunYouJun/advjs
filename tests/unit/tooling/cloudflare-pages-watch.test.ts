@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getWatchPolicy, matchesWatchPath, shouldBuild, syncWatchPolicies, watchConfig } from '../../../scripts/cloudflare-pages-watch.mjs'
@@ -28,8 +28,8 @@ describe('cloudflare Pages build watch paths', () => {
     ['demo/starter/public/md/chapters/hello.adv.md', ['editor']],
     ['apps/desktop/src/project-names.ts', ['editor']],
     ['packages/agent/src/index.ts', ['studio', 'editor']],
-    ['packages/shared/adv-monaco.ts', keys],
-    ['packages/shared/json-highlight.ts', ['editor', 'vrm']],
+    ['packages/parser/syntaxes/adv-monaco.ts', keys],
+    ['packages/devtools/src/json-highlight.ts', ['editor', 'vrm']],
     ['plugins/plugin-interactions/client/StarMapActivity.vue', ['studio']],
     ['plugins/plugin-pominis/src/index.ts', ['editor']],
     ['packages/advjs/template/adv/chapters/README.md', ['editor', 'vrm']],
@@ -100,6 +100,7 @@ describe('cloudflare Pages build watch paths', () => {
     const manifests = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*package.json'], { cwd: root, encoding: 'utf8' })
       .trim()
       .split('\n')
+      .filter(path => existsSync(resolve(root, path)))
       .map(path => ({ path, ...JSON.parse(readFileSync(resolve(root, path), 'utf8')) }))
     const byName = new Map(manifests.map(manifest => [manifest.name, manifest]))
     for (const key of keys) {
@@ -124,7 +125,7 @@ describe('cloudflare Pages build watch paths', () => {
   })
 
   it('covers app relative imports outside its own directory, including raw template Markdown', () => {
-    const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).trim().split('\n')
+    const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).trim().split('\n').filter(path => existsSync(resolve(root, path)))
     for (const key of keys) {
       const workspace = getWatchPolicy(key).workspace
       for (const file of files.filter(path => path.startsWith(`${workspace}/`) && /\.(?:ts|vue|scss)$/.test(path) && !/\/__tests__\/|\/tests\/|\.test\.|\.spec\./.test(path))) {

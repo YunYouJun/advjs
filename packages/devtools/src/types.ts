@@ -1,6 +1,6 @@
 import type { RuntimeNode, RuntimeState, RuntimeTraceEntry } from '@advjs/types'
 import type {} from 'devframe'
-import type { JsonHighlightToken } from '../../shared/json-highlight'
+import type { JsonHighlightToken } from './json-highlight'
 
 export const DEVTOOLS_EVENT = 'advjs:devtools:snapshot'
 export const DEVTOOLS_RUNTIME_EVENT = 'advjs:devtools:runtime'

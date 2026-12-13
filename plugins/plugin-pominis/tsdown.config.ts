@@ -11,6 +11,6 @@ export default defineConfig({
   outExtensions: () => ({ js: '.mjs', dts: '.d.ts' }),
   deps: {
     alwaysBundle: ['@antfu/utils'],
-    neverBundle: ['advjs', '@advjs/client', '@advjs/core', '@advjs/shared', '@advjs/types', 'vue', 'defu'],
+    neverBundle: ['advjs', '@advjs/client', '@advjs/core', '@advjs/types', 'vue', 'defu'],
   },
 })

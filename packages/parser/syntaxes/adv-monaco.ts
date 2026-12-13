@@ -2,7 +2,7 @@ import type * as Monaco from 'monaco-editor'
 import type { LanguageRegistration, ThemeRegistration } from 'shiki/core'
 import type { StateStack } from 'shiki/textmate'
 import { consola } from 'consola/browser'
-import advPalette from '../parser/syntaxes/adv.palette.json'
+import advPalette from './adv.palette.json'
 
 /** Monaco language id for `.adv.md`, matching the TextMate grammar name. */
 export const ADV_LANGUAGE_ID = 'adv'
@@ -143,7 +143,7 @@ export async function createAdvTokensProvider(): Promise<Monaco.languages.Tokens
     import('shiki/textmate'),
     import('shiki/langs/markdown.mjs'),
     import('shiki/langs/yaml.mjs'),
-    import('../parser/syntaxes/adv.tmLanguage.json'),
+    import('./adv.tmLanguage.json'),
   ])
   const highlighter = await createHighlighterCore({
     langs: [markdown.default, yaml.default, grammar.default as unknown as LanguageRegistration],

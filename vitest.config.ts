@@ -12,6 +12,7 @@ export default defineConfig({
       '@advjs/editor-sdk/node': fileURLToPath(new URL('./packages/editor-sdk/src/node.ts', import.meta.url)),
       '@advjs/editor-sdk': fileURLToPath(new URL('./packages/editor-sdk/src/index.ts', import.meta.url)),
       '@advjs/audio': fileURLToPath(new URL('./packages/audio/src/index.ts', import.meta.url)),
+      '@advjs/parser/character': fileURLToPath(new URL('./packages/parser/src/character-entry.ts', import.meta.url)),
       '@advjs/parser': fileURLToPath(new URL('./packages/parser/src/index.ts', import.meta.url)),
       '@advjs/types': fileURLToPath(new URL('./packages/types/src/index.ts', import.meta.url)),
       '@advjs/assets': fileURLToPath(new URL('./packages/assets/src/index.ts', import.meta.url)),
