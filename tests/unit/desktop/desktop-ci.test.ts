@@ -86,7 +86,7 @@ describe('desktop CI scope', () => {
 
   it('keeps ordinary PR checks lightweight and runs the complete matrix only on manual dispatch', async () => {
     const ci = parse(await readFile(resolve(root, '.github/workflows/desktop.yml'), 'utf8'))
-    expect(ci.on).toEqual({ push: { branches: ['dev', 'main'] }, pull_request: { branches: ['dev', 'main'] }, workflow_dispatch: null })
+    expect(ci.on).toEqual({ push: { branches: ['main'] }, pull_request: { branches: ['main'] }, workflow_dispatch: null })
     expect(ci.jobs.build.steps.some((step: { run?: string }) => step.run === 'node apps/desktop/scripts/build.mjs')).toBe(true)
     expect(ci.jobs.build.steps.some((step: { run?: string }) => step.run?.includes('desktop:make'))).toBe(false)
     expect(ci.jobs['linux-package'].if).toBe('github.event_name != \'workflow_dispatch\' && needs.build.outputs.package == \'true\'')

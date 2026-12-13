@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Exact dev commit SHA to package
+        description: Exact main commit SHA to package
         required: true
         type: string
       version:

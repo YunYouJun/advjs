@@ -33,20 +33,20 @@ export function pagesPreviewProject(key, repository) {
     throw new Error('Preview repository mismatch')
   return {
     name: project.name,
-    production_branch: 'dev',
+    production_branch: 'main',
     build_config: { build_command: project.buildCommand, destination_dir: project.outputDirectory, root_dir: '', build_caching: true },
     source: { type: 'github', config: {
       owner,
       owner_id: String(repository.owner.id),
       repo_name: repo,
       repo_id: String(repository.id),
-      production_branch: 'dev',
+      production_branch: 'main',
       deployments_enabled: true,
       production_deployments_enabled: false,
       pr_comments_enabled: true,
       preview_deployment_setting: 'custom',
       preview_branch_includes: ['*'],
-      preview_branch_excludes: ['dev', 'main'],
+      preview_branch_excludes: ['main'],
       path_includes: [...new Set([...watchConfig.sharedIncludes, ...deploymentPolicy.cloudflare.sharedPaths, ...project.paths])],
       path_excludes: [],
     } },

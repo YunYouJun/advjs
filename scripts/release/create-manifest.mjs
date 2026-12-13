@@ -144,7 +144,7 @@ export async function createReleaseManifest(options) {
     status: 'candidate',
     version: options.version,
     createdAt: options.createdAt || new Date().toISOString(),
-    source: { ref: 'dev', ...source },
+    source: { ref: 'main', ...source },
     previous: {
       main,
       npmDistTags: previousDistTags,

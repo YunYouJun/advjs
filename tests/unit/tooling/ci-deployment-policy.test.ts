@@ -40,9 +40,9 @@ describe('required desktop checks', () => {
 })
 
 describe('deployment policy', () => {
-  it('requires first-party CI for both active branches without provider preview checks', () => {
+  it('requires first-party CI for the main branch without provider preview checks', () => {
     const ruleset = githubRuleset()
-    expect(ruleset.conditions.ref_name.include).toEqual(['refs/heads/dev', 'refs/heads/main'])
+    expect(ruleset.conditions.ref_name.include).toEqual(['refs/heads/main'])
     expect(ruleset.rules[0].parameters.required_status_checks.map(check => check.context)).toEqual([
       'launch-required',
       'docs-build',
@@ -55,7 +55,7 @@ describe('deployment policy', () => {
   it.each(['docs', 'demo', 'parser'])('creates a %s preview without publishing production or inheriting runtime secrets', (key) => {
     const project = pagesPreviewProject(key, { full_name: 'YunYouJun/advjs', id: 300401568, owner: { id: 25154432 } })
     expect(project.source.config.production_deployments_enabled).toBe(false)
-    expect(project.source.config.preview_branch_excludes).toEqual(['dev', 'main'])
+    expect(project.source.config.preview_branch_excludes).toEqual(['main'])
     expect(Object.keys(project.deployment_configs.preview.env_vars)).toEqual(['NODE_VERSION', 'PNPM_VERSION'])
     expect(project.source.config.path_includes).toContain('config/ci-deployment-policy.json')
   })

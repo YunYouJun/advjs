@@ -22,7 +22,7 @@ const environment = {
   GITHUB_ACTIONS: 'true',
   GITHUB_REPOSITORY: 'YunYouJun/advjs',
   GITHUB_EVENT_NAME: 'workflow_dispatch',
-  GITHUB_WORKFLOW_REF: 'YunYouJun/advjs/.github/workflows/release-npm.yml@refs/heads/dev',
+  GITHUB_WORKFLOW_REF: 'YunYouJun/advjs/.github/workflows/release-npm.yml@refs/heads/main',
   ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.test/token',
   ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'test-only',
 }
@@ -79,7 +79,7 @@ describe('npm OIDC release', () => {
       { GITHUB_ACTIONS: undefined },
       { GITHUB_REPOSITORY: 'someone/advjs' },
       { GITHUB_EVENT_NAME: 'pull_request' },
-      { GITHUB_WORKFLOW_REF: 'YunYouJun/advjs/.github/workflows/other.yml@refs/heads/dev' },
+      { GITHUB_WORKFLOW_REF: 'YunYouJun/advjs/.github/workflows/other.yml@refs/heads/main' },
       { ACTIONS_ID_TOKEN_REQUEST_TOKEN: undefined },
       { NODE_AUTH_TOKEN: 'test-only' },
     ]) {
