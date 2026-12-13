@@ -1,7 +1,6 @@
 import type { AdvCharacter, AdvCharacterBody, AdvCharacterFrontmatter } from '@advjs/types'
 import type { ContentStringifyOptions } from './content/frontmatter'
-import { validateCharacterVoiceProfile } from '@advjs/audio'
-import { LANGUAGE_LABELS } from '@advjs/types'
+import { LANGUAGE_LABELS, validateCharacterVoiceProfile } from '@advjs/types'
 import * as yaml from 'js-yaml'
 import {
   dumpYamlFrontmatter,

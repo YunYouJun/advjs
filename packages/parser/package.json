@@ -31,6 +31,10 @@
       "types": "./dist/fs.d.mts",
       "default": "./dist/fs.mjs"
     },
+    "./character": {
+      "types": "./dist/character.d.mts",
+      "default": "./dist/character.mjs"
+    },
     "./*": "./*"
   },
   "main": "dist/index.mjs",
@@ -53,12 +57,9 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@advjs/audio": "workspace:0.1.6",
     "@advjs/types": "workspace:0.1.6",
-    "@advjs/unocss": "workspace:0.1.6",
     "@types/mdast": "catalog:types",
     "consola": "catalog:cli",
-    "floating-vue": "catalog:",
     "js-yaml": "catalog:utils",
     "mdast-util-to-hast": "catalog:unified",
     "rehype-stringify": "catalog:unified",

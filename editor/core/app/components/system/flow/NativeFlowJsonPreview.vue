@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { JsonHighlightToken } from '../../../../../../packages/shared/json-highlight'
+import type { JsonHighlightToken } from '../../../../../../packages/devtools/src/json-highlight'
 import AGUIButton from '@advjs/gui/components/button/AGUIButton.vue'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { MAX_JSON_HIGHLIGHT_LENGTH } from '../../../../../../packages/shared/json-highlight'
+import { MAX_JSON_HIGHLIGHT_LENGTH } from '../../../../../../packages/devtools/src/json-highlight'
 import { highlightJson } from '../../../services/shiki'
 
 const props = defineProps<{ code: string, title: string }>()

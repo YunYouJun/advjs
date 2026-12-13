@@ -10,7 +10,8 @@
       "dependsOn": []
     },
     "@advjs/editor#build": {
-      "dependsOn": ["^build", "advjs#build"]
+      "dependsOn": ["^build", "advjs#build"],
+      "outputs": ["dist/**", ".output/**"]
     },
     "advjs#build": {
       "dependsOn": [
@@ -23,7 +24,7 @@
         "@advjs/types#build",
         "@advjs/unocss#build"
       ],
-      "inputs": ["$TURBO_DEFAULT$", "!dist/**", "!skills/**"],
+      "inputs": ["$TURBO_DEFAULT$", "../../skills/**", "!dist/**", "!skills/**"],
       "outputs": ["dist/**", "skills/**"]
     }
   }

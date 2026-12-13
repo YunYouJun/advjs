@@ -6,7 +6,7 @@ import { UAParser } from 'ua-parser-js'
 import advjsPkg from '@/../../../packages/advjs/package.json'
 
 import pkg from '@/../package.json'
-import { links } from '../../../../../packages/shared/src'
+import { links } from '../../../../../config/links'
 
 const open = defineModel('open', {
   type: Boolean,

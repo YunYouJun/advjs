@@ -19,7 +19,7 @@ editor/core (Nuxt 4)
 ├── app/composables/feishu/       ← 飞书数据层封装
 └── server/api/feishu/bitable/    ← Nuxt server routes (Node.js)
          ↓
-plugins/plugin-feishu             ← @larksuiteoapi/node-sdk
+tools/feishu                      ← @larksuiteoapi/node-sdk
          ↓
 飞书多维表格 (SSOT)               ← characters / relationships 表
 ```
@@ -119,10 +119,10 @@ interface AdvCharacterRelationship {
 
 ### 初始化
 
-使用 `plugins/plugin-feishu/scripts/create-characters-bitable.ts` 脚本创建表格：
+使用 `tools/feishu/scripts/create-characters-bitable.ts` 脚本创建表格：
 
 ```bash
-cd plugins/plugin-feishu
+cd tools/feishu
 npx tsx scripts/create-characters-bitable.ts
 ```
 

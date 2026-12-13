@@ -1,6 +1,6 @@
-import { demoVrm } from '@advjs/shared'
 import * as BABYLON from '@babylonjs/core'
 import { createArcRotateCamera } from '../camera'
+import { demoVrm } from '../constants'
 import { createScene } from '../scene'
 import { createVRM } from '../vrm'
 

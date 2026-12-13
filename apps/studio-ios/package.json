@@ -19,6 +19,7 @@
     "@advjs/parser": "workspace:*",
     "@advjs/plugin-interactions": "workspace:*",
     "@advjs/types": "workspace:*",
+    "@advjs/unocss": "workspace:*",
     "esbuild": "catalog:build",
     "eslint": "catalog:dev",
     "jszip": "catalog:",

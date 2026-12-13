@@ -1,6 +1,7 @@
 {
   "name": "@advjs/plugin-feishu",
   "version": "1.0.0",
+  "private": true,
   "description": "Feishu API for ADV.JS",
   "author": "",
   "license": "ISC",

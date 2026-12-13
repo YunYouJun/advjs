@@ -30,7 +30,6 @@ const launchPackageManifests = [
   'packages/advjs/package.json',
   'packages/assets/package.json',
   'packages/audio/package.json',
-  'packages/character/package.json',
   'packages/client/package.json',
   'packages/core/package.json',
   'packages/devtools/package.json',

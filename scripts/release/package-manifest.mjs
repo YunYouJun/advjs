@@ -111,13 +111,25 @@ export async function buildLaunchPackages(root, options = {}) {
   }
 }
 
+async function mapWithConcurrency(items, concurrency, worker) {
+  const results = Array.from({ length: items.length })
+  let nextIndex = 0
+  async function runWorker() {
+    while (nextIndex < items.length) {
+      const index = nextIndex++
+      results[index] = await worker(items[index], index)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, runWorker))
+  return results
+}
+
 export async function createPackageManifest(options = {}) {
   const root = resolve(options.root || fileURLToPath(new URL('../..', import.meta.url)))
   const outputDirectory = resolve(options.outputDirectory || resolve(root, 'release/packages'))
   const shouldBuild = options.build !== false
   const shouldPack = options.pack !== false
   const graph = await validateWorkspacePackageGraph(root)
-  const packages = []
 
   if (shouldPack)
     await mkdir(outputDirectory, { recursive: true })
@@ -125,17 +137,16 @@ export async function createPackageManifest(options = {}) {
   if (shouldPack && shouldBuild)
     await buildLaunchPackages(root)
 
-  for (const [index, spec] of PACKAGE_SPECS.entries()) {
+  const packages = await mapWithConcurrency(PACKAGE_SPECS, shouldPack ? 4 : 1, async (spec, index) => {
     const workspaceManifest = await readPackageJson(root, spec)
     if (!shouldPack) {
-      packages.push({
+      return {
         dependencies: sortedObject(Object.fromEntries(PUBLIC_DEPENDENCY_FIELDS.flatMap(field => Object.entries(workspaceManifest[field] || {})).filter(([name]) => PACKAGE_SPECS.some(item => item.name === name)))),
         name: spec.name,
         path: spec.path,
         publishOrder: index + 1,
         version: workspaceManifest.version,
-      })
-      continue
+      }
     }
 
     const output = await runPnpm(root, ['-C', spec.path, 'pack', '--pack-destination', outputDirectory, '--json'])
@@ -145,7 +156,7 @@ export async function createPackageManifest(options = {}) {
     const { manifest } = inspectPackedTarball(tarball, spec)
     const publicDependencies = Object.fromEntries(PUBLIC_DEPENDENCY_FIELDS.flatMap(field => Object.entries(manifest[field] || {})).filter(([name]) => PACKAGE_SPECS.some(item => item.name === name)))
 
-    packages.push({
+    return {
       dependencies: sortedObject(publicDependencies),
       integrity: `sha512-${digest('sha512', tarball, 'base64')}`,
       name: spec.name,
@@ -154,8 +165,8 @@ export async function createPackageManifest(options = {}) {
       size: tarball.length,
       tarball: basename(tarballPath),
       version: manifest.version,
-    })
-  }
+    }
+  })
 
   return sortedObject({
     entries: graph.entries,

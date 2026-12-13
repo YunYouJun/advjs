@@ -3,7 +3,7 @@ import { Toast } from '@advjs/gui'
 
 import qrcode from 'qrcode'
 import { PROJECT_TEMPLATES } from '~/composables/useCreateProject'
-import { links } from '../../../../../packages/shared/src'
+import { links } from '../../../../../config/links'
 import { useEditorLayoutState } from '../../extensions/layout-state'
 import { useEditorExtensionHost } from '../../extensions/registry'
 

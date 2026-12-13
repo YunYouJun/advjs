@@ -7,6 +7,7 @@ export default defineConfig({
     'client/index': 'client/index.ts',
     'node/index': 'node/index.ts',
     'node/cli/index': 'node/cli/index.ts',
+    'vite/index': 'node/vite/framework.ts',
   },
   format: ['esm'],
   dts: true,

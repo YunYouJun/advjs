@@ -9,7 +9,6 @@ export default defineBuildConfig({
   externals: [
     'advjs',
     '@advjs/client',
-    '@advjs/shared',
     '@advjs/types',
 
     'vue',

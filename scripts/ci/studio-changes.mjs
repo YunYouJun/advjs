@@ -12,6 +12,7 @@ const execFileAsync = promisify(execFile)
 const nativePrefixes = [
   'apps/studio-ios/',
   // Bundled into engine.js. The engine tests check that every bundled source matches.
+  'packages/agent/',
   'packages/assets/',
   'packages/audio/',
   'packages/core/',
@@ -30,7 +31,6 @@ const nativePrefixes = [
   'packages/client/utils/',
   'packages/client/locales/',
   'packages/gui/',
-  'packages/shared/',
   'packages/unocss/',
   'themes/theme-default/components/',
   // Golden cases: the CLI project loader and the projects they read.

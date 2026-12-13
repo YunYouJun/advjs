@@ -5,7 +5,7 @@ import { createHostContext } from 'devframe/node'
 import { join } from 'pathe'
 import { describe, expect, it } from 'vitest'
 import { createAdvDevToolsDevframe } from '../../../packages/devtools/src/devframe'
-import { MAX_JSON_HIGHLIGHT_LENGTH } from '../../../packages/shared/json-highlight'
+import { MAX_JSON_HIGHLIGHT_LENGTH } from '../../../packages/devtools/src/json-highlight'
 
 describe('devTools Shiki service', () => {
   it('installs the shared service and exposes exact JSON tokens through its scoped RPC', async () => {

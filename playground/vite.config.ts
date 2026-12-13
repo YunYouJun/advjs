@@ -13,10 +13,10 @@ import VueDevTools from 'vite-plugin-vue-devtools'
 import generateSitemap from 'vite-ssg-sitemap'
 import { VueRouterAutoImports } from 'vue-router/unplugin'
 import VueRouter from 'vue-router/vite'
+import { commonAliasMap } from '../config/monorepo-vite'
 import { resolveOptions } from '../packages/advjs/node/options'
-import { commonAliasMap } from '../packages/shared/node/vite'
 
-import ADV from '../packages/vite-plugin-adv/src'
+import ADV from '../packages/advjs/node/vite/framework'
 import 'vitest/config'
 
 const VUE_REGEX = /\.vue$/

@@ -26,7 +26,6 @@
   },
   "devDependencies": {
     "@advjs/core": "workspace:*",
-    "@advjs/shared": "workspace:*",
     "@advjs/types": "workspace:*",
     "@advjs/unocss": "workspace:*",
     "@iconify-json/carbon": "catalog:icons",
