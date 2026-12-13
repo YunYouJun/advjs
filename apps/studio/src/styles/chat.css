@@ -1,0 +1,245 @@
+.messages-container {
+  display: flex;
+  flex-direction: column;
+  padding: var(--adv-space-sm) 0;
+  min-height: 100%;
+}
+
+/* Message row */
+.message {
+  display: flex;
+  flex-direction: column;
+  margin: var(--adv-space-xs) var(--adv-space-md);
+}
+
+.message.user {
+  align-items: flex-end;
+}
+
+.message.assistant {
+  align-items: flex-start;
+}
+
+/* Bubble base */
+.bubble {
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: var(--adv-radius-xl);
+  line-height: 1.5;
+  word-break: break-word;
+  transition:
+    box-shadow 200ms ease-out,
+    transform 200ms ease-out;
+}
+
+/* User bubble */
+.message.user .bubble {
+  white-space: pre-wrap;
+  background: var(--adv-gradient-primary);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+  box-shadow: var(--adv-shadow-medium);
+}
+
+/* Assistant bubble */
+.message.assistant .bubble {
+  background: var(--adv-surface-elevated, #f4f5f8);
+  color: var(--adv-text-primary, #1e293b);
+  border-bottom-left-radius: 4px;
+  box-shadow: var(--adv-shadow-subtle);
+}
+
+/* Timestamp */
+.time {
+  font-size: var(--adv-font-caption, 11px);
+  color: var(--adv-text-tertiary, #94a3b8);
+  margin-top: 4px;
+  padding: 0 var(--adv-space-xs, 4px);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.message:hover .time {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .time {
+    opacity: 0.6;
+  }
+}
+
+/* ── Typing indicator ── */
+.typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  min-height: 24px;
+}
+
+.typing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--adv-text-tertiary, #94a3b8);
+  animation: typing-bounce 1.4s ease-in-out infinite;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes typing-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-6px);
+    opacity: 1;
+  }
+}
+
+/* ── Message entrance transitions ── */
+.msg-enter-active {
+  transition:
+    opacity 250ms ease-out,
+    transform 250ms ease-out;
+}
+
+.msg-enter-from {
+  opacity: 0;
+}
+
+.message.user .msg-enter-from,
+.msg-enter-from.msg-user {
+  transform: translateX(16px);
+}
+
+.message.assistant .msg-enter-from,
+.msg-enter-from.msg-assistant {
+  transform: translateX(-16px);
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot {
+    animation: none;
+    opacity: 0.6;
+  }
+
+  .msg-enter-active {
+    transition: opacity 150ms ease-out;
+  }
+
+  .msg-enter-from {
+    transform: none;
+  }
+
+  @keyframes float {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+}
+
+/* ── TTS button (shared between CharacterChatPage & GroupChatPage) ── */
+
+.tts-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--adv-radius-sm, 4px);
+  background: transparent;
+  color: var(--adv-text-tertiary, #94a3b8);
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background 0.2s;
+  flex-shrink: 0;
+  font-size: var(--adv-font-body);
+}
+
+.tts-btn:hover {
+  color: var(--adv-primary, #3b82f6);
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.tts-btn--playing {
+  color: var(--adv-primary, #3b82f6);
+  animation: tts-pulse 1.5s ease-in-out infinite;
+}
+
+.tts-btn--generating {
+  color: var(--adv-text-tertiary, #94a3b8);
+  animation: tts-spin 1s linear infinite;
+  cursor: wait;
+}
+
+.tts-btn--cached {
+  color: var(--adv-text-secondary, #64748b);
+}
+
+.tts-btn--cached:hover {
+  color: var(--adv-primary, #3b82f6);
+}
+
+.tts-btn:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+@keyframes tts-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes tts-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Virtual scroll ─────────────────────────────────────────────────────── */
+
+.virtual-message-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 0 var(--adv-space-sm, 8px);
+}
+
+.virtual-scroll-container {
+  flex-shrink: 0;
+}
+
+/* ── Error bubble styling ──────────────────────────────────────────────── */
+
+.bubble--error {
+  border: 1px solid var(--adv-border-danger, rgba(235, 68, 68, 0.25));
+}
+
+.group-bubble.bubble--error {
+  border: 1px solid var(--adv-border-danger, rgba(235, 68, 68, 0.25));
+}

@@ -1,26 +1,57 @@
-import type { AdvCharacter, AdvFlowNode } from '@advjs/types'
+import type {
+  AdvCharacter,
+  RuntimeTachieState,
+  SceneTransition,
+  TachieMotion,
+} from '@advjs/types'
 import type { Ref } from 'vue'
-import type { AdvContext, ChaptersMap } from '../types'
+import type { AdvContext } from '../types'
 import { consola } from 'consola'
 import { ref } from 'vue'
 
-export interface TachieState {
+export interface TachieState extends RuntimeTachieState {
   /**
    * 立绘状态
    * @description
    * - 例如：`normal`, `happy`, `sad` 等
    */
-  status: string
+  motion?: TachieMotion
+}
+
+export interface PresentationCue<T> {
+  sequence: number
+  value: T
+}
+
+export interface BackgroundPresentation {
+  url: string
+  transition?: SceneTransition
+}
+
+export interface CgPresentation {
+  id: string
+  action: 'show' | 'hide'
+  unlock: boolean
+  transition?: SceneTransition
+}
+
+export interface TransitionPresentation {
+  name: string
+  duration?: number
+  easing?: string
+}
+
+export interface TachiePresentation {
+  enter: Array<{ name: string, motion?: TachieMotion }>
+  exit: Array<{ name: string, motion?: TachieMotion }>
+  /** Restore final state without replaying author-declared motion. */
+  instant?: boolean
 }
 
 /**
  * 运行时变量
  */
 export const ADV_RUNTIME: {
-  /**
-   * 章节节点映射
-   */
-  chaptersMap: ChaptersMap
   /**
    * 角色映射
    */
@@ -31,10 +62,17 @@ export const ADV_RUNTIME: {
    * ref for reactivity
    */
   tachiesMapRef: Ref<Map<string, TachieState>>
+  backgroundCueRef: Ref<PresentationCue<BackgroundPresentation> | undefined>
+  cgCueRef: Ref<PresentationCue<CgPresentation> | undefined>
+  transitionCueRef: Ref<PresentationCue<TransitionPresentation> | undefined>
+  tachieCueRef: Ref<PresentationCue<TachiePresentation> | undefined>
 } = {
-  chaptersMap: new Map(),
   charactersMap: new Map(),
   tachiesMapRef: ref(new Map()),
+  backgroundCueRef: ref(),
+  cgCueRef: ref(),
+  transitionCueRef: ref(),
+  tachieCueRef: ref(),
 }
 
 /**
@@ -44,79 +82,29 @@ export const ADV_RUNTIME: {
  * - 建立 Map 关系，优化性能
  */
 export async function initGameRuntime($adv: AdvContext) {
-  (window as any).$adv = $adv
+  if (typeof window !== 'undefined')
+    (window as any).$adv = $adv
   const gameConfig = $adv.gameConfig.value
   consola.debug('Init Game Runtime', $adv.gameConfig)
-
-  /**
-   * init map
-   * 初始化章节节点映射关系
-   */
-  function initChaptersMap() {
-    consola.debug('Init Chapters Map')
-    const { chaptersMap } = ADV_RUNTIME
-    gameConfig.chapters?.forEach((chapter) => {
-      const chapterNodesMap = new Map<string, AdvFlowNode>()
-      chapter.nodes.forEach((node) => {
-        chapterNodesMap.set(node.id, node)
-      })
-
-      chaptersMap.set(chapter.id, {
-        loaded: false,
-        nodesMap: chapterNodesMap,
-      })
-    })
-
-    // set prev
-    gameConfig.chapters.forEach((chapter) => {
-      chapter.nodes.forEach((node) => {
-        let nextChapterId = chapter.id
-        let nextNodeId = ''
-        if (typeof node.next === 'object') {
-          nextChapterId = node.next.chapterId || chapter.id
-          nextNodeId = node.next.nodeId || ''
-        }
-        else {
-          nextNodeId = node.next || ''
-        }
-
-        const chapterMap = chaptersMap.get(nextChapterId)
-        const targetNode = chapterMap?.nodesMap.get(nextNodeId)
-        if (targetNode) {
-          if (nextChapterId !== chapter.id) {
-            targetNode.prev = {
-              chapterId: chapter.id,
-              nodeId: node.id,
-            }
-          }
-          else {
-            targetNode.prev = node.id
-          }
-        }
-      })
-    })
-  }
 
   /**
    * init characters map
    */
   function initCharactersMap() {
     const { charactersMap } = ADV_RUNTIME
+    charactersMap.clear()
     gameConfig.characters?.forEach((character) => {
       charactersMap.set(character.id, character)
     })
   }
 
-  initChaptersMap()
   initCharactersMap()
+  ADV_RUNTIME.tachiesMapRef.value = new Map()
+  ADV_RUNTIME.backgroundCueRef.value = undefined
+  ADV_RUNTIME.cgCueRef.value = undefined
+  ADV_RUNTIME.transitionCueRef.value = undefined
+  ADV_RUNTIME.tachieCueRef.value = undefined
 
-  // init first chapter nodes
-  consola.debug('Init First Chapter Nodes')
-  const firstChapter = gameConfig.chapters?.[0]
-  if (firstChapter) {
-    await $adv.$nav.loadChapter(firstChapter.id)
-  }
-
-  consola.debug('Game Runtime Initialized', ADV_RUNTIME.chaptersMap.size)
+  consola.debug('Game presentation resources initialized')
   return ADV_RUNTIME
 }

@@ -1,41 +1,188 @@
 <script setup lang="ts">
 import { AdvGameLoadStatusEnum } from '@advjs/client'
-
-// import { useAdvConfig, useAdvContext } from '@advjs/client'
-import { onMounted } from 'vue'
+import AGUIButton from '@advjs/gui/components/button/AGUIButton.vue'
+import { usePreviewFileChanges } from '../../composables/usePreviewFileChanges'
+import { useEditorLayoutState } from '../../extensions/layout-state'
+import AECopyErrorButton from '../error/AECopyErrorButton.vue'
 import '../../../../../themes/theme-default/styles'
-// const { $adv } = useAdvContext()
-// const advConfig = useAdvConfig()
 
-// const isDev = import.meta.env.DEV
+const props = withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
+const desktop = import.meta.client && !!window.advDesktop
+const AELoadOnlineConfigFileDialog = defineAsyncComponent(() => import('../dialogs/AELoadOnlineConfigFileDialog.vue'))
+
+const { locale } = useI18n()
+const zh = computed(() => locale.value === 'zh-CN')
+const pending = ref(false)
+const previewError = ref('')
+const previewErrorDetails = shallowRef<unknown>()
+
+async function runPreviewAction(action: () => Promise<unknown>) {
+  if (pending.value)
+    return
+  pending.value = true
+  previewError.value = ''
+  previewErrorDetails.value = undefined
+  try {
+    await action()
+  }
+  catch (error) {
+    previewError.value = error instanceof Error ? error.message : String(error)
+    previewErrorDetails.value = error
+  }
+  finally {
+    pending.value = false
+  }
+}
 
 const gameStore = useGameStore()
+const fileStore = useFileStore()
+const projectStore = useProjectStore()
+const layout = useEditorLayoutState()
 const show = computed(() => gameStore.client.loadStatus >= AdvGameLoadStatusEnum.CONFIG_LOADED)
+const empty = computed(() => !projectStore.project && (desktop || !show.value))
+
+async function showProjectPanel() {
+  if (document.fullscreenElement)
+    await document.exitFullscreen()
+  layout.select('navigation', 'advjs.core/project')
+  await nextTick()
+  document.querySelector<HTMLElement>('[data-editor-region="navigation"] [role="tab"][data-state="active"]')?.focus()
+}
+
+async function startSourcePreview() {
+  if (projectStore.project)
+    await gameStore.loadGameFromConfig(projectStore.project.previewConfig)
+}
 
 proxyLog()
 
-onMounted(async () => {
-  // await sleep(10)
+const { hasFileChanges } = usePreviewFileChanges({
+  visible: () => props.visible,
+  directory: () => projectStore.workspaceMode === 'browser' ? projectStore.rootDir?.handle as FileSystemDirectoryHandle | undefined : undefined,
 })
+
+async function refreshPreview() {
+  hasFileChanges.value = false
+  await projectStore.refreshProject()
+}
 </script>
 
 <template>
-  <div class="h-full w-full flex items-center justify-center">
-    <AdvGame v-if="show" class="h-full w-full" />
-    <AEOpenProject v-else />
-  </div>
-
-  <AELoadOnlineConfigFileDialog />
-
-  <!-- <AdvDevTools v-if="isDev" /> -->
-  <!-- <div /> -->
-  <!-- <iframe
-    src="http://localhost:3333"
-    style="width: 100%; height: 100%; border: none;"
-    sandbox="allow-same-origin allow-scripts allow-modals allow-popups allow-forms"
-    allow="autoplay; encrypted-media; picture-in-picture"
-    allowfullscreen
-    scrolling="no"
-    frameborder="0"
-  /> -->
+  <section v-if="empty" class="preview-empty" :aria-label="zh ? '游戏预览' : 'Game preview'">
+    <div class="preview-empty-content">
+      <span class="i-ri-gamepad-line preview-empty-icon" aria-hidden="true" />
+      <h2>{{ zh ? '暂无可预览的游戏' : 'No game to preview' }}</h2>
+      <p>{{ zh ? '请先在「项目」面板创建或打开项目。' : 'Create or open a project in the Project panel.' }}</p>
+      <AGUIButton icon="i-ri-folder-open-line" @click="showProjectPanel">
+        {{ zh ? '前往项目' : 'Go to Project' }}
+      </AGUIButton>
+    </div>
+  </section>
+  <AEDesktopGamePreview v-else-if="desktop" :visible="visible" />
+  <template v-else>
+    <div class="flex flex-col h-full w-full">
+      <div v-if="gameStore.flowDraftPreview" class="preview-draft-toolbar" data-testid="flow-draft-preview-banner">
+        <span>{{ zh ? 'Flow 草稿试玩 · 未写入源文件 · 试玩存档仅当前会话有效' : 'Flow draft preview · source unchanged · saves are session-only' }}</span>
+        <AGUIButton icon="i-ri-node-tree" @click="layout.select('main', 'advjs.core/flow-editor')">
+          {{ zh ? '返回 Flow 编辑' : 'Return to Flow' }}
+        </AGUIButton>
+      </div>
+      <div class="flex flex-1 min-h-0 w-full items-center justify-center relative">
+        <!-- Shortcuts only while the preview has focus, so editor typing and F5 stay with the editor. -->
+        <AdvGame v-if="show" class="h-full w-full" key-controls="focus" />
+        <div v-else class="preview-start">
+          <AGUIButton theme="primary" :loading="pending" @click="runPreviewAction(startSourcePreview)">
+            {{ zh ? '启动项目预览' : 'Start source preview' }}
+          </AGUIButton>
+        </div>
+        <div v-if="hasFileChanges && show" class="preview-update">
+          <span>{{ zh ? '项目文件已更新' : 'Project files changed' }}</span>
+          <AGUIButton icon="i-ri-refresh-line" :loading="pending" @click="runPreviewAction(refreshPreview)">
+            {{ zh ? '刷新预览' : 'Refresh preview' }}
+          </AGUIButton>
+        </div>
+        <div v-if="previewError" class="preview-error" role="alert">
+          <p>{{ previewError }}</p>
+          <AECopyErrorButton source="Game preview" :error="previewErrorDetails ?? previewError" />
+        </div>
+      </div>
+    </div>
+  </template>
+  <AELoadOnlineConfigFileDialog v-if="!desktop && fileStore.onlineAdvConfigFileDialogOpen" />
 </template>
+
+<style scoped>
+.preview-draft-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--agui-c-divider);
+  background: var(--agui-c-bg-panel);
+  color: var(--agui-c-text-2);
+  font-size: 12px;
+}
+.preview-empty {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  color: var(--agui-c-text-1);
+}
+.preview-empty-content {
+  max-width: 320px;
+  margin: auto;
+  text-align: center;
+}
+.preview-empty-icon {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  color: var(--agui-c-text-2);
+}
+.preview-empty-content h2 {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.preview-empty-content p {
+  margin: 0 0 12px;
+  color: var(--agui-c-text-2);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.preview-start {
+  padding: 12px;
+}
+.preview-update {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 4px 8px;
+  border: 1px solid var(--agui-c-divider);
+  background: var(--agui-c-bg-panel);
+  color: var(--agui-c-text-1);
+  font-size: 12px;
+}
+.preview-error {
+  position: absolute;
+  inset-inline: 12px;
+  bottom: 44px;
+  padding: 8px;
+  background: var(--agui-c-bg-panel);
+  color: var(--agui-c-danger-text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+</style>

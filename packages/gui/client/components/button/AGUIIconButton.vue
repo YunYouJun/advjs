@@ -1,47 +1,101 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
-
-const props = defineProps<{
+withDefaults(defineProps<{
   active?: boolean
   icon?: string
+  title?: string
+  disabled?: boolean
   size?: 'mini' | '' | 'large'
-}>()
-
-const classes = computed(() => {
-  const cls: string[] = []
-  if (props.active)
-    cls.push('active')
-  if (props.size)
-    cls.push(props.size)
-  return cls
-})
+}>(), { active: undefined })
 </script>
 
 <template>
   <button
-    class="agui-icon-button inline-flex rounded bg-$agui-c-bg-1 text-xs hover:bg-$agui-c-bg-2"
-    items-center justify-center
-    :class="classes"
+    type="button"
+    class="agui-icon-button"
+    :class="[{ active }, size]"
+    :aria-pressed="active"
+    :aria-label="title"
+    :title="title"
+    :disabled="disabled"
   >
     <slot>
-      <div :class="icon" />
+      <span class="agui-icon-button-icon" :class="icon" aria-hidden="true" />
     </slot>
   </button>
 </template>
 
 <style lang="scss">
 .agui-icon-button {
-  cursor: pointer;
-  padding: 6px;
+  --icon-focus: var(--agui-c-focus);
 
-  &.active {
-    background-color: var(--agui-c-active);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  min-width: var(--agui-control-height);
+  min-height: var(--agui-control-height);
+  padding: var(--agui-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--agui-radius-sm);
+  color: var(--agui-c-text-1);
+  background: transparent;
+  appearance: none;
+  font-family: var(--agui-font-family-ui);
+  font-size: var(--agui-icon-size);
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--agui-motion-duration) var(--agui-motion-ease);
+
+  .agui-icon-button-icon {
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
   }
 
-  &.mini {
-    //
-    font-size: 9px;
-    padding: 4px;
+  &:hover:not(:disabled) {
+    background: var(--agui-c-icon-hover);
+  }
+
+  &:active:not(:disabled) {
+    background: var(--agui-c-icon-pressed);
+  }
+
+  &.active {
+    --icon-focus: var(--agui-c-on-accent);
+
+    color: var(--agui-c-on-accent);
+    background: var(--agui-c-primary);
+  }
+
+  &.active:hover:not(:disabled) {
+    background: var(--agui-c-primary-hover);
+  }
+
+  &.active:active:not(:disabled) {
+    background: var(--agui-c-primary-pressed);
+  }
+
+  &.large {
+    min-width: var(--agui-control-height-lg);
+    min-height: var(--agui-control-height-lg);
+    font-size: 16px;
+  }
+
+  &:focus-visible {
+    outline: var(--agui-focus-width) solid var(--icon-focus);
+    outline-offset: var(--agui-focus-offset);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agui-icon-button {
+    transition: none;
   }
 }
 </style>

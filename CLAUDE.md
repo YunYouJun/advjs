@@ -19,7 +19,7 @@ pnpm e2e:ui                     # Playwright e2e with interactive UI
 pnpm typecheck                  # vue-tsc type checking
 
 # Run a single unit test file
-pnpm vitest run tests/unit/basic.test.ts
+pnpm vitest run tests/unit/runtime/core-runtime-entry.test.ts
 
 # Dev specific packages
 pnpm demo                       # Run demo/starter dev server
@@ -75,6 +75,7 @@ External integrations: Babylon.js 3D (`plugin-babylon`), Three.js (`plugin-three
 - **Unit tests**: `tests/unit/` — Vitest with jsdom, Vue plugin enabled
 - **E2E tests**: `tests/e2e/` — Playwright against `demo/starter` (dev server on port 3333)
 - Vitest excludes `**/e2e/**` from unit test runs
+- Do not commit screenshots, screen recordings or `.xcresult` bundles used as verification evidence. Keep them as test attachments or CI artifacts and cite them by name in `docs/reports/`. Root `.gitignore` ignores `evidence/` directories, `*.xcresult` bundles, and the default macOS screen-recording filename.
 
 ## Code Style
 

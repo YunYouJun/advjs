@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { ToastOptions } from '../../composables'
+import { usePreferredReducedMotion } from '@vueuse/core'
 import { ToastClose, ToastDescription, ToastProvider, ToastRoot, ToastTitle, ToastViewport } from 'reka-ui'
 import { ref } from 'vue'
+import AGUIIconButton from '../button/AGUIIconButton.vue'
 
 const toastOptions = ref<ToastOptions>({
   title: '',
@@ -10,13 +12,27 @@ const toastOptions = ref<ToastOptions>({
   type: 'default',
 })
 
-const toastList = ref<ToastOptions[]>([])
+const toastList = ref<Array<ToastOptions & { open: boolean }>>([])
+const reducedMotion = usePreferredReducedMotion()
+let sequence = 0
 
 function add(options: ToastOptions) {
+  if (options.id && toastList.value.some(item => item.id === options.id))
+    return
   toastList.value.push({
     ...toastOptions.value,
     ...options,
+    open: true,
+    id: options.id ?? `toast-${++sequence}`,
   })
+  if (toastList.value.length > 3)
+    toastList.value.shift()
+}
+
+// Presence owns the exit. Content unmount also covers animation:none and
+// interrupted exits without an animation-event handler or a cleanup timer.
+function remove(item: ToastOptions) {
+  toastList.value = toastList.value.filter(toast => toast !== item)
 }
 
 defineExpose({
@@ -38,49 +54,33 @@ function getIconFromType(type: ToastOptions['type']) {
       return 'i-ri-information-line'
   }
 }
-
-function getClassesFromType(type: ToastOptions['type']) {
-  const cls: string[] = []
-  switch (type) {
-    case 'info':
-      cls.push('bg-blue-500')
-      break
-    case 'success':
-      cls.push('bg-green-500')
-      break
-    case 'warning':
-      cls.push('bg-yellow-500')
-      break
-    case 'error':
-      cls.push('bg-red-500')
-      break
-    default:
-      cls.push('bg-$agui-c-bg')
-  }
-  return cls
-}
 </script>
 
 <template>
   <div class="fixed z-999">
-    <ToastProvider>
+    <ToastProvider v-if="toastList.length">
       <ToastRoot
-        v-for="item, i in toastList" :key="i"
-        class="ToastRoot relative flex flex-col shadow-xl"
-        :class="getClassesFromType(item.type)"
+        v-for="item in toastList" :key="`${item.id}:${!item.open && reducedMotion === 'reduce'}`"
+        v-model:open="item.open"
+        class="ToastRoot flex flex-col relative"
+        :class="`agui-toast--${item.type || 'default'}`"
         :duration="item.duration"
       >
-        <ToastTitle v-if="item.title" class="ToastTitle flex items-center">
-          <div mr-1 :class="getIconFromType(item.type)" />
-          {{ item.title || '' }}
-        </ToastTitle>
-        <ToastDescription v-if="item.description" class="ml-21px flex text-xs">
-          {{ item.description || '' }}
-        </ToastDescription>
-        <!-- <slot /> -->
-        <ToastClose class="absolute right-2 top-3.5 cursor-pointer text-base">
-          <div i-ri-close-fill />
-        </ToastClose>
+        <div class="ToastContent" @vue:unmounted="remove(item)">
+          <ToastTitle v-if="item.title" class="ToastTitle flex items-center">
+            <div mr-1 :class="getIconFromType(item.type)" />
+            {{ item.title || '' }}
+          </ToastTitle>
+          <ToastDescription v-if="item.description" class="ToastDescription text-xs ml-21px flex">
+            {{ item.description || '' }}
+          </ToastDescription>
+          <div v-if="$slots.actions" class="ToastActions">
+            <slot name="actions" :item="item" />
+          </div>
+          <ToastClose as-child>
+            <AGUIIconButton icon="i-ri-close-fill" title="Close" class="right-2 top-3.5 absolute" />
+          </ToastClose>
+        </div>
       </ToastRoot>
       <ToastViewport class="ToastViewport" />
     </ToastProvider>
@@ -88,15 +88,11 @@ function getClassesFromType(type: ToastOptions['type']) {
 </template>
 
 <style lang="scss">
-/* reset */
-button {
-  all: unset;
-}
-
 .ToastViewport {
+  pointer-events: none;
   --viewport-padding: 10px;
   position: fixed;
-  bottom: 0;
+  bottom: var(--agui-status-bar-height, 0px);
   right: 0;
   display: flex;
   flex-direction: column;
@@ -104,6 +100,8 @@ button {
   gap: 10px;
   width: 350px;
   max-width: 100vw;
+  max-height: min(50dvh, calc(100dvh - var(--agui-status-bar-height, 0px)));
+  overflow: auto;
   margin: 0;
   list-style: none;
   z-index: 2147483647;
@@ -111,32 +109,50 @@ button {
 }
 
 .ToastRoot {
-  color: white;
-  border-radius: 6px;
-  box-shadow:
-    hsl(206 22% 7% / 35%) 0px 10px 38px -10px,
-    hsl(206 22% 7% / 20%) 0px 10px 20px -15px;
+  font-family: var(--agui-font-family-ui);
+  pointer-events: auto;
+  flex-shrink: 0;
+  --toast-accent: var(--agui-c-text-2);
+  color: var(--agui-c-text-1);
+  background: var(--agui-c-popup);
+  border: 1px solid var(--agui-c-border);
+  border-inline-start: 3px solid var(--toast-accent);
+  border-radius: 4px;
+  box-shadow: var(--agui-shadow-popup);
   padding: 12px;
+}
+.agui-toast--info {
+  --toast-accent: var(--agui-c-link);
+}
+.agui-toast--success {
+  --toast-accent: var(--agui-c-success-text);
+}
+.agui-toast--warning {
+  --toast-accent: var(--agui-c-warning-text);
+}
+.agui-toast--error {
+  --toast-accent: var(--agui-c-danger-text);
 }
 
 .ToastRoot[data-state='open'] {
-  animation: slideIn 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: agui-toast-in var(--agui-motion-popup-duration) var(--agui-motion-ease);
 }
 .ToastRoot[data-state='closed'] {
-  animation: hide 100ms ease-in;
+  pointer-events: none;
+  animation: agui-toast-out var(--agui-motion-exit-duration) var(--agui-motion-exit-ease);
 }
 .ToastRoot[data-swipe='move'] {
-  transform: translateX(var(--radix-toast-swipe-move-x));
+  transform: translateX(var(--reka-toast-swipe-move-x));
 }
 .ToastRoot[data-swipe='cancel'] {
   transform: translateX(0);
-  transition: transform 200ms ease-out;
+  transition: transform var(--agui-motion-duration) var(--agui-motion-ease);
 }
 .ToastRoot[data-swipe='end'] {
-  animation: swipeOut 100ms ease-out;
+  animation: agui-toast-swipe-out var(--agui-motion-exit-duration) var(--agui-motion-exit-ease);
 }
 
-@keyframes hide {
+@keyframes agui-toast-out {
   from {
     opacity: 1;
   }
@@ -145,18 +161,20 @@ button {
   }
 }
 
-@keyframes slideIn {
+@keyframes agui-toast-in {
   from {
-    transform: translateX(calc(100% + var(--viewport-padding)));
+    opacity: 0;
+    transform: translateX(3px);
   }
   to {
+    opacity: 1;
     transform: translateX(0);
   }
 }
 
-@keyframes swipeOut {
+@keyframes agui-toast-swipe-out {
   from {
-    transform: translateX(var(--radix-toast-swipe-end-x));
+    transform: translateX(var(--reka-toast-swipe-end-x));
   }
   to {
     transform: translateX(calc(100% + var(--viewport-padding)));
@@ -166,19 +184,48 @@ button {
 .ToastTitle {
   grid-area: title;
   font-weight: 500;
-  color: var(--slate-12);
+  color: var(--agui-c-text-1);
   font-size: 14px;
+  padding-right: 24px;
+}
+.ToastTitle > div {
+  color: var(--toast-accent);
 }
 
 .ToastDescription {
   grid-area: description;
   margin: 0;
-  color: var(--slate-11);
+  color: var(--agui-c-text-2);
   font-size: 12px;
   line-height: 1.3;
+  overflow-wrap: anywhere;
+  max-height: 120px;
+  overflow: auto;
+}
+.ToastActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ToastActions:not(:empty) {
+  margin-top: 8px;
 }
 
 .ToastAction {
   grid-area: action;
+}
+.ToastContent {
+  display: contents;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ToastRoot[data-state],
+  .ToastRoot[data-swipe] {
+    animation: none;
+    transition: none;
+  }
+  .ToastRoot[data-swipe='cancel'] {
+    transform: none;
+  }
 }
 </style>

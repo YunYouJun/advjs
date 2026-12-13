@@ -1,7 +1,7 @@
 {
   "name": "@advjs/parser",
   "type": "module",
-  "version": "0.1.1",
+  "version": "0.1.5",
   "description": "A parser for advjs.",
   "author": {
     "name": "YunYouJun",
@@ -10,12 +10,20 @@
   },
   "license": "MPL-2.0",
   "homepage": "https://parser.advjs.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YunYouJun/advjs.git",
+    "directory": "packages/parser"
+  },
   "keywords": [
     "advjs",
     "parser",
     "ast"
   ],
   "readme": "https://github.com/YunYouJun/advjs/tree/main/packages/parser#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     "./package.json": "./package.json",
     ".": "./dist/index.mjs",
@@ -29,23 +37,25 @@
   "types": "dist/index.d.mts",
   "files": [
     "*.d.ts",
-    "dist"
+    "dist",
+    "syntaxes"
   ],
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "unbuild",
+    "build": "tsdown",
     "copy": "tsx scripts/copy.ts",
-    "dev": "unbuild --stub",
-    "play": "npm -C playground run dev",
-    "play:build": "npm run copy && npm -C playground run build",
+    "dev": "tsdown --watch",
+    "play": "pnpm -C playground run dev",
+    "play:build": "pnpm run copy && pnpm -C playground run build",
     "test": "vitest",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@advjs/types": "workspace:*",
-    "@advjs/unocss": "workspace:*",
+    "@advjs/audio": "workspace:0.1.5",
+    "@advjs/types": "workspace:0.1.5",
+    "@advjs/unocss": "workspace:0.1.5",
     "@types/mdast": "catalog:types",
     "consola": "catalog:cli",
     "floating-vue": "catalog:",
@@ -59,10 +69,11 @@
     "remark-rehype": "catalog:unified",
     "to-vfile": "catalog:unified",
     "unified": "catalog:unified",
-    "vfile-matter": "catalog:unified"
+    "vfile-matter": "catalog:unified",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/js-yaml": "catalog:types",
-    "unbuild": "catalog:build"
+    "tsdown": "catalog:build"
   }
 }

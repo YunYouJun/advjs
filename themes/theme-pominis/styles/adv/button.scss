@@ -1,30 +1,51 @@
-.adv-button {
+[data-adv-ui='game'] .adv-button {
   @apply adv-font-serif;
 
-  cursor: pointer;
-  font-weight: 900;
-  font-size: 3rem;
-  background-color: rgba(255, 255, 255, 0.1);
-  line-height: 1;
-
-  margin: 1rem;
-  padding: 1rem 2.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75em;
+  margin: 0.5em;
+  padding: 0.6em 1.5em;
+  border: calc(1px / var(--adv-screen-scale, 1)) solid
+    var(--adv-border-color, color-mix(in srgb, var(--adv-c-text, currentColor) 16%, transparent));
+  border-radius: calc(var(--adv-control-radius, 4px) / var(--adv-screen-scale, 1));
+  background-color: var(--adv-surface-hover, color-mix(in srgb, var(--adv-c-text, currentColor) 8%, transparent));
+  color: var(--adv-c-text);
+  font-size: calc(clamp(18px, 2.5cqw, 28px) / var(--adv-screen-scale, 1));
+  font-weight: 700;
+  line-height: 1.25;
   white-space: nowrap;
+  cursor: pointer;
 
-  transition: all 0.2s;
-  box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+  transition:
+    background-color var(--adv-motion-duration, 120ms) ease,
+    border-color var(--adv-motion-duration, 120ms) ease,
+    color var(--adv-motion-duration, 120ms) ease,
+    box-shadow var(--adv-motion-duration, 120ms) ease;
 
-  &:hover {
-    color: white;
-    box-shadow: 5px 5px 24px rgba(0, 0, 0, 0.3);
-    background-color: rgba(0, 0, 0, 0.9);
+  &:hover:not(:disabled) {
+    border-color: var(--adv-c-primary);
+    background-color: color-mix(in srgb, var(--adv-c-primary) 18%, var(--adv-c-bg, transparent));
+    color: var(--adv-c-text);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 24%);
   }
 
-  // disabled
+  &:focus-visible {
+    outline: calc(2px / var(--adv-screen-scale, 1)) solid var(--adv-c-focus, var(--adv-c-primary));
+    outline-offset: calc(2px / var(--adv-screen-scale, 1));
+  }
+
   &:disabled {
     cursor: not-allowed;
-    opacity: 0.5;
+    opacity: 0.45;
     box-shadow: none;
-    background-color: rgba(255, 255, 255, 0.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-adv-ui='game'] .adv-button {
+    transition: none;
   }
 }

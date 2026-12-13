@@ -3,29 +3,41 @@ name: ADV.JS Docs
 on:
   push:
     branches:
+      - dev
       - main
-
   pull_request:
     branches:
+      - dev
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  build:
+  docs:
     name: docs-build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: lts/*
+          node-version: 'lts/*'
           cache: pnpm
-
-      - name: Install
+      - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Verify CSS production build compatibility
-        run: pnpm exec vitest run tests/unit/build/css-vars.test.ts --reporter=default
-
-      - name: Build
+      - name: Cache Turborepo builds
+        uses: actions/cache@v6
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-docs-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-docs-
+            turbo-${{ runner.os }}-
+      - name: Build docs
         run: pnpm docs:build

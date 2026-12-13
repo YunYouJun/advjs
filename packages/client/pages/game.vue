@@ -1,49 +1,45 @@
 <script setup lang="ts">
-import { useAdvContext } from '@advjs/client'
-import { consola } from 'consola'
+import { useAdvContext, useGameStore } from '@advjs/client'
+import { onBeforeUnmount, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 
-// we need .adv.md
-// import { defineAsyncComponent } from 'vue'
-
-// const Drama = defineAsyncComponent(() =>
-//   advConfig.value.format === 'fountain'
-//     ? import('/@advjs/drama.adv.md')
-//     : import('../components/game/AdvGame.vue'))
-
-import { onMounted } from 'vue'
-
-const isDev = import.meta.env.DEV
 const { $adv } = useAdvContext()
+const route = useRoute()
+const game = useGameStore()
+let mounted = true
+onBeforeUnmount(() => {
+  mounted = false
+})
 
 onMounted(async () => {
   await $adv.init()
-
-  /**
-   * 开始节点 默认为第一个章节的第一个节点
-   */
-  const startChapter = $adv.gameConfig.value?.chapters?.[0]
-  const startChapterId = startChapter?.id
-  const startNodeId = startChapter.startNodeId || startChapter?.nodes?.[0]?.id
-  if (!startChapterId) {
-    console.error('No start chapter found in game config')
+  if (!mounted)
+    return
+  const snapshot = game.pendingRestore
+  if (snapshot) {
+    $adv.runtime.restore(snapshot)
+    // Clear only after successful restoration, preserving a failed load for retry.
+    if (game.pendingRestore === snapshot)
+      game.pendingRestore = undefined
     return
   }
-  if (!startNodeId) {
-    console.error('No start node found in game config')
-    return
+  const chapterId = typeof route.query.chapter === 'string' ? route.query.chapter : ''
+  const nodeId = typeof route.query.node === 'string' ? route.query.node : ''
+  const chapter = chapterId ? $adv.store.program?.chapters[chapterId] : undefined
+  if (chapter) {
+    await $adv.runtime.go({
+      chapterId,
+      nodeId: nodeId || chapter.entry,
+    })
   }
-  consola.info(`Starting game at chapter: ${startChapterId}, node: ${startNodeId}`)
-  $adv.$nav.start({
-    chapterId: startChapterId,
-    nodeId: startNodeId,
-  })
+  else {
+    await $adv.runtime.start()
+  }
 })
 </script>
 
 <template>
-  <!-- <Drama /> -->
   <AdvGame />
-  <AdvDevTools v-if="isDev" />
 </template>
 
 <route lang="yaml">

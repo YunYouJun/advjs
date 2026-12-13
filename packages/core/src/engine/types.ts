@@ -1,43 +1,27 @@
-import type { AdvAst } from '@advjs/types'
+import type { RuntimeAudioState } from '@advjs/types'
 
-/**
- * Play session state
- */
-export interface PlaySession {
-  id: string
-  scriptPath: string
-  ast: string // serialized AST JSON
-  currentIndex: number
-  choices: Record<number, number> // {nodeIndex: choiceIndex}
-  tachies: Record<string, { status: string }>
+export interface TachieRich {
+  name: string
+  status?: string
+  appearance?: string
+}
+
+export interface PlayStageState {
   background: string
-  status: 'playing' | 'waiting_choice' | 'ended'
-  createdAt: number
-  updatedAt: number
+  audio: RuntimeAudioState
+  tachies: Record<string, { status: string }>
+  tachieAscii: string[]
+  tachieRich?: TachieRich[]
 }
 
-/**
- * Formatted output types for CLI display
- */
+export interface FormattedOutputMeta {
+  stage?: PlayStageState
+}
+
 export type FormattedOutput
-  = | { type: 'dialog', text: string, character: string, status?: string }
-    | { type: 'narration', text: string }
-    | { type: 'choices', text: string, options: { index: number, label: string }[] }
-    | { type: 'scene', text: string, place?: string, time?: string }
-    | { type: 'text', text: string }
-    | { type: 'end', text: string }
-
-/**
- * Play engine configuration
- */
-export interface PlayConfig {
-  /** Session ID for persistence */
-  sessionId?: string
-  /** Output format */
-  json?: boolean
-}
-
-/**
- * AST child node type alias
- */
-export type AstChild = AdvAst.Child
+  = | ({ type: 'dialog', text: string, character: string, status?: string } & FormattedOutputMeta)
+    | ({ type: 'narration', text: string } & FormattedOutputMeta)
+    | ({ type: 'choices', text: string, options: { index: number, label: string }[] } & FormattedOutputMeta)
+    | ({ type: 'scene', text: string, place?: string, time?: string } & FormattedOutputMeta)
+    | ({ type: 'text', text: string } & FormattedOutputMeta)
+    | ({ type: 'end', text: string } & FormattedOutputMeta)

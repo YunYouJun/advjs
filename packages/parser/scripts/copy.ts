@@ -13,7 +13,7 @@ async function main() {
   mkdirSync(targetFolder, { recursive: true })
   // copy demo
   const demos = [
-    { name: 'starter', chapter: '1/仓鼠的笼子' },
+    { name: 'starter', chapter: 'hello' },
     { name: 'love', chapter: '1/intro' },
   ]
   for (const { name, chapter } of demos) {

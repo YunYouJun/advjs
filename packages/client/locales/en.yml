@@ -1,4 +1,6 @@
 button:
+  fullscreen: Toggle full screen
+  rotate: Rotate screen
   about: About
   back: Back
   close: Close
@@ -24,10 +26,45 @@ menu:
   reset_settings: Reset Settings
   settings: Settings
   flow_chart: Flow Chart
+  extras: Extras
   help: Help
   quit: Quit
 
+save:
+  quick_save: Quick Save
+  quick_load: Quick Load
+  quick_slot: Quick Save
+  auto_slot: 'Auto Save #{index}'
+  manual_slot: 'Save #{index}'
+  system_page: Quick and Auto Saves
+  system_page_short: Auto
+  system_managed: System-managed save
+  page_navigation: Save pages
+  manual_page: 'Manual save page {page}'
+  empty_manual: Select to create a save
+  empty_quick: No quick save yet
+  empty_auto: Created at key story moments
+  saved_position: Saved story position
+  save_to_slot: 'Save to {slot}'
+  load_from_slot: 'Load {slot}'
+  saving: Saving
+  loading: Loading
+  memo: Note
+  memo_placeholder: Add a note
+  save_memo: Save
+  quick_saved: Quick save created
+  quick_loaded: Quick save loaded
+  quick_empty: No quick save yet
+  quick_save_failed: Quick save failed
+  quick_load_failed: Quick load failed
+
 settings:
+  tabs:
+    dialogue: Text
+    display: Display
+    audio: Audio
+    speech: Voice
+  appearance_language: Appearance and language
   title: Settings
   fullscreen: Full Screen
   play_speed: Play Speed
@@ -39,11 +76,23 @@ settings:
   speech_language: Speech Language
   script_path: Script Path
   animation_duration: Animation Duration
+  motion: Scene Motion
+  motion_full: Full
+  motion_reduced: Reduced
+  motion_none: Off
   sound_volume: Sound Volume
   music_volume: Music Volume
+  music_volume_level: Music Volume Level
+  audio_master: Master
+  audio_music: Music
+  audio_ambience: Ambience
+  audio_voice: Dialogue Voice
+  audio_sfx: Story Effects
+  audio_ui: Interface Sounds
+  audio_level: '{bus} Volume'
 
   history:
-    empty: 暂无历史记录
+    empty: No history yet
 
 play_speed:
   slow: Slow
@@ -55,7 +104,15 @@ font_size:
   small: Small
   normal: Normal
   big: Big
+  extra_large: Extra Large
 
 display_mode:
   type: Type Mode
   soft: Soft Mode
+
+ui:
+  dialog: Game dialog
+  history: History
+  hide_interface: Hide interface
+  characters: Show characters
+  mute_music: Mute music

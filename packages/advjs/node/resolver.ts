@@ -80,27 +80,37 @@ export async function packageExists(name: string) {
   return false
 }
 
-let rootsInfo: RootsInfo | undefined
+function findPackageRoot(startDir: string): string {
+  let dir = startDir
+  while (true) {
+    if (fs.existsSync(join(dir, 'package.json')))
+      return dir
+    const parent = dirname(dir)
+    if (parent === dir)
+      return startDir
+    dir = parent
+  }
+}
+
 /**
  * Get the root directory of the project
  */
 export async function getRoots(options: AdvEntryOptions, config: AdvConfig): Promise<RootsInfo> {
-  if (rootsInfo)
-    return rootsInfo
-
   const { userRoot } = getUserRoot(options)
 
   /**
    * cli root
    * `adv.config.ts` should be in this directory
    */
-  const cliRoot = fileURLToPath(new URL('..', import.meta.url))
+  const cliRoot = findPackageRoot(dirname(fileURLToPath(import.meta.url)))
   const clientRoot = await getClientRoot()
   const themeRoot = await getAdvThemeRoot(options.theme)
   const tempRoot = path.resolve(userRoot, '.adv')
   const gameRoot = path.resolve(userRoot, config.root || 'adv')
 
-  rootsInfo = {
+  // Root identity belongs to this invocation. A process may build or serve
+  // several projects and themes without sharing their authoring directories.
+  return {
     cliRoot,
     userRoot,
     clientRoot,
@@ -109,6 +119,4 @@ export async function getRoots(options: AdvEntryOptions, config: AdvConfig): Pro
     tempRoot,
     userWorkspaceRoot: searchForWorkspaceRoot(userRoot),
   }
-
-  return rootsInfo
 }

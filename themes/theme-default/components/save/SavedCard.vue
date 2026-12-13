@@ -1,10 +1,9 @@
 <script lang="ts" setup>
-import type { AdvGameRecord, AdvGameRecordMeta } from '@advjs/client'
-import { screenshotGameThumb, useAdvContext, useAppStore, useGameStore } from '@advjs/client'
-import { assets } from '@advjs/theme-default'
-
+import type { AdvGameSaveRecord, AdvGameSaveSlot } from '@advjs/client'
+import { createManualSaveSlot, injectionAdvPlayer, screenshotGameThumb, useAdvContext, useAppStore, useGameStore } from '@advjs/client'
 import dayjs from 'dayjs'
-import { onMounted, ref } from 'vue'
+import { computed, inject, onMounted, onScopeDispose, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 const props = withDefaults(defineProps<{
@@ -12,34 +11,87 @@ const props = withDefaults(defineProps<{
    * 类型
    */
   type?: 'save' | 'load'
-  no?: number
+  recordSlot?: AdvGameSaveSlot
 }>(), {
   type: 'save',
-  no: 1,
+  recordSlot: () => createManualSaveSlot(1),
 })
 
-const images = assets.images
 const { $adv } = useAdvContext()
 
 const app = useAppStore()
 
 const game = useGameStore()
+const inPlayer = inject(injectionAdvPlayer, false)
+const { t } = useI18n()
 
-const record = ref<AdvGameRecord>()
-const meta = ref<AdvGameRecordMeta>()
-const memo = ref('')
-const isEditing = ref(false)
+const record = shallowRef<AdvGameSaveRecord>()
+const memo = shallowRef('')
+const isEditing = shallowRef(false)
+const busy = shallowRef(false)
+let disposed = false
+onScopeDispose(() => {
+  disposed = true
+})
+
+const preview = computed(() => {
+  const snapshot = record.value?.snapshot
+  if (!snapshot)
+    return undefined
+  const { chapterId, nodeId } = snapshot.state.cursor
+  const node = $adv.store.program?.chapters[chapterId]?.nodes[nodeId]
+  return {
+    character: typeof node?.data?.character === 'string' ? node.data.character : '',
+    text: typeof node?.data?.text === 'string' ? node.data.text : '',
+  }
+})
+
+const slotLabel = computed(() => {
+  if (props.recordSlot.kind === 'quick')
+    return t('save.quick_slot')
+  if (props.recordSlot.kind === 'auto')
+    return t('save.auto_slot', { index: props.recordSlot.index })
+  return t('save.manual_slot', { index: props.recordSlot.index })
+})
+
+const emptyLabel = computed(() => {
+  if (props.recordSlot.kind === 'quick')
+    return t('save.empty_quick')
+  if (props.recordSlot.kind === 'auto')
+    return t('save.empty_auto')
+  return t('save.empty_manual')
+})
+
+const actionLabel = computed(() => t(
+  props.type === 'save' ? 'save.save_to_slot' : 'save.load_from_slot',
+  { slot: slotLabel.value },
+))
+
+const formattedTime = computed(() => record.value?.updatedAt
+  ? dayjs(record.value.updatedAt).format('MM/DD HH:mm')
+  : '')
+
+const fullFormattedTime = computed(() => record.value?.updatedAt
+  ? dayjs(record.value.updatedAt).format('YYYY/MM/DD HH:mm:ss')
+  : '')
+
+const isFilled = computed(() => Boolean(record.value))
+
+const cardStateLabel = computed(() => {
+  if (busy.value)
+    return props.type === 'save' ? t('save.saving') : t('save.loading')
+  return emptyLabel.value
+})
 
 onMounted(async () => {
-  const savedRecord = await game.readRecord(props.no)
-  record.value = savedRecord
-  const savedMeta = await game.readRecordMeta(props.no)
-  meta.value = savedMeta
-  memo.value = savedMeta.memo || ''
+  record.value = await game.read(props.recordSlot)
+  memo.value = record.value?.meta.memo || ''
 })
 
 async function saveCardMeta() {
-  await game.saveRecordMeta(props.no, {
+  if (!record.value || busy.value)
+    return
+  record.value = await game.updateMeta(props.recordSlot, {
     memo: memo.value,
   })
   isEditing.value = false
@@ -49,101 +101,413 @@ async function saveCardMeta() {
  * 存储至该卡片
  */
 async function saveToCard() {
-  const dataUrl = await screenshotGameThumb()
-  const curRecord = $adv.store.cur
+  const preview = game.previewMode
+  const curRecord = $adv.runtime.snapshot()
   try {
-    await game.saveRecord(props.no, curRecord)
-    record.value = curRecord
-
-    game.saveRecordMeta(props.no, {
-      thumbnail: dataUrl,
-    })
-
-    meta.value = await game.readRecordMeta(props.no)
+    record.value = await game.save(props.recordSlot, curRecord)
   }
   catch (e) {
     console.error(e)
+    return
+  }
+
+  // A thumbnail is useful metadata, never a prerequisite for a valid save.
+  // Cross-origin media or unsupported CSS can make DOM capture fail.
+  try {
+    const dataUrl = await screenshotGameThumb()
+    // A replay thumbnail may finish after navigation switched back to real slots.
+    if (preview && (disposed || !game.previewMode))
+      return
+    record.value = await game.updateMeta(props.recordSlot, { thumbnail: dataUrl })
+  }
+  catch (e) {
+    console.warn('[advjs] Save created without a thumbnail', e)
   }
 }
 
 const route = useRoute()
 const router = useRouter()
 
-function loadFromCard() {
+async function loadFromCard() {
   if (!record.value)
     return
-  $adv.store.cur = record.value
+  const snapshot = record.value.snapshot
+  if (inPlayer || route.path === '/game') {
+    const pending = game.pendingRestore
+    $adv.runtime.restore(snapshot)
+    // A successful retry supersedes the failed page load, but not a newer request.
+    if (game.pendingRestore === pending)
+      game.pendingRestore = undefined
+    app.showLoadMenu = false
+    return
+  }
 
-  // 关闭加载菜单
-  app.toggleShowLoadMenu()
-
-  if (route.path !== '/game')
-    router.push('/game')
+  // The destination installs its program before consuming the saved state.
+  game.pendingRestore = snapshot
+  try {
+    const failure = await router.push('/game')
+    if (failure) {
+      if (game.pendingRestore === snapshot)
+        game.pendingRestore = undefined
+      return
+    }
+    app.showLoadMenu = false
+  }
+  catch (error) {
+    if (game.pendingRestore === snapshot)
+      game.pendingRestore = undefined
+    throw error
+  }
 }
 
-function onCardClick() {
-  if (props.type === 'save')
-    saveToCard()
-  else
-    loadFromCard()
+async function onCardClick() {
+  if (busy.value)
+    return
+  busy.value = true
+  try {
+    if (props.type === 'save')
+      await saveToCard()
+    else
+      await loadFromCard()
+  }
+  finally {
+    busy.value = false
+  }
 }
 </script>
 
 <template>
-  <div class="saved-card shadow-md hover:shadow-lg" grid="~ cols-2" border="~ black dark:white" m="x-2 y-1" h="26">
-    <div class="preview-image-container h-full overflow-hidden shadow" bg="white dark:black" @click="onCardClick">
-      <img class="h-full w-full object-cover" :src="meta?.thumbnail || images.defaultBgUrl">
-    </div>
-    <div class="overflow-hidden" flex="~ col">
-      <h3 text="base" class="flex items-center justify-between" bg="white" @click="onCardClick">
-        <span p="x-2" bg="black" font="mono" text="sm white "># {{ no }}</span>
-        <span v-if="meta?.createdAt" p="x-2" text="xs dark-400 dark:white">{{ dayjs(meta?.createdAt).format('YYYY/MM/DD HH:mm:ss') }}</span>
-      </h3>
-      <p class="preview-narration" flex="~ col" h="full" bg="white" @click="onCardClick">
-        <template v-if="record">
-          <span class="flex truncate" text="xs" m="1">{{ record.dialog?.character.name }}</span>
-          <span class="truncate" m="x-1">{{ record.dialog?.children[0].value }}</span>
-        </template>
-      </p>
-      <h3 text="base" class="flex items-center justify-between" bg="white">
-        <input v-model="memo" p="x-1" class="adv-record-memo" text="xs dark-400 dark:white" @input="isEditing = true">
-        <span p="x-2" bg="black" font="mono" text="xs white" @click="saveCardMeta">{{ isEditing ? '保存' : '备注' }}</span>
-      </h3>
-    </div>
-  </div>
+  <article
+    class="saved-card"
+    :data-save-kind="recordSlot.kind"
+    :data-save-index="recordSlot.kind === 'quick' ? undefined : recordSlot.index"
+    :data-save-filled="isFilled"
+    :data-busy="busy"
+  >
+    <button
+      type="button"
+      class="saved-card__content"
+      :aria-label="actionLabel"
+      :disabled="busy || (type === 'load' && !record)"
+      @click="onCardClick"
+    >
+      <span class="preview-image-container">
+        <img v-if="record?.meta.thumbnail" :src="record.meta.thumbnail" alt="">
+        <span v-else class="saved-card__empty-visual" aria-hidden="true">
+          <span i-ri-bookmark-line />
+        </span>
+      </span>
+
+      <span class="saved-card__details">
+        <span class="saved-card__header">
+          <strong class="saved-card__slot">{{ slotLabel }}</strong>
+          <time v-if="record?.updatedAt" :datetime="dayjs(record.updatedAt).toISOString()" :title="fullFormattedTime">
+            {{ formattedTime }}
+          </time>
+        </span>
+
+        <span class="saved-card__preview">
+          <span v-if="record" class="saved-card__preview-content">
+            <strong v-if="preview?.character" class="saved-card__character">{{ preview.character }}</strong>
+            <span class="saved-card__line">{{ preview?.text || t('save.saved_position') }}</span>
+          </span>
+          <span v-else class="saved-card__empty-copy">{{ cardStateLabel }}</span>
+        </span>
+      </span>
+    </button>
+
+    <footer class="saved-card__footer">
+      <template v-if="recordSlot.kind === 'manual'">
+        <input
+          v-model="memo"
+          class="adv-record-memo"
+          :aria-label="t('save.memo')"
+          :placeholder="t('save.memo_placeholder')"
+          :disabled="!record || busy"
+          @input="isEditing = true"
+        >
+        <button
+          type="button"
+          class="saved-card__meta-action"
+          :disabled="!record || busy || !isEditing"
+          @click="saveCardMeta"
+        >
+          {{ isEditing ? t('save.save_memo') : t('save.memo') }}
+        </button>
+      </template>
+      <span v-else class="saved-card__managed">
+        <span i-ri-shield-check-line aria-hidden="true" />
+        {{ t('save.system_managed') }}
+      </span>
+    </footer>
+
+    <span v-if="busy" class="saved-card__busy" role="status">
+      <span i-ri-loader-4-line class="animate-spin" aria-hidden="true" />
+      {{ cardStateLabel }}
+    </span>
+  </article>
 </template>
 
-<style lang="scss">
+<style scoped>
 .saved-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--adv-save-border-color, color-mix(in srgb, var(--adv-c-text) 16%, transparent));
+  border-radius: calc(var(--adv-save-card-radius, var(--adv-control-radius, 4px)) / var(--adv-screen-scale, 1));
+  background: var(--adv-save-card-bg, var(--adv-c-bg-alt));
+  box-shadow: var(--adv-save-card-shadow, none);
+  color: var(--adv-c-text);
+  font-size: calc(14px / var(--adv-screen-scale, 1));
+  line-height: 1.4;
+  isolation: isolate;
+  transition:
+    border-color var(--adv-save-motion-duration, 180ms) ease,
+    box-shadow var(--adv-save-motion-duration, 180ms) ease;
+}
+
+.saved-card:hover {
+  border-color: var(--adv-c-primary);
+  box-shadow: var(--adv-save-card-shadow-hover, none);
+}
+
+.saved-card__content {
+  display: grid;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
+  font: inherit;
+  grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+  text-align: left;
+}
 
-  transition: ease-out 0.4s;
+.saved-card__content:disabled {
+  cursor: default;
+}
 
-  &:hover {
-    transform: scale(1.05);
-  }
+.saved-card__content:focus-visible,
+.saved-card__meta-action:focus-visible,
+.adv-record-memo:focus-visible {
+  outline: calc(2px / var(--adv-screen-scale, 1)) solid var(--adv-c-focus, var(--adv-c-primary));
+  outline-offset: -2px;
 }
 
 .preview-image-container {
-  border-right: 1px solid var(--adv-c-text);
-  transition: 0.2s;
-
-  &:hover {
-    filter: brightness(0.5);
-  }
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--adv-save-border-color);
+  background: color-mix(in srgb, var(--adv-c-text) 4%, var(--adv-c-bg-alt));
 }
 
-.preview-narration {
-  text-align: left;
+.preview-image-container img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    filter var(--adv-save-motion-duration, 180ms) ease,
+    transform var(--adv-save-motion-duration, 180ms) ease;
+}
 
-  border-top: 1px solid var(--adv-c-text);
-  border-bottom: 1px solid var(--adv-c-text);
-  @apply text-sm;
+.saved-card:hover .preview-image-container img {
+  transform: scale(1.025);
+}
+
+.saved-card__empty-visual {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--adv-c-text-3);
+  font-size: 1.6em;
+}
+
+.saved-card__details {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.saved-card__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4em;
+  padding: 0.3em 0.65em;
+  border-bottom: 1px solid var(--adv-save-border-color);
+}
+
+.saved-card__slot {
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-card__header time {
+  flex: 0 0 auto;
+  color: var(--adv-c-text-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.saved-card__preview {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  overflow: hidden;
+  padding: 0.5em 0.65em;
+}
+
+.saved-card__preview-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.25em;
+}
+
+.saved-card__character {
+  color: var(--adv-c-primary);
+  font-size: 0.9em;
+}
+
+.saved-card__line {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--adv-c-text-2);
+  font-size: 1em;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.saved-card__empty-copy {
+  color: var(--adv-c-text-3);
+  font-size: 0.9em;
+  line-height: 1.45;
+}
+
+.saved-card__footer {
+  display: flex;
+  min-height: 2em;
+  flex: 0 0 auto;
+  align-items: center;
+  border-top: 1px solid var(--adv-save-border-color);
 }
 
 .adv-record-memo {
-  &:focus {
-    outline: none;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 0.3em 0.65em;
+  border: 0;
+  background: transparent;
+  color: var(--adv-c-text-2);
+  font: inherit;
+  font-size: 0.85em;
+}
+
+.adv-record-memo::placeholder {
+  color: var(--adv-c-text-3);
+}
+
+.adv-record-memo:disabled {
+  opacity: 0.65;
+}
+
+.saved-card__meta-action {
+  align-self: stretch;
+  padding: 0 0.65em;
+  border: 0;
+  border-left: 1px solid var(--adv-save-border-color);
+  background: transparent;
+  color: var(--adv-c-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.saved-card__meta-action:disabled {
+  color: var(--adv-c-text-3);
+  cursor: default;
+}
+
+.saved-card__managed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0 0.65em;
+  color: var(--adv-c-text-3);
+  font-size: 0.85em;
+}
+
+.saved-card__busy {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  background: rgb(0 0 0 / 62%);
+  color: white;
+  font-size: 1em;
+}
+
+@container adv-game (max-width: 400px) {
+  .saved-card__header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.2em;
+  }
+}
+
+@container adv-game (min-width: 600px) and (max-width: 959px) {
+  .saved-card__preview {
+    padding-block: 0.3em;
+  }
+
+  .saved-card__preview-content {
+    width: 100%;
+    align-items: center;
+    flex-direction: row;
+    gap: 0.5em;
+  }
+
+  .saved-card__character {
+    max-width: 40%;
+    flex: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .saved-card__line {
+    -webkit-line-clamp: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saved-card,
+  .preview-image-container img {
+    transition: none;
   }
 }
 </style>

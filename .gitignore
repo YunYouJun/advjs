@@ -19,6 +19,7 @@ dist-ssr
 temp/
 
 # local env files
+.env
 .env.local
 .env.*.local
 
@@ -43,6 +44,8 @@ node_modules/
 
 # Coverage
 coverage
+.vitest/
+vitest-report/
 
 # JetBrains IDEs
 .idea/
@@ -52,6 +55,7 @@ coverage
 
 # Optional eslint cache
 .eslintcache
+.turbo
 
 # Misc
 .DS_Store
@@ -65,13 +69,40 @@ docs/api
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+# mcp
+.playwright-mcp
+
+# Verification evidence stays out of source. These rules match dump directories,
+# Xcode result bundles, and the default macOS screen-recording filename only.
+# Product icons, brand SVGs, demo art, AppIcon.appiconset, and intentional
+# example clips (examples/ai-contest/*/assets/demo-recording.gif) stay tracked.
+# Keep other screenshots and recordings as test attachments or CI artifacts
+# and cite them by name in docs/reports/. Prefer an evidence/ directory for local dumps.
+evidence/
+*.xcresult
+Screen Recording *.mov
+屏幕录制 *.mov
 
 resources
 
 # temp
 packages/mcp
+packages/advjs/skills
 
-release
+/release/
+
+# local deployment receipts and immutable recovery archives
+.advjs/
 
 # codebuddy
 .codebuddy/memory
+.codebuddy/plans
+
+# claude code
+.claude/settings.local.json
+.claude/launch.json
+.claude/scheduled_tasks.json
+.claude/worktrees
+
+# Superdesign generated context and component scratch files
+.superdesign/

@@ -1,0 +1,44 @@
+{
+  "name": "@advjs/editor-sdk",
+  "type": "module",
+  "version": "0.1.4",
+  "description": "Typed UI extensions for the ADV.JS desktop editor",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YunYouJun/advjs.git",
+    "directory": "packages/editor-sdk"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./node": {
+      "types": "./dist/node.d.mts",
+      "default": "./dist/node.mjs"
+    },
+    "./host-protocol": {
+      "types": "./dist/host-protocol.d.mts",
+      "default": "./dist/host-protocol.mjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "prepublishOnly": "pnpm run build"
+  },
+  "peerDependencies": {
+    "vue": "catalog:frontend"
+  },
+  "devDependencies": {
+    "tsdown": "catalog:build",
+    "typescript": "catalog:dev",
+    "vue": "catalog:frontend"
+  }
+}

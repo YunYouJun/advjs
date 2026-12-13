@@ -1,42 +1,71 @@
+import type { Locator } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
 test.use({
   locale: 'zh-CN',
 })
 
-const hashRootPattern = /.*\/#\//
+const gameRoutePattern = /.*\/#\/game(?:\?.*)?$/
+const starterUrl = 'http://localhost:3333/#/start'
+
+async function advanceTo(current: Locator, next: Locator) {
+  await current.click()
+  try {
+    await next.waitFor({ state: 'visible', timeout: 500 })
+    return
+  }
+  catch {}
+  await current.click()
+  await expect(next).toBeVisible()
+}
 
 test.describe('Demo Starter', () => {
-  test('basic nav', async ({ page }, testInfo) => {
-    const errors: string[] = []
-    page.on('pageerror', error => errors.push(error.message))
-    await page.goto('/')
-    // Verify the initial URL
-    expect(page.url()).toContain(testInfo.project.use.baseURL!)
+  test('runs the shared story opening and opens settings', async ({ page }) => {
+    const pageErrors: string[] = []
+    page.on('pageerror', error => pageErrors.push(error.message))
+    await page.goto(starterUrl)
+    const title = page.getByRole('heading', { name: 'ADV.JS Starter' })
+    await expect.poll(async () => {
+      if (pageErrors.length)
+        return pageErrors[0]
+      return await title.isVisible() ? 'ready' : 'loading'
+    }, { timeout: 15_000 }).toBe('ready')
 
-    // The starter title is configured by its public game configuration.
-    await expect(page.getByRole('heading', { name: 'ADVJS Starter', exact: true })).toBeVisible()
+    await page.reload()
+    await expect(title).toBeVisible()
 
-    // Click the first start menu item
     await page.locator('.start-menu-item').first().click()
-    await expect(page).toHaveURL(hashRootPattern)
+    await expect(page).toHaveURL(gameRoutePattern)
 
-    // Check for the presence of the first dialog text
-    await expect(page.locator('text=你说世界上真的有外星人吗？')).toBeVisible()
+    const narration = page.locator('.adv-black')
+    const dialog = page.locator('.adv-dialog-box')
+    await expect(narration).toContainText('这段旁白直接来自一个')
+    await advanceTo(narration, dialog.filter({ hasText: '哈喽，我是小云！' }))
+    await expect(dialog).not.toContainText('[清嗓子]')
+    await advanceTo(dialog, dialog.filter({ hasText: '欢迎来到 ADV.JS' }))
 
-    // Click the settings button
-    await page.locator('.menu-setting-button').first().click()
-    expect(errors).toEqual([])
+    const syntaxChoice = page.getByRole('button', { name: '看看语法' })
+    await advanceTo(dialog, syntaxChoice)
+    await syntaxChoice.click()
 
-    // Check for the presence of the settings text
-    // await expect(page.getByRole('heading', { name: '设置' })).toBeVisible()
+    await expect(narration).toContainText('标题可以作为稳定锚点')
+    const continueChoice = page.getByRole('button', { name: '继续' })
+    await advanceTo(narration, continueChoice)
+    await continueChoice.click()
+
+    await expect(dialog).toContainText('最小项目已经跑通')
+
+    const settingsButton = page.getByRole('navigation', { name: '游戏设置与显示', exact: true }).getByRole('button', { name: '设置', exact: true })
+    await settingsButton.click()
+    const settings = page.getByRole('dialog', { name: '设置', exact: true })
+    await expect(settings).toBeVisible()
+    await expect(settings.getByRole('tab', { name: '对白', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await settings.getByRole('tab', { name: '画面', exact: true }).click()
+    await expect(settings.getByRole('tab', { name: '画面', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(settings.getByRole('tabpanel', { name: '画面', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(settings).toBeHidden()
+    await expect(dialog).toContainText('最小项目已经跑通')
+    expect(pageErrors).toEqual([])
   })
-
-  // Uncomment and modify the following test if needed
-  // test('markdown', async ({ page }) => {
-  //   await page.locator('[data-test-id="about"]').click();
-  //   await expect(page).toHaveURL('http://localhost:3333/about');
-
-  //   await expect(page.locator('.shiki')).toBeVisible();
-  // });
 })

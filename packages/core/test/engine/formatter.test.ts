@@ -1,8 +1,14 @@
 import type { AdvAst } from '@advjs/types'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { formatAsText, formatNode } from '../../src/engine/formatter'
+import { setFormatterLocale } from '../../src/engine/i18n'
 
 describe('formatNode', () => {
+  beforeAll(() => {
+    // Pin locale so tests don't depend on the host environment's LANG
+    setFormatterLocale('zh-CN')
+  })
+
   it('should format dialog node', () => {
     const node: AdvAst.Dialog = {
       type: 'dialog',
@@ -148,5 +154,20 @@ describe('formatAsText', () => {
       text: '— END —',
     })
     expect(text).toBe('\n— END —\n')
+  })
+
+  it('should prepend stage hints when available', () => {
+    const text = formatAsText({
+      type: 'dialog',
+      text: '你好！',
+      character: '云游君',
+      stage: {
+        background: 'school.png',
+        audio: { bgm: { assetId: 'bgm/theme-a' }, ambience: { weather: { assetId: 'ambience/rain' } } },
+        tachies: { 云游君: { status: 'smile' } },
+        tachieAscii: ['[云游君:smile]'],
+      },
+    })
+    expect(text).toBe('[BG school.png] [BGM bgm/theme-a] [Ambience weather ambience/rain] [Tachie [云游君:smile]]\n云游君: 你好！')
   })
 })

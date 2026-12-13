@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ToolbarDropdown } from '../toolbar/types'
+import { usePreferredReducedMotion } from '@vueuse/core'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -9,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from 'reka-ui'
 import { ref } from 'vue'
+import '../../styles/motion.scss'
 import './dropdown-menu.scss'
 
 defineProps<{
@@ -16,13 +18,19 @@ defineProps<{
 }>()
 
 const toggleState = ref(false)
+const reducedMotion = usePreferredReducedMotion()
 </script>
 
 <template>
   <DropdownMenuRoot v-model:open="toggleState">
+    <DropdownMenuTrigger v-if="$slots.trigger" as-child>
+      <slot name="trigger" />
+    </DropdownMenuTrigger>
     <DropdownMenuTrigger
-      class="agui-button h-20px"
+      v-else
+      class="agui-button"
       :aria-label="data.title"
+      :title="data.title"
     >
       <div
         v-if="data.icon"
@@ -33,16 +41,17 @@ const toggleState = ref(false)
       </span>
     </DropdownMenuTrigger>
 
-    <DropdownMenuPortal>
+    <DropdownMenuPortal :key="Number(!toggleState && reducedMotion === 'reduce')">
       <DropdownMenuContent
-        class="agui-dropdown-menu-content"
+        class="agui-dropdown-menu-content agui-motion-popup"
         :side-offset="5"
       >
         <template v-for="(item, key) in data.children" :key="key">
           <DropdownMenuItem
             v-if="item.type === 'item'"
             class="agui-dropdown-menu-item"
-            @click="item.onClick"
+            :disabled="item.disabled"
+            @select="item.onClick"
           >
             <div
               v-if="item.icon"
@@ -52,7 +61,7 @@ const toggleState = ref(false)
           </DropdownMenuItem>
           <DropdownMenuSeparator
             v-else-if="item.type === 'separator'"
-            class="bg-mauve6 my-1 h-[1px]"
+            class="my-1 bg-$agui-c-divider h-[1px]"
           />
         </template>
       </DropdownMenuContent>

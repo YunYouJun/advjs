@@ -11,9 +11,11 @@ import typedocSidebar from '../../api/typedoc-sidebar.json'
 import { metaData } from './constants'
 
 import head from './head'
+import { advLanguage, highlightAdvScripts } from './highlight'
 
 const vpConfig = getVitepressConfig({})
 const customElements = new Set(['font'])
+const editLinkPattern = 'https://github.com/YunYouJun/advjs/edit/main/docs/:path'
 
 const nav: DefaultTheme.Config['nav'] = [
   { text: '指南', link: '/guide/' },
@@ -41,6 +43,16 @@ const nav: DefaultTheme.Config['nav'] = [
       {
         text: '设想',
         link: '/about/future/',
+      },
+
+      {
+        text: '发展路线',
+        items: [
+          {
+            text: 'Studio 开发路线',
+            link: '/guide/studio/roadmap',
+          },
+        ],
       },
 
       {
@@ -112,6 +124,115 @@ const nav: DefaultTheme.Config['nav'] = [
   },
 ]
 
+// Only the guide has an English entry so far; the other links point at the
+// Chinese pages until they are translated.
+const enNav: DefaultTheme.Config['nav'] = [
+  { text: 'Guide', link: '/en/guide/' },
+  { text: 'AI', link: '/ai/' },
+  { text: 'API', link: '/api/' },
+  {
+    text: 'AGUI',
+    link: '/agui/',
+  },
+  {
+    text: 'About',
+    items: [
+      {
+        text: 'ADV.JS',
+        link: '/about/index',
+      },
+      {
+        text: 'Design',
+        link: '/about/design/',
+      },
+      {
+        text: 'Development',
+        link: '/about/dev/',
+      },
+      {
+        text: 'Vision',
+        link: '/about/future/',
+      },
+
+      {
+        text: 'Roadmap',
+        items: [
+          {
+            text: 'Studio Roadmap',
+            link: '/guide/studio/roadmap',
+          },
+        ],
+      },
+
+      {
+        text: 'Contributing',
+        items: [
+          {
+            text: 'Contributing',
+            link: '/contributing/',
+          },
+          {
+            text: 'Writing Guide',
+            link: '/contributing/writing-guide',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    text: 'Resources',
+    items: [
+      {
+        text: 'Assets',
+        link: '/resources/',
+      },
+      {
+        text: 'Showcases',
+        link: '/resources/showcases',
+      },
+      {
+        text: 'Learning',
+        link: '/resources/learning',
+      },
+    ],
+  },
+  {
+    text: 'Ecosystem',
+    items: [
+      {
+        text: 'Overview',
+        link: '/ecosystem/',
+      },
+      {
+        text: 'Tools',
+        items: [
+          {
+            text: 'Script Parser',
+            link: 'https://parser.advjs.org',
+          },
+          {
+            text: 'VRM Model Editor',
+            link: 'https://vrm.advjs.org',
+          },
+        ],
+      },
+      {
+        text: 'Help',
+        items: [
+          {
+            text: 'GitHub Issues',
+            link: 'https://github.com/YunYouJun/advjs/issues',
+          },
+          {
+            text: 'GitHub Discussions',
+            link: 'https://github.com/YunYouJun/advjs/discussions',
+          },
+        ],
+      },
+    ],
+  },
+]
+
 function sidebarAI(): DefaultTheme.SidebarItem[] {
   return [
     {
@@ -119,6 +240,9 @@ function sidebarAI(): DefaultTheme.SidebarItem[] {
       collapsed: false,
       items: [
         { text: '介绍', link: '/ai/' },
+        { text: 'AI 优先战略', link: '/ai/ai-first-strategy' },
+        { text: '创作文件格式规范', link: '/ai/formats' },
+        { text: 'Web 游戏 AI 接入', link: '/ai/web-game-integration' },
         { text: '生成策略', link: '/ai/strategy' },
         { text: 'MCP', link: '/ai/mcp' },
         { text: '参考', link: '/ai/ref' },
@@ -131,6 +255,10 @@ function sidebarAI(): DefaultTheme.SidebarItem[] {
       items: [
         { text: '介绍', link: '/ai/skills/' },
         { text: 'adv-story', link: '/ai/skills/adv-story' },
+        { text: 'adv-create', link: '/ai/skills/adv-create' },
+        { text: 'adv-debug', link: '/ai/skills/adv-debug' },
+        { text: 'adv-review', link: '/ai/skills/adv-review' },
+        { text: 'adv-theme', link: '/ai/skills/adv-theme' },
         { text: 'OpenClaw 集成', link: '/ai/skills/openclaw' },
         { text: '路线图', link: '/ai/skills/roadmap' },
       ],
@@ -204,6 +332,10 @@ function sidebarAGUI(): DefaultTheme.SidebarItem[] {
           link: '/agui/',
         },
         {
+          text: '设计风格',
+          link: '/agui/design',
+        },
+        {
           text: '快速开始',
           link: '/agui/quick-start',
         },
@@ -236,6 +368,50 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
           link: '/guide/quick-start',
         },
         {
+          text: 'Demo 与 Examples',
+          link: '/guide/demos',
+        },
+        {
+          text: '项目结构',
+          link: '/guide/project-structure',
+        },
+        {
+          text: '资源目录协议',
+          link: '/guide/assets/catalog',
+        },
+        {
+          text: 'COS 素材发布规范',
+          link: '/guide/assets/cos',
+        },
+        {
+          text: '用 YunBox 管理源素材',
+          link: '/guide/assets/yunbox',
+        },
+        {
+          text: '音频创作与 AI 配音',
+          link: '/guide/audio',
+        },
+        {
+          text: '作者语音与 TTS 插件',
+          link: '/guide/authoring-voice',
+        },
+        {
+          text: '背景音乐与主题曲创作',
+          link: '/guide/authoring-music',
+        },
+        {
+          text: 'Studio 配音服务部署',
+          link: '/guide/studio/audio-service',
+        },
+        {
+          text: '序列化 Flow 项目',
+          link: '/guide/flow-projects',
+        },
+        {
+          text: '自定义开始界面',
+          link: '/guide/customization/start-screen',
+        },
+        {
           text: '运行与编译',
           link: '/guide/mode',
         },
@@ -248,8 +424,76 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
           link: '/guide/cli',
         },
         {
+          text: 'Cloudflare 外部源站代理',
+          link: '/guide/deployment/cloudflare-origin-proxy',
+        },
+        {
+          text: '统一运行时',
+          link: '/guide/runtime/navigation-and-saves',
+          items: [
+            {
+              text: '轻量运行时与 Web 游戏嵌入',
+              link: '/guide/runtime/embedding',
+            },
+            {
+              text: '导航与存档',
+              link: '/guide/runtime/navigation-and-saves',
+            },
+            {
+              text: '玩家操作与已读',
+              link: '/guide/runtime/controls',
+            },
+            {
+              text: '场景演出与素材',
+              link: '/guide/runtime/presentation',
+            },
+            {
+              text: '条件与动作',
+              link: '/guide/runtime/conditions-and-actions',
+            },
+            {
+              text: '跨周目进度',
+              link: '/guide/runtime/meta-progression',
+            },
+            {
+              text: '附录：结局、成就与回想',
+              link: '/guide/runtime/extras',
+            },
+            {
+              text: '插件与活动',
+              link: '/guide/runtime/plugins-and-activities',
+            },
+            {
+              text: 'Three.js 与游戏地图',
+              link: '/guide/runtime/three',
+            },
+            {
+              text: '调试与迁移',
+              link: '/guide/runtime/debugging-and-migration',
+            },
+            {
+              text: 'DevTools',
+              link: '/guide/runtime/devtools',
+            },
+          ],
+        },
+        {
           text: '录制视频',
           link: '/guide/record/video',
+        },
+        {
+          text: 'Studio',
+          link: '/guide/studio/',
+          items: [
+            {
+              text: '技术架构',
+              link: '/guide/studio/architecture',
+            },
+            {
+              text: '开发路线',
+              link: '/guide/studio/roadmap',
+            },
+          ],
         },
       ],
     },
@@ -286,8 +530,24 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
               link: '/guide/editor/script',
             },
             {
+              text: '角色管理',
+              link: '/guide/editor/character',
+            },
+            {
               text: '节点编辑器',
               link: '/guide/editor/flow',
+            },
+            {
+              text: 'UI 插件',
+              link: '/guide/editor/ui-plugins',
+            },
+            {
+              text: '官方插件目录',
+              link: '/guide/editor/plugins',
+            },
+            {
+              text: 'Electron 桌面客户端',
+              link: '/guide/editor/desktop',
             },
           ],
         },
@@ -303,6 +563,7 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
       items: [
         { text: '什么是 AdvScript?', link: '/guide/advscript/' },
         { text: '基础语法', link: '/guide/advscript/syntax' },
+        { text: '对话术语', link: '/guide/advscript/glossary' },
         { text: '扩展语法', link: '/guide/advscript/code' },
         { text: '常见问题', link: '/guide/advscript/faq' },
 
@@ -324,8 +585,16 @@ const ContributingSidebar: DefaultTheme.SidebarItem[] = [
         link: '/contributing/',
       },
       {
+        text: '贡献者调试',
+        link: '/contributing/debugging',
+      },
+      {
         text: '文档写作指南',
         link: '/contributing/writing-guide',
+      },
+      {
+        text: 'AI 双语 Release Notes',
+        link: '/contributing/release-notes',
       },
     ],
   },
@@ -349,8 +618,44 @@ function sidebarAbout(): DefaultTheme.SidebarItem[] {
           link: '/about/design/index',
         },
         {
+          text: '设计系统',
+          link: '/about/design/design-system',
+        },
+        {
+          text: '游戏 UI 规范',
+          link: '/about/design/game-ui',
+        },
+        {
+          text: '编辑器 UI 规范',
+          link: '/agui/design',
+        },
+        {
+          text: 'Studio 设计规范',
+          link: '/about/design/studio-design',
+        },
+        {
+          text: 'Studio 组件规范',
+          link: '/about/design/studio-components',
+        },
+        {
+          text: 'Studio 原生设计规范',
+          link: '/about/design/studio-native',
+        },
+        {
+          text: '资源系统',
+          link: '/about/design/assets',
+        },
+        {
+          text: '音频与 AI 配音',
+          link: '/about/design/audio',
+        },
+        {
           text: '存储系统',
           link: '/about/design/storage',
+        },
+        {
+          text: '角色管理系统',
+          link: '/about/design/character',
         },
         {
           text: '国际化',
@@ -443,6 +748,23 @@ const userConfig = defineConfig({
 
   head,
 
+  markdown: {
+    ...vpConfig.markdown,
+    // AdvScript embeds Markdown and YAML, which must load in the same batch.
+    languages: [...(vpConfig.markdown?.languages ?? []), 'markdown', 'yaml', advLanguage],
+    async shikiSetup(highlighter) {
+      await vpConfig.markdown?.shikiSetup?.(highlighter)
+      await highlightAdvScripts(highlighter)
+    },
+  },
+
+  // Pretty URLs for legal/static pages — `advjs.org/privacy` is referenced
+  // from the iOS app and from `apps/studio/src/views/settings/SettingsPrivacyPage.vue`,
+  // so the canonical link must resolve without `/about/` in the path.
+  rewrites: {
+    'about/privacy.md': 'privacy.md',
+  },
+
   // todo
   // algolia: {
   //   appId: "",
@@ -456,9 +778,10 @@ const userConfig = defineConfig({
   themeConfig: {
     ...vpConfig.themeConfig,
     logo: '/favicon.svg',
+    outline: 'deep',
 
     editLink: {
-      pattern: 'https://github.com/YunYouJun/advjs/edit/main/docs/:path',
+      pattern: editLinkPattern,
       text: '✍️ 帮助改善此页面',
     },
 
@@ -488,13 +811,42 @@ const userConfig = defineConfig({
   locales: {
     root: {
       label: '简体中文',
+      lang: 'zh-CN',
     },
     en: {
       label: 'English',
+      lang: 'en-US',
+      description: 'The Markdown visual novel engine for the AI era.',
+      // Locale themeConfig is deep-merged over the root one, but arrays and
+      // non-object values such as `nav` and `outline: 'deep'` are replaced.
+      themeConfig: {
+        nav: enNav,
+        outline: {
+          level: 'deep',
+          label: 'On this page',
+        },
+        editLink: {
+          pattern: editLinkPattern,
+          text: '✍️ Edit this page on GitHub',
+        },
+        docFooter: {
+          prev: 'Previous page',
+          next: 'Next page',
+        },
+        lastUpdated: {
+          text: 'Last updated',
+          // Format the date in the page language instead of the browser's.
+          formatOptions: {
+            dateStyle: 'medium',
+            timeStyle: 'medium',
+            forceLocale: true,
+          },
+        },
+      },
     },
   },
 
-  srcExclude: ['README.md'],
+  srcExclude: ['README.md', 'examples/**/*.adv.md'],
 
   vue: {
     template: {

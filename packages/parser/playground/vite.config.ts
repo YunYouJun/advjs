@@ -1,6 +1,6 @@
 import path from 'node:path'
 import VueI18n from '@intlify/unplugin-vue-i18n/vite'
-import Shiki from '@shikijs/markdown-it'
+import Shiki from '@shikijs/markdown-exit'
 import Vue from '@vitejs/plugin-vue'
 import LinkAttributes from 'markdown-it-link-attributes'
 import Unocss from 'unocss/vite'
@@ -10,7 +10,7 @@ import { defineConfig } from 'vite'
 import Inspect from 'vite-plugin-inspect'
 import { VitePWA } from 'vite-plugin-pwa'
 
-import Layouts from 'vite-plugin-vue-layouts'
+import Layouts from 'vite-plugin-vue-layouts-next'
 import VueRouter from 'vue-router/vite'
 
 import { commonAlias } from '../../shared/node'
@@ -23,7 +23,11 @@ const customElements = ['github-corners']
 // https://vitejs.dev/config/
 export default defineConfig({
   resolve: {
-    alias: commonAlias,
+    alias: [
+      // Keep the browser compiler separate from the core's other entrypoints.
+      { find: '@advjs/core/compiler', replacement: path.resolve(import.meta.dirname, '../../core/src/compiler/index.ts') },
+      ...commonAlias,
+    ],
   },
 
   plugins: [
@@ -44,7 +48,7 @@ export default defineConfig({
       dts: 'src/route-map.d.ts',
     }),
 
-    // https://github.com/JohnCampionJr/vite-plugin-vue-layouts
+    // https://github.com/loicduong/vite-plugin-vue-layouts-next
     Layouts(),
 
     // https://github.com/antfu/unplugin-vue-components
@@ -66,17 +70,17 @@ export default defineConfig({
     Markdown({
       wrapperClasses: markdownWrapperClasses,
       headEnabled: true,
-      async markdownItSetup(md) {
-        // @ts-expect-error - LinkAttributes type mismatch with markdown-exit
-        md.use(LinkAttributes, {
+      markdownSetup(md) {
+        // markdown-exit is runtime-compatible with markdown-it plugins, but its
+        // rewritten parser types are intentionally not structurally identical.
+        md.use(LinkAttributes as never, {
           pattern: httpsPattern,
           attrs: {
             target: '_blank',
             rel: 'noopener',
           },
         })
-        // @ts-expect-error - Shiki type mismatch with markdown-exit
-        md.use(await Shiki({
+        md.use(Shiki({
           defaultColor: false,
           themes: {
             light: 'material-theme-lighter',

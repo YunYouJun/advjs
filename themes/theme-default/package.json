@@ -1,7 +1,7 @@
 {
   "name": "@advjs/theme-default",
   "type": "module",
-  "version": "0.0.1",
+  "version": "0.1.5",
   "description": "Default Theme for ADV.JS",
   "author": {
     "name": "YunYouJun",
@@ -9,15 +9,37 @@
     "url": "https://www.yunyoujun.cn"
   },
   "license": "MPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YunYouJun/advjs.git",
+    "directory": "themes/theme-default"
+  },
   "keywords": [
     "advjs-theme",
     "advjs"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": "./index.ts",
     "./*": "./*"
   },
   "main": "index.ts",
+  "files": [
+    "assets",
+    "client",
+    "components",
+    "composables",
+    "index.ts",
+    "layouts",
+    "node",
+    "pages",
+    "stores",
+    "styles",
+    "types",
+    "uno.config.ts"
+  ],
   "engines": {
     "node": "^20.19.0 || >=22.12.0",
     "advjs": ">=0.0.1"
@@ -26,10 +48,12 @@
     "colorSchema": "both"
   },
   "dependencies": {
+    "@advjs/client": "workspace:0.1.5",
+    "@advjs/types": "workspace:0.1.5",
     "@iconify-json/ri": "catalog:icons"
   },
   "devDependencies": {
-    "@advjs/core": "workspace:*",
-    "advjs": "workspace:*"
+    "@advjs/core": "workspace:0.1.5",
+    "advjs": "workspace:0.1.5"
   }
 }

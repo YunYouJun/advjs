@@ -1,50 +1,61 @@
 <script lang="ts" setup>
-withDefaults(defineProps<{
+import { SliderRange, SliderRoot, SliderThumb, SliderTrack } from 'reka-ui'
+import AGUIInputNumber from './input/AGUIInputNumber.vue'
+import { clampNumber } from './input/numeric'
+
+defineOptions({ inheritAttrs: false })
+const props = withDefaults(defineProps<{
   modelValue: number
   step?: number
   min?: number
   max?: number
-
   showInput?: boolean
-}>(), {
-  step: 1,
-  min: 0,
-  max: 360,
+  disabled?: boolean
+  label?: string
+  variant?: 'default' | 'media'
+  orientation?: 'horizontal' | 'vertical'
+}>(), { step: 1, min: 0, max: 360, showInput: false, variant: 'default', orientation: 'horizontal' })
+const emit = defineEmits<{ 'update:modelValue': [value: number], 'input': [value: number] }>()
+function update(value: number) {
+  if (props.disabled || !Number.isFinite(value))
+    return
+  const next = clampNumber(value, props.min, props.max)
+  emit('update:modelValue', next)
+  emit('input', next)
+}
 
-  showInput: false,
-})
-
-const emit = defineEmits(['update:modelValue', 'input'])
-
-function updateModelValue(event: any) {
-  const val = event.target?.valueAsNumber || 0
-  emit('update:modelValue', val)
-  emit('input', val)
+function slide(values: number[] | undefined) {
+  const value = values?.[0]
+  if (value !== undefined)
+    update(value)
 }
 </script>
 
 <template>
-  <div
-    class="agui-slider-container"
-    :class="!showInput ? 'pr-3px' : ''"
-    flex items-center justify-center
-  >
-    <!-- eslint-disable-next-line vue/no-mutating-props -->
-    <div :class="showInput ? 'w-4/5' : 'w-full'" class="flex py-1">
-      <input
-        :value="modelValue" class="agui-slider inline-flex"
-        type="range" :min="min || 0" :max="max || 360" :step="step"
-        text="black" @input="updateModelValue"
+  <div class="agui-slider-container" :class="[$attrs.class, { 'agui-slider-container--media': variant === 'media', 'agui-slider-container--with-input': showInput }]" :style="$attrs.style" :data-orientation="orientation">
+    <SliderRoot
+      v-bind="{ ...$attrs, 'class': undefined, 'style': undefined, 'id': undefined, 'aria-label': undefined, 'aria-labelledby': undefined, 'aria-describedby': undefined, 'aria-valuetext': undefined }"
+      class="agui-slider" thumb-alignment="overflow" :model-value="[modelValue]" :min="min" :max="max" :step="step" :disabled="disabled" :orientation="orientation"
+      @update:model-value="slide"
+    >
+      <SliderTrack class="agui-slider-track">
+        <SliderRange class="agui-slider-range" />
+      </SliderTrack>
+      <SliderThumb
+        :id="($attrs.id as string | undefined)" class="agui-slider-thumb" as-child
+        :aria-label="label || ($attrs['aria-label'] as string | undefined)"
+        :aria-labelledby="($attrs['aria-labelledby'] as string | undefined)"
+        :aria-describedby="($attrs['aria-describedby'] as string | undefined)"
+        :aria-valuetext="($attrs['aria-valuetext'] as string | undefined)"
+        :aria-disabled="disabled || undefined"
       >
-    </div>
-
-    <div v-if="showInput" class="w-1/5" pl-2>
-      <input
-        class="agui-input agui-slider-input w-full"
-        type="number" :min="min || 0" :max="max || 360" :step="step"
-        :value="modelValue"
-        @input="updateModelValue"
-      >
-    </div>
+        <button type="button" :disabled="disabled" />
+      </SliderThumb>
+    </SliderRoot>
+    <AGUIInputNumber v-if="showInput" class="agui-slider-input" :aria-label="label || ($attrs['aria-label'] as string | undefined)" :aria-labelledby="($attrs['aria-labelledby'] as string | undefined)" :aria-describedby="($attrs['aria-describedby'] as string | undefined)" :model-value="modelValue" :min="min" :max="max" :step="step" :disabled="disabled" @update:model-value="update" />
   </div>
 </template>
+
+<style lang="scss">
+@use '../styles/slider.scss';
+</style>

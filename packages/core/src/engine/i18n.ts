@@ -21,26 +21,30 @@ const locales: Record<string, FormatterMessages> = {
   'zh-CN': zhCN,
 }
 
-function detectLocale(): string {
-  // eslint-disable-next-line node/prefer-global/process -- Shared browser code cannot import node:process.
-  const nodeProcess = globalThis.process
-  const argv = nodeProcess?.argv ?? []
-  const langIdx = argv.indexOf('--lang')
-  if (langIdx !== -1 && argv[langIdx + 1])
-    return normalizeLocale(argv[langIdx + 1])
-
-  const env = nodeProcess?.env ?? {}
-  const envLang = env.LANG || env.LC_ALL || env.LC_MESSAGES || ''
-  if (envLang)
-    return normalizeLocale(envLang)
-
-  return 'en'
-}
-
 function normalizeLocale(raw: string): string {
   const base = raw.split('.')[0].replace('_', '-')
   if (base.startsWith('zh'))
     return 'zh-CN'
+  return 'en'
+}
+
+/**
+ * Detect locale from browser or Node.js environment
+ */
+function detectLocale(): string {
+  // Browser: use navigator.language
+  if (typeof navigator !== 'undefined' && navigator.language)
+    return normalizeLocale(navigator.language)
+
+  // Node.js: use environment variables
+  /* eslint-disable node/prefer-global/process */
+  if (typeof process !== 'undefined' && process.env) {
+    const envLang = process.env.LANG || process.env.LC_ALL || process.env.LC_MESSAGES || ''
+    if (envLang)
+      return normalizeLocale(envLang)
+  }
+  /* eslint-enable node/prefer-global/process */
+
   return 'en'
 }
 

@@ -24,6 +24,27 @@ export interface FSDirItem extends FSBaseItem {
 
 export type FSItem = FSFileItem | FSDirItem
 
+export interface AGUIFileTransferRequest {
+  items: readonly FSItem[]
+  targetDir: FSDirItem
+  move: boolean
+  /** Exact requested names for rename; other transfers ask the host for unique names. */
+  names?: readonly string[]
+}
+export interface AGUIFileTransferResult {
+  success: boolean
+  /** Completed moves relative to the explorer root, used to rebind open directories. */
+  moves?: readonly { source: string, target: string }[]
+  createdName?: string
+}
+export type AGUIFileMutationRequest
+  = | { kind: 'create', targetDir: FSDirItem, name: string, entryKind: 'file' | 'directory' }
+    | { kind: 'delete', items: readonly FSItem[] }
+    | { kind: 'import', targetDir: FSDirItem, files: readonly File[] }
+
+/**
+ * props
+ */
 /**
  * props
  */
@@ -73,4 +94,22 @@ export interface AGUIAssetsExplorerProps {
    * every fs item change
    */
   onFSItemChange?: (item: FSItem) => void | Promise<void>
+
+  // file operations callbacks
+  /** The host owns the entire transfer. False cancels; it never falls back to native writes. */
+  onTransfer?: (request: AGUIFileTransferRequest) => Promise<boolean | AGUIFileTransferResult>
+  /** Owns confirmation and all writes; failure must never fall back to native I/O. */
+  onMutation?: (request: AGUIFileMutationRequest) => Promise<AGUIFileTransferResult>
+  /**
+   * Called after rename. Return false to prevent.
+   */
+  onRename?: (item: FSItem, newName: string) => boolean | void | Promise<boolean | void>
+  /**
+   * Called after delete. Return false to prevent.
+   */
+  onDelete?: (items: FSItem[]) => boolean | void | Promise<boolean | void>
+  /**
+   * Called after create. Return false to prevent.
+   */
+  onCreate?: (parentDir: FSDirItem, name: string, kind: 'file' | 'directory') => boolean | void | Promise<boolean | void>
 }

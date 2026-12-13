@@ -1,32 +1,65 @@
 {
   "name": "@advjs/core",
   "type": "module",
-  "version": "0.1.1",
+  "version": "0.1.5",
   "description": "Core library for AdvJS, providing essential functionalities and utilities.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YunYouJun/advjs.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./runtime": {
+      "types": "./dist/runtime.d.mts",
+      "default": "./dist/runtime.mjs"
+    },
+    "./compiler": {
+      "types": "./dist/compiler.d.mts",
+      "default": "./dist/compiler.mjs"
+    },
+    "./authoring": {
+      "types": "./dist/authoring.d.mts",
+      "default": "./dist/authoring.mjs"
+    },
+    "./project": {
+      "types": "./dist/project.d.mts",
+      "default": "./dist/project.mjs"
+    }
   },
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@advjs/parser": "workspace:*",
-    "@advjs/types": "workspace:*",
+    "@advjs/assets": "workspace:0.1.5",
+    "@advjs/audio": "workspace:0.1.5",
+    "@advjs/parser": "workspace:0.1.5",
+    "@advjs/types": "workspace:0.1.5",
     "@types/mdast": "catalog:types",
     "consola": "catalog:cli",
+    "dayjs": "catalog:utils",
     "unstorage": "catalog:utils"
   },
   "devDependencies": {
-    "unbuild": "catalog:build",
+    "tsdown": "catalog:build",
     "vue": "catalog:frontend"
   }
 }

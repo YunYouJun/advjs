@@ -1,4 +1,4 @@
-import type { UserModule } from '@advjs/client/types'
+import type { UserModule } from '../types'
 import { createI18n } from 'vue-i18n'
 
 // Import i18n resources
@@ -24,6 +24,7 @@ const i18n = createI18n({
 })
 
 export const $t = i18n.global.t
+export type AdvTranslation = typeof $t
 
 export const install: UserModule = ({ app }) => {
   app.use(i18n)

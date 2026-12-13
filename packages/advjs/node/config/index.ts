@@ -1,15 +1,17 @@
-import type { AdvConfig, AdvEntryOptions, AdvGameConfig } from '@advjs/types'
+import type { AdvConfig, AdvEntryOptions, AdvGameConfig, ThemeConfig } from '@advjs/types'
+import process from 'node:process'
+import { createProjectGameConfig } from '@advjs/core'
 import { loadConfig } from 'c12'
 import defu from 'defu'
 import { defaultAdvConfig, defaultGameConfig } from '../../shared'
+import { loadProject } from '../project'
+import { bundledConfigAliases } from './aliases'
+import { loadProjectAudioConfig } from './audio'
 import { loadAdvGameConfig } from './game'
+import { loadStandardFlowGame } from './project-flow'
 import { loadAdvThemeConfig } from './theme'
 
-export const ADV_VIRTUAL_MODULES = [
-  '@advjs/configs/adv',
-  '@advjs/configs/game',
-  '@advjs/configs/theme',
-]
+export { ADV_VIRTUAL_MODULES } from './constants'
 
 /**
  * `adv.config.ts`
@@ -31,8 +33,11 @@ export function defineGameConfig(config: Partial<AdvGameConfig>) {
 
 /**
  * `theme.config.ts`
+ * Infer custom fields without widening the reserved game UI contract.
  */
-export function defineThemeConfig<ThemeConfig>(config: Partial<ThemeConfig>) {
+export function defineThemeConfig<T extends object = ThemeConfig>(config: {
+  [K in keyof T]?: K extends 'ui' ? ThemeConfig['ui'] : T[K]
+} & Pick<ThemeConfig, 'ui'>) {
   return config
 }
 
@@ -49,6 +54,8 @@ export async function loadAdvConfig(options: AdvEntryOptions) {
 
   const { config, configFile } = await loadConfig<AdvConfig>({
     name: 'adv',
+    cwd: options.userRoot,
+    jitiOptions: { alias: bundledConfigAliases() },
     defaultConfig: defaultAdvConfig,
   })
   return {
@@ -75,10 +82,18 @@ export async function loadAdvConfigs(options: AdvEntryOptions) {
     loadAdvThemeConfig(options),
   ])
 
+  const root = options.userRoot ?? process.cwd()
+  const native = config.format === 'flow' || config.format === 'adv-md' ? await loadProject({ root }) : undefined
+  // Canonical projects filter candidates before module configuration reads media.
+  // Legacy module projects retain their existing explicit library behavior.
+  const runtimeIds = native ? new Set(Object.keys(createProjectGameConfig(native.result, native.files).audio?.assets ?? {})) : undefined
+  const audio = await loadProjectAudioConfig(root, runtimeIds)
+  const flowGame = config.format === 'flow' ? await loadStandardFlowGame(root, audio) : undefined
+
   return {
     config,
     configFile,
-    gameConfig: defu(gameConfig, config.gameConfig, defaultGameConfig),
+    gameConfig: defu(flowGame, audio ? { audio } : {}, gameConfig, config.gameConfig, defaultGameConfig),
     gameConfigFile,
     themeConfig,
     themeConfigFile,

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import type { DisplayMode } from '@advjs/client'
-import { onMounted, ref, watch } from 'vue'
+import type { DisplayMode, DisplaySpeed } from '@advjs/client'
+import type { GlossaryReference } from '../../utils/glossary'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { glossaryReferences } from '../../utils/glossary'
 
 const props = withDefaults(defineProps<{
-  speed?: 'normal' | 'fast' | 'slow'
+  speed?: DisplaySpeed
   words?: string
+  glossary?: unknown
   /**
    * 打印间隔
    */
@@ -14,13 +17,40 @@ const props = withDefaults(defineProps<{
    * show animation
    */
   animation?: boolean
+  highlight?: { text: string, unit?: { start: number, end: number } }
 }>(), {
   words: '',
   mode: 'soft',
   speed: 'normal',
   animation: true,
 })
-const emit = defineEmits(['end'])
+const emit = defineEmits<{ end: [], glossary: [reference: GlossaryReference] }>()
+const activeUnit = computed(() => props.highlight?.text === props.words ? props.highlight.unit : undefined)
+
+const parts = computed(() => {
+  const references = glossaryReferences(props.glossary, props.words)
+  const result: Array<{ text: string, start: number, end: number, reference?: GlossaryReference, characters?: Array<{ text: string, start: number }> }> = []
+  let offset = 0
+  for (const reference of references) {
+    for (const text of props.words.slice(offset, reference.start)) {
+      result.push({ text, start: offset, end: offset + text.length })
+      offset += text.length
+    }
+    let start = reference.start
+    const characters = [...reference.label].map((text) => {
+      const character = { text, start }
+      start += text.length
+      return character
+    })
+    result.push({ text: reference.label, start: reference.start, end: reference.end, reference, characters })
+    offset = reference.end
+  }
+  for (const text of props.words.slice(offset)) {
+    result.push({ text, start: offset, end: offset + text.length })
+    offset += text.length
+  }
+  return result
+})
 
 /**
  * 文字是否全部打印完毕
@@ -34,53 +64,78 @@ const speedMap = {
   slow: 100,
   normal: 50,
   fast: 25,
+  very_fast: 10,
 }
 
 const len = ref(0)
-const intervalId = ref()
+let intervalId: ReturnType<typeof setInterval> | undefined
+let completed = false
 
-function playWordsAnimation() {
-  intervalId.value = setInterval(() => {
-    if (len.value === props.words.length) {
-      clearInterval(intervalId.value)
-      printed.value = true
-      emit('end')
-    }
-
-    len.value++
-  }, props.typeInterval || speedMap[props.speed])
+function clearTimer() {
+  if (intervalId !== undefined) {
+    clearInterval(intervalId)
+    intervalId = undefined
+  }
 }
 
-onMounted(() => {
-  playWordsAnimation()
-})
+function finish() {
+  clearTimer()
+  len.value = props.words.length
+  if (completed)
+    return
+  completed = true
+  printed.value = true
+  emit('end')
+}
+
+function playWordsAnimation() {
+  clearTimer()
+  completed = false
+  len.value = 0
+  if (printed.value || !props.animation || !props.words.length) {
+    finish()
+    return
+  }
+  intervalId = setInterval(() => {
+    len.value++
+    if (len.value >= props.words.length)
+      finish()
+  }, props.typeInterval ?? speedMap[props.speed])
+}
+
+onMounted(playWordsAnimation)
+onBeforeUnmount(clearTimer)
 
 watch(() => props.words, () => {
-  if (intervalId.value)
-    clearInterval(intervalId.value)
-
   printed.value = false
-  len.value = 0
   playWordsAnimation()
 })
 
-/**
- * 当 printed 被修改为 true 时
- */
-watch(() => printed.value, (newVal) => {
-  if (newVal && intervalId.value) {
-    clearInterval(intervalId.value)
-    len.value = props.words.length
-  }
+// Revealing the rest of a line is a completion too, exactly once per run.
+watch(printed, (value) => {
+  if (value)
+    finish()
+})
+watch(() => props.animation, (value) => {
+  if (!value)
+    finish()
 })
 
-function wordClasses(i: number) {
+watch(activeUnit, (unit) => {
+  if (unit && !completed)
+    len.value = Math.max(len.value, unit.end)
+})
+
+function wordClasses(i: number, start = i, highlight = true) {
   const classes: string[] = []
+  const unit = activeUnit.value
+  if (highlight && unit && i >= unit.start && start < unit.end)
+    classes.push('adv-voice-word-active')
 
   if (!props.animation)
-    return []
+    return classes
 
-  if (i > len.value) {
+  if (i >= len.value) {
     classes.push('invisible')
   }
   else {
@@ -95,11 +150,42 @@ function wordClasses(i: number) {
 
 <template>
   <div class="print-words">
-    <span
-      v-for="word, i in words" :key="i"
-      :class="wordClasses(i)"
-    >
-      {{ word }}
-    </span>
+    <template v-for="part in parts" :key="part.start">
+      <button
+        v-if="part.reference"
+        type="button"
+        class="adv-glossary-reference"
+        :class="wordClasses(part.end - 1, part.start, false)"
+        :tabindex="animation && len < part.end ? -1 : 0"
+        :aria-hidden="animation && len < part.end || undefined"
+        aria-haspopup="dialog"
+        @click.stop="emit('glossary', part.reference)"
+      >
+        <span v-for="character in part.characters" :key="character.start" :class="{ 'adv-voice-word-active': activeUnit && character.start >= activeUnit.start && character.start < activeUnit.end }" :data-voice-active="activeUnit && character.start >= activeUnit.start && character.start < activeUnit.end || undefined">{{ character.text }}</span>
+      </button>
+      <span v-else :class="wordClasses(part.start)" :data-voice-active="activeUnit && part.start >= activeUnit.start && part.start < activeUnit.end || undefined">{{ part.text }}</span>
+    </template>
   </div>
 </template>
+
+<style scoped>
+.adv-voice-word-active {
+  color: var(--adv-c-primary, currentColor);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.adv-glossary-reference {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0.1em 0.15em;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.adv-glossary-reference:focus-visible {
+  outline: 2px solid var(--adv-c-focus, currentColor);
+  outline-offset: 2px;
+}
+</style>

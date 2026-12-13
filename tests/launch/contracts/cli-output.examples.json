@@ -1,0 +1,922 @@
+{
+  "init": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "init",
+      "ok": true,
+      "data": {
+        "root": "/tmp/my-game",
+        "template": "default",
+        "files": [
+          "adv.config.json",
+          "adv/chapters/chapter_01.adv.md"
+        ]
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "init",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "The target already contains an ADV.JS project."
+        }
+      ]
+    }
+  },
+  "check": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "check",
+      "ok": true,
+      "data": {
+        "root": "/tmp/my-game",
+        "diagnostics": []
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "check",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Project validation failed."
+        }
+      ]
+    }
+  },
+  "build": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "build",
+      "ok": true,
+      "data": {
+        "root": "/tmp/my-game",
+        "outDir": "/tmp/my-game/dist",
+        "assets": [
+          {
+            "path": "index.html",
+            "bytes": 512,
+            "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ]
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "build",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_BUILD",
+          "message": "The production build failed."
+        }
+      ]
+    }
+  },
+  "editor": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "editor",
+      "ok": true,
+      "data": {
+        "event": "ready",
+        "root": "/tmp/my-game",
+        "url": "http://127.0.0.1:3000/"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "editor",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_EDITOR",
+          "message": "The local editor could not start."
+        }
+      ]
+    }
+  },
+  "agent.install": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "agent.install",
+      "ok": true,
+      "data": {
+        "client": "codex",
+        "dryRun": false,
+        "changed": true,
+        "configPath": "/tmp/home/.codex/config.toml",
+        "skills": [
+          {
+            "name": "adv-create",
+            "revision": "1",
+            "integrity": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          }
+        ],
+        "mcp": {
+          "installed": true,
+          "command": "adv-mcp-server"
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "agent.install",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_USAGE",
+          "message": "Unsupported Agent client."
+        }
+      ]
+    }
+  },
+  "assets": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "assets",
+      "ok": true,
+      "data": {
+        "action": "plan",
+        "root": "/tmp/my-game",
+        "taskId": "20260813-library-a1b2c3d4",
+        "status": "planned",
+        "candidateDirectory": ".adv/generated/tasks/20260813-library-a1b2c3d4/candidates"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "assets",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_USAGE",
+          "message": "adv assets accept requires --confirm after visual review"
+        }
+      ]
+    }
+  },
+  "doctor": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "doctor",
+      "ok": true,
+      "data": {
+        "checks": [
+          {
+            "id": "node-version",
+            "status": "pass",
+            "message": "Node.js is supported."
+          }
+        ]
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "doctor",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_INTERNAL",
+          "message": "Diagnostics could not complete."
+        }
+      ]
+    }
+  },
+  "deploy": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "deploy",
+      "ok": true,
+      "data": {
+        "provider": "cloudflare-pages",
+        "project": "my-game",
+        "contentRevision": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "deploymentId": "deployment-1",
+        "url": "https://my-game.pages.dev/",
+        "receipt": ".advjs/deployments/revision.deployment-1.deployment.json"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "deploy",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_DEPLOY",
+          "message": "The provider rejected the deployment."
+        }
+      ]
+    }
+  },
+  "deploy.artifact": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "deploy.artifact",
+      "ok": true,
+      "data": {
+        "provider": "cloudflare-pages",
+        "project": "my-game",
+        "contentRevision": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "deploymentId": "deployment-2",
+        "url": "https://my-game.pages.dev/",
+        "receipt": ".advjs/deployments/revision.deployment-2.deployment.json",
+        "archiveSha256": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+        "artifactReceipt": ".advjs/releases/revision.release.json"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "deploy.artifact",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "The artifact receipt does not match the archive."
+        }
+      ]
+    }
+  },
+  "voice.doctor": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "voice.doctor",
+      "ok": true,
+      "data": {
+        "provider": "qwen-tts",
+        "supported": true,
+        "ready": false,
+        "environmentDirectory": "/tmp/my-game/.advjs/voice/.venv",
+        "modelCacheDirectory": "/tmp/my-game/.advjs/voice/huggingface",
+        "checks": [
+          {
+            "id": "environment",
+            "status": "warn",
+            "message": "Run adv voice setup to prepare this environment."
+          }
+        ]
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "voice.doctor",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Configure authoring.voice in adv.config.ts."
+        }
+      ]
+    }
+  },
+  "voice.setup": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "voice.setup",
+      "ok": true,
+      "data": {
+        "provider": "qwen-tts",
+        "ready": true,
+        "environmentDirectory": "/tmp/my-game/.advjs/voice/.venv"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "voice.setup",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Configure authoring.voice in adv.config.ts."
+        }
+      ]
+    }
+  },
+  "voice.preview": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "voice.preview",
+      "ok": true,
+      "data": {
+        "provider": "qwen-tts",
+        "preset": "reference",
+        "manifestPath": "/tmp/my-game/.advjs/voice/previews/candidate/manifest.json",
+        "manifest": {
+          "status": "candidate",
+          "generationMode": "reference-embedding-only",
+          "samples": []
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "voice.preview",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Configure authoring.voice in adv.config.ts."
+        }
+      ]
+    }
+  },
+  "voice.providers": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "voice.providers",
+      "ok": true,
+      "data": {
+        "providers": []
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "voice.providers",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Voice configuration is invalid"
+        }
+      ]
+    }
+  },
+  "voice.samples": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "voice.samples",
+      "ok": true,
+      "data": {
+        "configured": false,
+        "voices": [],
+        "samples": []
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "voice.samples",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Voice configuration is invalid"
+        }
+      ]
+    }
+  },
+  "voice.select": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "voice.select",
+      "ok": true,
+      "data": {
+        "configured": false,
+        "voices": [],
+        "samples": []
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "voice.select",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Voice configuration is invalid"
+        }
+      ]
+    }
+  },
+  "voice.takes": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "voice.takes",
+      "ok": true,
+      "data": {
+        "ledger": {
+          "schemaVersion": 1,
+          "lines": {}
+        },
+        "catalog": {
+          "schemaVersion": 2,
+          "id": "dialogue-audio",
+          "defaultProfile": "local",
+          "profiles": {
+            "local": {
+              "provider": "project",
+              "root": "public"
+            }
+          },
+          "assets": []
+        },
+        "revision": "9e12989477066ef9db542b4a5b8401b98d4a3ffa9faed47014db1b65c2d0ceee"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "voice.takes",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Project audio documents changed; reload before applying."
+        }
+      ]
+    }
+  },
+  "voice.generate": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "voice.generate",
+      "ok": true,
+      "data": {
+        "ledger": {
+          "schemaVersion": 1,
+          "lines": {
+            "line_019d137e-7abc-7000-8000-000000000001": {
+              "speakerId": "hero",
+              "displayText": "你好。",
+              "locales": {
+                "zh-CN": {
+                  "selectedTake": null,
+                  "takes": [
+                    {
+                      "id": "take_019d137e-7abc-7000-8000-000000000001",
+                      "assetId": "audio_019d137e-7abc-7000-8000-000000000001",
+                      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                      "providerId": "openai-tts",
+                      "voiceId": "coral",
+                      "model": "gpt-4o-mini-tts",
+                      "voiceProfileRevision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                      "inputFingerprint": "9ccd3c0b54854aebab295f2095d2339368cd36d335f97f5da4e43142f3b73b1e",
+                      "spokenText": "你好。",
+                      "createdAt": "2026-10-11T08:00:00.000Z",
+                      "source": "system",
+                      "parameters": {}
+                    }
+                  ],
+                  "displayText": "你好。"
+                }
+              }
+            }
+          }
+        },
+        "catalog": {
+          "schemaVersion": 2,
+          "id": "dialogue-audio",
+          "defaultProfile": "local",
+          "profiles": {
+            "local": {
+              "provider": "project",
+              "root": "public"
+            }
+          },
+          "assets": [
+            {
+              "id": "audio_019d137e-7abc-7000-8000-000000000001",
+              "type": "audio",
+              "kind": "voice",
+              "path": "audio/voice/zh-cn/hero/immutable.wav",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "bytes": 9644,
+              "mimeType": "audio/wav",
+              "duration": 0.2,
+              "characterId": "hero",
+              "state": "candidate",
+              "source": {
+                "type": "generated",
+                "model": "gpt-4o-mini-tts",
+                "createdAt": "2026-10-11T08:00:00.000Z"
+              }
+            }
+          ]
+        },
+        "revision": "4b25098fe21c1c8b9085e6663478b02375cf2024202ce36500f31c2e118f3021"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "voice.generate",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Project audio documents changed; reload before applying."
+        }
+      ]
+    }
+  },
+  "voice.bind": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "voice.bind",
+      "ok": true,
+      "data": {
+        "ledger": {
+          "schemaVersion": 1,
+          "lines": {
+            "line_019d137e-7abc-7000-8000-000000000001": {
+              "speakerId": "hero",
+              "displayText": "你好。",
+              "locales": {
+                "zh-CN": {
+                  "selectedTake": "take_019d137e-7abc-7000-8000-000000000001",
+                  "takes": [
+                    {
+                      "id": "take_019d137e-7abc-7000-8000-000000000001",
+                      "assetId": "audio_019d137e-7abc-7000-8000-000000000001",
+                      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                      "providerId": "openai-tts",
+                      "voiceId": "coral",
+                      "model": "gpt-4o-mini-tts",
+                      "voiceProfileRevision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                      "inputFingerprint": "9ccd3c0b54854aebab295f2095d2339368cd36d335f97f5da4e43142f3b73b1e",
+                      "spokenText": "你好。",
+                      "createdAt": "2026-10-11T08:00:00.000Z",
+                      "source": "system",
+                      "parameters": {}
+                    }
+                  ],
+                  "displayText": "你好。"
+                }
+              }
+            }
+          }
+        },
+        "catalog": {
+          "schemaVersion": 2,
+          "id": "dialogue-audio",
+          "defaultProfile": "local",
+          "profiles": {
+            "local": {
+              "provider": "project",
+              "root": "public"
+            }
+          },
+          "assets": [
+            {
+              "id": "audio_019d137e-7abc-7000-8000-000000000001",
+              "type": "audio",
+              "kind": "voice",
+              "path": "audio/voice/zh-cn/hero/immutable.wav",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "bytes": 9644,
+              "mimeType": "audio/wav",
+              "duration": 0.2,
+              "characterId": "hero",
+              "state": "candidate",
+              "source": {
+                "type": "generated",
+                "model": "gpt-4o-mini-tts",
+                "createdAt": "2026-10-11T08:00:00.000Z"
+              }
+            }
+          ]
+        },
+        "revision": "1ebde73fd9ca5632de9c16903adad7a8f7dde424c9cfe3c535346085a15c86c0"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "voice.bind",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Project audio documents changed; reload before applying."
+        }
+      ]
+    }
+  },
+  "migrate.audio": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "migrate.audio",
+      "ok": true,
+      "data": {
+        "schemaVersion": 1,
+        "root": "/tmp/my-game",
+        "catalogPath": "adv/assets.json",
+        "catalogRevision": "006e84561958ab193a28453b621c99d948d4ed7758a21e75999a3c81bb60666c",
+        "mapping": {
+          "summer-day": "bgm/summer-day"
+        },
+        "sources": [],
+        "patches": [],
+        "unresolved": [],
+        "snapshots": "unsupported",
+        "revision": "56545537df318f70e8f58c3ec1dbdd6c104f9450944cd9bc0913de174204055f"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "migrate.audio",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "Audio migration requires a reviewed report with no unresolved references."
+        }
+      ]
+    }
+  },
+  "flow.read": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "flow.read",
+      "ok": true,
+      "data": {
+        "schemaVersion": 1,
+        "path": "adv/chapters/intro.chapter.json",
+        "chapterId": "intro",
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projectRevision": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "document": {
+          "schemaVersion": 1,
+          "id": "intro",
+          "title": "Intro",
+          "startNodeId": "hello",
+          "nodes": [
+            {
+              "id": "hello",
+              "type": "narration",
+              "lineId": "line_019d137e-7abc-7000-8000-000000000001",
+              "text": "Hello",
+              "next": "end"
+            },
+            {
+              "id": "end",
+              "type": "end"
+            }
+          ]
+        },
+        "diagnostics": []
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "flow.read",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "The native Flow chapter could not be read.",
+          "details": {
+            "code": "ADV_FLOW_FILE_NOT_FOUND",
+            "references": []
+          }
+        }
+      ]
+    }
+  },
+  "flow.plan": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "flow.plan",
+      "ok": true,
+      "data": {
+        "request": {
+          "schemaVersion": 1,
+          "path": "adv/chapters/intro.chapter.json",
+          "expectedRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "projectRevision": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "commands": [
+            {
+              "type": "set-title",
+              "title": "A new title"
+            }
+          ]
+        },
+        "path": "adv/chapters/intro.chapter.json",
+        "chapterId": "intro",
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projectRevision": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "baseline": {
+          "schemaVersion": 1,
+          "id": "intro",
+          "title": "Intro",
+          "startNodeId": "hello",
+          "nodes": [
+            {
+              "id": "hello",
+              "type": "narration",
+              "lineId": "line_019d137e-7abc-7000-8000-000000000001",
+              "text": "Hello",
+              "next": "end"
+            },
+            {
+              "id": "end",
+              "type": "end"
+            }
+          ]
+        },
+        "proposed": {
+          "schemaVersion": 1,
+          "id": "intro",
+          "title": "A new title",
+          "startNodeId": "hello",
+          "nodes": [
+            {
+              "id": "hello",
+              "type": "narration",
+              "lineId": "line_019d137e-7abc-7000-8000-000000000001",
+              "text": "Hello",
+              "next": "end"
+            },
+            {
+              "id": "end",
+              "type": "end"
+            }
+          ]
+        },
+        "before": "{\n  \"schemaVersion\": 1,\n  \"id\": \"intro\",\n  \"title\": \"Intro\",\n  \"startNodeId\": \"hello\",\n  \"nodes\": [\n    {\n      \"id\": \"hello\",\n      \"type\": \"narration\",\n      \"lineId\": \"line_019d137e-7abc-7000-8000-000000000001\",\n      \"text\": \"Hello\",\n      \"next\": \"end\"\n    },\n    {\n      \"id\": \"end\",\n      \"type\": \"end\"\n    }\n  ]\n}\n",
+        "after": "{\n  \"schemaVersion\": 1,\n  \"id\": \"intro\",\n  \"title\": \"A new title\",\n  \"startNodeId\": \"hello\",\n  \"nodes\": [\n    {\n      \"id\": \"hello\",\n      \"type\": \"narration\",\n      \"lineId\": \"line_019d137e-7abc-7000-8000-000000000001\",\n      \"text\": \"Hello\",\n      \"next\": \"end\"\n    },\n    {\n      \"id\": \"end\",\n      \"type\": \"end\"\n    }\n  ]\n}\n",
+        "changes": {
+          "nodes": [],
+          "lines": [],
+          "chapterFields": [
+            "title"
+          ]
+        },
+        "diagnostics": [],
+        "valid": true
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "flow.plan",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "The proposal baseline changed. Read the chapter again.",
+          "details": {
+            "code": "ADV_FLOW_SOURCE_CONFLICT",
+            "references": []
+          }
+        }
+      ]
+    }
+  },
+  "theme.init": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "theme.init",
+      "ok": true,
+      "data": {
+        "file": "theme.config.ts",
+        "preset": "neon-noir",
+        "tokens": 40
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "theme.init",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_VALIDATION",
+          "message": "theme.config.ts already exists; edit it, or pass --force to replace it to start from the \"neon-noir\" preset."
+        }
+      ]
+    }
+  },
+  "theme.screenshot": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "theme.screenshot",
+      "ok": true,
+      "data": {
+        "url": "http://127.0.0.1:4300",
+        "outDir": ".adv/theme-screenshots",
+        "report": ".adv/theme-screenshots/report.json",
+        "shots": [
+          {
+            "state": "title",
+            "viewport": "desktop",
+            "file": ".adv/theme-screenshots/desktop/1-title.png"
+          },
+          {
+            "state": "dialogue",
+            "viewport": "desktop",
+            "file": ".adv/theme-screenshots/desktop/2-dialogue.png"
+          }
+        ],
+        "missing": [
+          {
+            "state": "choice",
+            "viewport": "desktop",
+            "reason": "No choice menu within 80 steps; the story may have no choices yet."
+          }
+        ],
+        "consoleErrors": []
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "theme.screenshot",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_USAGE",
+          "message": "Theme screenshots need Playwright. Install it in the project with \"npm i -D playwright\" and run \"npx playwright install chromium\"."
+        }
+      ]
+    }
+  }
+}

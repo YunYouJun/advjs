@@ -3,53 +3,72 @@ name: ADV.JS Demo
 on:
   push:
     branches:
+      - dev
       - main
-
   pull_request:
     branches:
+      - dev
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  build:
+  demo:
     name: demo-build
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: pnpm
-
-      - name: 📦 Install
-        run: pnpm install --frozen-lockfile
-
-      - name: 🔧 Build ADV.JS CLI
-        run: pnpm run build:advjs
-
-      - name: Verify Vite production build compatibility
-        run: pnpm exec vitest run tests/unit/build/manual-chunks.test.ts --reporter=default
-
-      - name: 🎮 Build ADV.JS Demo
-        run: pnpm run build:demo
-
-      - name: Verify the production Demo in Chromium
-        run: |
-          pnpm exec playwright install --with-deps --only-shell chromium
-          pnpm exec playwright test --config tests/ci/demo.config.ts
-
-  parser-browser-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: lts/*
+          node-version: 'lts/*'
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm parser:play:build
-      - run: pnpm exec playwright install --with-deps --only-shell chromium
-      - run: pnpm exec playwright test --config tests/ci/parser.config.ts
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache Turborepo builds
+        uses: actions/cache@v6
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-demo-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-demo-
+            turbo-${{ runner.os }}-
+      - name: Build self-contained demo target
+        run: pnpm build:demo
+
+  parser:
+    name: parser-browser-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache Turborepo builds
+        uses: actions/cache@v6
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-parser-smoke-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-parser-smoke-
+            turbo-${{ runner.os }}-
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Verify production Parser and dialogue output
+        run: pnpm exec playwright test --config packages/parser/playground/playwright.config.ts --output "${RUNNER_TEMP}/parser-test-results"

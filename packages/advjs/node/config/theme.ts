@@ -1,13 +1,15 @@
-import type { AdvEntryOptions } from '@advjs/types'
+import type { AdvEntryOptions, ThemeConfig } from '@advjs/types'
 import process from 'node:process'
 import { loadConfig } from 'c12'
+import { bundledConfigAliases } from './aliases'
 
 /**
  * resolve theme config from special root
  */
 export async function resolveThemeConfigFromRoot(root: string) {
-  return loadConfig<any>({
+  return loadConfig<ThemeConfig>({
     cwd: root,
+    jitiOptions: { alias: bundledConfigAliases() },
     configFile: 'theme.config',
     // defaultConfig:
   })

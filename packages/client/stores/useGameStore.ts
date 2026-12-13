@@ -1,96 +1,113 @@
-import type { AdvGameRecord, AdvGameRecordMeta } from '@advjs/client'
+import type { RuntimeStorage } from '@advjs/core'
+import type {
+  AdvGameRecordMeta,
+  AdvGameSaveKind,
+  AdvGameSaveSlot,
+  AutoSaveOptions,
+  GameSaveController,
+} from '../runtime'
+import type { AdvGameRecord } from './useAdvStore'
 import { AdvGameLoadStatusEnum } from '@advjs/client'
+import { createMemoryRuntimeStorage } from '@advjs/core'
 import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-import { createRecordsStorage } from '../utils'
+import { computed, shallowRef } from 'vue'
+import { createBrowserRuntimeStorage, createGameSaveController } from '../runtime'
 
-/**
- * runtime game store
- */
+const RECORDS_STORAGE_PREFIX = 'advjs:records:'
+
+function createRecordsStorage(namespace?: string): RuntimeStorage {
+  const prefix = namespace
+    ? `${RECORDS_STORAGE_PREFIX}${encodeURIComponent(namespace)}:`
+    : RECORDS_STORAGE_PREFIX
+
+  return typeof window === 'undefined'
+    ? createMemoryRuntimeStorage()
+    : createBrowserRuntimeStorage({ prefix })
+}
+
+/** Browser save slots backed by the shared RuntimeStorage contract. */
 export const useGameStore = defineStore('@advjs/client:game', () => {
-  /**
-   * 游戏加载状态
-   * Load game from JSON file
-   */
-  const loadStatus = ref<AdvGameLoadStatusEnum>(AdvGameLoadStatusEnum.IDLE)
-  /**
-   * 正在加载
-   */
+  const loadStatus = shallowRef<AdvGameLoadStatusEnum>(AdvGameLoadStatusEnum.IDLE)
   const isLoading = computed(() => {
     return ![AdvGameLoadStatusEnum.SUCCESS, AdvGameLoadStatusEnum.FAIL].includes(loadStatus.value)
   })
 
-  /**
-   * 游戏开始章节
-   */
-  const startChapter = ref()
-  /**
-   * 游戏开始节点
-   */
-  const startNode = ref()
+  const startChapter = shallowRef<string>()
+  const startNode = shallowRef<string>()
+  /** Snapshot waiting for the standalone game page to initialize. */
+  const pendingRestore = shallowRef<AdvGameRecord>()
+  const recordNamespace = shallowRef<string>()
+  const controllersByNamespace = new Map<string, GameSaveController>()
+  const previewMode = shallowRef(false)
+  let previewController: GameSaveController | undefined
 
-  const recordsStorage = createRecordsStorage()
-  // 0 for temp save
-  // const recordsMap = useStorage<boolean[]>(`${namespace}::records`, [])
-
-  /**
-   * init game map
-   */
-
-  /**
-   * 存储记录
-   * @param index
-   * @param data
-   */
-  const saveRecord = (index: number, data: AdvGameRecord) => {
-    const key = index.toString()
-    recordsStorage.setMeta(key, { createdAt: (new Date()).valueOf() })
-    return recordsStorage.setItem(key, data)
+  /** Draft sessions cannot read, overwrite, rename or remove the source game's saves. */
+  function setPreviewMode(enabled: boolean) {
+    if (enabled || previewMode.value !== enabled)
+      pendingRestore.value = undefined
+    previewMode.value = enabled
+    previewController = enabled ? createGameSaveController({ storage: createMemoryRuntimeStorage() }) : undefined
   }
 
-  const saveRecordMeta = async (index: number, meta: Partial<AdvGameRecordMeta>) => {
-    const key = index.toString()
-    return await recordsStorage.setMeta(key, { createdAt: (new Date()).valueOf(), ...meta })
+  function setRecordNamespace(namespace?: string) {
+    if (recordNamespace.value !== (namespace || undefined))
+      pendingRestore.value = undefined
+    recordNamespace.value = namespace || undefined
   }
 
-  /**
-   * 读取记录
-   * @param index
-   */
-  const readRecord = async (index: number) => {
-    const key = index.toString()
-    const data = (await recordsStorage.getItem(key)) as AdvGameRecord
-    return data
+  function getController() {
+    if (previewController)
+      return previewController
+    const namespace = recordNamespace.value
+    const key = namespace ?? ''
+    let controller = controllersByNamespace.get(key)
+    if (!controller) {
+      controller = createGameSaveController({ storage: createRecordsStorage(namespace) })
+      controllersByNamespace.set(key, controller)
+    }
+    return controller
   }
 
-  const readRecordMeta = async (index: number) => {
-    const key = index.toString()
-    const meta = (await recordsStorage.getMeta(key)) as AdvGameRecordMeta
-    return meta
+  function save(slot: AdvGameSaveSlot, snapshot: AdvGameRecord, meta?: Partial<AdvGameRecordMeta>) {
+    return getController().save(slot, snapshot, meta)
   }
 
-  /**
-   * 删除记录
-   * @param index
-   */
-  const deleteRecord = (index: number) => {
-    const key = index.toString()
-    // default remove meta
-    return recordsStorage.removeItem(key)
+  function read(slot: AdvGameSaveSlot) {
+    return getController().read(slot)
+  }
+
+  function updateMeta(slot: AdvGameSaveSlot, meta: Partial<AdvGameRecordMeta>) {
+    return getController().updateMeta(slot, meta)
+  }
+
+  function remove(slot: AdvGameSaveSlot) {
+    return getController().remove(slot)
+  }
+
+  function list(kind?: AdvGameSaveKind) {
+    return getController().list(kind)
+  }
+
+  function autoSave(snapshot: AdvGameRecord, options?: AutoSaveOptions) {
+    return getController().autoSave(snapshot, options)
   }
 
   return {
     loadStatus,
     isLoading,
-
     startChapter,
     startNode,
-
-    readRecord,
-    readRecordMeta,
-    saveRecord,
-    saveRecordMeta,
-    deleteRecord,
+    pendingRestore,
+    recordNamespace,
+    setRecordNamespace,
+    previewMode,
+    setPreviewMode,
+    save,
+    read,
+    updateMeta,
+    remove,
+    list,
+    autoSave,
   }
 })
 

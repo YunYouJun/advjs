@@ -2,6 +2,7 @@
 import type {
   AcceptableValue,
 } from 'reka-ui'
+import { usePreferredReducedMotion } from '@vueuse/core'
 import {
   SelectContent,
   SelectGroup,
@@ -18,13 +19,19 @@ import {
   SelectValue,
   SelectViewport,
 } from 'reka-ui'
+import { computed } from 'vue'
+import '../../styles/motion.scss'
 
 type OptionType = string | { value: string | number, label?: string, icon?: string }
 
-defineProps<{
+defineOptions({ inheritAttrs: false })
+const props = defineProps<{
   modelValue?: string | number
   options: OptionType[]
   legend?: string
+  label?: string
+  disabled?: boolean
+  name?: string
 
   placeholder?: string
 
@@ -37,32 +44,47 @@ defineProps<{
 // 使用 emits 定义组件发出的事件
 const emit = defineEmits(['change', 'update:modelValue'])
 
+const selectedLabel = computed(() => {
+  const option = props.options.find(option => (typeof option === 'string' ? option : option.value) === props.modelValue)
+  return typeof option === 'string' ? option : option ? option.label ?? String(option.value) : undefined
+})
+
 function onUpdateModelValue(value: AcceptableValue) {
   emit('update:modelValue', value)
   emit('change', value)
 }
+const reducedMotion = usePreferredReducedMotion()
 </script>
 
 <template>
   <SelectRoot
+    v-slot="{ open }"
     :model-value="modelValue"
     :multiple="multiple"
+    :disabled="disabled"
+    :name="name"
     @update:model-value="onUpdateModelValue"
   >
     <SelectTrigger
+      v-bind="$attrs"
       class="agui-select-trigger"
-      :aria-label="placeholder"
+      :aria-label="label || placeholder || ($attrs['aria-label'] as string | undefined)"
+      :title="multiple ? undefined : selectedLabel"
     >
-      <SelectValue :placeholder="placeholder" />
-      <div class="i-radix-icons:chevron-down" op="60" />
+      <SelectValue v-if="!multiple && selectedLabel !== undefined" :placeholder="placeholder">
+        {{ selectedLabel }}
+      </SelectValue>
+      <SelectValue v-else :placeholder="placeholder" />
+      <div class="i-radix-icons:chevron-down" op="60" aria-hidden="true" />
     </SelectTrigger>
 
-    <SelectPortal>
+    <SelectPortal :key="Number(!open && reducedMotion === 'reduce')">
       <SelectContent
-        class="agui-select-content z-100"
+        class="agui-select-content agui-motion-popup z-100"
         side="bottom"
+        :disable-outside-pointer-events="open"
       >
-        <SelectScrollUpButton class="SelectScrollButton">
+        <SelectScrollUpButton class="agui-select-scroll-button">
           <div class="i-radix-icons:chevron-up" />
         </SelectScrollUpButton>
 
@@ -96,7 +118,7 @@ function onUpdateModelValue(value: AcceptableValue) {
                 <SelectItemIndicator class="agui-select-item-indicator">
                   <div class="i-radix-icons:check" />
                 </SelectItemIndicator>
-                <div mr-1 :class="option.icon" />
+                <div v-if="option.icon" class="agui-select-item-icon" :class="option.icon" aria-hidden="true" />
                 <SelectItemText>
                   {{ option.label }}
                 </SelectItemText>
@@ -105,7 +127,7 @@ function onUpdateModelValue(value: AcceptableValue) {
           </SelectGroup>
         </SelectViewport>
 
-        <SelectScrollDownButton class="SelectScrollButton agui-select-scroll-button">
+        <SelectScrollDownButton class="agui-select-scroll-button">
           <div class="i-radix-icons:chevron-down" />
         </SelectScrollDownButton>
       </SelectContent>
@@ -115,110 +137,131 @@ function onUpdateModelValue(value: AcceptableValue) {
 
 <style lang="scss">
 .agui-select-trigger {
-  font:
-    12px system-ui,
-    sans-serif;
+  font: inherit;
+  font-family: var(--agui-font-family-ui);
+  font-size: var(--agui-control-font-size);
+  line-height: var(--agui-control-line-height);
   appearance: none;
-  background-color: transparent;
   box-sizing: border-box;
   width: 100%;
-  color: #fdfdfd;
-  outline: none;
-
+  color: var(--agui-c-text-1);
   display: inline-flex;
   justify-content: space-between;
   align-items: center;
-
-  gap: 4px;
-  padding: 0 4px 0 4px;
-
-  background: #1d1d1d;
-  border: 1px solid #3d3d3d;
-  border-radius: 4px;
-  box-shadow: 0 1px 3px rgba(black, 0.3);
-  border-radius: 4px;
+  gap: var(--agui-control-gap);
+  padding: 2px var(--agui-control-padding-x);
+  background: var(--agui-c-field);
+  border: 1px solid var(--agui-c-field-border);
+  border-radius: var(--agui-radius-sm);
   text-align: left;
-  min-height: 20px;
+  height: var(--agui-control-height);
+  min-width: 0;
   cursor: pointer;
+  transition: border-color var(--agui-motion-duration) var(--agui-motion-ease);
 
-  &:focus {
-    outline: none;
+  &:focus-visible {
+    outline: var(--agui-focus-width) solid var(--agui-c-focus);
+    outline-offset: var(--agui-focus-offset);
   }
-
-  &:hover {
-    background-color: #232323;
+  &:hover:not(:disabled) {
+    border-color: var(--agui-c-field-border-hover);
   }
-
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
   &[data-placeholder] {
-    color: var(--agui-c-text-1);
+    color: var(--agui-c-text-2);
+  }
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  > div:last-child {
+    flex-shrink: 0;
+    width: var(--agui-icon-size);
+    height: var(--agui-icon-size);
   }
 }
-
 .agui-select-content {
+  font-family: var(--agui-font-family-ui);
   overflow: hidden;
-  background-color: #1d1d1d;
-  border-radius: 6px;
-  box-shadow:
-    0px 10px 38px -10px rgba(22, 23, 24, 0.35),
-    0px 10px 20px -15px rgba(22, 23, 24, 0.2);
+  color: var(--agui-c-text-1);
+  background: var(--agui-c-popup);
+  border: 1px solid var(--agui-c-border);
+  border-radius: var(--agui-radius-md);
+  box-shadow: var(--agui-shadow-popup);
 }
-
 .agui-select-viewport {
-  padding: 5px;
+  padding: var(--agui-space-1);
 }
-
 .agui-select-item {
-  font-size: 12px;
-  line-height: 1;
-  border-radius: 3px;
+  box-sizing: border-box;
+  font-size: var(--agui-font-size-body);
+  line-height: var(--agui-control-line-height);
+  border-radius: var(--agui-radius-sm);
   display: flex;
   align-items: center;
-  height: 20px;
-  padding: 0 35px 0 25px;
+  gap: var(--agui-control-gap);
+  min-height: var(--agui-control-height);
+  padding: 2px var(--agui-control-padding-x) 2px var(--agui-control-height);
   position: relative;
   user-select: none;
 
   &[data-disabled] {
-    color: #aaa;
+    color: var(--agui-c-text-3);
     pointer-events: none;
   }
   &[data-highlighted] {
     outline: none;
-    background-color: var(--agui-c-active);
-    color: white;
+    background: var(--agui-c-selection);
+    color: var(--agui-c-selection-text);
     cursor: pointer;
   }
-
+  &:hover:not([data-disabled]) {
+    background: var(--agui-c-item-hover);
+    color: var(--agui-c-text-1);
+  }
+  &:active:not([data-disabled]) {
+    background: var(--agui-c-item-pressed);
+  }
+  &[data-state='checked'] {
+    background: var(--agui-c-selection);
+    color: var(--agui-c-selection-text);
+  }
+  &:focus-visible {
+    outline: var(--agui-focus-width) solid var(--agui-c-focus);
+    outline-offset: var(--agui-focus-offset);
+  }
+  &-icon,
+  &-indicator > div {
+    flex-shrink: 0;
+    width: var(--agui-icon-size);
+    height: var(--agui-icon-size);
+  }
   &-indicator {
     position: absolute;
     left: 0;
-    width: 25px;
+    width: var(--agui-control-height);
     display: inline-flex;
     align-items: center;
     justify-content: center;
   }
 }
-
-.SelectLabel {
-  padding: 0 8px;
-  font-size: 9px;
-  line-height: 25px;
-  color: #989898;
+@media (prefers-reduced-motion: reduce) {
+  .agui-select-trigger {
+    transition: none;
+  }
 }
-
-.SelectSeparator {
-  height: 1px;
-  background-color: var(--agui-c-divider);
-  margin: 5px;
-}
-
-.SelectScrollButton {
+.agui-select-scroll-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 25px;
-  background-color: white;
-  color: #989898;
+  height: var(--agui-control-height);
+  color: var(--agui-c-text-2);
+  background: var(--agui-c-popup);
   cursor: default;
 }
 </style>

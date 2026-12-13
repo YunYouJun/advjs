@@ -1,0 +1,54 @@
+{
+  "name": "@advjs/mcp-server",
+  "type": "module",
+  "version": "0.1.5",
+  "description": "MCP Server for ADV.JS — exposes game project context to AI editors",
+  "author": {
+    "name": "YunYouJun",
+    "email": "me@yunyoujun.cn",
+    "url": "https://www.yunyoujun.cn"
+  },
+  "license": "MPL-2.0",
+  "homepage": "https://advjs.org",
+  "repository": {
+    "url": "https://github.com/YunYouJun/advjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "main": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "bin": {
+    "adv-mcp-server": "./bin/mcp-server.mjs"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch"
+  },
+  "dependencies": {
+    "@advjs/core": "workspace:0.1.5",
+    "@advjs/parser": "workspace:0.1.5",
+    "@modelcontextprotocol/ext-apps": "catalog:cli",
+    "@modelcontextprotocol/sdk": "catalog:cli",
+    "advjs": "workspace:0.1.5",
+    "pathe": "catalog:utils",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@advjs/types": "workspace:0.1.5",
+    "tsdown": "catalog:build"
+  }
+}

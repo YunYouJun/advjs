@@ -1,0 +1,201 @@
+/* ADV.JS Studio 「晴空金章」design tokens.
+   Primary = Sky Blue #2563eb (云乐坊晴空蓝, 品牌主色), Accent = Adventure Gold #f59e0b.
+   See docs/about/design/studio-design.md for Studio's visual specification. */
+
+:root {
+  /* Brand — Primary (晴空蓝) */
+  --adv-primary: #2563eb;
+  --adv-primary-rgb: 37, 99, 235;
+  --adv-primary-shade: #1d4ed8;
+  --adv-primary-tint: #3b82f6;
+  --adv-primary-light: #dbeafe;
+  --adv-primary-soft: #60a5fa;
+  --adv-on-primary: #ffffff;
+  --adv-danger: #ef4444;
+  --adv-danger-rgb: 239, 68, 68;
+  --adv-danger-light: rgba(239, 68, 68, 0.1);
+
+  /* Brand — Accent (冒险金 Adventure Gold) */
+  --adv-accent: #f59e0b;
+  --adv-accent-rgb: 245, 158, 11;
+  --adv-accent-shade: #d97706;
+  --adv-accent-tint: #fbbf24;
+  --adv-accent-subtle: #fef3c7;
+  --adv-accent-cyan: var(--adv-character-2);
+  --adv-accent-orange: #f97316;
+
+  /* Gradients */
+  --adv-gradient-primary: linear-gradient(135deg, #2563eb, #3b82f6, #60a5fa);
+  --adv-gradient-warm: linear-gradient(135deg, #2563eb, #3b82f6, #0ea5e9);
+  --adv-gradient-epic: linear-gradient(140deg, #2563eb, #1d4ed8, #1e3a8a);
+  --adv-gradient-gold: linear-gradient(135deg, #f59e0b, #fbbf24);
+  --adv-gradient-surface: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(59, 130, 246, 0.04));
+
+  /* Fonts */
+  --adv-font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'Noto Sans SC',
+    sans-serif;
+  --adv-font-serif: 'ZCOOL XiaoWei', 'Songti SC', 'Noto Serif SC', STZhongsong, Georgia, serif;
+  --adv-font-mono: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', Consolas, monospace;
+
+  /* Spacing */
+  --adv-space-xs: 4px;
+  --adv-space-sm: 8px;
+  --adv-space-md: 16px;
+  --adv-space-lg: 24px;
+  --adv-space-xl: 32px;
+  --adv-space-2xl: 48px;
+
+  /* Border radius */
+  --adv-radius-xs: 4px;
+  --adv-radius-sm: 8px;
+  --adv-radius-md: 12px;
+  --adv-radius-lg: 16px;
+  --adv-radius-xl: 20px;
+  --adv-radius-full: 9999px;
+
+  /* Font sizes */
+  --adv-font-caption: 11px;
+  --adv-font-body-sm: 13px;
+  --adv-font-body: 15px;
+  --adv-font-subtitle: 17px;
+  --adv-font-title: 20px;
+  --adv-font-lg: 22px;
+  --adv-font-display: 28px;
+  --adv-font-display-lg: 36px;
+  --adv-font-display-xl: 48px;
+
+  /* Icon sizes */
+  --adv-font-icon-sm: 18px;
+  --adv-font-icon-md: 24px;
+  --adv-font-icon-lg: 36px;
+  --adv-font-icon-xl: 48px;
+
+  /* Shadows — light mode */
+  --adv-shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --adv-shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
+  --adv-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.06);
+  --adv-shadow-glow: 0 4px 20px rgba(37, 99, 235, 0.25);
+  --adv-shadow-gold: 0 4px 16px rgba(245, 158, 11, 0.2);
+
+  /* Surfaces — light mode */
+  --adv-surface-page: #fafafa;
+  --adv-surface-card: #ffffff;
+  --adv-surface-elevated: #f5f5f5;
+  --adv-surface-hover: #f3f4f6;
+
+  /* Text — light mode */
+  --adv-text-primary: #111827;
+  --adv-text-secondary: #6b7280;
+  --adv-text-tertiary: #9ca3af;
+
+  /* Borders — light mode */
+  --adv-border-subtle: rgba(0, 0, 0, 0.06);
+  --adv-border-light: #e5e7eb;
+  --adv-border: #d1d5db;
+  --adv-border-danger: rgba(239, 68, 68, 0.25);
+
+  /* Semantic colors */
+  --adv-success: #10b981;
+  --adv-success-rgb: 16, 185, 129;
+  --adv-success-light: rgba(16, 185, 129, 0.1);
+  --adv-success-text: #047857;
+  --adv-warning: #f59e0b;
+  --adv-warning-rgb: 245, 158, 11;
+  --adv-warning-light: rgba(245, 158, 11, 0.1);
+  --adv-warning-text: #92400e;
+  --adv-danger-text: #b91c1c;
+  --adv-info: #6366f1;
+  --adv-info-rgb: 99, 102, 241;
+  --adv-info-light: rgba(99, 102, 241, 0.1);
+
+  /* Character distinction palette — multi-speaker / group chat differentiation.
+     Character 1 stays violet so it remains distinct from the blue brand and cyan character 2. */
+  --adv-character-1: #7c3aed;
+  --adv-character-2: #06b6d4;
+  --adv-character-3: #f59e0b;
+  --adv-character-4: #ef4444;
+  --adv-character-5: #10b981;
+  --adv-character-6: #ec4899;
+
+  /* Duration & easing */
+  --adv-duration-fast: 150ms;
+  --adv-duration-normal: 250ms;
+  --adv-duration-slow: 400ms;
+  --adv-ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --adv-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --adv-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --adv-ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Z-index layers */
+  --adv-z-sticky: 10;
+  --adv-z-dropdown: 100;
+  --adv-z-overlay: 1000;
+  --adv-z-modal: 1001;
+  --adv-z-toast: 2000;
+  --adv-z-tooltip: 9999;
+}
+
+/* Dark mode — class-based (toggled via .dark on <html>, see useSettingsStore) */
+:root.dark {
+  --adv-gradient-epic: linear-gradient(140deg, #1d4ed8, #1e3a8a, #172554);
+  --adv-gradient-surface: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(59, 130, 246, 0.06));
+
+  --adv-shadow-subtle: 0 1px 3px rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 0, 0, 0.16);
+  --adv-shadow-medium: 0 4px 12px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.2);
+  --adv-shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.4), 0 4px 8px rgba(0, 0, 0, 0.24);
+  --adv-shadow-glow: 0 4px 24px rgba(59, 130, 246, 0.4);
+  --adv-shadow-gold: 0 4px 18px rgba(245, 158, 11, 0.28);
+
+  --adv-surface-page: #0f0f1a;
+  --adv-surface-card: #1e1e2e;
+  --adv-surface-elevated: #2a2a3e;
+  --adv-surface-hover: #2a2a3e;
+
+  --adv-text-primary: #f3f4f6;
+  --adv-text-secondary: #9ca3af;
+  --adv-text-tertiary: #6b7280;
+
+  --adv-border-subtle: rgba(255, 255, 255, 0.08);
+  --adv-border-light: #374151;
+  --adv-border: #4b5563;
+  --adv-border-danger: rgba(239, 68, 68, 0.4);
+
+  --adv-primary: #60a5fa;
+  --adv-primary-rgb: 96, 165, 250;
+  --adv-primary-shade: #93c5fd;
+  --adv-primary-light: rgba(37, 99, 235, 0.18);
+  --adv-primary-soft: #93c5fd;
+  --adv-on-primary: #0f0f1a;
+  --adv-danger: #f87171;
+  --adv-danger-rgb: 248, 113, 113;
+  --adv-danger-light: rgba(248, 113, 113, 0.14);
+  --adv-danger-text: #fca5a5;
+
+  --adv-accent: #fbbf24;
+  --adv-accent-rgb: 251, 191, 36;
+  --adv-accent-shade: #f59e0b;
+  --adv-accent-subtle: rgba(245, 158, 11, 0.16);
+  --adv-accent-cyan: var(--adv-character-2);
+  --adv-accent-orange: #fb923c;
+
+  --adv-success: #34d399;
+  --adv-success-rgb: 52, 211, 153;
+  --adv-success-light: rgba(52, 211, 153, 0.12);
+  --adv-success-text: #34d399;
+  --adv-warning: #fbbf24;
+  --adv-warning-rgb: 251, 191, 36;
+  --adv-warning-light: rgba(251, 191, 36, 0.12);
+  --adv-warning-text: #fbbf24;
+  --adv-info: #818cf8;
+  --adv-info-rgb: 129, 140, 248;
+  --adv-info-light: rgba(129, 140, 248, 0.12);
+
+  /* Character palette — lightened for dark surfaces */
+  --adv-character-1: #a78bfa;
+  --adv-character-2: #22d3ee;
+  --adv-character-3: #fbbf24;
+  --adv-character-4: #f87171;
+  --adv-character-5: #34d399;
+  --adv-character-6: #f472b6;
+}

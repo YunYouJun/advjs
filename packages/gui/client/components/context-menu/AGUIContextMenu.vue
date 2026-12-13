@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { AGUIContextMenuItemType } from './types'
 import {
   ContextMenuContent,
   ContextMenuPortal,
@@ -7,16 +8,7 @@ import {
 } from 'reka-ui'
 import AGUIContextMenuItem from './AGUIContextMenuItem.vue'
 
-export interface AGUIContextMenuItemType {
-  id?: string
-  label: string
-  icon?: string
-  type?: 'separator' | 'label' | 'radio-group' | 'radio-item'
-  disabled?: boolean
-  accelerator?: string
-  children?: AGUIContextMenuItemType[]
-  onClick: () => void
-}
+export type { AGUIContextMenuItemType }
 
 withDefaults(defineProps<{
   contextMenu?: AGUIContextMenuItemType[]
@@ -176,92 +168,119 @@ withDefaults(defineProps<{
 </template>
 
 <style lang="scss">
-// trigger
-// .ContextMenuTrigger {}
-
 .ContextMenuContent,
 .ContextMenuSubContent {
+  font-family: var(--agui-font-family-ui);
   min-width: 220px;
-  background-color: rgba(22, 22, 22, 0.95);
-  border-radius: 6px;
+  max-width: calc(100vw - var(--agui-space-4));
+  background-color: var(--agui-c-popup);
+  border: 1px solid var(--agui-c-border);
+  border-radius: var(--agui-radius-md);
   overflow: hidden;
-  padding: 5px;
-  box-shadow:
-    0px 8px 15px -5px rgba(22, 23, 24, 0.4),
-    0px 8px 8px -8px rgba(22, 23, 24, 0.2);
+  padding: var(--agui-space-1);
+  box-shadow: var(--agui-shadow-popup);
 }
 
 .agui-context-menu-item,
 .ContextMenuCheckboxItem,
 .ContextMenuRadioItem,
 .ContextMenuSubTrigger {
-  font-size: 13px;
-  line-height: 1;
-  color: var(--agui-c-text);
-  border-radius: 3px;
+  box-sizing: border-box;
+  font-size: var(--agui-font-size-body);
+  line-height: var(--agui-control-line-height);
+  color: var(--agui-c-text-1);
+  border-radius: var(--agui-radius-sm);
   display: flex;
   align-items: center;
-  height: 25px;
-  padding: 0 5px;
+  min-height: var(--agui-control-height);
+  gap: var(--agui-control-gap);
+  padding: 2px var(--agui-control-padding-x);
   position: relative;
-  padding-left: 25px;
+  padding-left: calc(var(--agui-control-height) + var(--agui-space-1));
+  overflow-wrap: anywhere;
   user-select: none;
   outline: none;
 }
 .ContextMenuSubTrigger[data-state='open'] {
-  background-color: var(--agui-c-active);
-  color: var(--agui-c-text-1);
+  background-color: var(--agui-c-selection);
+  color: var(--agui-c-selection-text);
 }
 .agui-context-menu-item[data-disabled],
 .ContextMenuCheckboxItem[data-disabled],
 .ContextMenuRadioItem[data-disabled],
 .ContextMenuSubTrigger[data-disabled] {
   color: var(--agui-c-text-3);
-  pointer-events: 'none';
+  pointer-events: none;
 }
 .agui-context-menu-item[data-highlighted],
 .ContextMenuCheckboxItem[data-highlighted],
 .ContextMenuRadioItem[data-highlighted],
 .ContextMenuSubTrigger[data-highlighted] {
-  background-color: var(--agui-c-active);
-  color: white;
+  background-color: var(--agui-c-selection);
+  color: var(--agui-c-selection-text);
+}
+
+:is(.ContextMenuContent, .ContextMenuSubContent):not(:has([data-highlighted]))
+  :is(.agui-context-menu-item, .ContextMenuCheckboxItem, .ContextMenuRadioItem, .ContextMenuSubTrigger):not(
+    [data-disabled]
+  ):hover {
+  background-color: var(--agui-c-item-hover);
+}
+
+:is(.agui-context-menu-item, .ContextMenuCheckboxItem, .ContextMenuRadioItem, .ContextMenuSubTrigger):not(
+    [data-disabled]
+  ):active {
+  background-color: var(--agui-c-item-pressed);
+  color: var(--agui-c-text-1);
+}
+
+:is(.agui-context-menu-item, .ContextMenuCheckboxItem, .ContextMenuRadioItem, .ContextMenuSubTrigger):focus-visible {
+  outline: var(--agui-focus-width) solid var(--agui-c-focus);
+  outline-offset: var(--agui-focus-offset);
 }
 
 .agui-context-menu-label {
-  padding-left: 25px;
-  font-size: 12px;
-  line-height: 25px;
+  padding: 2px var(--agui-control-padding-x);
+  padding-left: calc(var(--agui-control-height) + var(--agui-space-1));
+  font-size: var(--agui-font-size-body);
+  line-height: var(--agui-control-line-height);
   color: var(--agui-c-text-2);
 }
 
 .ContextMenuSeparator {
   height: 1px;
-  background-color: var(--black-a6);
-  margin: 5px;
+  background-color: var(--agui-c-divider-light);
+  margin: var(--agui-space-1);
 }
 
 .ContextMenuItemIndicator {
   position: absolute;
   left: 0;
-  width: 25px;
+  width: var(--agui-control-height);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+
+  > * {
+    width: var(--agui-icon-size);
+    height: var(--agui-icon-size);
+  }
 }
 
 .RightSlot {
   margin-left: auto;
-  padding-left: 20px;
-  color: var(--agui-c-text-3);
+  flex-shrink: 0;
+  padding-left: var(--agui-space-4);
+  color: var(--agui-c-text-2);
 }
 [data-highlighted] > .RightSlot {
-  color: white;
+  color: inherit;
 }
 [data-disabled] .RightSlot {
   color: var(--agui-c-text-4);
 }
 
 .agui-context-menu-content {
-  background-color: rgba(33, 33, 33, 0.9);
+  background-color: var(--agui-c-popup);
 }
 </style>

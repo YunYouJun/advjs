@@ -1,5 +1,5 @@
 {
-  "name": "advjs-starter",
+  "name": "@advjs/demo-starter",
   "type": "module",
   "private": true,
   "author": {
@@ -11,16 +11,10 @@
     "build": "adv build",
     "build:singlefile": "adv build --singlefile",
     "dev": "adv --open=false --log=info",
-    "preview": "vite preview --host",
-    "preview-https": "serve dist"
+    "preview": "vite preview --host"
   },
   "devDependencies": {
-    "@advjs/core": "workspace:*",
-    "@advjs/devtools": "workspace:*",
-    "@advjs/plugin-babylon": "workspace:*",
     "@advjs/theme-default": "workspace:*",
-    "advjs": "workspace:*",
-    "https-localhost": "catalog:dev",
-    "nodemon": "catalog:dev"
+    "advjs": "workspace:*"
   }
 }

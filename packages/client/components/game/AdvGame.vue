@@ -1,69 +1,141 @@
 <script lang="ts" setup>
 // Game Instance
-import type { AdvAst, AdvConfig } from '@advjs/types'
+import type { AdvConfig } from '@advjs/types'
+import type { VNodeChild } from 'vue'
 
 import { useAppStore } from '@advjs/client'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, provide, shallowRef, useTemplateRef, watch } from 'vue'
 import { useBeforeUnload } from '../../composables'
 import { useAdvContext } from '../../composables/useAdvContext'
+import { useAdvKeys } from '../../composables/useAdvKeys'
+import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
+import { useAdvQuickSave } from '../../composables/useAdvQuickSave'
+import { injectionAdvPlayer } from '../../constants'
+import AdvAchievementToast from '../extras/AdvAchievementToast.vue'
 
-defineProps<{
+const props = withDefaults(defineProps<{
   frontmatter?: AdvConfig
-  ast?: AdvAst.Root
+  /** Restrict shortcuts to the game's focus when embedded in an authoring surface. */
+  keyControls?: 'page' | 'focus' | false
+}>(), { keyControls: 'page' })
+
+defineSlots<{
+  default?: () => VNodeChild
+  scene?: () => VNodeChild
+  end?: () => VNodeChild
 }>()
 
 const { $adv } = useAdvContext()
+provide(injectionAdvPlayer, true)
 
-// const curNode = computed(() => $adv.store.curNode)
-const curNode = computed(() => $adv.store.curNode)
+const curNode = computed(() => $adv.store.current)
+const showsDialog = computed(() => (
+  curNode.value?.kind === 'dialog' || curNode.value?.kind === 'text'
+))
 
 // 添加提示，防止意外退出
 if (!import.meta.env.DEV && typeof __DEV__ !== 'undefined' && !__DEV__)
   useBeforeUnload()
 
 const app = useAppStore()
+const quickSave = useAdvQuickSave($adv)
+const container = useTemplateRef<{ $el: HTMLElement }>('container')
+useAdvKeys($adv, { root: () => container.value?.$el, scope: () => props.keyControls })
+
+watch(() => app.menus.settings || app.showGlossary || app.showHistory || app.showSaveMenu || app.showLoadMenu, (paused) => {
+  $adv.$auto.paused.value = paused
+}, { immediate: true, flush: 'sync' })
+onBeforeUnmount(() => {
+  quickSave.cancel()
+  $adv.$auto.stop()
+  void $adv.$audio.reset()
+})
+
+const choiceMotion = useAdvMotionPreference()
+const controlsHeight = shallowRef(0)
+const showToolbar = computed(() => (
+  app.showUi
+  && $adv.store.state.status !== 'waiting-activity'
+  && !app.menus.settings && !app.showGlossary && !app.showHistory && !app.showSaveMenu && !app.showLoadMenu
+))
 </script>
 
 <template>
   <AdvContainer
+    ref="container"
+    class="adv-game-root"
+    data-adv-key-controls
+    :tabindex="keyControls ? -1 : undefined"
     text="white"
     :config="$adv.config?.value"
+    :theme="$adv.themeConfig.value"
+    :content-style="{ '--adv-dialog-controls-height': `${controlsHeight}px` }"
+    @pointerdown.capture="$adv.$audio.unlock()"
+    @keydown.capture="$adv.$audio.unlock()"
   >
     <div class="adv-game bg-black size-full absolute">
       <AdvScene />
       <AdvPixiCanvas />
       <slot name="scene" />
-      <AdvTachieBox class="z-1" :tachies-map="$adv.runtime.tachiesMapRef.value" />
+      <AdvCg />
+      <AdvTachieBox v-show="!$adv.store.state.stage.cg" class="z-1" :tachies-map="$adv.resources.tachiesMapRef.value" />
 
-      <AdvBlack v-if="curNode && curNode.type === 'narration'" class="z-9" :content="curNode" />
+      <AdvBlack v-if="curNode?.kind === 'narration'" class="z-9" :node="curNode" />
 
       <slot />
     </div>
 
-    <div class="adv-ui absolute" w="full" h="full">
+    <div class="adv-ui absolute" w="full" h="full" :style="{ '--adv-dialog-controls-height': `${controlsHeight}px` }">
       <BaseLayer v-if="!app.showUi" />
 
       <Transition enter-active-class="animate-fade-in-up" leave-active-class="animate-fade-out-down">
-        <AdvDialogBox v-if="curNode" v-show="app.showUi" :node="curNode" class="z-2 animate-duration-200" />
+        <AdvDialogBox v-if="curNode && showsDialog" v-show="app.showUi" :node="curNode" class="z-2 animate-duration-200" />
+      </Transition>
+
+      <Transition name="adv-choice" :css="choiceMotion !== 'none'">
+        <AdvChoice v-if="curNode" v-show="curNode.kind === 'choices'" :node="curNode" class="z-3" />
       </Transition>
 
       <Transition enter-active-class="animate-fade-in-up" leave-active-class="animate-fade-out-down">
-        <AdvChoice v-if="curNode" v-show="curNode?.type === 'choices'" :node="curNode" class="z-3 animate-duration-200" />
+        <DialogControls v-show="app.showUi" class="z-20 animate-duration-200" @resize="controlsHeight = $event" />
       </Transition>
 
-      <Transition v-if="app.showDialogControls" enter-active-class="animate-fade-in-up" leave-active-class="animate-fade-out-down">
-        <DialogControls v-show="app.showUi" class="bottom-1 left-0 right-0 absolute z-4 animate-duration-200" />
+      <Transition :css="choiceMotion !== 'none'" enter-active-class="animate-fade-in" leave-active-class="animate-fade-out">
+        <slot v-if="$adv.store.state.status === 'ended'" name="end">
+          <AdvEnd />
+        </slot>
       </Transition>
 
-      <Transition enter-active-class="animate-fade-in-down" leave-active-class="animate-fade-out-up">
-        <AdvGameUI v-show="app.showUi" class="z-99 animate-duration-200" />
-      </Transition>
-
-      <Transition enter-active-class="animate-fade-in" leave-active-class="animate-fade-out">
-        <AdvEnd v-if="curNode?.type === 'end'" />
-      </Transition>
+      <AdvActivity v-if="$adv.store.state.status === 'waiting-activity'" />
 
       <AdvGameModals />
     </div>
+    <template #controls>
+      <AdvGameUI v-show="showToolbar" />
+      <AdvAchievementToast v-if="$adv.extras" />
+    </template>
   </AdvContainer>
 </template>
+
+<style scoped>
+.adv-game-root:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.adv-ui {
+  --adv-control-target: calc(36px / var(--adv-screen-scale, 1));
+  --adv-control-bottom: calc(8px / var(--adv-screen-scale, 1));
+  --adv-control-left: calc(16px / var(--adv-screen-scale, 1));
+  --adv-control-right: calc(16px / var(--adv-screen-scale, 1));
+}
+@media (any-pointer: coarse) {
+  .adv-ui {
+    --adv-control-target: calc(44px / var(--adv-screen-scale, 1));
+  }
+}
+@container adv-viewport (max-width: 600px) {
+  .adv-ui {
+    --adv-control-target: calc(44px / var(--adv-screen-scale, 1));
+  }
+}
+</style>

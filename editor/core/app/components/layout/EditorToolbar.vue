@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import type { ToolbarItem } from '@advjs/gui'
+import { useEditorCapabilities } from '../../composables/useEditorCapabilities'
+import { useEditorLayoutState } from '../../extensions/layout-state'
+import EditorCommandBar from '../extensions/EditorCommandBar.vue'
 
+const nativeMenu = import.meta.client && window.advDesktop?.nativeMenu === true
 const app = useAppStore()
+const viewLayout = useEditorLayoutState()
+const { t } = useI18n()
+const capabilities = useEditorCapabilities()
 const userStore = useUserStore()
-const githubStore = useGitHubStore()
+const githubStore = capabilities.integrations.github ? useGitHubStore() : undefined
 
 const dialogStore = useDialogStore()
 
@@ -12,10 +19,9 @@ const tools = computed<ToolbarItem[]>(() => {
     {
       type: 'button',
       icon: 'i-ri-puzzle-line',
-      title: 'Manage Plugins',
+      title: t('extensions.manage'),
       onClick: () => {
-      // eslint-disable-next-line no-alert
-        alert('WIP: Manage Plugins')
+        viewLayout.select('bottom', 'advjs.core/plugins')
       },
     },
     {
@@ -37,17 +43,27 @@ const tools = computed<ToolbarItem[]>(() => {
       name: 'Reset Layout',
       onClick: () => {
         app.resetLayout()
+        viewLayout.reset()
       },
     },
   ]
 
-  if (userStore.loggedIn) {
+  if (!capabilities.account) {
+    items.unshift({
+      type: 'button',
+      icon: 'i-ri-computer-line',
+      name: 'Local workspace',
+      title: 'Cloud accounts are unavailable in local mode',
+      onClick: () => {},
+    })
+  }
+  else if (userStore.loggedIn) {
     items.unshift({
       // type: 'button',
       type: 'dropdown',
       // icon: 'i-mdi-account-circle',
       icon: 'i-ri-github-line',
-      name: userStore.user?.github.name,
+      name: userStore.user?.github?.name,
       children: [
         {
           label: 'My Account',
@@ -74,7 +90,7 @@ const tools = computed<ToolbarItem[]>(() => {
         dialogStore.openStates.githubRepos = true
       },
     }
-    if (githubStore.connectedRepo) {
+    if (githubStore?.connectedRepo) {
       connectGitHubRepoItem.name = `${githubStore.connectedRepo.owner.login}/${githubStore.connectedRepo.name}`
       connectGitHubRepoItem.icon = 'i-ri-git-repository-fill'
     }
@@ -98,6 +114,10 @@ const tools = computed<ToolbarItem[]>(() => {
 </script>
 
 <template>
-  <AGUIToolbar :items="tools" />
+  <AGUIToolbar v-if="!nativeMenu" :items="tools">
+    <template #before-toolbar>
+      <EditorCommandBar toolbar />
+    </template>
+  </AGUIToolbar>
   <AELoginDialog v-model:open="dialogStore.openStates.login" />
 </template>

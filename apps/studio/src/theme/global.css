@@ -1,0 +1,53 @@
+/* Global base styles — ADV.JS Studio design system */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--adv-font-family);
+  font-size: var(--adv-font-body);
+  line-height: 1.5;
+  color: var(--adv-text-primary);
+  background: var(--adv-surface-page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  transition: background-color var(--adv-duration-slow) var(--adv-ease-default);
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+/* WebKit scrollbar — thin 4px track */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--adv-text-tertiary);
+  border-radius: var(--adv-radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--adv-text-secondary);
+}

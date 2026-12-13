@@ -1,0 +1,48 @@
+{
+  "name": "@advjs/agent",
+  "type": "module",
+  "version": "0.1.4",
+  "private": true,
+  "description": "Private workspace module for ADV.JS client-side agent workflows.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./byok-dev": {
+      "types": "./dist/byok-dev/index.d.mts",
+      "default": "./dist/byok-dev/index.mjs"
+    },
+    "./package.json": "./package.json",
+    "./evaluation": {
+      "types": "./dist/evaluation/index.d.mts",
+      "default": "./dist/evaluation/index.mjs"
+    },
+    "./evaluation/node": {
+      "types": "./dist/evaluation/node.d.mts",
+      "default": "./dist/evaluation/node.mjs"
+    }
+  },
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest run --config vitest.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@advjs/core": "workspace:0.1.5",
+    "@advjs/types": "workspace:0.1.5",
+    "js-yaml": "catalog:utils"
+  },
+  "devDependencies": {
+    "tsdown": "catalog:build",
+    "typescript": "catalog:dev",
+    "vitest": "catalog:test"
+  }
+}

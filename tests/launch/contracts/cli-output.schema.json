@@ -1,0 +1,3253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://advjs.org/schemas/cli-output.v1.json",
+  "$defs": {
+    "message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "details": {
+          "type": "object"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "ADV_USAGE",
+            "ADV_VALIDATION",
+            "ADV_BUILD",
+            "ADV_EDITOR",
+            "ADV_AUTH",
+            "ADV_DEPLOY",
+            "ADV_NETWORK",
+            "ADV_INTERNAL"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "details": {
+          "type": "object"
+        }
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "command",
+        "ok",
+        "data",
+        "warnings",
+        "errors"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "command": {
+          "enum": [
+            "init",
+            "check",
+            "build",
+            "editor",
+            "agent.install",
+            "assets",
+            "doctor",
+            "deploy",
+            "deploy.artifact",
+            "voice.doctor",
+            "voice.setup",
+            "voice.preview",
+            "voice.providers",
+            "voice.samples",
+            "voice.select",
+            "voice.takes",
+            "voice.generate",
+            "voice.bind",
+            "migrate.audio",
+            "flow.read",
+            "flow.plan",
+            "theme.init",
+            "theme.screenshot"
+          ]
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {},
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/message"
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          }
+        }
+      }
+    },
+    "failure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "data": {
+              "type": "null"
+            },
+            "errors": {
+              "type": "array",
+              "minItems": 1
+            }
+          }
+        }
+      ]
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "severity",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "severity": {
+          "enum": [
+            "warning",
+            "error"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "suggestion": {
+          "type": "string"
+        },
+        "certainty": {
+          "enum": [
+            "certain",
+            "uncertain"
+          ]
+        }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "initData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "template",
+        "files"
+      ],
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "template": {
+          "enum": [
+            "default",
+            "galgame"
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "checkData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "diagnostics"
+      ],
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/diagnostic"
+          }
+        }
+      }
+    },
+    "buildData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "outDir",
+        "assets"
+      ],
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outDir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "bytes",
+              "sha256"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        }
+      }
+    },
+    "editorData": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "event",
+            "root",
+            "url"
+          ],
+          "properties": {
+            "event": {
+              "const": "ready"
+            },
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "event"
+          ],
+          "properties": {
+            "event": {
+              "const": "stopped"
+            }
+          }
+        }
+      ]
+    },
+    "agentInstallData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "client",
+        "dryRun",
+        "changed",
+        "configPath",
+        "skills",
+        "mcp"
+      ],
+      "properties": {
+        "client": {
+          "enum": [
+            "codex",
+            "claude-code",
+            "cursor"
+          ]
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "configPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "revision",
+              "integrity"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "revision": {
+                "type": "string",
+                "minLength": 1
+              },
+              "integrity": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        },
+        "mcp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "installed",
+            "command"
+          ],
+          "properties": {
+            "installed": {
+              "type": "boolean"
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "diff": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "path"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "create",
+                  "update",
+                  "unchanged"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "doctorData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "checks"
+      ],
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "status",
+              "message"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "pass",
+                  "warn",
+                  "fail"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "assetsData": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "root",
+            "taskId",
+            "status",
+            "candidateDirectory"
+          ],
+          "properties": {
+            "action": {
+              "const": "plan"
+            },
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "const": "planned"
+            },
+            "candidateDirectory": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "root",
+            "taskId",
+            "status",
+            "candidateId"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "ingest",
+                "reject"
+              ]
+            },
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "enum": [
+                "generated",
+                "reviewed"
+              ]
+            },
+            "candidateId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "root",
+            "taskId",
+            "status",
+            "candidateId",
+            "assetId",
+            "writes"
+          ],
+          "properties": {
+            "action": {
+              "const": "accept"
+            },
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "status": {
+              "const": "registered"
+            },
+            "candidateId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assetId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "writes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "root",
+            "items",
+            "downloaded",
+            "verified",
+            "missing",
+            "corrupt",
+            "lfsPointer"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "pull",
+                "status",
+                "verify"
+              ]
+            },
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "variant",
+                  "path",
+                  "sha256",
+                  "bytes",
+                  "state"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "variant": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "objectKey": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "state": {
+                    "enum": [
+                      "missing",
+                      "verified",
+                      "corrupt",
+                      "lfs-pointer"
+                    ]
+                  },
+                  "downloaded": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "downloaded": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "verified": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "missing": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "corrupt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lfsPointer": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "deploymentData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "project",
+        "contentRevision",
+        "deploymentId",
+        "url",
+        "receipt"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contentRevision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "deploymentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "receipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "artifactDeploymentData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "project",
+        "contentRevision",
+        "deploymentId",
+        "url",
+        "receipt",
+        "archiveSha256",
+        "artifactReceipt"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contentRevision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "deploymentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "receipt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "archiveSha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "artifactReceipt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "initSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "init"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/initData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "initFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "init"
+            }
+          }
+        }
+      ]
+    },
+    "checkSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "check"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/checkData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "checkFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "check"
+            }
+          }
+        }
+      ]
+    },
+    "buildSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "build"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/buildData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "buildFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "build"
+            }
+          }
+        }
+      ]
+    },
+    "editorSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "editor"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/editorData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "editorFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "editor"
+            }
+          }
+        }
+      ]
+    },
+    "agentInstallSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "agent.install"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/agentInstallData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "agentInstallFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "agent.install"
+            }
+          }
+        }
+      ]
+    },
+    "assetsSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "assets"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/assetsData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "assetsFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "assets"
+            }
+          }
+        }
+      ]
+    },
+    "doctorSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "doctor"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/doctorData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "doctorFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "doctor"
+            }
+          }
+        }
+      ]
+    },
+    "deploySuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "deploy"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/deploymentData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "deployFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "deploy"
+            }
+          }
+        }
+      ]
+    },
+    "deployArtifactSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "deploy.artifact"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/artifactDeploymentData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "deployArtifactFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "deploy.artifact"
+            }
+          }
+        }
+      ]
+    },
+    "voiceDoctorData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "supported",
+        "ready",
+        "checks"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "supported": {
+          "type": "boolean"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "environmentDirectory": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modelCacheDirectory": {
+          "type": "string",
+          "minLength": 1
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "status",
+              "message"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "pass",
+                  "warn",
+                  "fail"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "voiceSetupData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "ready"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "environmentDirectory": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "voiceCandidateData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "preset",
+        "manifestPath",
+        "manifest"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "preset": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manifestPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manifest": {
+          "type": "object"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "voiceListData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "preset",
+        "configPath",
+        "characters"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "preset": {
+          "type": "string",
+          "minLength": 1
+        },
+        "configPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "referenceMode": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "number"
+        },
+        "presetSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "characters": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "text"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "card": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "referenceAssetId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "generation": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["model", "providerVoiceId", "source", "mimeType"],
+                "properties": {
+                  "model": { "type": "string", "minLength": 1 },
+                  "providerVoiceId": { "type": "string", "minLength": 1 },
+                  "source": { "enum": ["system", "designed", "recorded", "cloned"] },
+                  "revision": { "type": "string", "minLength": 1 },
+                  "mimeType": { "type": "string", "pattern": "^audio/" },
+                  "referenceAssetId": { "type": "string", "minLength": 1 },
+                  "referenceSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                  "parameters": {
+                    "type": "object",
+                    "propertyNames": { "not": { "pattern": "^(?:api[-_]?key|access[-_]?token|token|password|secret|credentials?|authorization|signed[-_]?url)$" } },
+                    "additionalProperties": {
+                      "anyOf": [
+                        { "type": "string" },
+                        { "type": "number" },
+                        { "type": "boolean" },
+                        { "type": "object" },
+                        { "type": "array" },
+                        { "type": "null" }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "voicePreviewData": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/voiceCandidateData"
+        },
+        {
+          "$ref": "#/$defs/voiceListData"
+        }
+      ]
+    },
+    "voiceDoctorSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.doctor"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/voiceDoctorData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "voiceDoctorFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.doctor"
+            }
+          }
+        }
+      ]
+    },
+    "voiceSetupSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.setup"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/voiceSetupData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "voiceSetupFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.setup"
+            }
+          }
+        }
+      ]
+    },
+    "voicePreviewSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.preview"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/voicePreviewData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "voicePreviewFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.preview"
+            }
+          }
+        }
+      ]
+    },
+    "voiceProvidersData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providers"
+      ],
+      "properties": {
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "default",
+              "capabilities",
+              "legacy",
+              "diagnostics",
+              "setup",
+              "voiceCreation"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "default": {
+                "type": "boolean"
+              },
+              "capabilities": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "legacy": {
+                "type": "boolean"
+              },
+              "diagnostics": {
+                "type": "boolean"
+              },
+              "setup": {
+                "type": "boolean"
+              },
+              "voiceCreation": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "voiceSamplesData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "configured",
+        "voices",
+        "samples"
+      ],
+      "properties": {
+        "configured": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "voices": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "voiceProvidersSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.providers"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/voiceProvidersData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "voiceProvidersFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.providers"
+            }
+          }
+        }
+      ]
+    },
+    "voiceSamplesSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.samples"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/voiceSamplesData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "voiceSamplesFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.samples"
+            }
+          }
+        }
+      ]
+    },
+    "voiceSelectSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.select"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/voiceSamplesData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "voiceSelectFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.select"
+            }
+          }
+        }
+      ]
+    },
+    "voiceRightsData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "license",
+        "subject",
+        "consentRecord"
+      ],
+      "properties": {
+        "license": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "consentRecord": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "voiceTakeData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "assetId",
+        "sha256",
+        "providerId",
+        "voiceId",
+        "model",
+        "voiceProfileRevision",
+        "inputFingerprint",
+        "spokenText",
+        "createdAt",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^take_[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+        },
+        "assetId": {
+          "type": "string",
+          "pattern": "^audio_[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "providerId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "voiceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modelRevision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "voiceProfileRevision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "inputFingerprint": {
+          "$ref": "#/$defs/sha256"
+        },
+        "spokenText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "enum": [
+            "system",
+            "designed",
+            "recorded",
+            "cloned"
+          ]
+        },
+        "rights": {
+          "$ref": "#/$defs/voiceRightsData"
+        },
+        "parameters": {
+          "type": "object"
+        },
+        "projectVoiceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "projectVoiceVersion": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "const": "cloned"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "rights": {
+                "$ref": "#/$defs/voiceRightsData"
+              }
+            },
+            "required": [
+              "rights"
+            ]
+          }
+        }
+      ]
+    },
+    "voiceLedgerLocaleData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selectedTake",
+        "takes"
+      ],
+      "properties": {
+        "selectedTake": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^take_[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "takes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/voiceTakeData"
+          }
+        },
+        "displayText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spokenText": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "voiceLedgerLineData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "speakerId",
+        "displayText",
+        "locales"
+      ],
+      "properties": {
+        "speakerId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "displayText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spokenText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locales": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/voiceLedgerLocaleData"
+          }
+        }
+      }
+    },
+    "voiceLedgerData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "lines"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "lines": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^line_[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$": {
+              "$ref": "#/$defs/voiceLedgerLineData"
+            }
+          }
+        }
+      }
+    },
+    "audioAssetVariantData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "objectKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "audioAssetProfileData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider"
+      ],
+      "properties": {
+        "provider": {
+          "enum": [
+            "project",
+            "http"
+          ]
+        },
+        "root": {
+          "type": "string"
+        },
+        "baseUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "fallback": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "audioAssetEntryData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "kind"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "objectKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "image",
+            "audio",
+            "video",
+            "font",
+            "model",
+            "data"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bundle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "variants": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/audioAssetVariantData"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "alt": {
+          "type": "string"
+        },
+        "chapterId": {
+          "type": "string"
+        },
+        "characterId": {
+          "type": "string"
+        },
+        "expression": {
+          "type": "string"
+        },
+        "sceneId": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0
+        },
+        "frameWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "frameHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "frames": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fps": {
+          "type": "number",
+          "minimum": 0
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "minLength": 1
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "promptVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "sourceUrl": {
+              "type": "string",
+              "format": "uri"
+            },
+            "derivedFrom": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "audioAssetCatalogData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "id",
+        "defaultProfile",
+        "profiles",
+        "assets"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 2
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "defaultProfile": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profiles": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/audioAssetProfileData"
+          }
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/audioAssetEntryData"
+          }
+        },
+        "bundles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "preload": {
+                "type": "boolean"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "release": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "objectPrefix"
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "objectPrefix": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "manifestObjectKey": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "voiceAuthoringData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "ledger",
+        "catalog"
+      ],
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "ledger": {
+          "$ref": "#/$defs/voiceLedgerData"
+        },
+        "catalog": {
+          "$ref": "#/$defs/audioAssetCatalogData"
+        }
+      }
+    },
+    "audioMigrationSourceData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "audioMigrationOperationData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "action"
+      ],
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action": {
+          "enum": [
+            "set",
+            "clear"
+          ]
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assetId": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "audioMigrationPatchData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "bytes",
+        "content",
+        "targetSha256",
+        "operations"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "content": {
+          "type": "string"
+        },
+        "targetSha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/audioMigrationOperationData"
+          }
+        }
+      }
+    },
+    "audioMigrationReportData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "root",
+        "catalogPath",
+        "catalogRevision",
+        "mapping",
+        "sources",
+        "patches",
+        "unresolved",
+        "snapshots",
+        "revision"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "catalogPath": {
+          "type": "string",
+          "minLength": 1
+        },
+        "catalogRevision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "mapping": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/audioMigrationSourceData"
+          }
+        },
+        "patches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/audioMigrationPatchData"
+          }
+        },
+        "unresolved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "code",
+              "message"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "snapshots": {
+          "const": "unsupported"
+        },
+        "revision": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "audioMigrationApplyData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "applied",
+        "journalPath"
+      ],
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "applied": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "journalPath": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "audioMigrationRecoveryData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "recovered"
+      ],
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "recovered": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "audioMigrationData": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/audioMigrationReportData"
+        },
+        {
+          "$ref": "#/$defs/audioMigrationApplyData"
+        },
+        {
+          "$ref": "#/$defs/audioMigrationRecoveryData"
+        }
+      ]
+    },
+    "voiceTakesSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.takes"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/voiceAuthoringData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "voiceTakesFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.takes"
+            }
+          }
+        }
+      ]
+    },
+    "voiceGenerateSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.generate"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/voiceAuthoringData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "voiceGenerateFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.generate"
+            }
+          }
+        }
+      ]
+    },
+    "voiceBindSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.bind"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/voiceAuthoringData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "voiceBindFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "voice.bind"
+            }
+          }
+        }
+      ]
+    },
+    "migrateAudioSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "migrate.audio"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/audioMigrationData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "migrateAudioFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "migrate.audio"
+            }
+          }
+        }
+      ]
+    },
+    "flowDiagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "severity",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "severity": {
+          "enum": [
+            "warning",
+            "error"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "suggestion": {
+          "type": "string"
+        },
+        "certainty": {
+          "enum": [
+            "certain",
+            "uncertain"
+          ]
+        },
+        "details": {
+          "type": "object"
+        }
+      }
+    },
+    "flowDocument": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "schemaVersion",
+        "id",
+        "title",
+        "nodes"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "startNodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "flowProposalCommand": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "add-node",
+            "update-node",
+            "move-node",
+            "arrange-nodes",
+            "reorder-node",
+            "set-entry",
+            "set-title",
+            "connect",
+            "disconnect",
+            "delete-node",
+            "add-dialogue",
+            "update-dialogue",
+            "delete-dialogue",
+            "add-choice",
+            "update-choice",
+            "delete-choice"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "update-dialogue",
+                  "delete-dialogue"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "nodeId",
+              "lineId"
+            ],
+            "properties": {
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lineId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "index": false
+            }
+          }
+        }
+      ]
+    },
+    "flowProposalRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "path",
+        "expectedRevision",
+        "projectRevision",
+        "commands"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expectedRevision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "projectRevision": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/flowProposalCommand"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        }
+      }
+    },
+    "flowReadData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "path",
+        "chapterId",
+        "revision",
+        "projectRevision",
+        "document",
+        "diagnostics"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "projectRevision": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "document": {
+          "$ref": "#/$defs/flowDocument"
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/flowDiagnostic"
+          }
+        }
+      }
+    },
+    "flowNodeChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodeId",
+        "kind",
+        "fields"
+      ],
+      "properties": {
+        "nodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "added",
+            "updated",
+            "deleted"
+          ]
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "flowLineChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodeId",
+        "kind",
+        "fields",
+        "lineId"
+      ],
+      "properties": {
+        "nodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "added",
+            "updated",
+            "deleted"
+          ]
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "lineId": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "flowPlanData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "path",
+        "chapterId",
+        "revision",
+        "projectRevision",
+        "baseline",
+        "proposed",
+        "before",
+        "after",
+        "changes",
+        "diagnostics",
+        "valid"
+      ],
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/flowProposalRequest"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "$ref": "#/$defs/sha256"
+        },
+        "projectRevision": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "baseline": {
+          "$ref": "#/$defs/flowDocument"
+        },
+        "proposed": {
+          "$ref": "#/$defs/flowDocument"
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "changes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "nodes",
+            "lines",
+            "chapterFields"
+          ],
+          "properties": {
+            "nodes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/flowNodeChange"
+              }
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/flowLineChange"
+              }
+            },
+            "chapterFields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/flowDiagnostic"
+          }
+        },
+        "valid": {
+          "type": "boolean"
+        }
+      }
+    },
+    "flowReadSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "flow.read"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/flowReadData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "flowReadFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "flow.read"
+            }
+          }
+        }
+      ]
+    },
+    "flowPlanSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "flow.plan"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/flowPlanData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "flowPlanFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "flow.plan"
+            }
+          }
+        }
+      ]
+    },
+    "themeInitData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "preset",
+        "tokens"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "preset": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "themeScreenshotData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "outDir",
+        "report",
+        "shots",
+        "missing",
+        "consoleErrors"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outDir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "report": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "viewport",
+              "file"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "title",
+                  "dialogue",
+                  "choice",
+                  "backlog",
+                  "save",
+                  "long-dialogue",
+                  "long-choice"
+                ]
+              },
+              "viewport": {
+                "type": "string",
+                "minLength": 1
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "viewport",
+              "reason"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "title",
+                  "dialogue",
+                  "choice",
+                  "backlog",
+                  "save",
+                  "long-dialogue",
+                  "long-choice"
+                ]
+              },
+              "viewport": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "consoleErrors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "themeInitSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "theme.init"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/themeInitData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "themeInitFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "theme.init"
+            }
+          }
+        }
+      ]
+    },
+    "themeScreenshotSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "theme.screenshot"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/themeScreenshotData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "themeScreenshotFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "theme.screenshot"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

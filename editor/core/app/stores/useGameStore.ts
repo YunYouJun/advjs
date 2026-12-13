@@ -1,11 +1,22 @@
 import type { AdvGameConfig } from '@advjs/types'
 import { AdvGameLoadStatusEnum, useAdvContext, useGameStore as useClientGameStore } from '@advjs/client'
+import { advDataRef } from '@advjs/client/compiler'
 import { Toast } from '@advjs/gui'
 import { useStorage } from '@vueuse/core'
 import { consola } from 'consola'
 import { acceptHMRUpdate, defineStore } from 'pinia'
-import { gameConfig } from '../../../../packages/client/runtime'
-import { DEFAULT_BGM_LIBRARY_URL } from '../constants'
+import { shallowRef, watch } from 'vue'
+import { shouldFetchEditorResource } from '../../capabilities'
+import { useEditorCapabilities } from '../composables/useEditorCapabilities'
+
+export interface EditorGameLoadOptions {
+  /** Reject an obsolete authoring request before it installs or starts a game. */
+  isCurrent?: () => boolean
+  /** Selected-node authoring restores its stage without traversing the entry. */
+  start?: boolean
+  /** Draft playback uses ephemeral saves and no progression/gallery persistence. */
+  persistence?: boolean
+}
 
 /**
  * editor game store
@@ -27,8 +38,22 @@ export const useGameStore = defineStore('@advjs/editor:game', () => {
 
   const onlineStore = useOnlineStore()
   const projectStore = useProjectStore()
+  const capabilities = useEditorCapabilities()
 
   const { $adv } = useAdvContext()
+  let loadSequence = 0
+  const flowDraftPreview = shallowRef<{ path: string, chapterId: string, nodeId: string }>()
+  watch(() => [projectStore.workspace, projectStore.project], () => {
+    if (flowDraftPreview.value)
+      clientGameStore.loadStatus = AdvGameLoadStatusEnum.IDLE
+    flowDraftPreview.value = undefined
+  }, { flush: 'sync' })
+  const gameConfig = computed({
+    get: () => advDataRef.value.gameConfig,
+    set: (value: AdvGameConfig) => {
+      advDataRef.value = { ...advDataRef.value, gameConfig: value }
+    },
+  })
   async function loadGameFromJSONStr(jsonStr: string) {
     try {
       gameConfig.value = JSON.parse(jsonStr)
@@ -40,7 +65,16 @@ export const useGameStore = defineStore('@advjs/editor:game', () => {
     }
   }
 
-  async function loadGameFromConfig(config: AdvGameConfig) {
+  async function loadGameFromConfig(config: AdvGameConfig, options: EditorGameLoadOptions = {}): Promise<boolean> {
+    const sequence = ++loadSequence
+    const workspace = projectStore.workspace
+    const project = projectStore.project
+    const engineConfig = projectStore.advConfig
+    const isCurrent = () => sequence === loadSequence && workspace === projectStore.workspace
+      && project === projectStore.project && (options.isCurrent?.() ?? true)
+    if (!isCurrent())
+      return false
+    flowDraftPreview.value = undefined
     try {
       switch (curAdapter.value) {
         case 'default':
@@ -61,46 +95,63 @@ export const useGameStore = defineStore('@advjs/editor:game', () => {
         ...config,
 
         bgm: {
-          autoplay: true,
-          library: DEFAULT_BGM_LIBRARY_URL,
+          ...$adv.gameConfig?.value?.bgm,
+          ...config.bgm,
         },
       }
 
       // post
       const bgmLibrary = config.bgm.library
-      if (typeof bgmLibrary === 'string') {
-        fetch(bgmLibrary)
-          .then(res => res.json())
-          .then((data) => {
-            config.bgm.library = data
-          })
+      const currentOrigin = globalThis.location?.origin
+      if (
+        typeof bgmLibrary === 'string'
+        && shouldFetchEditorResource(bgmLibrary, capabilities, currentOrigin)
+      ) {
+        const response = await fetch(bgmLibrary)
+        config.bgm.library = await response.json()
       }
     }
     catch (e) {
+      if (!isCurrent())
+        return false
+      const message = e instanceof Error ? e.message : String(e)
       consola.error('Failed to adapt game config:', e)
+      useConsoleStore().error('Failed to adapt game config', { error: message })
       clientGameStore.loadStatus = AdvGameLoadStatusEnum.FAIL
 
       Toast({
         title: 'Error Game Config Format',
-        description: 'Failed to adapt game config, please check the console for more details.',
+        description: message,
         type: 'error',
       })
 
-      return
+      return false
     }
 
+    if (!isCurrent())
+      return false
+    // Engine options and story configuration are committed together only after
+    // asynchronous adaptation has finished for the still-current project.
+    advDataRef.value = { ...advDataRef.value, config: engineConfig }
     gameConfig.value = config
     clientGameStore.loadStatus = AdvGameLoadStatusEnum.CONFIG_LOADED
 
-    await $adv.init()
+    try {
+      await $adv.init({ isCurrent, persistence: options.persistence })
+    }
+    catch (error) {
+      if (!isCurrent())
+        return false
+      clientGameStore.loadStatus = AdvGameLoadStatusEnum.FAIL
+      throw error
+    }
+    if (!isCurrent())
+      return false
     clientGameStore.loadStatus = AdvGameLoadStatusEnum.SUCCESS
 
-    const startNodeId = config.chapters[0]?.nodes[0]?.id
-    if (startNodeId) {
-      await $adv.$nav.start({
-        nodeId: startNodeId,
-      })
-    }
+    if (config.chapters.length && options.start !== false)
+      await $adv.runtime.start()
+    return isCurrent()
   }
 
   return {
@@ -110,6 +161,7 @@ export const useGameStore = defineStore('@advjs/editor:game', () => {
 
     startChapter,
     startNode,
+    flowDraftPreview,
 
     loadGameFromConfig,
     loadGameFromJSONStr,

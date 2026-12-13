@@ -1,7 +1,13 @@
 import type * as MdAst from 'mdast'
 
+type SourcePosition = NonNullable<MdAst.Root['position']>
+
 export interface Node {
   type: string
+  /** Stable author-defined node identifier. */
+  id?: string
+  /** Original Markdown source location. */
+  position?: SourcePosition
 }
 
 export interface Unknown extends Node {
@@ -11,12 +17,32 @@ export interface Unknown extends Node {
 /**
  * 普通文本
  */
-export interface Text {
+export interface Text extends Node {
   type: 'text'
   value: string
 }
 
-export interface Background {
+/** The inert Markdown subset allowed in player glossary explanations. */
+export type GlossaryInline = { type: 'text' | 'inlineCode', value: string }
+  | { type: 'emphasis' | 'strong', children: GlossaryInline[] }
+export type GlossaryBlock = { type: 'paragraph', children: GlossaryInline[] }
+  | { type: 'list', ordered: boolean, start?: number, children: Array<{ type: 'listItem', children: GlossaryBlock[] }> }
+export type GlossaryContent = GlossaryBlock[]
+export interface GlossaryDefinition {
+  text: string
+  content?: GlossaryContent
+}
+
+/** A player-visible footnote reference with a legacy plain-text fallback. */
+export interface GlossaryReference extends Node {
+  type: 'glossaryReference'
+  identifier: string
+  value: string
+  definition?: string
+  definitionContent?: GlossaryContent
+}
+
+export interface Background extends Node {
   type: 'background'
   /**
    * load from assets by name
@@ -26,6 +52,67 @@ export interface Background {
    * load by url
    */
   url?: string
+  /** Optional transition used while replacing the previous background. */
+  transition?: SceneTransition
+}
+
+export type SceneTransitionPreset
+  = | 'cut'
+    | 'crossfade'
+    | 'fade'
+    | 'dissolve'
+    | 'wipe-left'
+    | 'wipe-right'
+    | 'rise'
+    | 'flash-white'
+
+export interface SceneTransitionOptions {
+  name: SceneTransitionPreset
+  duration?: number
+  easing?: string
+}
+
+export type SceneTransition = SceneTransitionPreset | SceneTransitionOptions
+
+export interface Transition extends Node, SceneTransitionOptions {
+  type: 'transition'
+}
+
+export interface Bgm extends Node {
+  type: 'bgm'
+  action: 'set' | 'clear'
+  /** Stable native Asset Catalog ID. Required for set. */
+  asset?: string
+  gain?: number
+  /** Loop the selected track. Defaults to true. */
+  loop?: boolean
+  /** Cross-fade timing in milliseconds. */
+  fade?: {
+    in?: number
+    out?: number
+  }
+}
+
+export interface Ambience extends Omit<Bgm, 'type'> {
+  type: 'ambience'
+  slot: 'bed' | 'weather' | 'crowd' | 'detail'
+}
+
+export interface Sfx extends Node {
+  type: 'sfx'
+  action: 'play'
+  asset: string
+  gain?: number
+  group?: string
+  priority?: number
+}
+
+export interface Cg extends Node {
+  type: 'cg'
+  id?: string
+  action?: 'show' | 'hide'
+  unlock?: boolean
+  transition?: SceneTransition
 }
 
 export interface Go extends Node {
@@ -79,18 +166,21 @@ export interface Words extends Node {
  */
 export interface Dialog extends Node {
   type: 'dialog'
+  /** Stable, author-owned dialogue identity, independent of node position. */
+  lineId?: string
   character: Character
   children: PhrasingContent[]
 }
 
 export interface Paragraph extends Node {
   type: 'paragraph'
-  children: (Text | Dialog)[]
+  children: (PhrasingContent | Dialog)[]
 }
 
 export interface Heading extends Node {
   type: 'heading'
   depth: number
+  value: string
 }
 
 export interface SceneInfo extends Node {
@@ -107,6 +197,10 @@ export interface SceneInfo extends Node {
    * 内/外景
    */
   inOrOut: string
+  /**
+   * Resolved location id from adv/locations/{id}.md (optional, set by post-processing)
+   */
+  locationId?: string
 }
 
 /**
@@ -114,10 +208,11 @@ export interface SceneInfo extends Node {
  */
 export interface Narration extends Node {
   type: 'narration'
+  lineId?: string
   children: string[]
 }
 
-export interface Code extends Omit<MdAst.Code, 'value'> {
+export interface Code extends Omit<MdAst.Code, 'value' | 'position'>, Node {
   type: 'code'
   value: CodeOperation[] | string | null
 }
@@ -144,11 +239,28 @@ export interface Tachie extends Node {
   /**
    * enter character
    */
-  enter: (Omit<Character, 'type'> | string)[] | string
+  enter: (TachieEnter | string)[] | TachieEnter | string
   /**
    * exit character
    */
-  exit: string[]
+  exit: (TachieExit | string)[]
+}
+
+export type TachiePosition = 'left' | 'center' | 'right' | number
+export type TachieMotion = 'fade' | 'slide-left' | 'slide-right' | 'emphasis' | 'shake' | 'hop'
+
+export interface TachieEnter {
+  name: string
+  status?: string
+  position?: TachiePosition
+  scale?: number
+  mirror?: boolean
+  motion?: TachieMotion
+}
+
+export interface TachieExit {
+  name: string
+  motion?: TachieMotion
 }
 
 // content
@@ -198,6 +310,7 @@ export interface HTML extends Node {
 
 export interface PhrasingContentMap {
   text: Text
+  glossaryReference: GlossaryReference
   // emphasis: Emphasis
   // strong: Strong
   // delete: Delete
@@ -211,14 +324,15 @@ export interface PhrasingContentMap {
 
 export type PhrasingContent = PhrasingContentMap[keyof PhrasingContentMap]
 
-export type CodeOperation = Camera | Tachie | Background | Go
-export type Item = Unknown | Paragraph | Narration | Character | Words | Text | SceneInfo | Dialog | Choices | Code
+export type CodeOperation = Camera | Tachie | Background | Bgm | Ambience | Sfx | Cg | Transition | Go
+export type Item = Unknown | Paragraph | Narration | Character | Words | Text | SceneInfo | Dialog | Choices | Code | Heading
 
 export type Child = Item
 export type ChildWithMd = Item | MdAst.Content
 
 export interface Root {
   type: 'adv-root'
+  glossaryDiagnostics?: Array<{ code: string, message: string, position?: SourcePosition, source?: 'glossary' }>
   children: Child[]
   scene: Record<string, number>
   /**

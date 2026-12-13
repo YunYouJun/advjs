@@ -14,7 +14,10 @@ import setupIndexHtml from '../setups/indexHtml'
 
 const vueRuntimePath = 'vue/dist/vue.runtime.esm-bundler.js'
 const vuePattern = /^vue$/
-const vueI18nPattern = /vue-i18n/
+const vueRouterPattern = /^vue-router$/
+const pixiPattern = /^pixi\.js$/
+const layoutRuntimePattern = /^vite-plugin-vue-layouts-next\/runtime$/
+const vueI18nPattern = /vue-i18n|@intlify\//
 const ADVJS_PATTERN = /^#advjs\/(.*)/
 const ADVJS_CLIENT_PATTERN = /^@advjs\/client$/
 const ADVJS_CLIENT_SLASH_PATTERN = /^@advjs\/client\/(.*)/
@@ -42,8 +45,6 @@ const EXCLUDE_GLOBAL = [
   '@advjs/types',
 
   'floating-vue',
-
-  'pixi.js',
 ]
 const EXCLUDE_LOCAL = EXCLUDE_GLOBAL
 
@@ -67,11 +68,8 @@ const INCLUDE_LOCAL = [
   // 合并请求
   '@vueuse/motion',
 
-  // pixi.js support esm, but some deps not
-  'pixi.js > eventemitter3',
-  'pixi.js > earcut',
-  'pixi.js > parse-svg-path',
-  'pixi.js > @xmldom/xmldom',
+  // Bundle the renderer's own CommonJS dependencies with its resolved ESM entry.
+  'pixi.js',
 ]
 
 // const parserDeps = 'dependencies' in parserPkg ? parserPkg.dependencies : {}
@@ -86,7 +84,7 @@ export async function getAlias(options: ResolvedAdvOptions): Promise<Alias[]> {
   const resolveClientDep = createResolve({
     // Same as Vite's default resolve conditions
     conditions: ['import', 'module', 'browser', 'default', options.mode === 'build' ? 'production' : 'development'],
-    url: pathToFileURL(options.clientRoot),
+    url: pathToFileURL(join(options.clientRoot, 'package.json')),
   })
 
   const alias: Alias[] = [
@@ -99,7 +97,8 @@ export async function getAlias(options: ResolvedAdvOptions): Promise<Alias[]> {
     { find: '@advjs/client/compiler', replacement: resolve(options.clientRoot, 'compiler/index.ts') },
     { find: '@advjs/client/runtime', replacement: resolve(options.clientRoot, 'runtime/index.ts') },
     { find: ADVJS_CLIENT_PATTERN, replacement: `${toAtFS(options.clientRoot)}/index.ts` },
-    { find: ADVJS_CLIENT_SLASH_PATTERN, replacement: `${toAtFS(options.clientRoot)}/$1` },
+    // Resolve extensionless client helpers before Vite converts paths to /@fs URLs.
+    { find: ADVJS_CLIENT_SLASH_PATTERN, replacement: `${resolve(options.clientRoot)}/$1` },
   ]
 
   // themes
@@ -124,9 +123,24 @@ export async function getAlias(options: ResolvedAdvOptions): Promise<Alias[]> {
 
   alias.push(
     {
+      // Layouts 3 imports its runtime from a virtual module outside project roots.
+      find: layoutRuntimePattern,
+      replacement: await resolveImportPath('vite-plugin-vue-layouts-next/runtime', true),
+    },
+    {
       // avoid vue/compiler-sfc in unplugin-vue-i18n
       find: vuePattern,
       replacement: await resolveImportPath(vueRuntimePath, true),
+    },
+    {
+      // vue-router injection keys must come from the same physical module.
+      find: vueRouterPattern,
+      replacement: fileURLToPath(await resolveClientDep('vue-router')),
+    },
+    {
+      // Resolve renderer imports and dependency optimization from the client package.
+      find: pixiPattern,
+      replacement: fileURLToPath(await resolveClientDep('pixi.js')),
     },
   )
   alias.push(
@@ -159,7 +173,7 @@ export function createConfigPlugin(options: ResolvedAdvOptions): Plugin {
         define: getDefine(options),
         resolve: {
           alias: await getAlias(options),
-          dedupe: ['vue'],
+          dedupe: ['vue', 'vue-router'],
         },
         optimizeDeps: {
           include: INCLUDE_LOCAL,
@@ -218,7 +232,7 @@ export function createConfigPlugin(options: ResolvedAdvOptions): Plugin {
             if (req.url === '/index.html') {
               res.setHeader('Content-Type', 'text/html')
               res.statusCode = 200
-              res.end(indexHtml)
+              res.end(await server.transformIndexHtml('/index.html', indexHtml))
               return
             }
             next()
@@ -250,6 +264,9 @@ export function getDefine(options: ResolvedAdvOptions): Record<string, string> {
   return {
     __ADV_CLIENT_ROOT__: JSON.stringify(toAtFS(options.clientRoot)),
     __DEV__: options.mode === 'dev' ? 'true' : 'false',
+    // Pinia 4 evaluates Vue's production devtools feature flag at runtime.
+    // Define it explicitly so SSR/SSG builds do not leak an unresolved global.
+    __VUE_PROD_DEVTOOLS__: 'false',
     // __DEV__: options.mode === 'development' ? 'true' : 'false',
   }
 }

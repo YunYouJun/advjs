@@ -1,6 +1,5 @@
 :root {
   --agui-layout-splitter-size: 3px;
-  --agui-layout-splitter-color: black;
 }
 
 // override
@@ -14,8 +13,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  font-family: Helvetica, Arial, sans-serif;
-  color: rgba(255, 255, 255, 0.6);
+  font-family: var(--agui-font-family-ui);
+  color: var(--agui-c-text-1);
   font-size: 1em;
 }
 
@@ -28,8 +27,8 @@
   position: absolute;
   left: 0;
   top: 0;
-  transition: opacity 0.4s;
-  background-color: rgba(0, 0, 0, 0.3);
+  transition: opacity var(--agui-motion-duration) var(--agui-motion-ease);
+  background-color: var(--agui-layout-splitter-hover-color);
   opacity: 0;
   z-index: 1;
 }

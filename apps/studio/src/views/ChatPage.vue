@@ -1,0 +1,825 @@
+<script setup lang="ts">
+import type { ChatMessage } from '../stores/useChatStore'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import ChatSkeleton from '../components/ChatSkeleton.vue'
+import LayoutPage from '../components/common/LayoutPage.vue'
+import MarkdownMessage from '../components/MarkdownMessage.vue'
+import MessageActions from '../components/MessageActions.vue'
+import RetryButton from '../components/RetryButton.vue'
+import { studioIcons } from '../components/ui/icons'
+import SButton from '../components/ui/SButton.vue'
+import SChip from '../components/ui/SChip.vue'
+import SIcon from '../components/ui/SIcon.vue'
+import STextarea from '../components/ui/STextarea.vue'
+import VirtualMessageList from '../components/VirtualMessageList.vue'
+import { useProjectContent } from '../composables/useProjectContent'
+import { useResponsive } from '../composables/useResponsive'
+import { showToast } from '../composables/useStudioOverlay'
+import { useAiSettingsStore } from '../stores/useAiSettingsStore'
+import { useChatStore } from '../stores/useChatStore'
+import { useSettingsStore } from '../stores/useSettingsStore'
+import { useStudioStore } from '../stores/useStudioStore'
+import { formatChatTime } from '../utils/chatUtils'
+import { uploadToCloud } from '../utils/cloudSync'
+import { downloadAsFile } from '../utils/fs'
+import { computeLineDiff } from '../utils/lineDiff'
+import '../styles/chat.css'
+
+type LayoutPageInstance = InstanceType<typeof LayoutPage>
+
+const { t } = useI18n()
+const chatStore = useChatStore()
+const studioStore = useStudioStore()
+const settingsStore = useSettingsStore()
+const aiSettings = useAiSettingsStore()
+const router = useRouter()
+const inputText = ref('')
+const layoutPageRef = ref<LayoutPageInstance | null>(null)
+
+const { isDesktop } = useResponsive()
+const { characters, stats } = useProjectContent()
+
+const hasProject = computed(() => !!studioStore.currentProject)
+const isAiConfigured = computed(() => aiSettings.isConfigured)
+
+// Virtual message list ref
+const virtualListRef = ref<InstanceType<any> | null>(null)
+
+function goToProjects() {
+  router.push('/tabs/workspace')
+}
+
+function goToAiSettings() {
+  router.push('/tabs/me/settings/ai')
+}
+
+// Load project context when current project changes (local or COS)
+watch(() => studioStore.currentProject, async (project) => {
+  if (!project)
+    return
+  const { getFs } = useProjectContent()
+  const fs = getFs()
+  if (fs) {
+    await chatStore.loadProjectContextFromFs(fs)
+  }
+  else if (project.source === 'cos' && project.cosPrefix) {
+    await chatStore.loadProjectContextFromCos(settingsStore.cos, project.cosPrefix)
+  }
+}, { immediate: true })
+
+// Connect SContent scroll element to VirtualMessageList
+watch([layoutPageRef, virtualListRef], async ([page, list]) => {
+  if (!page?.contentRef || !list)
+    return
+  await nextTick()
+  const scrollEl = await page.contentRef.getScrollElement?.()
+  if (scrollEl)
+    list.setScrollElement(scrollEl)
+}, { immediate: true })
+
+async function send() {
+  const text = inputText.value.trim()
+  if (!text)
+    return
+
+  inputText.value = ''
+  chatStore.sendMessage(text)
+}
+
+/** When the input is focused (keyboard opens on mobile), scroll to bottom */
+function scrollToBottomOnFocus() {
+  setTimeout(() => {
+    virtualListRef.value?.scrollToBottom()
+  }, 300) // Wait for keyboard animation
+}
+
+function handleFeedback(msg: ChatMessage, type: 'up' | 'down') {
+  chatStore.setMessageFeedback(msg.timestamp, type)
+}
+
+function quickSend(text: string) {
+  inputText.value = ''
+  chatStore.sendMessage(text)
+}
+
+// ── Message Actions ──────────────────────────────────────────────────────────
+
+const editingTimestamp = ref<number | null>(null)
+const editingContent = ref('')
+
+function isLastAssistant(msg: ChatMessage) {
+  const assistants = chatStore.messages.filter(m => m.role === 'assistant')
+  return assistants.at(-1)?.timestamp === msg.timestamp
+}
+
+function startEdit(msg: ChatMessage) {
+  editingTimestamp.value = msg.timestamp
+  editingContent.value = msg.content
+}
+
+function cancelEdit() {
+  editingTimestamp.value = null
+  editingContent.value = ''
+}
+
+async function confirmEdit(timestamp: number) {
+  const content = editingContent.value.trim()
+  if (!content)
+    return
+  editingTimestamp.value = null
+  editingContent.value = ''
+  await chatStore.editAndResend(timestamp, content)
+}
+
+function handleEditKeydown(event: KeyboardEvent, timestamp: number) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault()
+    confirmEdit(timestamp)
+  }
+  else if (event.key === 'Escape') {
+    cancelEdit()
+  }
+}
+
+async function copyMessage(msg: ChatMessage) {
+  try {
+    await navigator.clipboard.writeText(msg.content)
+    showToast({
+      message: t('chat.copied'),
+      duration: 1500,
+      position: 'top',
+      color: 'success',
+    })
+  }
+  catch {
+    showToast({
+      message: t('chat.copyFailed'),
+      duration: 2000,
+      position: 'top',
+      color: 'danger',
+    })
+  }
+}
+
+async function handleDeleteMessage(timestamp: number) {
+  chatStore.deleteMessage(timestamp)
+}
+
+async function copyContext() {
+  if (!chatStore.projectContext) {
+    showToast({
+      message: t('chat.noContext'),
+      duration: 2000,
+      position: 'top',
+    })
+    return
+  }
+
+  try {
+    await navigator.clipboard.writeText(chatStore.projectContext)
+    showToast({
+      message: t('chat.copied'),
+      duration: 1500,
+      position: 'top',
+    })
+  }
+  catch {
+    showToast({
+      message: t('chat.copyFailed'),
+      duration: 2000,
+      position: 'top',
+      color: 'danger',
+    })
+  }
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault()
+    send()
+  }
+}
+
+/** Save AI-generated content to the project (local FS or COS) */
+async function handleSaveContent(payload: { type: string, content: string, filename: string }) {
+  const project = studioStore.currentProject
+  if (!project)
+    return
+
+  try {
+    const { getFs } = useProjectContent()
+    const fs = getFs()
+    if (fs) {
+      // Capture before-snapshot for diff (new file → empty string)
+      const beforeContent = await fs.readFile(payload.filename).catch(() => '')
+      await fs.writeFile(payload.filename, payload.content)
+
+      // Compute and attach diff to the last assistant message
+      if (beforeContent !== payload.content) {
+        const diff = computeLineDiff(payload.filename, beforeContent, payload.content)
+        const lastAssistant = [...chatStore.messages].reverse().find(m => m.role === 'assistant')
+        if (lastAssistant) {
+          if (!lastAssistant.fileDiffs)
+            lastAssistant.fileDiffs = []
+          lastAssistant.fileDiffs.push(diff)
+        }
+      }
+    }
+    else if (project.source === 'cos' && project.cosPrefix) {
+      const key = `${project.cosPrefix}${payload.filename}`
+      await uploadToCloud(settingsStore.cos, key, payload.content)
+    }
+    else {
+      // Fallback: download as file
+      downloadAsFile(payload.content, payload.filename.split('/').pop() || 'file.md')
+
+      showToast({
+        message: t('chat.savedAsDownload'),
+        duration: 2000,
+        position: 'top',
+      })
+      return
+    }
+
+    showToast({
+      message: t('chat.savedToProject', { file: payload.filename }),
+      duration: 2000,
+      position: 'top',
+      color: 'success',
+    })
+
+    // Reload project context so the new content is available for future AI conversations
+    const fs2 = useProjectContent().getFs()
+    if (fs2) {
+      await chatStore.loadProjectContextFromFs(fs2)
+    }
+    else if (project.source === 'cos' && project.cosPrefix) {
+      await chatStore.loadProjectContextFromCos(settingsStore.cos, project.cosPrefix)
+    }
+  }
+  catch {
+    showToast({
+      message: t('chat.saveFailed'),
+      duration: 2000,
+      position: 'top',
+      color: 'danger',
+    })
+  }
+}
+</script>
+
+<template>
+  <LayoutPage ref="layoutPageRef" :title="t('chat.title')">
+    <template #end>
+      <SButton
+        variant="icon"
+        size="sm"
+        :aria-label="t('chat.toggleWrap')"
+        :class="{ 'toolbar-btn--active': settingsStore.chatWordWrap }"
+        @click="settingsStore.chatWordWrap = !settingsStore.chatWordWrap"
+      >
+        <SIcon :icon="studioIcons.code" />
+      </SButton>
+      <SButton variant="icon" size="sm" aria-label="Copy context" @click="copyContext">
+        <SIcon :icon="studioIcons.clipboard" />
+      </SButton>
+      <SButton
+        variant="icon"
+        size="sm"
+        class="toolbar-btn--danger"
+        aria-label="Clear messages"
+        @click="chatStore.clearMessages()"
+      >
+        <SIcon :icon="studioIcons.trash" />
+      </SButton>
+    </template>
+
+    <div class="chat-layout" :class="[{ 'chat-layout--desktop': isDesktop }]">
+      <!-- Desktop: left sidebar with project context -->
+      <aside v-if="isDesktop && hasProject" class="chat-sidebar">
+        <div class="chat-sidebar__section">
+          <div class="chat-sidebar__title">
+            <SIcon :icon="studioIcons.statsChart" /> {{ t('workspace.overview') }}
+          </div>
+          <div class="chat-sidebar__stats">
+            <span><SIcon :icon="studioIcons.book" /> {{ stats.chapters }} {{ t('preview.chaptersCount') }}</span>
+            <span><SIcon :icon="studioIcons.people" /> {{ stats.characters }} {{ t('preview.charactersCount') }}</span>
+            <span><SIcon :icon="studioIcons.film" /> {{ stats.scenes }} {{ t('scenes.title') }}</span>
+          </div>
+        </div>
+        <div v-if="characters.length > 0" class="chat-sidebar__section">
+          <div class="chat-sidebar__title">
+            <SIcon :icon="studioIcons.people" /> {{ t('characters.title') }}
+          </div>
+          <div class="chat-sidebar__chips">
+            <span v-for="c in characters.slice(0, 10)" :key="c.id" class="chat-sidebar__chip">
+              {{ c.name }}
+            </span>
+          </div>
+        </div>
+      </aside>
+
+      <div class="messages-container">
+        <!-- No project state -->
+        <div v-if="!hasProject" class="empty-state">
+          <div class="empty-state__illustration">
+            <SIcon :icon="studioIcons.folderOpen" class="empty-state__icon" />
+          </div>
+          <h3 class="empty-state__title">
+            {{ t('chat.noProjectTitle') }}
+          </h3>
+          <p class="empty-state__description">
+            {{ t('chat.noProjectDesc') }}
+          </p>
+          <div class="empty-state__actions">
+            <button type="button" class="empty-state__action empty-state__action--primary" @click="goToProjects">
+              <SIcon :icon="studioIcons.add" />
+              {{ t('projects.createProject') }}
+            </button>
+            <button type="button" class="empty-state__action" @click="goToProjects">
+              <SIcon :icon="studioIcons.folderOpen" />
+              {{ t('projects.openProject') }}
+            </button>
+          </div>
+        </div>
+
+        <!-- AI not configured banner -->
+        <div v-if="hasProject && !isAiConfigured" class="ai-banner">
+          <div class="ai-banner__icon">
+            <SIcon :icon="studioIcons.sparkles" />
+          </div>
+          <div class="ai-banner__text">
+            <span class="ai-banner__title">{{ t('chat.aiNotConfigured') }}</span>
+            <span class="ai-banner__desc">{{ t('chat.aiNotConfiguredDesc') }}</span>
+          </div>
+          <SButton variant="secondary" size="sm" @click="goToAiSettings">
+            <SIcon :icon="studioIcons.settings" />
+            {{ t('chat.configureAi') }}
+          </SButton>
+        </div>
+
+        <!-- Virtual scrolled message list -->
+        <VirtualMessageList
+          v-if="hasProject && chatStore.messages.length > 0"
+          ref="virtualListRef"
+          :messages="chatStore.messages"
+          :estimate-size="72"
+          :is-streaming="chatStore.isLoading"
+        >
+          <template #message="{ message: msg }">
+            <div
+              class="message"
+              :class="[msg.role]"
+            >
+              <!-- Edit mode (user messages only) -->
+              <template v-if="editingTimestamp === msg.timestamp">
+                <div class="bubble edit-bubble">
+                  <STextarea
+                    v-model="editingContent"
+                    :auto-grow="true"
+                    class="edit-textarea"
+                    @keydown="handleEditKeydown($event, msg.timestamp)"
+                  />
+                  <div class="edit-actions">
+                    <SButton variant="ghost" size="sm" class="edit-cancel-btn" @click="cancelEdit">
+                      {{ t('chat.editCancel') }}
+                    </SButton>
+                    <SButton size="sm" :disabled="!editingContent.trim()" @click="confirmEdit(msg.timestamp)">
+                      {{ t('chat.editConfirm') }}
+                    </SButton>
+                  </div>
+                </div>
+              </template>
+
+              <!-- Normal display mode -->
+              <template v-else>
+                <div class="bubble" :class="{ 'bubble--error': msg.error }">
+                  <MarkdownMessage v-if="msg.role === 'assistant'" :content="msg.content" :word-wrap="settingsStore.chatWordWrap" :file-diffs="msg.fileDiffs" @save="handleSaveContent" />
+                  <template v-else>
+                    {{ msg.content }}
+                  </template>
+                  <RetryButton v-if="msg.error" :error="msg.error" @retry="chatStore.retryFromMessage(msg.timestamp)" />
+                </div>
+                <MessageActions
+                  :message="msg"
+                  :is-last="isLastAssistant(msg)"
+                  :is-loading="chatStore.isLoading"
+                  :feedback="msg.feedback"
+                  @copy="copyMessage(msg)"
+                  @edit="startEdit(msg)"
+                  @delete="handleDeleteMessage(msg.timestamp)"
+                  @regenerate="chatStore.regenerateLast()"
+                  @feedback-up="handleFeedback(msg, 'up')"
+                  @feedback-down="handleFeedback(msg, 'down')"
+                />
+              </template>
+
+              <div class="time">
+                {{ formatChatTime(msg.timestamp) }}
+              </div>
+            </div>
+          </template>
+
+          <template #footer>
+            <!-- Typing indicator (only when loading and no streaming content yet) -->
+            <Transition name="msg">
+              <div v-if="chatStore.isLoading && !chatStore.streamingContent" class="message assistant">
+                <div class="bubble">
+                  <div class="typing-indicator">
+                    <span class="typing-dot" />
+                    <span class="typing-dot" />
+                    <span class="typing-dot" />
+                  </div>
+                </div>
+              </div>
+            </Transition>
+          </template>
+        </VirtualMessageList>
+
+        <!-- Loading skeleton (first load) -->
+        <ChatSkeleton v-else-if="hasProject && chatStore.isLoading" />
+
+        <!-- Welcome state (when no messages yet) -->
+        <div v-else-if="hasProject && chatStore.messages.length === 0 && !chatStore.isLoading" class="chat-welcome">
+          <div class="chat-welcome__icon">
+            <SIcon :icon="studioIcons.gameController" class="chat-welcome__icon-glyph" />
+          </div>
+          <h3 class="chat-welcome__title">
+            {{ t('chat.welcomeMessage') }}
+          </h3>
+          <p class="chat-welcome__hint">
+            {{ t('chat.welcomeHint') }}
+          </p>
+          <div class="chat-welcome__suggestions">
+            <SChip
+              variant="primary"
+              class="chat-welcome__chip"
+              role="button"
+              tabindex="0"
+              @click="quickSend(t('chat.suggestion1'))"
+              @keydown.enter.prevent="quickSend(t('chat.suggestion1'))"
+              @keydown.space.prevent="quickSend(t('chat.suggestion1'))"
+            >
+              {{ t('chat.suggestion1') }}
+            </SChip>
+            <SChip
+              variant="primary"
+              class="chat-welcome__chip"
+              role="button"
+              tabindex="0"
+              @click="quickSend(t('chat.suggestion2'))"
+              @keydown.enter.prevent="quickSend(t('chat.suggestion2'))"
+              @keydown.space.prevent="quickSend(t('chat.suggestion2'))"
+            >
+              {{ t('chat.suggestion2') }}
+            </SChip>
+            <SChip
+              variant="primary"
+              class="chat-welcome__chip"
+              role="button"
+              tabindex="0"
+              @click="quickSend(t('chat.suggestion3'))"
+              @keydown.enter.prevent="quickSend(t('chat.suggestion3'))"
+              @keydown.space.prevent="quickSend(t('chat.suggestion3'))"
+            >
+              {{ t('chat.suggestion3') }}
+            </SChip>
+          </div>
+        </div>
+      </div><!-- .messages-container -->
+    </div><!-- .chat-layout -->
+
+    <template #footer>
+      <div class="chat-input-bar">
+        <STextarea
+          v-model="inputText"
+          :placeholder="hasProject ? t('chat.placeholder') : t('chat.noProjectPlaceholder')"
+          :disabled="!hasProject"
+          :auto-grow="true"
+          :rows="1"
+          class="chat-input"
+          @keydown="handleKeydown"
+          @focus="scrollToBottomOnFocus"
+        />
+        <SButton
+          v-if="chatStore.isLoading"
+          variant="danger"
+          class="chat-send-btn"
+          aria-label="Stop generation"
+          @click="chatStore.stopGeneration()"
+        >
+          <SIcon :icon="studioIcons.stop" />
+        </SButton>
+        <SButton
+          v-else
+          variant="primary"
+          class="chat-send-btn"
+          :disabled="!inputText.trim() || !hasProject"
+          aria-label="Send message"
+          @click="send"
+        >
+          <SIcon :icon="studioIcons.send" />
+        </SButton>
+      </div>
+    </template>
+  </LayoutPage>
+</template>
+
+<style scoped>
+.toolbar-btn--active {
+  color: var(--adv-primary);
+}
+
+.toolbar-btn--danger {
+  color: var(--adv-danger);
+}
+
+.toolbar-btn--danger:hover:not(:disabled) {
+  color: var(--adv-danger);
+  background: var(--adv-danger-light);
+}
+
+.empty-state__icon {
+  font-size: var(--adv-font-display-lg);
+  color: var(--adv-primary);
+}
+
+/* Welcome state */
+.chat-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--adv-space-2xl) var(--adv-space-lg);
+  text-align: center;
+}
+
+.chat-welcome__icon {
+  width: 88px;
+  height: 88px;
+  border-radius: var(--adv-radius-xl);
+  background: var(--adv-gradient-surface);
+  box-shadow: var(--adv-shadow-glow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--adv-space-lg);
+  animation: float 3s ease-in-out infinite;
+}
+
+.chat-welcome__icon-glyph {
+  font-size: var(--adv-font-display-lg);
+  color: var(--adv-primary);
+}
+
+.chat-welcome__title {
+  font-size: var(--adv-font-title);
+  font-weight: 700;
+  color: var(--adv-text-primary);
+  margin: 0 0 var(--adv-space-sm);
+}
+
+.chat-welcome__hint {
+  font-size: var(--adv-font-body);
+  color: var(--adv-text-secondary);
+  margin: 0 0 var(--adv-space-lg);
+  max-width: 300px;
+  line-height: 1.5;
+}
+
+.chat-welcome__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--adv-space-sm);
+}
+
+.chat-welcome__chip {
+  cursor: pointer;
+  padding: 8px 14px;
+  font-size: var(--adv-font-body-sm);
+  transition:
+    opacity var(--adv-duration-fast) var(--adv-ease-default),
+    transform var(--adv-duration-fast) var(--adv-ease-default);
+}
+
+.chat-welcome__chip:hover {
+  opacity: 0.85;
+}
+
+.chat-welcome__chip:active {
+  transform: scale(0.97);
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+/* Input bar */
+.chat-input-bar {
+  display: flex;
+  align-items: flex-end;
+  padding: var(--adv-space-sm) var(--adv-space-md);
+  gap: var(--adv-space-sm);
+}
+
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--adv-surface-elevated);
+  border-radius: var(--adv-radius-xl);
+  padding: 10px var(--adv-space-md);
+  min-height: 44px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.chat-send-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--adv-radius-full);
+  flex-shrink: 0;
+}
+
+/* ── AI Not Configured Banner ── */
+.ai-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--adv-space-sm);
+  margin: var(--adv-space-sm) var(--adv-space-md);
+  padding: var(--adv-space-sm) var(--adv-space-md);
+  border-radius: var(--adv-radius-md);
+  background: rgba(59, 130, 246, 0.06);
+  border: 1px solid rgba(59, 130, 246, 0.15);
+}
+
+.ai-banner__icon {
+  display: flex;
+  align-items: center;
+  font-size: var(--adv-font-title);
+  color: var(--adv-primary);
+  flex-shrink: 0;
+}
+
+.ai-banner__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-banner__title {
+  font-size: var(--adv-font-body-sm);
+  font-weight: 600;
+  color: var(--adv-text-primary);
+}
+
+.ai-banner__desc {
+  font-size: var(--adv-font-caption);
+  color: var(--adv-text-tertiary);
+}
+
+.ai-banner__btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: var(--adv-radius-sm);
+  border: 1.5px solid rgba(59, 130, 246, 0.3);
+  background: rgba(59, 130, 246, 0.08);
+  color: var(--adv-primary);
+  font-size: var(--adv-font-caption);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background var(--adv-duration-fast) var(--adv-ease-default),
+    transform var(--adv-duration-fast) var(--adv-ease-default);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ai-banner__btn:hover {
+  background: rgba(59, 130, 246, 0.15);
+}
+
+.ai-banner__btn:active {
+  transform: scale(0.97);
+}
+
+/* ── Message Actions (hover / touch) ── */
+.message {
+  position: relative;
+}
+
+/* ── Edit Mode ── */
+.edit-bubble {
+  width: 100%;
+  padding: var(--adv-space-sm) !important;
+  display: flex;
+  flex-direction: column;
+  gap: var(--adv-space-sm);
+}
+
+.edit-textarea {
+  background: var(--adv-surface-elevated);
+  border-radius: var(--adv-radius-sm);
+  padding-inline: var(--adv-space-sm);
+  width: 100%;
+  min-height: 60px;
+}
+
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--adv-space-sm);
+}
+
+.edit-cancel-btn {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* ── Desktop dual-pane layout ── */
+.chat-layout--desktop {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: 100%;
+}
+
+.chat-sidebar {
+  border-right: 1px solid var(--adv-border-subtle, rgba(0, 0, 0, 0.08));
+  overflow-y: auto;
+  padding: var(--adv-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--adv-space-lg);
+}
+
+:root.dark .chat-sidebar {
+  border-right-color: rgba(255, 255, 255, 0.06);
+}
+
+.chat-sidebar__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--adv-space-xs);
+}
+
+.chat-sidebar__title {
+  font-size: var(--adv-font-body-sm, 13px);
+  font-weight: 600;
+  color: var(--adv-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: var(--adv-space-xs);
+}
+
+.chat-sidebar__title .s-icon {
+  font-size: var(--adv-font-body-sm);
+}
+
+.chat-sidebar__stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--adv-font-caption, 12px);
+  color: var(--adv-text-tertiary);
+}
+
+.chat-sidebar__stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chat-sidebar__stats .s-icon {
+  font-size: var(--adv-font-body-sm);
+}
+
+.chat-sidebar__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chat-sidebar__chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--adv-radius-lg, 12px);
+  background: var(--adv-surface-elevated, #f1f5f9);
+  font-size: var(--adv-font-caption);
+  color: var(--adv-text-secondary);
+}
+
+:root.dark .chat-sidebar__chip {
+  background: var(--adv-surface-elevated, #2a2a3e);
+}
+</style>

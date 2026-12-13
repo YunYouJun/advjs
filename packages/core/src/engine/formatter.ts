@@ -1,5 +1,5 @@
 import type { AdvAst } from '@advjs/types'
-import type { AstChild, FormattedOutput } from './types'
+import type { FormattedOutput, PlayStageState } from './types'
 import { tf } from './i18n'
 
 /**
@@ -17,12 +17,32 @@ function extractText(children: AdvAst.PhrasingContent[]): string {
     .join('')
 }
 
+function formatStage(stage?: PlayStageState): string {
+  if (!stage)
+    return ''
+
+  const parts: string[] = []
+  if (stage.background)
+    parts.push(`[BG ${stage.background}]`)
+  if (stage.audio.bgm)
+    parts.push(`[BGM ${stage.audio.bgm.assetId}]`)
+  for (const slot of ['bed', 'weather', 'crowd', 'detail'] as const) {
+    const ambience = stage.audio.ambience[slot]
+    if (ambience)
+      parts.push(`[Ambience ${slot} ${ambience.assetId}]`)
+  }
+  if (stage.tachieAscii.length)
+    parts.push(`[Tachie ${stage.tachieAscii.join(' ')}]`)
+
+  return parts.length ? `${parts.join(' ')}\n` : ''
+}
+
 /**
  * Format an AST node into a displayable output
  *
  * Returns `null` for nodes that should be silently processed (code operations, etc.)
  */
-export function formatNode(node: AstChild): FormattedOutput | null {
+export function formatNode(node: AdvAst.Child): FormattedOutput | null {
   if (!node || !node.type)
     return null
 
@@ -103,21 +123,23 @@ export function formatNode(node: AstChild): FormattedOutput | null {
  * Format output as plain text for CLI
  */
 export function formatAsText(output: FormattedOutput): string {
+  const stage = formatStage(output.stage)
+
   switch (output.type) {
     case 'dialog':
-      return output.status
+      return stage + (output.status
         ? `${output.character}(${output.status}): ${output.text}`
-        : `${output.character}: ${output.text}`
+        : `${output.character}: ${output.text}`)
     case 'narration':
-      return `  "${output.text}"`
+      return `${stage}  "${output.text}"`
     case 'choices':
-      return output.text
+      return stage + output.text
     case 'scene':
-      return output.text
+      return stage + output.text
     case 'text':
-      return output.text
+      return stage + output.text
     case 'end':
-      return `\n${output.text}\n`
+      return `${stage}\n${output.text}\n`
     default:
       return ''
   }

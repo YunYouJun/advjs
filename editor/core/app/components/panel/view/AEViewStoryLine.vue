@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AdvDialoguesNode } from '@advjs/types'
-import { useAdvContext, useDialogStore } from '@advjs/client'
+import { useAdvContext } from '@advjs/client'
 import { TreeItem, TreeRoot } from 'reka-ui'
 
 const { $adv } = useAdvContext()
@@ -12,7 +12,12 @@ export interface TreeNode {
   children?: TreeNode[]
 }
 
-const dialogStore = useDialogStore()
+const activeNodeId = computed(() => $adv.store.state.cursor.nodeId)
+const activeFlowNodeId = computed(() => activeNodeId.value.split('.dialog-')[0])
+const activeDialogIndex = computed(() => {
+  const match = activeNodeId.value.match(/\.dialog-(\d+)$/)
+  return match ? Number(match[1]) - 1 : 0
+})
 
 const items = computed(() => {
   const curChapter = $adv.gameConfig.value.chapters?.[0]
@@ -29,7 +34,7 @@ const items = computed(() => {
       icon: 'lucide:file',
     }
 
-    switch (node.type) {
+    switch (String(node.type)) {
       case 'background':
         treeNode.icon = 'i-ri:signpost-line'
         break
@@ -64,13 +69,11 @@ const items = computed(() => {
 
 const expanded = ref<string[]>([])
 watch(
-  () => $adv.store.curFlowNode,
-  (curNode) => {
-    if (!curNode)
+  activeFlowNodeId,
+  (nodeId) => {
+    if (!nodeId)
       return
-
-    const curId = curNode.id
-    expanded.value = [curId]
+    expanded.value = [nodeId]
   },
   { immediate: true },
 )
@@ -80,7 +83,7 @@ watch(
   <TreeRoot
     v-slot="{ flattenItems }"
     v-model:expanded="expanded"
-    class="flex flex-col select-none list-none rounded-lg text-sm font-medium"
+    class="ae-storyline-tree list-none flex flex-col select-none"
     :items="items"
     :get-key="(item) => item.id || ''"
     :multiple="false"
@@ -90,31 +93,92 @@ watch(
       v-slot="{ isExpanded }"
       v-bind="item.bind"
       :key="item._id"
-      :style="{ 'padding-left': `${item.level - 0.5}rem` }"
-      class="flex cursor-pointer items-center px-2 py-1 text-xs outline-none data-[selected]:bg-blue-600"
+      :style="{ 'padding-left': `${item.level * 0.75}rem` }"
+      class="ae-storyline-item flex gap-1.5 cursor-pointer items-center"
       :class="{
-        'bg-dark-600': item.value.id === $adv.store.curFlowNode?.id,
-        'bg-dark-700': item.value.id === `${$adv.store.curFlowNode?.id}-${dialogStore.iOrder}`,
+        'is-active-node': item.value.id === activeFlowNodeId,
+        'is-active-dialog': item.value.id === `${activeFlowNodeId}-${activeDialogIndex}`,
       }"
     >
       <template v-if="item.hasChildren">
         <div
           v-if="!isExpanded"
-          class="i-vscode-icons:folder-type-log size-4"
+          class="i-vscode-icons:folder-type-log shrink-0 size-4"
+          aria-hidden="true"
         />
         <div
           v-else
-          class="i-vscode-icons:folder-type-log-opened size-4"
+          class="i-vscode-icons:folder-type-log-opened shrink-0 size-4"
+          aria-hidden="true"
         />
       </template>
       <div
         v-else
         :class="item.value.icon || 'i-ri:file-3-line'"
-        class="size-4"
+        class="ae-storyline-icon shrink-0 size-3.5"
+        aria-hidden="true"
       />
-      <div class="pl-2 op-80">
+      <div class="ae-storyline-label truncate">
         {{ item.value.title }}
       </div>
     </TreeItem>
   </TreeRoot>
 </template>
+
+<style scoped>
+.ae-storyline-tree {
+  margin: 0;
+  padding: var(--agui-space-1, 4px);
+  color: var(--agui-c-text-1);
+  font-family: var(--agui-font-family-ui);
+  font-size: var(--agui-font-size-body, 12px);
+  line-height: 1.5;
+}
+
+.ae-storyline-item {
+  min-height: var(--agui-control-height, 24px);
+  padding-block: 2px;
+  padding-right: var(--agui-space-2, 8px);
+  border-radius: var(--agui-radius-sm, 5px);
+  color: var(--agui-c-text-1);
+  transition: background-color var(--agui-motion-duration, 120ms) var(--agui-motion-ease, ease);
+}
+
+.ae-storyline-item:hover {
+  background: var(--agui-c-item-hover);
+}
+
+.ae-storyline-item.is-active-node {
+  background: var(--agui-c-bg-soft);
+}
+
+.ae-storyline-item.is-active-dialog {
+  background: var(--agui-c-bg-soft);
+  box-shadow: inset 2px 0 0 var(--agui-c-primary);
+  font-weight: 600;
+}
+
+.ae-storyline-item[data-selected] {
+  background: var(--agui-c-selection);
+  color: var(--agui-c-selection-text);
+}
+
+.ae-storyline-item:focus-visible {
+  outline: var(--agui-focus-width, 2px) solid var(--agui-c-focus);
+  outline-offset: var(--agui-focus-offset, -2px);
+}
+
+.ae-storyline-icon {
+  color: var(--agui-c-text-2);
+}
+
+.ae-storyline-item[data-selected] .ae-storyline-icon {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ae-storyline-item {
+    transition: none;
+  }
+}
+</style>

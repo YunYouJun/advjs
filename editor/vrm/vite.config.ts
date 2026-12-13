@@ -1,6 +1,6 @@
 import path from 'node:path'
 import VueI18n from '@intlify/unplugin-vue-i18n/vite'
-import Shiki from '@shikijs/markdown-it'
+import Shiki from '@shikijs/markdown-exit'
 import Vue from '@vitejs/plugin-vue'
 import LinkAttributes from 'markdown-it-link-attributes'
 import Unocss from 'unocss/vite'
@@ -10,11 +10,11 @@ import { defineConfig } from 'vite'
 import Inspect from 'vite-plugin-inspect'
 
 import { VitePWA } from 'vite-plugin-pwa'
-import Layouts from 'vite-plugin-vue-layouts'
+import Layouts from 'vite-plugin-vue-layouts-next'
 import VueRouter from 'vue-router/vite'
 
-import { ADV_VIRTUAL_MODULES } from '../../packages/advjs/node'
-import { commonAlias, themesDir } from '../../packages/shared/node'
+import { ADV_VIRTUAL_MODULES } from '../../packages/advjs/node/config/constants'
+import { commonAlias, themesDir } from '../../packages/shared/node/vite'
 
 const markdownWrapperClasses = 'prose prose-sm m-auto text-left'
 
@@ -24,6 +24,20 @@ const VUE_QUERY_REGEX = /\.vue\?vue/
 const MD_REGEX = /\.md$/
 const HTTPS_REGEX = /^https?:\/\//
 const VUE_I18N_PATTERN = 'vue-i18n'
+
+function vrmManualChunks(id: string) {
+  const normalizedId = id.replaceAll('\\', '/')
+  if (normalizedId.includes('@babylonjs/core'))
+    return 'babylonjs-core'
+  if (normalizedId.includes('@babylonjs/gui'))
+    return 'babylonjs-gui'
+  if (normalizedId.includes('@babylonjs/loaders'))
+    return 'babylonjs-loaders'
+  if (normalizedId.includes('@babylonjs/materials'))
+    return 'babylonjs-materials'
+  if (normalizedId.includes('babylon-vrm-loader'))
+    return 'babylon-vrm-loader'
+}
 
 export default defineConfig((config) => {
   return {
@@ -36,10 +50,10 @@ export default defineConfig((config) => {
       },
     },
     resolve: {
-      alias: {
-        '~/': `${path.resolve(__dirname, 'src')}/`,
+      alias: [
+        { find: '~/', replacement: `${path.resolve(__dirname, 'src')}/` },
         ...commonAlias,
-      },
+      ],
     },
 
     build: {
@@ -48,13 +62,7 @@ export default defineConfig((config) => {
           ...ADV_VIRTUAL_MODULES,
         ],
         output: {
-          manualChunks: {
-            'babylonjs-core': ['@babylonjs/core'],
-            'babylonjs-gui': ['@babylonjs/gui'],
-            'babylonjs-loaders': ['@babylonjs/loaders'],
-            'babylonjs-materials': ['@babylonjs/materials'],
-            'babylon-vrm-loader': ['babylon-vrm-loader'],
-          },
+          manualChunks: vrmManualChunks,
         },
       },
     },
@@ -70,7 +78,7 @@ export default defineConfig((config) => {
         dts: 'src/route-map.d.ts',
       }),
 
-      // https://github.com/JohnCampionJr/vite-plugin-vue-layouts
+      // https://github.com/loicduong/vite-plugin-vue-layouts-next
       Layouts(),
 
       // https://github.com/antfu/unplugin-vue-components
@@ -92,7 +100,7 @@ export default defineConfig((config) => {
       Markdown({
         wrapperClasses: markdownWrapperClasses,
         headEnabled: true,
-        async markdownItSetup(md) {
+        markdownSetup(md) {
           // https://prismjs.com/
           md.use(LinkAttributes, {
             pattern: HTTPS_REGEX,
@@ -101,7 +109,7 @@ export default defineConfig((config) => {
               rel: 'noopener',
             },
           })
-          md.use(await Shiki({
+          md.use(Shiki({
             defaultColor: false,
             themes: {
               light: 'vitesse-light',

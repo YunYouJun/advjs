@@ -13,6 +13,8 @@ import { defineConfig, devices } from '@playwright/test'
  */
 export default defineConfig({
   testDir: './tests/e2e',
+  // Node-side browser fixtures consume the same built exports as installed users.
+  tsconfig: './tests/tsconfig.playwright.json',
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -20,13 +22,13 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
   /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI ? 2 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: process.env.CI ? 'html' : 'list',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: process.env.ADVJS_DEMO_URL || 'http://localhost:3333',
+    // baseURL: 'http://127.0.0.1:3000',
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
@@ -38,23 +40,15 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
-      },
+      // Keep Monaco's OS detection aligned with Playwright's host keyboard.
+      use: { ...devices['Desktop Chrome'], userAgent: undefined },
     },
 
     ...(process.env.CI
       ? [
           {
             name: 'firefox',
-            use: {
-              ...devices['Desktop Firefox'],
-              launchOptions: {
-                headless: process.platform !== 'linux',
-                firefoxUserPrefs: { 'webgl.force-enabled': true },
-              },
-            },
+            use: { ...devices['Desktop Firefox'] },
           },
           {
             name: 'webkit',
@@ -85,9 +79,32 @@ export default defineConfig({
   ],
 
   /* Run your local dev server before starting the tests */
-  webServer: {
-    command: 'npm run demo',
-    url: 'http://127.0.0.1:3333',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: 'pnpm -C demo/flow run build && pnpm -C demo/flow exec vite preview --host 127.0.0.1 --port 3359 --strictPort',
+      url: 'http://127.0.0.1:3359',
+      timeout: 120_000,
+      reuseExistingServer: false,
+    },
+    {
+      command: 'pnpm exec vite --config tests/fixtures/audio/vite.config.ts',
+      url: 'http://127.0.0.1:3347',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'pnpm exec vite --config tests/fixtures/sliders/vite.config.ts --port 3346',
+      url: 'http://127.0.0.1:3346',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'pnpm -C demo/starter run dev --port 3333',
+      url: 'http://127.0.0.1:3333',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'pnpm -C demo/hamster run dev --port 3334',
+      url: 'http://127.0.0.1:3334',
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 })

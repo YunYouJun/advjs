@@ -1,27 +1,7 @@
-<script lang="ts" setup>
-import { ref } from 'vue'
-import InspectorFileView from './view/InspectorFileView.vue'
-
-const tabList = ref([
-  { title: 'Inspector', key: 'inspector', icon: 'i-ri-information-fill' },
-])
-
-const app = useAppStore()
-
-const fileStore = useFileStore()
+<script setup lang="ts">
+import EditorRegionHost from '../extensions/EditorRegionHost.vue'
 </script>
 
 <template>
-  <AGUIPanel h="full" w="full">
-    <AGUITabs :list="tabList" default-value="inspector">
-      <AGUITabPanel overflow="auto" value="inspector">
-        <InspectorFileView
-          v-if="app.activeInspector === 'file'"
-          :file-handle="fileStore.openedFileHandle"
-        />
-        <AEInspectorCharacter v-else-if="app.activeInspector === 'character'" />
-        <InspectorView v-else />
-      </AGUITabPanel>
-    </AGUITabs>
-  </AGUIPanel>
+  <EditorRegionHost region="inspector" />
 </template>

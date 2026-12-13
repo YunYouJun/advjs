@@ -5,11 +5,14 @@ import { notNullish } from '@antfu/utils'
 import { consola } from 'consola'
 import { colors } from 'consola/utils'
 import equal from 'fast-deep-equal'
+import { toPlayerData } from '../config/player'
 import { createMarkdown, resolveMdOptions } from '../markdown'
+import { resolveImportPath } from '../resolver'
 import { templates } from '../virtual'
 import { templateConfigs } from '../virtual/configs'
 import { templateData } from '../virtual/data'
 import { templateGames } from '../virtual/game'
+import { templateRuntimePlugins } from '../virtual/runtime-plugins'
 
 interface AdvHmrPayload {
   data: AdvData
@@ -77,7 +80,10 @@ export function createAdvVirtualLoader(advOptions: ResolvedAdvOptions, serverOpt
       updateServerWatcher()
     },
 
-    resolveId(id) {
+    async resolveId(id, importer) {
+      if (importer === '/@advjs/locales' && id === 'defu')
+        return await resolveImportPath(id, true)
+
       const virtualPrefixes = [
         '/@advjs/',
         '#advjs/',
@@ -129,7 +135,7 @@ export function createAdvVirtualLoader(advOptions: ResolvedAdvOptions, serverOpt
         return
 
       const payload: AdvHmrPayload = {
-        data: newData,
+        data: toPlayerData(newData),
       }
 
       const moduleIds = new Set<string>()
@@ -148,6 +154,7 @@ export function createAdvVirtualLoader(advOptions: ResolvedAdvOptions, serverOpt
           moduleIds.add(game.id)
         })
         moduleIds.add(templateData.id)
+        moduleIds.add(templateRuntimePlugins.id)
       }
 
       moduleIds.add('/@advjs/drama.adv.md')

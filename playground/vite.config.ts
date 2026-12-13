@@ -1,12 +1,11 @@
 import path from 'node:path'
-import Shiki from '@shikijs/markdown-it'
+import Shiki from '@shikijs/markdown-exit'
 import { unheadVueComposablesImports } from '@unhead/vue'
 import Vue from '@vitejs/plugin-vue'
 import LinkAttributes from 'markdown-it-link-attributes'
 import Unocss from 'unocss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 import Mockery from 'unplugin-mockery/vite'
-import { TDesignResolver } from 'unplugin-vue-components/resolvers'
 import Markdown from 'unplugin-vue-markdown/vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -25,7 +24,7 @@ const MD_REGEX = /\.md$/
 const JSX_REGEX = /\.[jt]sx?$/
 const VUE_QUERY_REGEX = /\.vue\?vue/
 const HTTPS_REGEX = /^https?:\/\//
-const VUE_I18N_REGEX = /vue-i18n/
+const VUE_I18N_REGEX = /vue-i18n|@intlify\//
 
 export default defineConfig(async ({ mode }) => {
   const options = await resolveOptions({
@@ -39,11 +38,6 @@ export default defineConfig(async ({ mode }) => {
         '~/': `${path.resolve(__dirname, 'src')}/`,
         ...commonAliasMap,
       },
-    },
-
-    build: {
-      // temp for debug
-      minify: false,
     },
 
     server: {
@@ -77,15 +71,7 @@ export default defineConfig(async ({ mode }) => {
         dts: 'src/route-map.d.ts',
       }),
 
-      ADV(options, {
-        components: {
-          resolvers: [
-            TDesignResolver({
-              library: 'vue-next',
-            }),
-          ],
-        },
-      }),
+      ADV(options, {}),
 
       // https://github.com/antfu/unplugin-auto-import
       AutoImport({
@@ -118,7 +104,7 @@ export default defineConfig(async ({ mode }) => {
       Markdown({
         wrapperClasses: 'prose prose-sm m-auto text-left',
         headEnabled: true,
-        async markdownItSetup(md) {
+        markdownSetup(md) {
           md.use(LinkAttributes, {
             matcher: (link: string) => HTTPS_REGEX.test(link),
             attrs: {
@@ -126,7 +112,7 @@ export default defineConfig(async ({ mode }) => {
               rel: 'noopener',
             },
           })
-          md.use(await Shiki({
+          md.use(Shiki({
             defaultColor: false,
             themes: {
               light: 'vitesse-light',
@@ -175,7 +161,9 @@ export default defineConfig(async ({ mode }) => {
 
     ssr: {
       // TODO: workaround until they support native ESM
-      noExternal: ['workbox-window', VUE_I18N_REGEX],
+      // Pinia 4 reads Vue compile-time feature flags and therefore must pass
+      // through Vite instead of being executed as an untouched SSR external.
+      noExternal: ['pinia', 'workbox-window', VUE_I18N_REGEX],
     },
   }
 })

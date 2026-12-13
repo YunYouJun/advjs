@@ -2,95 +2,67 @@
 
 [![ADV.JS CI](https://github.com/YunYouJun/advjs/workflows/ADV.JS%20CI/badge.svg)](https://github.com/YunYouJun/advjs/actions)
 
-- Docs: [advjs.org](https://advjs.org)
-- Demo(WIP): [demo.advjs.org](https://demo.advjs.org)
+面向 AI 时代的 Markdown 文字冒险游戏引擎。用 Agent 生成标准项目，在本地 Editor 精修、试玩和构建，再直接部署为可分享的 Web 游戏。
 
-FE(Front-End of Future?) AVG Engine
+支持 JavaScript / TypeScript 模块化编程与按需组装：既能制作完整文字冒险游戏，也能作为剧情运行时嵌入已有 Web 游戏。
 
-面向未来与前端的 ADV 文字冒险游戏引擎。
+- 文档：[advjs.org](https://advjs.org)
+- 在线 Editor：[editor.advjs.org](https://editor.advjs.org)
+- 源码协议：MPL-2.0
 
-<pre align="center">
-🧪 Working in Progress
-</pre>
+## 产品定位
 
-> 像写小说一样制作 ADV，愿能在未来的冒险中，与你相遇。
-> [进度（咕咕咕）一览](https://www.yunyoujun.cn/posts/make-an-avg-engine/)
+| 产品            | 定位                                                               | 首要用户                            |
+| --------------- | ------------------------------------------------------------------ | ----------------------------------- |
+| `advjs`         | 核心引擎、编译器与 CLI                                             | 引擎集成者和项目工具链              |
+| `@advjs/editor` | 针对 PC 创作优化的本地/在线编辑器，可接入 Skills、MCP 和其他 Agent | 专业创作者、团队与 ToB 工作流       |
+| `@advjs/studio` | 针对移动端 AI 流程优化的账号型 SaaS，承接公共 AI 积分与轻量创作    | 个人创作者与 ToC 用户               |
+| ADV.JS Skills   | Agent 可安装的生成、调试、审查、美术和改编工作流                   | Codex、Claude Code、Cursor 等 Agent |
 
-## Usage
+Editor 和 Studio 使用同一套 Markdown 项目与 Runtime，不是两套内容格式。首发闭环以本地 Editor 为准；Studio 的账号、计费和移动端云流程独立演进。
+
+## 模块化与嵌入
+
+编译器、运行时、客户端和主题可以按项目需要组合。已有游戏可在构建阶段编译 `.adv.md`，在交谈时按需加载轻量运行时与剧本 JSON，沿用自己的场景、UI、输入和存档；任务、小游戏与 AI 服务通过宿主活动接入。
+
+设计特点见[功能与设计特点](./docs/guide/features.md)，SDK 打包、多剧本编排和版本边界见[轻量运行时与 Web 游戏嵌入](./docs/guide/runtime/embedding.md)。轻量子入口已在当前工作区实现，正式使用应检查目标发行物的导出并固定已验证版本。
+
+## 快速开始
+
+推荐使用当前 Node.js LTS；发布包的最低运行版本与 Vite 对齐（`^20.19.0 || >=22.12.0`）。安装固定版本的 CLI 与 MCP Server：
 
 ```bash
-# todo
-pnpm create adv your-adv
+npm install --global advjs@0.1.4 @advjs/mcp-server@0.1.4
+adv init rain-letter --template default --name 雨夜来信 --json
+cd rain-letter
+adv agent install --client codex --skills default --mcp --json
+adv doctor . --client codex --json
 ```
+
+让 Agent 使用 `adv-create` 创建或修改 Markdown 内容，然后执行：
 
 ```bash
-cd your-adv
-adv your.adv.md
-# dev your game
+adv check --json
+adv editor .
+adv build --json
+adv deploy --provider cloudflare-pages --project rain-letter --json
 ```
 
-## docs | 文档
+第一次部署会使用固定版本的 Wrangler 完成 Cloudflare 登录；后续部署复用 `.advjs/deploy.json` 中不含凭据的项目 ID。完整解释见[快速开始](./docs/guide/quick-start.md)。
 
-[![GitHub deployments](https://img.shields.io/github/deployments/YunYouJun/advjs/Production%20%E2%80%93%20advjs?label=vercel&logo=vercel&logoColor=white)](https://github.com/YunYouJun/advjs/deployments/activity_log?environment=Production+%E2%80%93+advjs)
+## 仓库开发
 
-- [ADV.JS 首页](https://advjs.org)
+```bash
+pnpm install
+pnpm build
+pnpm test
+pnpm typecheck
+pnpm demo
+pnpm editor
+```
 
-## MonoRepo
+`demo/starter` 是最小可复制项目，`demo/hamster` 是覆盖多章节、资源和插件活动的完整回归项目。详见 [Demo 与 Examples](./docs/guide/demos.md)。
 
-目前使用 monorepo 的方式进行管理。
+## 浏览器与平台
 
-计划的施工模块。
-
-### [advjs](./packages/advjs) 核心模块
-
-- 状态：开发中
-- 包括默认的 UI 样式与解析文本生成演出内容
-- Todo: 划分 `@advjs/theme-default` 与 `@advjs/core`
-
-### [create-adv](./packages/create-adv) 脚手架
-
-- 状态：Todo
-- 目标：生成基础的 ADV 项目脚手架
-
-### [@advjs/editor](./editor/core/) | 編輯器
-
-- 状态：开发中
-- 目标：可视化编辑器，集成各类功能
-- 预览：<https://editor.advjs.org>
-
-#### [@advjs/vrm](./packages/vrm) VRM 模型在线编辑器
-
-[![Netlify Status](https://api.netlify.com/api/v1/badges/33595ad5-4006-460e-a826-d7fd98a20638/deploy-status)](https://app.netlify.com/sites/gallant-goodall-b4101f/deploys)
-
-- Demo: <https://vrm.advjs.org>
-- 功能：可用于 VRM 模型动作、表情的在线编辑
-
-### [@advjs/parser](./packages/parser) | 剧本解析器
-
-[![GitHub deployments](https://img.shields.io/github/deployments/YunYouJun/advjs/Production%20%E2%80%93%20advjs-parser?label=vercel&logo=vercel&logoColor=white)](https://github.com/YunYouJun/advjs/deployments/activity_log?environment=Production+%E2%80%93+advjs-parser)
-
-- 状态：开发中
-- 目标：使用 markdown 及扩展语法进行脚本的编写。语法树基于 [unified](https://github.com/unifiedjs/unified) 与 [remark](https://github.com/remarkjs/remark)实现。
-- 预览：<https://parser.advjs.org>
-  - 编辑 Markdown 并在线预览解析的语法树
-
-### [@advjs/vscode](./packages/vscode) VSCode 插件
-
-- 状态：Todo
-- 目标：实现 VS Code 中对 `.adv.md` 文件的语法高亮与提示。
-
-## FAQ
-
-### 为什么我打开示例，却一片空白！
-
-因为 ADV 和广告（advertisement）的缩写很像，而本站点开发的类名都在 `adv` 命名空间下，所以页面会被 AdBlock 之类的广告屏蔽插件给屏蔽掉。
-
-快关闭本页面的广告拦截以正常显示本页面吧！
-
-> 等待
-
-## Thanks
-
-- [vue](https://github.com/vuejs/core)
-- [vite](https://github.com/vitejs/vite)
-- [slidev](https://github.com/slidevjs/slidev)
+首发支持 Chromium Stable。Ubuntu 执行完整 journey；macOS 和 Windows 执行安装、CLI、Editor 生命周期与构建 smoke。Firefox 和 Safari 尚未进入首发支持矩阵。

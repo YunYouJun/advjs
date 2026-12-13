@@ -1,7 +1,7 @@
 {
   "name": "@advjs/types",
   "type": "module",
-  "version": "0.1.1",
+  "version": "0.1.5",
   "description": "Shared types declaration for AdvJS",
   "author": {
     "name": "YunYouJun",
@@ -15,6 +15,21 @@
     "url": "https://github.com/YunYouJun/advjs"
   },
   "bugs": "https://github.com/YunYouJun/advjs/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    },
+    "./client": {
+      "types": "./client.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "dist/index.mjs",
   "module": "dist/index.mjs",
   "types": "index.d.ts",
   "files": [
@@ -27,8 +42,8 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "build": "unbuild",
-    "dev": "unbuild --stub",
+    "build": "tsdown",
+    "dev": "tsdown --watch",
     "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
@@ -45,5 +60,8 @@
     "unocss": "catalog:build",
     "vue": "catalog:frontend",
     "vue-router": "catalog:frontend"
+  },
+  "devDependencies": {
+    "tsdown": "catalog:build"
   }
 }

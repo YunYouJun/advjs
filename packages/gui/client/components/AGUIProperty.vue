@@ -1,56 +1,27 @@
 <script setup lang="ts">
+import AGUIFormItem from './form/AGUIFormItem.vue'
+
 defineProps<{
   label?: string
   hint?: string
+  for?: string
   group?: boolean
   size?: 'mini' | '' | 'large'
+  labelAlign?: 'left' | 'top'
 }>()
 </script>
 
 <template>
-  <div :class="{ group, size }" class="agui-property">
-    <div class="label" :title="hint">
-      {{ label }}
-    </div>
-    <div class="value">
-      <slot />
-    </div>
-  </div>
+  <AGUIFormItem :class="[{ group }, size]" class="agui-property" :label="label" :for="$props.for" :description="hint" :label-align="labelAlign">
+    <slot />
+  </AGUIFormItem>
 </template>
 
 <style lang="scss">
 .agui-property {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 0.75rem;
-  line-height: 1rem;
-
-  &:not(.group) {
-    margin-bottom: 4px;
-  }
-
-  &.mini {
-    font-size: 0.625rem;
-    line-height: 0.75rem;
-  }
-
-  .label {
-    color: #eee;
-
-    text-align: right;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    user-select: none;
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .value {
-    // 0 for truncate text
-    width: 0;
-    flex: 2;
+  &.mini,
+  &.mini > .label {
+    font-size: var(--agui-font-size-caption);
   }
 }
 </style>

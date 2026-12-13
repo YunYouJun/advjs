@@ -48,26 +48,45 @@ const curStatusDesc = computed(() => {
 
 const terminalStatus = ref<StageStatus>('')
 
+function formatDuration(durationMs: number | null) {
+  if (durationMs === null)
+    return ''
+
+  const totalSeconds = Math.round(durationMs / 1000)
+  if (totalSeconds < 60)
+    return t('webcontainer.duration.seconds', { value: totalSeconds })
+
+  return t('webcontainer.duration.minutes', {
+    minutes: Math.floor(totalSeconds / 60),
+    seconds: totalSeconds % 60,
+  })
+}
+
 const statusList = computed<{
   status: StageStatus
   desc: string
+  duration: string
 }[]>(() => {
   return [
     {
       status: state.value.mount,
       desc: t('webcontainer.step.mount'),
+      duration: '',
     },
     {
       status: terminalStatus.value,
       desc: t('webcontainer.step.start'),
+      duration: '',
     },
     {
       status: state.value.installDependencies,
       desc: t('webcontainer.step.install-dependencies'),
+      duration: formatDuration(state.value.installDurationMs),
     },
     {
       status: state.value.build,
       desc: t('webcontainer.step.build'),
+      duration: formatDuration(state.value.buildDurationMs),
     },
   ]
 })
@@ -120,13 +139,17 @@ async function installAndBuild() {
   await installDependencies()
   await build()
 }
+
+async function downloadGame() {
+  await downloadIndexHtml(pominisStore.curPominisStory?.title)
+}
 </script>
 
 <template>
   <div>
     <div
       v-if="isLoading"
-      class="fixed size-full bg-black/80"
+      class="bg-black/80 size-full fixed"
       flex="~" justify="center" items="center"
       z="99999"
     >
@@ -137,7 +160,7 @@ async function installAndBuild() {
     </div>
 
     <div class="flex justify-between">
-      <div class="flex flex-col gap-1 p-2">
+      <div class="p-2 flex flex-col gap-1">
         <h3 class="text-lg font-bold">
           {{ t('webcontainer.status-title') }}
 
@@ -145,7 +168,7 @@ async function installAndBuild() {
         </h3>
 
         <div class="flex flex-col">
-          <span v-for="status in statusList" :key="status.status" class="flex items-center gap-2 text-sm">
+          <span v-for="status in statusList" :key="status.desc" class="text-sm flex gap-2 items-center">
             <div v-if="status.status === 'running'" class="i-svg-spinners:3-dots-scale" />
             <div v-else-if="status.status === 'done'" class="i-ri-check-line text-green-500" />
             <div v-else class="i-ri-circle-line op-0" />
@@ -153,13 +176,16 @@ async function installAndBuild() {
             <span>
               {{ status.desc }}
             </span>
+            <span v-if="status.duration" class="op-60">
+              {{ status.duration }}
+            </span>
           </span>
         </div>
       </div>
 
       <div class="actions flex">
         <AdvButton
-          class="flex items-center justify-center gap-4"
+          class="flex gap-4 items-center justify-center"
           :disabled="state.mount === 'running' || state.installDependencies === 'running' || state.build === 'running'"
           @click="installAndBuild()"
         >
@@ -169,7 +195,7 @@ async function installAndBuild() {
 
         <TooltipProvider />
 
-        <AdvButton v-if="state.build === 'done'" @click="downloadIndexHtml()">
+        <AdvButton v-if="state.build === 'done'" @click="downloadGame()">
           {{ t('webcontainer.download') }}
         </AdvButton>
 
@@ -185,7 +211,7 @@ async function installAndBuild() {
             </TooltipTrigger>
             <TooltipPortal>
               <TooltipContent
-                class="data-[state=instant-open]:data-[side=top]:animate-slideDownAndFade data-[state=instant-open]:data-[side=right]:animate-slideLeftAndFade data-[state=instant-open]:data-[side=left]:animate-slideRightAndFade data-[state=instant-open]:data-[side=bottom]:animate-slideUpAndFade text-grass11 will-change-[transform,opacity] select-none border rounded-md bg-dark px-[15px] py-[10px] text-sm leading-none shadow-sm"
+                class="data-[state=instant-open]:data-[side=top]:animate-slideDownAndFade data-[state=instant-open]:data-[side=right]:animate-slideLeftAndFade data-[state=instant-open]:data-[side=left]:animate-slideRightAndFade data-[state=instant-open]:data-[side=bottom]:animate-slideUpAndFade text-grass11 text-sm leading-none px-[15px] py-[10px] will-change-[transform,opacity] border rounded-md bg-dark select-none shadow-sm"
               >
                 {{ t('webcontainer.download-disabled-tip') }}
               </TooltipContent>

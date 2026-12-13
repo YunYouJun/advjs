@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "schema": "cli-output.schema.json",
+  "examples": "cli-output.examples.json",
+  "commands": {
+    "init": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/initSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/initFailure"
+    },
+    "check": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/checkSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/checkFailure"
+    },
+    "build": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/buildSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/buildFailure"
+    },
+    "editor": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/editorSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/editorFailure"
+    },
+    "agent.install": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/agentInstallSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/agentInstallFailure"
+    },
+    "assets": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/assetsSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/assetsFailure"
+    },
+    "doctor": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/doctorSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/doctorFailure"
+    },
+    "deploy": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/deploySuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/deployFailure"
+    },
+    "deploy.artifact": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/deployArtifactSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/deployArtifactFailure"
+    },
+    "voice.doctor": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceDoctorSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceDoctorFailure"
+    },
+    "voice.setup": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceSetupSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceSetupFailure"
+    },
+    "voice.preview": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voicePreviewSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voicePreviewFailure"
+    },
+    "voice.providers": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceProvidersSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceProvidersFailure"
+    },
+    "voice.samples": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceSamplesSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceSamplesFailure"
+    },
+    "voice.select": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceSelectSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceSelectFailure"
+    },
+    "voice.takes": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceTakesSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceTakesFailure"
+    },
+    "voice.generate": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceGenerateSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceGenerateFailure"
+    },
+    "voice.bind": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceBindSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/voiceBindFailure"
+    },
+    "migrate.audio": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/migrateAudioSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/migrateAudioFailure"
+    },
+    "flow.read": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/flowReadSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/flowReadFailure"
+    },
+    "flow.plan": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/flowPlanSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/flowPlanFailure"
+    },
+    "theme.init": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/themeInitSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/themeInitFailure"
+    },
+    "theme.screenshot": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/themeScreenshotSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/themeScreenshotFailure"
+    }
+  }
+}

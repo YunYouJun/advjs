@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "model": "gpt-realtime-2.1-mini",
+  "speed": 1,
+  "characters": [
+    { "id": "hero", "text": "这是一句由作者明确审核后生成的对白。", "voice": "marin" },
+    { "id": "narrator", "text": "故事开始了。", "voice": "cedar" }
+  ]
+}

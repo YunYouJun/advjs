@@ -52,8 +52,8 @@ function openRepoUrl(repo: GitHubRepo) {
 <template>
   <AGUIDialog v-model:open="open" title="Connect GitHub Repos" content-class="w-md h-md">
     <AGUILoading v-model:show="loading" class="absolute z-99" />
-    <div class="size-full flex flex-col gap-1 p-1">
-      <div class="actions flex items-center justify-end gap-1">
+    <div class="p-1 flex flex-col gap-1 size-full">
+      <div class="actions flex gap-1 items-center justify-end">
         <AGUISelect
           :options="ownerOptions"
           class="w-1/2"
@@ -87,36 +87,71 @@ function openRepoUrl(repo: GitHubRepo) {
         </AGUIButton>
       </div>
 
-      <ul class="flex flex-col gap-1 overflow-auto">
+      <ul class="m-0 p-0 list-none flex flex-col gap-1 overflow-auto">
         <li
-          v-for="repo in githubStore.filteredRepos" :key="repo.id"
-          class="flex items-center justify-between gap-1 rounded bg-dark-200 p-1.5 hover:bg-dark-100"
+          v-for="repo in githubStore.filteredRepos"
+          :key="repo.id"
+          class="ae-github-repo-item flex gap-2 items-center justify-between"
         >
-          <div class="w-xs flex items-center gap-1">
-            <img :src="repo.owner.avatar_url" class="size-8 rounded-full">
-            <div class="min-w-0 flex flex-col">
-              <h3 class="truncate text-sm font-semibold">
+          <div class="flex flex-1 gap-2 min-w-0 items-center">
+            <img :src="repo.owner.avatar_url" alt="" class="rounded-full shrink-0 size-8">
+            <div class="flex flex-col min-w-0">
+              <h3 class="ae-github-repo-title font-semibold m-0 truncate">
                 {{ repo.owner.login }}/{{ repo.name }}
               </h3>
-              <p class="truncate text-xs text-gray-500">
+              <p v-if="repo.description" class="ae-github-repo-desc m-0 truncate">
                 {{ repo.description }}
               </p>
             </div>
           </div>
 
-          <div class="flex items-center gap-1">
-            <t-button size="small" shape="circle" theme="default" @click="openRepoUrl(repo)">
-              <div i-ri-external-link-line />
-            </t-button>
-            <t-button v-if="githubStore.connectedRepo?.id !== repo.id" theme="default" size="small" @click="connectRepo(repo)">
+          <div class="flex shrink-0 gap-1 items-center">
+            <AGUIIconButton
+              title="Open repository on GitHub"
+              icon="i-ri-external-link-line"
+              @click="openRepoUrl(repo)"
+            />
+            <AGUIButton v-if="githubStore.connectedRepo?.id !== repo.id" size="mini" @click="connectRepo(repo)">
               Connect
-            </t-button>
-            <t-button v-else theme="default" size="small" variant="dashed" @click="githubStore.disconnectRepo()">
+            </AGUIButton>
+            <AGUIButton v-else size="mini" variant="outline" @click="githubStore.disconnectRepo()">
               Disconnect
-            </t-button>
+            </AGUIButton>
           </div>
         </li>
       </ul>
     </div>
   </AGUIDialog>
 </template>
+
+<style scoped>
+.ae-github-repo-item {
+  padding: 6px 8px;
+  border: 1px solid var(--agui-c-divider-light);
+  border-radius: var(--agui-radius-sm, 5px);
+  background: var(--agui-c-bg-soft);
+  transition: background-color var(--agui-motion-duration, 120ms) var(--agui-motion-ease, ease);
+}
+
+.ae-github-repo-item:hover {
+  background: var(--agui-c-item-hover);
+}
+
+.ae-github-repo-title {
+  color: var(--agui-c-text-1);
+  font-size: var(--agui-font-size-body, 12px);
+  line-height: 1.4;
+}
+
+.ae-github-repo-desc {
+  color: var(--agui-c-text-2);
+  font-size: var(--agui-font-size-caption, 11px);
+  line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ae-github-repo-item {
+    transition: none;
+  }
+}
+</style>

@@ -1,7 +1,7 @@
 {
   "name": "@advjs/client",
   "type": "module",
-  "version": "0.1.1",
+  "version": "0.1.5",
   "description": "ADV.JS Client",
   "author": {
     "email": "me@yunyoujun.cn",
@@ -16,9 +16,17 @@
     "url": "https://github.com/YunYouJun/advjs"
   },
   "bugs": "https://github.com/YunYouJun/advjs/issues",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     "./package.json": "./package.json",
     ".": "./index.ts",
+    "./compiler": "./compiler/index.ts",
+    "./constants": "./constants/index.ts",
+    "./runtime": "./runtime/index.ts",
+    "./setup/context": "./setup/context.ts",
+    "./types": "./types/index.ts",
     "./*": "./*"
   },
   "main": "index.ts",
@@ -26,27 +34,32 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "dependencies": {
-    "@advjs/core": "workspace:*",
-    "@advjs/parser": "workspace:*",
-    "@advjs/types": "workspace:*",
+    "@advjs/audio": "workspace:0.1.5",
+    "@advjs/core": "workspace:0.1.5",
+    "@advjs/parser": "workspace:0.1.5",
+    "@advjs/types": "workspace:0.1.5",
+    "@advjs/unocss": "workspace:0.1.5",
     "@antfu/utils": "catalog:utils",
+    "@dagrejs/dagre": "catalog:",
     "@iconify-json/carbon": "catalog:icons",
     "@iconify-json/mdi": "catalog:icons",
     "@iconify-json/ri": "catalog:icons",
     "@unhead/vue": "catalog:frontend",
+    "@vue-flow/background": "catalog:",
+    "@vue-flow/core": "catalog:frontend",
     "@vueuse/core": "catalog:frontend",
     "@vueuse/motion": "catalog:frontend",
-    "@vueuse/sound": "catalog:frontend",
     "animate.css": "catalog:frontend",
     "consola": "catalog:cli",
     "dayjs": "catalog:utils",
-    "howler": "catalog:frontend",
-    "html2canvas": "catalog:frontend",
+    "defu": "catalog:utils",
+    "modern-screenshot": "catalog:frontend",
     "nprogress": "catalog:frontend",
     "pinia": "catalog:frontend",
     "pixi.js": "catalog:frontend",
     "reka-ui": "catalog:frontend",
     "swiper": "catalog:frontend",
+    "unocss": "catalog:build",
     "unstorage": "catalog:utils",
     "vue": "catalog:frontend",
     "vue-router": "catalog:frontend"

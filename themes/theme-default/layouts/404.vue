@@ -7,18 +7,18 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <main class="px-4 py-10 text-center text-blue-700 dark:text-gray-200">
+  <AdvThemeScope as="main" class="px-4 py-10 text-center text-$adv-c-text">
     <div text-4xl>
       <div i-carbon-warning class="inline-block" />
     </div>
     <RouterView />
     <div>
       <button
-        class="m-3 mt-8 btn text-sm"
+        class="adv-btn m-3 mt-8 text-sm"
         @click="router.back()"
       >
         {{ t('button.back') }}
       </button>
     </div>
-  </main>
+  </AdvThemeScope>
 </template>

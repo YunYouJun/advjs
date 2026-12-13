@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="ADV.JS Studio (Tinted)">
+  <defs>
+    <linearGradient id="studio-bg-tinted" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f1f23"/>
+      <stop offset="1" stop-color="#0c0c0f"/>
+    </linearGradient>
+    <radialGradient id="studio-sheen-tinted" cx="512" cy="-60" r="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="studio-cloud-tinted" x1="0" y1="210" x2="0" y2="816" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e4e4e7"/>
+      <stop offset="1" stop-color="#c4c4cc"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#studio-bg-tinted)"/>
+  <rect width="1024" height="1024" fill="url(#studio-sheen-tinted)"/>
+  <path d="M 296.00 694.00 A 152.00 152.00 0 1 1 316.09 391.33 A 198.00 198.00 0 0 1 707.91 391.33 A 152.00 152.00 0 1 1 728.00 694.00 L 516.00 694.00 Q 476.00 694.00 443.19 716.89 L 343.24 786.62 A 22.00 22.00 0 0 1 308.76 766.39 L 314.21 711.91 Q 316.00 694.00 298.00 694.00 L 296.00 694.00 Z M 607.00 472.02 A 30.00 30.00 0 0 1 607.00 523.98 L 472.00 601.92 A 30.00 30.00 0 0 1 427.00 575.94 L 427.00 420.06 A 30.00 30.00 0 0 1 472.00 394.08 Z" fill="url(#studio-cloud-tinted)" fill-rule="evenodd"/>
+</svg>

@@ -1,7 +1,8 @@
 import type { LogLevel } from 'consola'
 import type { AdvFeatureFlags, AdvThemeConfig } from '../types'
 import type { AdvGameConfig } from './game'
-import type { AdvPlugin } from './plugin'
+import type { AdvPlugin, AdvRuntimePluginReference } from './plugin'
+import type { AdvAuthoringVoiceConfig } from './voice'
 
 /**
  * 游戏应用级别的配置
@@ -9,6 +10,12 @@ import type { AdvPlugin } from './plugin'
  * - 游戏内容位于 `game.config.ts` 中
  */
 export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
+  /** Author-only voice services; excluded from player configuration and exports. */
+  authoring?: { voice?: AdvAuthoringVoiceConfig }
+
+  /** Stable project identity used by the project compiler and workspace. */
+  id?: string
+
   /**
    * consola 日志级别 (浏览器控制台)
    *
@@ -33,12 +40,13 @@ export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
   /**
    * 游戏解析格式
    *
+   * - adv-md: 标准 .adv.md 项目格式
    * - fountain(markdown): 以 Markdown 文本编辑为核心体验的解析方式
    * - flow(json): 以节点编辑器为开发工作流的节点解析方式
    *
    * @default 'fountain'
    */
-  format: 'fountain' | 'flow'
+  format: 'adv-md' | 'fountain' | 'flow'
 
   remote?: boolean
 
@@ -57,6 +65,18 @@ export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
    */
   features: AdvFeatureFlags
 
+  /**
+   * Development-only debugging tools.
+   * Managed player previews can disable these regardless of project config.
+   */
+  devtools?: {
+    /**
+     * Enable the in-game Vue DevTools toolbar. Restart the dev server after changing.
+     * @default false
+     */
+    vue?: boolean
+  }
+
   // client
   /**
    * @zh 画面宽高比
@@ -73,6 +93,19 @@ export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
    * @default '1920'
    */
   canvasWidth: number
+  /**
+   * How the virtual stage fits the browser viewport.
+   *
+   * - `contain`: keep the fixed canvas size and letterbox when necessary.
+   * - `responsive`: use the available DOM viewport so UI, text, and scene
+   *   composition can reflow on portrait and narrow screens.
+   *
+   * `responsive` is recommended for DOM-based visual novels. Canvas and 3D
+   * games that depend on fixed coordinates can keep the default `contain`.
+   *
+   * @default 'contain'
+   */
+  viewportFit: 'contain' | 'responsive'
   /**
    * Controls whether texts in slides are selectable
    *
@@ -153,7 +186,7 @@ export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
     canvasHeight: number
   }
 
-  plugins: AdvPlugin[]
+  plugins: Array<AdvPlugin | AdvRuntimePluginReference>
 }
 
 /**

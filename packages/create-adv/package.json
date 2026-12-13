@@ -1,7 +1,7 @@
 {
   "name": "create-adv",
   "type": "module",
-  "version": "0.1.1",
+  "version": "0.1.5",
   "description": "Create a new advjs project/plugin",
   "author": {
     "name": "YunYouJun",
@@ -14,21 +14,35 @@
     "type": "git",
     "url": "git+https://github.com/YunYouJun/advjs.git"
   },
-  "main": "index.js",
+  "main": "dist/index.mjs",
   "bin": {
     "create-adv": "bin/index.mjs"
   },
   "files": [
-    "index.js",
-    "template-*"
+    "bin",
+    "dist",
+    "templates"
   ],
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "prepack": "pnpm run build"
+  },
   "dependencies": {
     "consola": "catalog:cli",
     "execa": "catalog:cli",
     "minimist": "catalog:cli",
+    "pathe": "catalog:utils",
     "prompts": "catalog:cli"
   },
   "devDependencies": {
-    "@types/minimist": "catalog:"
+    "@types/minimist": "catalog:",
+    "tsdown": "catalog:build"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

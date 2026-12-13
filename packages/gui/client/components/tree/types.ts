@@ -2,6 +2,9 @@ export interface TreeNode {
   id?: string
   name?: string
   type?: string
+  icon?: string
+  /** Optional folder artwork used while expanded. */
+  expandedIcon?: string
   /**
    * 是否展开
    */

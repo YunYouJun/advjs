@@ -7,14 +7,15 @@ import LinkAttributes from 'markdown-it-link-attributes'
 import { resolve } from 'pathe'
 import Markdown from 'unplugin-vue-markdown/vite'
 
-import vueDevTools from 'vite-plugin-vue-devtools'
-import Layouts from 'vite-plugin-vue-layouts'
+import Layouts from 'vite-plugin-vue-layouts-next'
 import VueRouter from 'vue-router/vite'
 
 import { ensureDirSync } from '../utils/fs'
 import { createComponentsPlugin } from './components'
+import { createDevToolsPlugins } from './devtools'
 import { createConfigPlugin } from './extendConfig'
 import { createAdvLoader } from './loaders'
+import { createRoutesFolders } from './routes'
 // import { createClientSetupPlugin } from './setupClient'
 import { createUnocssPlugin } from './unocss'
 import { createVuePlugin } from './vue'
@@ -39,12 +40,12 @@ export async function ViteAdvPlugin(
     // https://github.com/posva/unplugin-vue-router
     VueRouter({
       extensions: ['.vue', '.md'],
-      routesFolder: options.roots.map(root => join(root, 'pages')),
+      routesFolder: createRoutesFolders(options.roots),
       exclude: ['**/*.adv.md'],
       dts: resolve(options.tempRoot, 'typed-router.d.ts'),
     }),
 
-    // https://github.com/JohnCampionJr/vite-plugin-vue-layouts
+    // https://github.com/loicduong/vite-plugin-vue-layouts-next
     Layouts({
       layoutsDirs: options.roots.map(root => join(root, 'layouts')),
     }),
@@ -70,15 +71,14 @@ export async function ViteAdvPlugin(
     }),
 
     // https://github.com/intlify/bundle-tools/tree/main/packages/unplugin-vue-i18n
-    VueI18n({
+    pluginOptions.i18n !== false && VueI18n({
       runtimeOnly: true,
       compositionOnly: true,
       include: options.roots.map(root => `${root}/locales/**`),
     }),
 
-    vueDevTools({
-      appendTo: join(options.clientRoot, 'main.ts'),
-    }),
+    createDevToolsPlugins(options, serverOptions),
+
     // todo download remote assets
   ]
 

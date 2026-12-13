@@ -1,7 +1,3 @@
----
-outline: deep
----
-
 # 语法
 
 参考 Fountain 的语法扩展，针对中文与文字冒险游戏进行更多语法定义。
@@ -26,7 +22,7 @@ export type Child = Unknown | Paragraph | Narration | Character | Words | Text |
 
 ## 段落 Paragraph
 
-```md
+```adv
 嘿嘿嘿
 
 哈哈哈
@@ -60,13 +56,17 @@ export interface Text {
 export interface Dialog extends Node {
   type: 'dialog'
   character: Character
-  children: Text[]
+  children: PhrasingContent[]
 }
 ```
 
+`parseAst()` 返回 `adv-root`，上面的 `dialog` 位于其 `children` 中；节点还带有源码位置 `position`。普通对白的子节点是 `text`，带术语引用的对白还可以包含 `glossaryReference`。
+
+在 [在线 Parser](https://parser.advjs.org/#/) 中，默认选择 **ADV AST**，展示上述 ADV 节点。**Markdown AST** 展示转换之前的 Markdown 语法树，`@小云\n你好呀！` 在这一层是段落中的普通 `text`，不会出现 `dialog`。**RuntimeProgram** 则展示编译后的运行时节点，使用 `kind: 'dialog'`。
+
 譬如:
 
-```md
+```adv
 @小云
 你好呀！
 ```
@@ -121,7 +121,7 @@ export interface Character extends Node {
 
 ## 旁白 Narration
 
-```md
+```adv
 > 我是一段可爱的旁白～
 ```
 
@@ -129,7 +129,7 @@ export interface Character extends Node {
 
 相比 Fountain 使用 `[[]]` 进行注释，AdvScript 支持使用 `<!-- -->` 来对剧本进行注释。
 
-```md
+```adv
 <!-- 注释内容 -->
 ```
 
@@ -141,7 +141,7 @@ export interface Character extends Node {
 
 如：
 
-```md
+```adv
 【门口，夜】
 ```
 
@@ -158,7 +158,7 @@ export interface Character extends Node {
 
 ## 选项 Choice
 
-```md
+```adv
 - [ ] 好的！
 - [ ] 抱歉……
 ```
@@ -179,7 +179,7 @@ export interface Character extends Node {
 
 想要执行操作？
 
-````md
+````adv
 - [ ] 好的！
 
   ```ts
@@ -192,6 +192,22 @@ export interface Character extends Node {
   // ...
   ```
 ````
+
+想要跳转？在场景或标题行尾用 `{#id}` 声明锚点，选项写成指向它的 Markdown 链接：
+
+```adv
+【门口，夜】 {#gate}
+
+@小云
+要进去看看吗？
+
+- [推门进去](#hall)
+- [去下一章](chapter-2#street)
+
+## 大厅 {#hall}
+```
+
+链接目标的完整写法参见[运行时导航与存档](/guide/runtime/navigation-and-saves)。
 
 ## 代码块 Code
 

@@ -1,74 +1,102 @@
 <script setup lang="ts">
-import { useAdvContext } from '@advjs/client'
+import AGUIButton from '@advjs/gui/client/components/button/AGUIButton.vue'
+import AGUITabPanel from '@advjs/gui/client/components/tabs/AGUITabPanel.vue'
+import AGUITabs from '@advjs/gui/client/components/tabs/AGUITabs.vue'
+import { computed, shallowRef, watch } from 'vue'
+import { useAudioWorkspaceNavigation } from '../../../composables/useAudioWorkspaceNavigation'
+import { useAudioStore } from '../../../stores/useAudioStore'
+import AEAudioMixerPanel from './AEAudioMixerPanel.vue'
+import AEAudioPronunciationPanel from './AEAudioPronunciationPanel.vue'
+import AEAudioVoiceProfilesPanel from './AEAudioVoiceProfilesPanel.vue'
+import AEProjectAudioPanel from './AEProjectAudioPanel.vue'
+import AEVoiceDesignPanel from './AEVoiceDesignPanel.vue'
+import AEVoiceJobsPanel from './AEVoiceJobsPanel.vue'
+import AEVoiceLedgerPanel from './AEVoiceLedgerPanel.vue'
+import AEVoiceProvidersPanel from './AEVoiceProvidersPanel.vue'
+import '../../../styles/resource-panel.scss'
 
-const { $adv } = useAdvContext()
-
-const audioStore = useAudioStore()
-const app = useAppStore()
-const fileStore = useFileStore()
-const monacoStore = useMonacoStore()
-
-async function fetchLibraryData() {
-  if (!audioStore.bgmLibraryUrl) {
-    return
+withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
+const project = useProjectStore()
+const audio = useAudioStore()
+const navigation = useAudioWorkspaceNavigation()
+const selected = shallowRef<string | number>('assets')
+const speaker = computed(() => audio.workflowSpeakerId === 'narrator' ? '旁白' : project.project?.compilation.project.characters.find(character => character.id === audio.workflowSpeakerId)?.name)
+watch(() => audio.workspaceRequest, (request) => {
+  if (request) {
+    selected.value = request.tab
+    audio.consumeWorkspaceRequest(request.id)
   }
-
-  fetch(audioStore.bgmLibraryUrl)
-    .then(res => res.json())
-    .then((data) => {
-      audioStore.bgmLibraryData = data
-
-      app.activeInspector = 'file'
-      monacoStore.fileContent = JSON.stringify(data, null, 2)
-      fileStore.fileName = audioStore.bgmLibraryUrl
-    })
-    .catch((err) => {
-      console.error('Error fetching audio library:', err)
-    })
-}
-
-function getAudioSrcByKey(bgmKey: string) {
-  const cdnUrl = $adv.config.value.cdn.prefix || 'https://cos.advjs.yunle.fun'
-  const bgmName = audioStore.bgmLibraryData[bgmKey]?.name
-  return `${cdnUrl}/bgms/library/${bgmName}.mp3`
-}
+}, { immediate: true, flush: 'sync' })
+const tabs = [{ key: 'assets', title: '音频资源' }, { key: 'design', title: '音色设计' }, { key: 'voice', title: '对白配音' }, { key: 'jobs', title: '配音任务' }, { key: 'profiles', title: '旁白声音' }, { key: 'pronunciation', title: '发音词典' }, { key: 'mixer', title: '混音配置' }, { key: 'providers', title: '供应商与清理' }]
 </script>
 
 <template>
-  <div class="h-full w-full p-4 text-white">
-    <div>
-      <t-form>
-        <t-form-item label="背景音乐库" name="name">
-          <t-input v-model="audioStore.bgmLibraryUrl" placeholder="https://xxx" size="small">
-            <template #suffixIcon>
-              <div class="i-ri-search-line cursor-pointer text-xs op-80 hover:op-100" @click="fetchLibraryData" />
-            </template>
-          </t-input>
-        </t-form-item>
-      </t-form>
+  <div class="ae-resource-panel ae-audio-workspace">
+    <p v-if="!project.workspace" class="ae-resource-empty" role="status">
+      打开项目后，可管理原生音频资源、对白配音和混音配置。
+    </p>
+    <p v-if="project.workspace && !audio.supportedRoot" class="ae-resource-caption" role="status">
+      当前项目使用自定义内容根。音频作者工作区目前需要 adv 目录；导入、配音绑定和混音保存已禁用。
+    </p>
+    <div v-if="speaker" class="ae-audio-workflow">
+      <span>{{ speaker }} · 角色配音</span>
+      <AGUIButton @click="navigation.open('design', audio.workflowSpeakerId)">
+        音色设计与应用
+      </AGUIButton>
+      <AGUIButton @click="navigation.open('jobs', audio.workflowSpeakerId)">
+        生成角色对白
+      </AGUIButton>
+      <AGUIButton @click="navigation.open('voice', audio.workflowSpeakerId)">
+        试听与选用
+      </AGUIButton>
+      <AGUIButton :disabled="!navigation.available.value" @click="navigation.preview">
+        游戏预览
+      </AGUIButton>
+      <AGUIButton @click="audio.clearWorkflowSpeaker">
+        查看全部角色
+      </AGUIButton>
     </div>
-
-    <ul class="flex flex-col gap-2 py-4 pl-5 text-sm">
-      <!-- @vue-expect-error i -->
-      <li v-for="(item, key, i) in (audioStore.bgmLibraryData as any)" :key="key" class="relative">
-        <div class="absolute w-5 text-right op-80 -left-6">
-          {{ (i || 0) + 1 }}.
-        </div>
-        <div class="flex flex-col gap-2">
-          <div class="flex items-center gap-2">
-            <!-- <div class="i-ri-volume-up-line cursor-pointer text-$agui-c-text op-80 hover:op-100" @click="playAudio(key)" /> -->
-            <span class="text-white font-bold">{{ key }}:</span>
-            <span class="text-$agui-c-text">《{{ item.name }}》</span>
-          </div>
-          <audio
-            :src="getAudioSrcByKey(key as any as string)"
-            preload="metadata"
-            controls
-            class="w-full"
-          />
-          <span class="text-gray-400">{{ item.description }}</span>
-        </div>
-      </li>
-    </ul>
+    <AGUITabs v-if="project.workspace" v-model="selected" :list="tabs" label="音频工作区">
+      <AGUITabPanel v-show="selected === 'providers'" value="providers" force-mount>
+        <AEVoiceProvidersPanel :visible="visible && selected === 'providers'" />
+      </AGUITabPanel>
+      <AGUITabPanel v-show="selected === 'assets'" value="assets" force-mount>
+        <AEProjectAudioPanel :visible="visible && selected === 'assets'" />
+      </AGUITabPanel>
+      <AGUITabPanel v-show="selected === 'voice'" value="voice" force-mount>
+        <AEVoiceLedgerPanel :visible="visible && selected === 'voice'" />
+      </AGUITabPanel>
+      <AGUITabPanel v-show="selected === 'design'" value="design" force-mount>
+        <AEVoiceDesignPanel :visible="visible && selected === 'design'" />
+      </AGUITabPanel>
+      <AGUITabPanel v-show="selected === 'mixer'" value="mixer" force-mount>
+        <AEAudioMixerPanel />
+      </AGUITabPanel>
+      <AGUITabPanel v-show="selected === 'jobs'" value="jobs" force-mount>
+        <AEVoiceJobsPanel :visible="visible && selected === 'jobs'" />
+      </AGUITabPanel>
+      <AGUITabPanel v-show="selected === 'profiles'" value="profiles" force-mount>
+        <AEAudioVoiceProfilesPanel />
+      </AGUITabPanel>
+      <AGUITabPanel v-show="selected === 'pronunciation'" value="pronunciation" force-mount>
+        <AEAudioPronunciationPanel />
+      </AGUITabPanel>
+    </AGUITabs>
   </div>
 </template>
+
+<style scoped>
+.ae-audio-workspace {
+  height: 100%;
+  min-height: 0;
+}
+.ae-audio-workflow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--agui-c-divider);
+  font-size: 12px;
+}
+</style>

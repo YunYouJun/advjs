@@ -1,6 +1,8 @@
 import type { RestEndpointMethodTypes } from '@octokit/rest'
-import { Octokit } from '@octokit/rest'
 import { acceptHMRUpdate, defineStore } from 'pinia'
+import { useEditorCapabilities } from '../composables/useEditorCapabilities'
+
+type OctokitClient = InstanceType<typeof import('@octokit/rest').Octokit>
 
 export type GitHubRepo = RestEndpointMethodTypes['repos']['listForAuthenticatedUser']['response']['data'][number] | RestEndpointMethodTypes['repos']['listForOrg']['response']['data'][number]
 export type GitHubRepoInfo = RestEndpointMethodTypes['repos']['get']['response']['data']
@@ -26,7 +28,8 @@ export const useGitHubStore = defineStore('github', () => {
   const projectStore = useProjectStore()
 
   const { user } = useUserSession()
-  const octokit = shallowRef<Octokit>()
+  const capabilities = useEditorCapabilities()
+  const octokit = shallowRef<OctokitClient>()
   // Create a personal access token at https://github.com/settings/tokens/new?scopes=repo
   // const octokit = new Octokit({ auth: `personal-access-token123` })
 
@@ -40,8 +43,9 @@ export const useGitHubStore = defineStore('github', () => {
    */
   const selectedOwner = ref<GitHubUser | GitHubOrg>()
 
-  watch(() => user.value?.github.access_token, () => {
-    initOctokit()
+  watch(() => user.value?.github?.access_token, () => {
+    if (user.value?.github?.access_token)
+      void initOctokit()
     selectedOwner.value = user.value?.github
   }, { immediate: true })
 
@@ -58,9 +62,12 @@ export const useGitHubStore = defineStore('github', () => {
     })
   })
 
-  function initOctokit() {
+  async function initOctokit() {
+    if (!capabilities.integrations.github)
+      return
+    const { Octokit } = await import('@octokit/rest')
     octokit.value = new Octokit({
-      auth: user.value?.github.access_token,
+      auth: user.value?.github?.access_token,
     })
   }
 
@@ -68,7 +75,7 @@ export const useGitHubStore = defineStore('github', () => {
    * repos list
    */
   async function getOwnerRepos() {
-    if (!user.value?.github.login) {
+    if (!user.value?.github?.login) {
       return []
     }
 
@@ -112,7 +119,7 @@ export const useGitHubStore = defineStore('github', () => {
    * orgs list
    */
   async function getOrgs() {
-    if (!user.value?.github.login) {
+    if (!user.value?.github?.login) {
       return []
     }
 
@@ -153,7 +160,7 @@ export const useGitHubStore = defineStore('github', () => {
    * connect repo
    */
   async function connectRepo(repo: GitHubRepo) {
-    if (!user.value?.github.login) {
+    if (!user.value?.github?.login) {
       return
     }
 

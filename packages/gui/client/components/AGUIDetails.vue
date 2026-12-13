@@ -1,4 +1,8 @@
 <script lang="ts" setup>
+import AGUIDisclosureChevron from './disclosure/AGUIDisclosureChevron.vue'
+import AGUIForm from './form/AGUIForm.vue'
+import './disclosure/disclosure.scss'
+
 defineProps<{
   icon?: string
   title: string
@@ -6,64 +10,48 @@ defineProps<{
 </script>
 
 <template>
-  <details class="agui-details w-full">
+  <details class="agui-details">
     <slot name="summary">
-      <summary
-        class="agui-summary text-$agui-c-text-1 leading-3 shadow-sm"
-        cursor-pointer text-xs
-      >
-        <!-- <div :class="collapse" /> -->
-        <div v-if="icon" class="mx-1 inline-block" :class="icon" />
-        <span ml-1 class="title">
-          {{ title }}
-        </span>
+      <summary class="agui-summary agui-disclosure-heading">
+        <AGUIDisclosureChevron />
+        <span v-if="icon" class="agui-summary-icon agui-disclosure-icon" :class="icon" aria-hidden="true" />
+        <span class="title agui-disclosure-title">{{ title }}</span>
       </summary>
     </slot>
-    <div class="content">
+    <AGUIForm class="content">
       <slot />
-    </div>
+    </AGUIForm>
   </details>
 </template>
 
 <style lang="scss">
 .agui-details {
-  border-top: 1px solid var(--agui-c-border);
+  width: 100%;
+  min-width: 0;
+  border-top: 1px solid var(--agui-c-divider-light);
+  color: var(--agui-c-text-1);
+  font-size: var(--agui-font-size-body);
+  line-height: var(--agui-line-height);
+  container: agui-properties / inline-size;
 
   &:first-child {
     border-top: none;
   }
 
-  .agui-summary {
-    // display: flex;
-    align-items: center;
+  > .agui-summary {
+    list-style: none;
 
-    // list-style: inside disclosure-closed;
-
-    margin: 0;
-    padding: 2px;
-    padding-left: 8px;
-    user-select: none;
-    background-color: var(--agui-c-bg-summary);
-    &:hover {
-      background-color: var(--agui-c-bg-hover);
-    }
-
-    .title {
-      display: inline-flex;
-      line-height: 1.5;
+    &::marker {
+      content: '';
     }
 
     &::-webkit-details-marker {
-      color: red;
-      background: white;
+      display: none;
     }
   }
 
   > .content {
-    padding-left: 20px;
-    padding-right: 20px;
-    padding-top: 10px;
-    padding-bottom: 10px;
+    padding: var(--agui-space-2) var(--agui-space-3);
   }
 }
 </style>

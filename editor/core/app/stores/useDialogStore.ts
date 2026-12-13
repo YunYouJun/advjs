@@ -12,6 +12,8 @@ export const useDialogStore = defineStore('@advjs/editor:dialog', () => {
     about: false,
     settings: false,
     projectSettings: false,
+    preferences: false,
+    codexWorkflow: false,
 
     githubRepos: false,
   })

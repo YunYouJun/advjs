@@ -1,4 +1,6 @@
 button:
+  fullscreen: 切换全屏
+  rotate: 旋转画面
   about: 关于
   back: 返回
   close: 关闭
@@ -24,12 +26,47 @@ menu:
   back_home: 回主菜单
   reset_settings: 重置设置
   flow_chart: 流程图
+  extras: 附录
   settings: 设置
   help: 帮助
   quit: 退出
 
+save:
+  quick_save: 快速存档
+  quick_load: 快速读档
+  quick_slot: 快速存档
+  auto_slot: '自动存档 #{index}'
+  manual_slot: '存档 #{index}'
+  system_page: 快速与自动存档
+  system_page_short: 自动
+  system_managed: 系统管理的存档
+  page_navigation: 存档分页
+  manual_page: '手动存档第 {page} 页'
+  empty_manual: 选择此处创建存档
+  empty_quick: 暂无快速存档
+  empty_auto: 将在关键剧情节点生成
+  saved_position: 已保存的剧情位置
+  save_to_slot: '保存到{slot}'
+  load_from_slot: '读取{slot}'
+  saving: 正在保存
+  loading: 正在读取
+  memo: 备注
+  memo_placeholder: 添加存档备注
+  save_memo: 保存
+  quick_saved: 已快速存档
+  quick_loaded: 已加载快速存档
+  quick_empty: 暂无快速存档
+  quick_save_failed: 快速存档失败
+  quick_load_failed: 快速读档失败
+
 # settings
 settings:
+  tabs:
+    dialogue: 对白
+    display: 画面
+    audio: 音频
+    speech: 语音
+  appearance_language: 外观与语言
   title: 设置
   fullscreen: 是否全屏
   play_speed: 播放速度
@@ -41,8 +78,20 @@ settings:
   speech_language: 语音语言
   script_path: 剧本路径
   animation_duration: 过渡动画
+  motion: 场景动态效果
+  motion_full: 完整
+  motion_reduced: 精简
+  motion_none: 关闭
   sound_volume: 音效音量
   music_volume: 音乐音量
+  music_volume_level: 音乐音量大小
+  audio_master: 总音量
+  audio_music: 音乐
+  audio_ambience: 环境音
+  audio_voice: 对白配音
+  audio_sfx: 剧情音效
+  audio_ui: 界面音效
+  audio_level: '{bus}音量'
 
   history:
     empty: 暂无历史记录
@@ -57,7 +106,15 @@ font_size:
   small: 小
   normal: 中
   big: 大
+  extra_large: 超大
 
 display_mode:
   type: 打字模式
   soft: 轻柔模式
+
+ui:
+  dialog: 游戏弹层
+  history: 历史记录
+  hide_interface: 隐藏界面
+  characters: 显示立绘
+  mute_music: 静音音乐

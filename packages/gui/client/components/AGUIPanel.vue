@@ -29,7 +29,7 @@
     // opacity: 0;
     overflow: scroll;
 
-    background-color: red;
+    background-color: transparent;
   }
 
   &::-webkit-scrollbar {
@@ -44,7 +44,7 @@
   &-resize-bar-btn {
     height: 200px;
     width: 2px;
-    background: #666;
+    background: var(--agui-c-divider);
     position: absolute;
     right: 0;
     top: 0;

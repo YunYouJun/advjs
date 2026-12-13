@@ -1,41 +1,90 @@
 <script lang="ts" setup>
+import type { Edge, Node } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { Panel, useVueFlow, VueFlow } from '@vue-flow/core'
-import { nextTick, ref } from 'vue'
-import { useFlowLayout } from '../../../flow/composables/useFlowLayout'
+import { nextTick, shallowRef, watch } from 'vue'
+import { useAdvExtras } from '../../composables/useAdvExtras'
+import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
+import { useExtrasI18n } from '../../composables/useExtrasI18n'
+import { useFlowLayout } from '../../composables/useFlowLayout'
 
-import { initialEdges, initialNodes } from './temp-data'
-
-const nodes = ref(initialNodes)
-
-const edges = ref(initialEdges)
+const { t } = useExtrasI18n()
+const motion = useAdvMotionPreference()
+const { route, visibleRoute } = useAdvExtras()
+const nodes = shallowRef<Node[]>([])
+const edges = shallowRef<Edge[]>([])
+const direction = shallowRef<'LR' | 'TB'>('LR')
 
 const { layout } = useFlowLayout()
 
-const { fitView } = useVueFlow()
+const { dimensions, fitView, setViewport } = useVueFlow()
 
-async function layoutGraph(direction: 'LR' | 'TB') {
-  nodes.value = layout(nodes.value, edges.value, direction)
+// Only reached chapters and anchors are revealed; unvisited routes stay hidden.
+watch(visibleRoute, (graph) => {
+  nodes.value = (graph?.nodes ?? []).map(node => ({
+    id: node.id,
+    position: { x: 0, y: 0 },
+    class: node.entry ? 'adv-route-node is-entry' : 'adv-route-node',
+    data: { label: node.entry && node.title !== node.chapterTitle ? `${node.chapterTitle} · ${node.title}` : node.title },
+  }))
+  edges.value = (graph?.edges ?? []).map(edge => ({ id: edge.id, source: edge.source, target: edge.target }))
+}, { immediate: true })
 
-  nextTick(() => {
-    fitView()
+async function layoutGraph(next: 'LR' | 'TB' = direction.value) {
+  direction.value = next
+  const placed = layout(nodes.value, edges.value, next)
+  nodes.value = placed
+  await nextTick()
+  const first = placed[0]
+  if (!first)
+    return
+  const { width, height } = dimensions.value
+  const horizontal = next === 'LR'
+  const axis = horizontal ? 'x' : 'y'
+  const available = horizontal ? width : height
+  // Fit short routes. Keep long routes readable and start at the first reached node.
+  if (placed.every(node => node.position[axis] < available - 192)) {
+    await fitView({ maxZoom: 1 })
+    return
+  }
+  await setViewport({
+    x: (horizontal ? 32 : Math.max(24, width / 2 - 75)) - first.position.x,
+    y: (horizontal ? Math.max(24, height / 2 - 25) : 32) - first.position.y,
+    zoom: 1,
   })
 }
 </script>
 
 <template>
-  <div class="layout-flow size-full overflow-hidden">
-    <VueFlow :nodes="nodes" :edges="edges" @nodes-initialized="layoutGraph('LR')">
-      <Background bg-color="white" />
+  <div class="layout-flow size-full overflow-hidden" :data-motion="motion">
+    <VueFlow :nodes="nodes" :edges="edges" :nodes-connectable="false" @nodes-initialized="layoutGraph()">
+      <Background />
+
+      <Panel class="route-summary" position="bottom-left">
+        <span v-if="route?.nodes.length">{{ t('route.visited', { count: visibleRoute?.nodes.length ?? 0, total: route.nodes.length }) }}</span>
+        <span v-if="route && !visibleRoute?.nodes.length">{{ t('route.empty') }}</span>
+      </Panel>
 
       <Panel class="process-panel" position="bottom-right">
         <div class="layout-panel">
-          <button title="set horizontal layout" @click="layoutGraph('LR')">
-            <div class="i-ri-expand-horizontal-s-line" />
+          <button
+            type="button"
+            :title="t('route.horizontal')"
+            :aria-label="t('route.horizontal')"
+            :aria-pressed="direction === 'LR'"
+            @click="layoutGraph('LR')"
+          >
+            <div class="i-ri-expand-horizontal-s-line" aria-hidden="true" />
           </button>
 
-          <button title="set vertical layout" @click="layoutGraph('TB')">
-            <div class="i-ri-expand-vertical-s-line" />
+          <button
+            type="button"
+            :title="t('route.vertical')"
+            :aria-label="t('route.vertical')"
+            :aria-pressed="direction === 'TB'"
+            @click="layoutGraph('TB')"
+          >
+            <div class="i-ri-expand-vertical-s-line" aria-hidden="true" />
           </button>
         </div>
       </Panel>
@@ -43,9 +92,48 @@ async function layoutGraph(direction: 'LR' | 'TB') {
   </div>
 </template>
 
-<style>
+<style scoped>
+.route-summary {
+  border: 1px solid var(--adv-border-color, color-mix(in srgb, var(--adv-c-text, #f3eee4) 16%, transparent));
+  border-radius: var(--adv-control-radius, 4px);
+  background-color: color-mix(in srgb, var(--adv-c-bg-alt, #161618) 92%, transparent);
+  padding: 8px 12px;
+  color: var(--adv-c-text, #f3eee4);
+  font-family: var(--adv-font-family, inherit);
+  font-size: 12px;
+}
+
+.layout-flow :deep(.adv-route-node.vue-flow__node-default) {
+  border-color: var(--adv-border-strong, color-mix(in srgb, var(--adv-c-text, #f3eee4) 22%, transparent));
+  border-radius: var(--adv-control-radius, 4px);
+  background-color: var(--adv-c-bg-alt, #161618);
+  color: var(--adv-c-text, #f3eee4);
+  font-family: var(--adv-font-family, inherit);
+}
+
+.layout-flow :deep(.adv-route-node.is-entry.vue-flow__node-default) {
+  border-color: var(--adv-c-primary, #75ddeb);
+  font-weight: 600;
+}
+
+.layout-flow :deep(.vue-flow__edge-path) {
+  stroke: var(--adv-c-text-2, #595959);
+  stroke-width: 1.5;
+}
+
+.layout-flow :deep(.vue-flow__edge.selected .vue-flow__edge-path),
+.layout-flow :deep(.vue-flow__edge:focus-visible .vue-flow__edge-path) {
+  stroke: var(--adv-c-primary, #0078e7);
+  stroke-width: 2.25;
+}
+
+.layout-flow :deep(.vue-flow__arrowhead polyline) {
+  stroke: var(--adv-c-text-2, #595959);
+  fill: var(--adv-c-text-2, #595959);
+}
+
 .layout-flow {
-  background-color: #1a192b;
+  background-color: var(--adv-theme-route-background, var(--adv-c-bg-alt, #1a192b));
   height: 100%;
   width: 100%;
 }
@@ -53,80 +141,63 @@ async function layoutGraph(direction: 'LR' | 'TB') {
 .process-panel,
 .layout-panel {
   display: flex;
-  gap: 10px;
+  gap: 6px;
 }
 
 .process-panel {
-  background-color: #2d3748;
-  padding: 10px;
-  border-radius: 8px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--adv-border-color, color-mix(in srgb, var(--adv-c-text, #f3eee4) 16%, transparent));
+  background-color: color-mix(in srgb, var(--adv-c-bg-alt, #161618) 92%, transparent);
+  padding: 6px;
+  border-radius: var(--adv-control-radius, 4px);
   display: flex;
   flex-direction: column;
 }
 
 .process-panel button {
-  border: none;
+  border: 1px solid var(--adv-border-color, color-mix(in srgb, var(--adv-c-text, #f3eee4) 18%, transparent));
   cursor: pointer;
-  background-color: #4a5568;
-  border-radius: 8px;
-  color: white;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-}
-
-.process-panel button {
+  background-color: transparent;
+  border-radius: var(--adv-control-radius, 4px);
+  color: var(--adv-c-text, #f3eee4);
   font-size: 16px;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition:
+    background-color var(--adv-motion-duration, 120ms) ease,
+    border-color var(--adv-motion-duration, 120ms) ease,
+    color var(--adv-motion-duration, 120ms) ease;
 }
 
-.checkbox-panel {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.process-panel button:hover {
+  border-color: var(--adv-border-strong, color-mix(in srgb, var(--adv-c-text, #f3eee4) 36%, transparent));
+  background-color: var(--adv-surface-hover, color-mix(in srgb, var(--adv-c-text, #f3eee4) 10%, transparent));
 }
 
-.process-panel button:hover,
-.layout-panel button:hover {
-  background-color: #2563eb;
-  transition: background-color 0.2s;
+.process-panel button[aria-pressed='true'] {
+  border-color: var(--adv-c-primary, #75ddeb);
+  background-color: color-mix(in srgb, var(--adv-c-primary, #75ddeb) 16%, transparent);
+  color: var(--adv-c-primary, #75ddeb);
 }
 
-.process-panel label {
-  color: white;
-  font-size: 12px;
+.process-panel button:focus-visible {
+  outline: 2px solid var(--adv-c-focus, var(--adv-c-primary, #75ddeb));
+  outline-offset: 2px;
 }
 
-.stop-btn svg {
-  display: none;
+.layout-flow[data-motion='reduced'] .process-panel button {
+  transition-duration: 80ms;
 }
 
-.stop-btn:hover svg {
-  display: block;
+.layout-flow[data-motion='none'] .process-panel button {
+  transition: none;
 }
 
-.stop-btn:hover .spinner {
-  display: none;
-}
-
-.spinner {
-  border: 3px solid #f3f3f3;
-  border-top: 3px solid #2563eb;
-  border-radius: 50%;
-  width: 10px;
-  height: 10px;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
+@media (prefers-reduced-motion: reduce) {
+  .process-panel button {
+    transition: none;
   }
 }
 </style>

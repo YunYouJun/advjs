@@ -13,9 +13,11 @@ export const useSettingsStore = defineStore('@advjs/client/settings', () => {
 
   const getDefaultSettings = () => {
     const defaultSettings: SettingOptions = {
+      dialogBar: 'always',
+      skip: 'read',
       text: {
         curSpeed: 'fast',
-        curFontSize: '3xl',
+        curFontSize: '2xl',
         curDisplayMode: 'soft',
       },
       play: {
@@ -27,6 +29,7 @@ export const useSettingsStore = defineStore('@advjs/client/settings', () => {
       },
       animation: {
         duration: 1000,
+        motion: 'full',
       },
     }
     return defaultSettings

@@ -13,11 +13,20 @@ export interface AdvPluginOptions extends AdvEntryOptions {
   markdown?: ArgumentsType<typeof Markdown>[0]
   components?: ArgumentsType<typeof Components>[0]
   unocss?: UnoCSSConfig
+  /** Enable locale resource compilation (default: true). Disable when the host already provides it. */
+  i18n?: boolean
   // remoteAssets?: ArgumentsType<typeof RemoteAssets>[0]
   // serverRef?: ArgumentsType<typeof ServerRef>[0]
 }
 
 export interface AdvServerOptions {
+  /** CLI enables developer tools; managed previews can select each tool explicitly. */
+  devtools?: boolean | {
+    /** Enable the ADV.JS runtime inspector. Defaults to true. */
+    adv?: boolean
+    /** Override the project's Vue DevTools setting for this development server. */
+    vue?: boolean
+  }
   /**
    * @returns `false` if server should be restarted
    */

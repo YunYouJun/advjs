@@ -1,10 +1,1 @@
-export interface ThemeConfig {
-  assets?: {
-    audio: {
-      popDownUrl?: string
-    }
-  }
-  audio?: {
-    volume: number
-  }
-}
+export type { ThemeConfig } from '@advjs/types'
