@@ -26,8 +26,8 @@
     "colorSchema": "both"
   },
   "dependencies": {
-    "@advjs/client": "workspace:0.1.5",
-    "@advjs/types": "workspace:0.1.5"
+    "@advjs/client": "workspace:0.1.6",
+    "@advjs/types": "workspace:0.1.6"
   },
   "devDependencies": {
     "advjs": "workspace:*"

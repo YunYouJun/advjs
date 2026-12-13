@@ -88,4 +88,30 @@ describe('@advjs/unocss preset', () => {
     for (const entrypoint of entrypoints)
       expect(read(entrypoint), entrypoint).not.toContain('@unocss/reset')
   })
+
+  it('ignores data-adv-* attributes in attributify extraction to prevent invalid CSS', async () => {
+    const sample = [
+      '<div data-adv-ui="game" :data-adv-color-scheme="colorScheme" :data-adv-authoring="authoring" :data-adv-key-controls="keyControls"></div>',
+      '<div class="adv-game-content"></div>',
+      '_createElementVNode("div", { "data-adv-color-scheme": _unref(colorScheme), "data-adv-ui": "game", style: _normalizeStyle([_unref(themeStyle)]) }, [_createElementVNode("div")])',
+    ].join('\n')
+
+    const clientConfig = await setupUnocss({
+      clientRoot: resolve(root, 'packages/client'),
+      roots: [resolve(root, 'themes/theme-default')],
+    })
+    const clientUno = await createGenerator(clientConfig)
+    const clientResult = await clientUno.generate(sample)
+
+    expect(clientResult.css).not.toContain('data-adv-color-scheme')
+    expect(clientResult.css).not.toContain('data-adv-ui')
+    expect(clientResult.css).not.toContain('color-scheme:_')
+
+    const editorUno = await createGenerator(editorUnocssConfig)
+    const editorResult = await editorUno.generate(sample)
+
+    expect(editorResult.css).not.toContain('data-adv-color-scheme')
+    expect(editorResult.css).not.toContain('data-adv-ui')
+    expect(editorResult.css).not.toContain('color-scheme:_')
+  })
 })
