@@ -1,7 +1,7 @@
 import type { InjectionKey, Ref } from 'vue'
-import type { JsonHighlightToken } from '../../../shared/json-highlight'
+import type { JsonHighlightToken } from '../../src/json-highlight'
 import { inject, shallowRef, watch } from 'vue'
-import { canHighlightJson } from '../../../shared/json-highlight'
+import { canHighlightJson } from '../../src/json-highlight'
 
 export interface JsonHighlightContext {
   ready: Readonly<Ref<boolean>>

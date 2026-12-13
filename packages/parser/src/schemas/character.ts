@@ -6,7 +6,7 @@
  * use `safeParse` so malformed files surface a warning rather than throw.
  */
 import type { AdvCharacterFrontmatter, AdvCharacterVisual, CharacterVoiceProfile } from '@advjs/types'
-import { validateCharacterVoiceProfile } from '@advjs/audio'
+import { validateCharacterVoiceProfile } from '@advjs/types'
 import { z } from 'zod'
 
 const NonBlankString = z.string().refine(value => value.trim().length > 0, 'Must not be blank')

@@ -3,6 +3,7 @@
  * @module @advjs/parser
  */
 export * from './character'
+export * from './character-catalog'
 export * from './config'
 export * from './content'
 export * from './core'

@@ -1,4 +1,3 @@
-import type { AsyncReturnType } from '@advjs/shared'
 import type * as BABYLON from '@babylonjs/core'
 
 import type { VRMManager } from 'babylon-vrm-loader'
@@ -7,7 +6,7 @@ import type { setup } from '../setup'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 
-type SetupBabylonReturnType = AsyncReturnType<typeof setup>
+type SetupBabylonReturnType = Awaited<ReturnType<typeof setup>>
 
 export const useVrmStore = defineStore('vrm', () => {
   const babylon = shallowRef<{

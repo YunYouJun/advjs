@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { AdvCharacter } from '@advjs/types'
+import { createCharacterCatalog } from '@advjs/parser/character'
 import { describe, expect, it, vi } from 'vitest'
-import { createCharacterCatalog } from '../../packages/character/src/catalog'
 import { compileProject } from '../../packages/core/src/project'
 import { exportCharacterForAI, exportCharacterVisualForAI, parseCharacterMd, stringifyCharacterMd } from '../../packages/parser/src/character'
 import { CharacterVisualSchema } from '../../packages/parser/src/schemas/character'

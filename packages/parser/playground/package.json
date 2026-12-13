@@ -18,6 +18,7 @@
     "@types/mdast": "catalog:types",
     "@unhead/vue": "catalog:frontend",
     "@vueuse/core": "catalog:frontend",
+    "floating-vue": "catalog:",
     "monaco-editor": "catalog:frontend",
     "pinia": "catalog:frontend",
     "vue": "catalog:frontend",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@advjs/core": "workspace:*",
+    "@advjs/unocss": "workspace:*",
     "@intlify/unplugin-vue-i18n": "catalog:build",
     "@shikijs/markdown-exit": "catalog:build",
     "@types/markdown-it-link-attributes": "catalog:types",

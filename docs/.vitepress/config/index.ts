@@ -3,7 +3,7 @@ import { getVitepressConfig } from '@yunyoujun/docs'
 
 import { defineConfig } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
-import { links } from '../../../packages/shared/src'
+import { links } from '../../../config/links'
 // todo: // wait released https://github.com/vitejs/vite/pull/10254
 // import { customElements } from '../../packages/advjs/node/constants'
 import typedocSidebar from '../../api/typedoc-sidebar.json'

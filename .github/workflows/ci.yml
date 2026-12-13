@@ -47,6 +47,7 @@ jobs:
           key: eslint-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'package.json') }}-${{ github.sha }}
           restore-keys: |
             eslint-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'package.json') }}-
+            eslint-${{ runner.os }}-
       # Publication tests deliberately encode and verify real Opus/AAC media.
       - name: Install audio test dependencies
         run: |
@@ -313,6 +314,14 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Cache Turborepo builds
+        uses: actions/cache@v6
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-agent-install-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-agent-install-
+            turbo-${{ runner.os }}-
       - name: Run packed Agent installation smoke
         run: pnpm vitest run tests/launch/agent-install-smoke.test.ts --reporter=default
       - uses: actions/upload-artifact@v7

@@ -1,7 +1,7 @@
 import type { FileSystemTree } from '@webcontainer/api'
+import { version as advjsVersion } from '../../../packages/advjs/package.json'
 import { version as pluginPominisVersion } from '../../../plugins/plugin-pominis/package.json'
 import { version as themePominisVersion } from '../../../themes/theme-pominis/package.json'
-import { version as advjsVersion } from '../../advjs/package.json'
 
 export const advProjectFiles: FileSystemTree = {
   '.npmrc': {

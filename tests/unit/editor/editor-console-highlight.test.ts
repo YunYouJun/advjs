@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 
 import type { App } from 'vue'
-import type { JsonHighlightToken } from '../../../packages/shared/json-highlight'
+import type { JsonHighlightToken } from '../../../packages/devtools/src/json-highlight'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { describeReportValue } from '../../../apps/desktop/src/error-report'
 import AEConsoleLogData from '../../../editor/core/app/components/panel/view/AEConsoleLogData.vue'
 import { highlightJson } from '../../../editor/core/app/services/shiki'
 import { highlightBrowserJson } from '../../../editor/core/app/services/shiki-browser'
-import { canHighlightJson, MAX_JSON_HIGHLIGHT_LENGTH } from '../../../packages/shared/json-highlight'
+import { canHighlightJson, MAX_JSON_HIGHLIGHT_LENGTH } from '../../../packages/devtools/src/json-highlight'
 
 vi.mock('../../../editor/core/app/services/shiki', () => ({ highlightJson: vi.fn() }))
 

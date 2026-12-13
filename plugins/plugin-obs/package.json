@@ -34,13 +34,13 @@
     "advjs": "*"
   },
   "dependencies": {
+    "@advjs/core": "workspace:*",
     "cli-progress": "catalog:cli",
     "consola": "catalog:cli",
     "obs-websocket-js": "catalog:",
     "open": "catalog:utils"
   },
   "devDependencies": {
-    "@advjs/core": "workspace:*",
     "@types/cli-progress": "catalog:types",
     "advjs": "workspace:*",
     "tsdown": "catalog:build",

@@ -3,7 +3,7 @@ import { isClient } from '@vueuse/core'
 
 // webcontainer
 import { consola } from 'consola'
-import { useAdvWebContainer } from '../../../packages/webcontainer/src/index'
+import { useAdvWebContainer } from '~/webcontainer'
 import '@xterm/xterm/css/xterm.css'
 
 const terminalElRef = ref<HTMLElement>()

@@ -7,7 +7,7 @@
 安装同一版本的 CLI 与 MCP Server：
 
 ```bash
-npm install --global advjs@0.1.4 @advjs/mcp-server@0.1.4
+npm install --global advjs@0.1.6 @advjs/mcp-server@0.1.6
 ```
 
 以下命令块也是 launch 文档测试的事实源。

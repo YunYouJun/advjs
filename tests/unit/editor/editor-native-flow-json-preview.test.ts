@@ -2,7 +2,7 @@
 
 import type { VueWrapper } from '@vue/test-utils'
 import type { useNativeFlowAuthoring } from '../../../editor/core/app/composables/useNativeFlowAuthoring'
-import type { JsonHighlightToken } from '../../../packages/shared/json-highlight'
+import type { JsonHighlightToken } from '../../../packages/devtools/src/json-highlight'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, shallowRef } from 'vue'
@@ -10,7 +10,7 @@ import NativeFlowJsonPreview from '../../../editor/core/app/components/system/fl
 import NativeFlowProposalPanel from '../../../editor/core/app/components/system/flow/NativeFlowProposalPanel.vue'
 import { highlightJson } from '../../../editor/core/app/services/shiki'
 import { highlightBrowserJson } from '../../../editor/core/app/services/shiki-browser'
-import { MAX_JSON_HIGHLIGHT_LENGTH } from '../../../packages/shared/json-highlight'
+import { MAX_JSON_HIGHLIGHT_LENGTH } from '../../../packages/devtools/src/json-highlight'
 
 vi.mock('../../../editor/core/app/services/shiki', () => ({ highlightJson: vi.fn() }))
 

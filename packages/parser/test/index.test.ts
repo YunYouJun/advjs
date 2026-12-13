@@ -3,7 +3,7 @@ import path from 'node:path'
 import { expect, it } from 'vitest'
 import { parseAst } from '../src'
 
-const testAdvPath = path.resolve(import.meta.dirname, '../../shared/examples/test.adv')
+const testAdvPath = path.resolve(import.meta.dirname, './fixtures/test.adv')
 
 it('main', async () => {
   const testAdv = await readFile(testAdvPath, 'utf-8')

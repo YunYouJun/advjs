@@ -1,9 +1,9 @@
 import type { DevframeRpcClient } from 'devframe/client'
-import type { JsonHighlightToken } from '../../../shared/json-highlight'
+import type { JsonHighlightToken } from '../../src/json-highlight'
 import type { DevToolsReport } from '../../src/types'
 import { getDevframeRpcClient } from 'devframe/client'
 import { onMounted, onUnmounted, shallowRef } from 'vue'
-import { canHighlightJson } from '../../../shared/json-highlight'
+import { canHighlightJson } from '../../src/json-highlight'
 
 export function useDevTools() {
   const report = shallowRef<DevToolsReport>()

@@ -30,7 +30,7 @@ export interface AdvBuildOptions {
 export interface AdvBaseEntryOptions {
   /**
    * plugin or app
-   * - `plugin`: used in advjs plugin mode, like `vite-plugin-adv`
+   * - `plugin`: used in advjs plugin mode, like `advjs/vite`
    * - `app`: used in advjs app mode, 通过 cli 独立使用
    *
    * @default 'app'

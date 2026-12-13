@@ -1,7 +1,7 @@
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import json from 'shiki/langs/json.mjs'
-import { flattenJsonHighlightTokens, JSON_HIGHLIGHT_THEME } from '../../../../packages/shared/json-highlight'
+import { flattenJsonHighlightTokens, JSON_HIGHLIGHT_THEME } from '../../../../packages/devtools/src/json-highlight'
 
 const highlighter = createHighlighterCore({
   langs: [json],

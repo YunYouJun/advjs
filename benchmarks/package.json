@@ -7,6 +7,9 @@
     "generate:json-xml": "tsx src/json-xml/generate.ts --generate"
   },
   "devDependencies": {
+    "@advjs/core": "workspace:*",
+    "@advjs/parser": "workspace:*",
+    "@advjs/types": "workspace:*",
     "@faker-js/faker": "catalog:dev",
     "@types/xml2js": "catalog:types",
     "benny": "catalog:utils",

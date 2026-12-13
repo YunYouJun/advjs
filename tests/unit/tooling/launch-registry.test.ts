@@ -126,4 +126,36 @@ describe('launch registry lifecycle', () => {
     await socketClosed
     expect(socket.destroyed).toBe(true)
   }, 5_000)
+
+  it('caches and coalesces identical upstream GET requests across installs', async () => {
+    const realFetch = globalThis.fetch
+    let upstreamCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.startsWith('https://registry.npmjs.org/')) {
+        upstreamCalls += 1
+        return new Response(JSON.stringify({ name: 'chalk', url }), {
+          headers: { 'cache-control': 'public, max-age=300', 'content-type': 'application/json' },
+          status: 200,
+        })
+      }
+      return realFetch(input, init)
+    })
+    const registry = await createLaunchRegistry({ packages: [] }, '.')
+    try {
+      const headers = { accept: 'application/vnd.npm.install-v1+json' }
+      const [first, second] = await Promise.all([
+        realFetch(`${registry.url}/chalk`, { headers }),
+        realFetch(`${registry.url}/chalk`, { headers }),
+      ])
+      const third = await realFetch(`${registry.url}/chalk`, { headers })
+      expect(upstreamCalls).toBe(1)
+      expect(await first.text()).toBe(await second.text())
+      expect(third.status).toBe(200)
+      expect(await third.json()).toMatchObject({ name: 'chalk' })
+    }
+    finally {
+      await registry.close()
+    }
+  })
 })

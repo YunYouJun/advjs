@@ -2,14 +2,14 @@
  * Monaco support for `.adv.md` files.
  *
  * Highlighting comes from the shared TextMate grammar (see
- * `packages/shared/adv-monaco.ts`), so Studio, the Editor and the docs site
+ * `packages/parser/syntaxes/adv-monaco.ts`), so Studio, the Editor and the docs site
  * color scripts the same way. Studio adds completions for project names.
  */
 
 import type * as Monaco from 'monaco-editor'
-import { ADV_LANGUAGE_ID, registerAdvMonacoLanguage } from '../../../../packages/shared/adv-monaco'
+import { ADV_LANGUAGE_ID, registerAdvMonacoLanguage } from '../../../../packages/parser/syntaxes/adv-monaco'
 
-export { ADV_LANGUAGE_ID, advMonacoTheme } from '../../../../packages/shared/adv-monaco'
+export { ADV_LANGUAGE_ID, advMonacoTheme } from '../../../../packages/parser/syntaxes/adv-monaco'
 
 const RE_AT_PREFIX = /@\S*$/
 

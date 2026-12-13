@@ -11,7 +11,7 @@ import { parse } from 'yaml'
 import AdvFullscreenBtn from '../../../packages/client/components/menu/AdvFullscreenBtn.vue'
 
 vi.mock('../../../packages/advjs/node/options/utils', () => ({ resolveOptions: async () => ({}) }))
-vi.mock('../../../packages/vite-plugin-adv/src', () => ({
+vi.mock('../../../packages/advjs/node/vite/framework', () => ({
   default: (_options: unknown, pluginOptions: unknown) => ({ name: 'test:adv', pluginOptions }),
 }))
 vi.mock('../../../editor/core/app/constants/index', () => ({

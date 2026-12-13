@@ -4,23 +4,18 @@ import type { ResolvedAdvOptions } from '@advjs/types'
 import type { AdvPluginOptions } from '../../../packages/advjs/node/options/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ViteAdvPlugin } from '../../../packages/advjs/node/vite'
-import advFramework from '../../../packages/vite-plugin-adv/src'
+import advFramework from '../../../packages/advjs/node/vite/framework'
 
-const { vueI18n, localeCompilerPaths } = await vi.hoisted(async () => {
+const { vueI18n, localeCompilerPath } = await vi.hoisted(async () => {
   const { resolvePath } = await import('mlly')
-  // pnpm can give these entrypoints distinct peer contexts for the same plugin.
-  const localeCompilerPaths = await Promise.all([
-    '../../../packages/advjs/package.json',
-    '../../../packages/vite-plugin-adv/package.json',
-  ].map(path => resolvePath('@intlify/unplugin-vue-i18n/vite', {
-    url: new URL(path, import.meta.url),
+  const localeCompilerPath = await resolvePath('@intlify/unplugin-vue-i18n/vite', {
+    url: new URL('../../../packages/advjs/package.json', import.meta.url),
     conditions: ['import'],
-  })))
-  return { localeCompilerPaths, vueI18n: vi.fn(() => ({ name: 'test:vue-i18n' })) }
+  })
+  return { localeCompilerPath, vueI18n: vi.fn(() => ({ name: 'test:vue-i18n' })) }
 })
 
-vi.mock(localeCompilerPaths[0], () => ({ default: vueI18n }))
-vi.mock(localeCompilerPaths[1], () => ({ default: vueI18n }))
+vi.mock(localeCompilerPath, () => ({ default: vueI18n }))
 vi.mock('vite-plugin-vue-layouts-next', () => ({ default: () => [] }))
 vi.mock('vue-router/vite', () => ({ default: () => [] }))
 vi.mock('unplugin-vue-markdown/vite', () => ({ default: () => [] }))

@@ -612,7 +612,7 @@ test('trusted existing CLI project builds without project dependencies and rejec
   await expect.poll(async () => (await page.evaluate(() => window.advDesktop!.taskStatus()))?.state, { timeout: 120000 }).not.toBe('running')
   const original = await page.evaluate(() => window.advDesktop!.taskStatus())
   expect(original?.state).toBe('failed')
-  expect(original?.error).toContain('packages/shared')
+  expect(original?.error).toContain('config/monorepo-vite')
   // The repository example uses a development-only alias outside its project.
   // Keep its story/adv config and use the ordinary independent Vite setup.
   await writeFile(resolve(cli, 'vite.config.ts'), 'export default {}\n')

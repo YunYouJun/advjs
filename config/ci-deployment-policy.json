@@ -8,7 +8,7 @@
   },
   "cloudflare": {
     "accountId": "ecac80638e001ece1b79584ffef5e65a",
-    "sharedPaths": [".github/workflows/*", "config/ci-deployment-policy.json", "scripts/ci/*", "editor/core/uno.config.ts"],
+    "sharedPaths": [".github/workflows/*", "config/ci-deployment-policy.json", "config/links.ts", "config/monorepo-vite.ts", "scripts/ci/*", "editor/core/uno.config.ts"],
     "projects": {
       "docs": {
         "name": "advjs-docs-preview",

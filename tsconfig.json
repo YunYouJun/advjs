@@ -25,11 +25,11 @@
       "@advjs/examples/*": [
         "./packages/examples/*"
       ],
+      "@advjs/parser/character": [
+        "./packages/parser/src/character-entry.ts"
+      ],
       "@advjs/parser/fs": [
         "./packages/parser/src/fs.ts"
-      ],
-      "@advjs/shared/*": [
-        "./packages/shared/src/*"
       ],
       "@advjs/theme-default/*": [
         "themes/theme-default/*"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { JsonHighlightToken } from '../../../../../../packages/shared/json-highlight'
+import type { JsonHighlightToken } from '../../../../../../packages/devtools/src/json-highlight'
 import { computed, shallowRef, watch } from 'vue'
 import { describeReportValue } from '../../../../../../apps/desktop/src/error-report'
 import { highlightJson } from '../../../services/shiki'

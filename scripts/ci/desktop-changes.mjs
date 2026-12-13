@@ -22,6 +22,8 @@ const files = new Set([
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
   'uno.config.ts',
+  'config/links.ts',
+  'config/monorepo-vite.ts',
   'scripts/prepare-workspace.mjs',
   'scripts/ci/desktop-changes.mjs',
   'scripts/ci/desktop-required.mjs',

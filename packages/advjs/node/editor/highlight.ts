@@ -2,7 +2,7 @@ import type { ShikiServiceApi } from '@devframes/service-shiki'
 import { tmpdir } from 'node:os'
 import process from 'node:process'
 import { join } from 'pathe'
-import { canHighlightJson, createJsonHighlightPalette, flattenJsonHighlightTokens } from '../../../shared/json-highlight'
+import { canHighlightJson, createJsonHighlightPalette, flattenJsonHighlightTokens } from '../../../devtools/src/json-highlight'
 
 let service: Promise<{ api: ShikiServiceApi, palette: Map<string, string> }> | undefined
 

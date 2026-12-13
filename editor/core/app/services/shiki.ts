@@ -1,5 +1,5 @@
-import type { JsonHighlightToken } from '../../../../packages/shared/json-highlight'
-import { canHighlightJson } from '../../../../packages/shared/json-highlight'
+import type { JsonHighlightToken } from '../../../../packages/devtools/src/json-highlight'
+import { canHighlightJson } from '../../../../packages/devtools/src/json-highlight'
 import { readLocalEditorSession } from '../adapters/local/session'
 
 const cache = new Map<string, Promise<JsonHighlightToken[] | undefined>>()

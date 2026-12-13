@@ -1,6 +1,5 @@
 import type { VRMManager } from 'babylon-vrm-loader'
-import { createArcRotateCamera, createGridGround, createRotatePointLight, createVRM, createVRMScene, getVrmManager } from '@advjs/plugin-babylon'
-import { demoVrm } from '@advjs/shared'
+import { createArcRotateCamera, createGridGround, createRotatePointLight, createVRM, createVRMScene, demoVrm, getVrmManager } from '@advjs/plugin-babylon'
 
 import * as BABYLON from '@babylonjs/core'
 import { useVrmStore } from '../stores/vrm'

@@ -156,6 +156,7 @@ export async function readLaunchNpmDiagnostics(temporaryRoot: string) {
 export async function createLaunchRegistry(packageManifest: PackedManifest, tarballDirectory: string) {
   const metadata = new Map<string, { item: PackedManifestItem, packedPackage: Record<string, unknown>, tarballPath: string }>()
   const tarballs = new Map<string, Buffer>()
+  const upstreamCache = new Map<string, Promise<{ body: Buffer, cacheControl: string, contentType: string, status: number }>>()
   const localRequests: string[] = []
   const sockets = new Set<import('node:net').Socket>()
   const upstreamController = new AbortController()
@@ -215,23 +216,55 @@ export async function createLaunchRegistry(packageManifest: PackedManifest, tarb
         return
       }
 
-      const upstream = await fetch(`https://registry.npmjs.org${request.url || '/'}`, {
-        body: request.method === 'GET' || request.method === 'HEAD' ? undefined : await requestBody(request),
-        headers: {
-          'accept': request.headers.accept || 'application/json',
-          'content-type': request.headers['content-type'] || 'application/json',
-          'user-agent': 'advjs-local-registry/1',
-        },
-        method: request.method,
-        signal: upstreamController.signal,
+      const targetUrl = `https://registry.npmjs.org${request.url || '/'}`
+      const accept = request.headers.accept || 'application/json'
+      const fetchUpstream = async () => {
+        const upstream = await fetch(targetUrl, {
+          body: request.method === 'GET' || request.method === 'HEAD' ? undefined : await requestBody(request),
+          headers: {
+            'accept': accept,
+            'content-type': request.headers['content-type'] || 'application/json',
+            'user-agent': 'advjs-local-registry/1',
+          },
+          method: request.method,
+          signal: upstreamController.signal,
+        })
+        const body = Buffer.from(await upstream.arrayBuffer())
+        return {
+          body,
+          cacheControl: upstream.headers.get('cache-control') || 'no-cache',
+          contentType: upstream.headers.get('content-type') || 'application/octet-stream',
+          status: upstream.status,
+        }
+      }
+
+      let result: { body: Buffer, cacheControl: string, contentType: string, status: number }
+      if (request.method === 'GET') {
+        const cacheKey = `${request.url || '/'}::${accept}`
+        let pending = upstreamCache.get(cacheKey)
+        if (!pending) {
+          pending = fetchUpstream().then((resolved) => {
+            if (resolved.status !== 200)
+              upstreamCache.delete(cacheKey)
+            return resolved
+          }, (error) => {
+            upstreamCache.delete(cacheKey)
+            throw error
+          })
+          upstreamCache.set(cacheKey, pending)
+        }
+        result = await pending
+      }
+      else {
+        result = await fetchUpstream()
+      }
+
+      response.writeHead(result.status, {
+        'cache-control': result.cacheControl,
+        'content-length': result.body.length,
+        'content-type': result.contentType,
       })
-      const body = Buffer.from(await upstream.arrayBuffer())
-      response.writeHead(upstream.status, {
-        'cache-control': upstream.headers.get('cache-control') || 'no-cache',
-        'content-length': body.length,
-        'content-type': upstream.headers.get('content-type') || 'application/octet-stream',
-      })
-      response.end(body)
+      response.end(result.body)
     }
     catch (error) {
       response.statusCode = 502
@@ -256,6 +289,7 @@ export async function createLaunchRegistry(packageManifest: PackedManifest, tarb
     localRequests,
     url,
     close: async () => {
+      upstreamCache.clear()
       upstreamController.abort()
       server.close()
       server.closeAllConnections()

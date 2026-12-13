@@ -2,7 +2,7 @@
  * Public client surface for hosts that embed the ADV runtime directly.
  *
  * The standalone app compiler is intentionally excluded because it consumes
- * virtual modules provided by `@advjs/vite-plugin-adv`. Embedded hosts provide
+ * virtual modules provided by `advjs/vite`. Embedded hosts provide
  * their config and runtime plugins directly through `setupAdvContext()`.
  */
 export * from './composables'

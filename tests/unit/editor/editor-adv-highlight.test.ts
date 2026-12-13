@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { projectFileLanguage } from '../../../editor/core/app/utils/project-files'
+import { ADV_LANGUAGE_ID, ADV_MONACO_THEMES, advMonacoTheme, advMonacoThemeRules, createAdvTokensProvider, registerAdvMonacoLanguage } from '../../../packages/parser/syntaxes/adv-monaco'
 import advPalette from '../../../packages/parser/syntaxes/adv.palette.json'
-import { ADV_LANGUAGE_ID, ADV_MONACO_THEMES, advMonacoTheme, advMonacoThemeRules, createAdvTokensProvider, registerAdvMonacoLanguage } from '../../../packages/shared/adv-monaco'
 
 const hello = readFileSync(resolve(import.meta.dirname, '../../../demo/starter/public/md/chapters/hello.adv.md'), 'utf8')
 
