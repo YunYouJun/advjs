@@ -29,9 +29,13 @@ async function main(directory) {
   const manifest = await verifyNpmArtifact(directory)
   const tools = join(directory, '.npm-tools')
   await mkdir(tools, { recursive: true })
-  await writeFile(join(tools, 'package.json'), JSON.stringify({ private: true, packageManager: 'pnpm@12.12.1' }))
+  await writeFile(join(tools, 'package.json'), JSON.stringify({
+    private: true,
+    packageManager: 'pnpm@12.12.1',
+    dependencies: { npm: NPM_CLI_VERSION },
+  }))
   await writeFile(join(tools, 'pnpm-workspace.yaml'), JSON.stringify({ allowBuilds: {} }))
-  run('pnpm', ['--dir', tools, 'add', `npm@${NPM_CLI_VERSION}`, '--ignore-scripts'])
+  run('pnpm', ['--dir', tools, 'install', '--ignore-scripts', '--no-frozen-lockfile'])
 
   // Pin npm's config/2FA implementation together. The trust API supports
   // manageDistTags; npm trust's flags do not yet expose that permission.
