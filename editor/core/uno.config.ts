@@ -8,7 +8,18 @@ export default defineConfig({
   presets: [
     presetWind4(),
     presetAdv(),
-    presetAttributify(),
+    presetAttributify({
+      ignoreAttributes: [
+        'placeholder',
+        'fill',
+        'opacity',
+        'stroke-opacity',
+        'data-adv-color-scheme',
+        'data-adv-ui',
+        'data-adv-authoring',
+        'data-adv-key-controls',
+      ],
+    }),
     presetIcons({
       scale: 1.2,
     }),

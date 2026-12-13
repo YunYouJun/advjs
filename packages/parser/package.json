@@ -1,7 +1,7 @@
 {
   "name": "@advjs/parser",
   "type": "module",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "A parser for advjs.",
   "author": {
     "name": "YunYouJun",
@@ -53,9 +53,9 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@advjs/audio": "workspace:0.1.5",
-    "@advjs/types": "workspace:0.1.5",
-    "@advjs/unocss": "workspace:0.1.5",
+    "@advjs/audio": "workspace:0.1.6",
+    "@advjs/types": "workspace:0.1.6",
+    "@advjs/unocss": "workspace:0.1.6",
     "@types/mdast": "catalog:types",
     "consola": "catalog:cli",
     "floating-vue": "catalog:",
