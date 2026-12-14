@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
 import { npmTrustConfiguration } from '../../../scripts/release/configure-npm-oidc.mjs'
-import { assertOidcEnvironment, reusePublishedNpmArchives, uploadNpmPackages, verifyCandidateRun, verifyNpmArtifact, verifySourceChecks } from '../../../scripts/release/npm-oidc.mjs'
+import { assertOidcEnvironment, reusePublishedNpmArchives, uploadNpmPackages, verifyCandidateRun, verifyNpmArtifact, verifyPublicPackages, verifySourceChecks } from '../../../scripts/release/npm-oidc.mjs'
 import { LAUNCH_VERSION, PACKAGE_SPECS } from '../../../scripts/release/package-specs.mjs'
 
 const directories: string[] = []
@@ -167,5 +167,54 @@ describe('npm OIDC release', () => {
     expect(workflow.jobs.promote.needs).toBe('pinned-smoke')
     expect(workflow.jobs['default-smoke'].needs).toBe('promote')
     expect(JSON.stringify(workflow)).not.toContain('secrets.NPM_TOKEN')
+  })
+
+  it('retries transient non-200 tarball CDN responses while waiting for npm availability', async () => {
+    const payload = Buffer.from('verified-tarball-bytes')
+    const integrity = `sha512-${createHash('sha512').update(payload).digest('base64')}`
+    const manifest = {
+      packages: [
+        { name: '@advjs/assets', version: LAUNCH_VERSION, integrity },
+      ],
+    }
+    const lookup = async () => ({
+      versions: {
+        [LAUNCH_VERSION]: {
+          dist: { integrity, tarball: 'https://registry.npmjs.org/@advjs/assets/-/assets.tgz' },
+        },
+      },
+    })
+    let attempts = 0
+    const sleeps: number[] = []
+    const fetchArchive = async () => {
+      attempts++
+      if (attempts === 1)
+        return { status: 404, body: { cancel: async () => {} } }
+      return { status: 200, arrayBuffer: async () => payload }
+    }
+
+    await verifyPublicPackages(manifest, {
+      waitForAvailability: true,
+      lookup,
+      fetchArchive,
+      sleep: async (ms: number) => {
+        sleeps.push(ms)
+      },
+      intervalMs: 25,
+    })
+
+    expect(attempts).toBe(2)
+    expect(sleeps).toEqual([25])
+
+    await expect(verifyPublicPackages(manifest, {
+      waitForAvailability: false,
+      lookup,
+      fetchArchive: async () => ({ status: 404, body: { cancel: async () => {} } }),
+    })).rejects.toThrow()
+  })
+
+  it('disables pnpm release-age cooldown in isolated public scaffolder smoke checks', async () => {
+    const script = await readFile(new URL('../../../scripts/release/verify-public-scaffolder.mjs', import.meta.url), 'utf8')
+    expect(script.match(/dlxCacheMaxAge:\s*0,\s*minimumReleaseAge:\s*0/g)?.length).toBeGreaterThanOrEqual(2)
   })
 })

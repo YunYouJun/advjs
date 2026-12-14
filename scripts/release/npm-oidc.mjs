@@ -143,25 +143,40 @@ export async function uploadNpmPackages(manifest, options) {
   }
 }
 
-async function verifyPublicPackages(manifest, { waitForAvailability = true } = {}) {
+export async function verifyPublicPackages(
+  manifest,
+  {
+    waitForAvailability = true,
+    lookup = metadata,
+    fetchArchive = url => fetch(url, { signal: AbortSignal.timeout(60000) }),
+    sleep = ms => new Promise(resolveDelay => setTimeout(resolveDelay, ms)),
+    timeoutMs = 30 * 60 * 1000,
+    intervalMs = 10000,
+  } = {},
+) {
   for (const pkg of manifest.packages) {
-    const deadline = Date.now() + 30 * 60 * 1000
+    const deadline = Date.now() + timeoutMs
     let published
+    let archive
     let attempt = 0
-    while (Date.now() < deadline) {
-      published = (await metadata(pkg))?.versions?.[pkg.version]
-      if (published)
-        break
-      if (!waitForAvailability)
+    while (true) {
+      published = (await lookup(pkg))?.versions?.[pkg.version]
+      if (published) {
+        assert.equal(published.dist.integrity, pkg.integrity)
+        archive = await fetchArchive(published.dist.tarball)
+        if (archive.status === 200)
+          break
+        await archive.body?.cancel?.().catch(() => {})
+      }
+      if (!waitForAvailability || Date.now() >= deadline)
         break
       if (attempt++ % 6 === 0)
-        console.log(`Waiting for npm scanning: ${pkg.name}@${pkg.version}`)
-      await new Promise(resolveDelay => setTimeout(resolveDelay, 10000))
+        console.log(`Waiting for npm ${published ? 'tarball CDN' : 'scanning'}: ${pkg.name}@${pkg.version}`)
+      await sleep(intervalMs)
     }
     assert(published, `${pkg.name}: npm has not made the accepted upload available; inspect its scan status`)
     assert.equal(published.dist.integrity, pkg.integrity)
-    const archive = await fetch(published.dist.tarball, { signal: AbortSignal.timeout(60000) })
-    assert.equal(archive.status, 200)
+    assert.equal(archive?.status, 200)
     assert.equal(`sha512-${createHash('sha512').update(Buffer.from(await archive.arrayBuffer())).digest('base64')}`, pkg.integrity)
     console.log(`Verified public archive: ${pkg.name}@${pkg.version}`)
   }
