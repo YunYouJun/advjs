@@ -13,7 +13,7 @@ permissions: {}
 
 jobs:
   release-notes:
-    uses: YunYouJun/ai/.github/workflows/release-notes.yml@d62e0cf890a0999c027c8e2589808b0f314d2de9
+    uses: YunYouJun/ai/.github/workflows/release-notes.yml@f3e27bea15ab807cd99a384133c9f3238087f58d
     permissions:
       actions: read
       contents: write

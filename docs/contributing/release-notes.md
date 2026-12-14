@@ -44,27 +44,27 @@ Release 顶部提供“简体中文 · English · 完整变更记录”导航，
 
 ## 手动补生成
 
-在 Actions 中选择“AI Release Notes”→ Run workflow，选择包含最新工作流的默认分支 `dev`，只需填写目标 tag；高级选项通过可选的 `options` JSON 传入。工作流文件名保留 `release-notes-zh.lock.yml`，兼容既有调用；它现在是手写的轻量调用入口，不再是本仓库编译的文件。默认补齐中英文：
+在 Actions 中选择“AI Release Notes”→ Run workflow，选择包含最新工作流的默认分支 `main`，只需填写目标 tag；高级选项通过可选的 `options` JSON 传入。工作流文件名保留 `release-notes-zh.lock.yml`，兼容既有调用；它现在是手写的轻量调用入口，不再是本仓库编译的文件。默认补齐中英文：
 
 ```bash
-gh workflow run release-notes-zh.lock.yml -R YunYouJun/advjs --ref dev \
+gh workflow run release-notes-zh.lock.yml -R YunYouJun/advjs --ref main \
   -f tag=v0.4.1
 ```
 
 先预览旧 tag，不创建或修改 Release：
 
 ```bash
-gh workflow run release-notes-zh.lock.yml -R YunYouJun/advjs --ref dev \
+gh workflow run release-notes-zh.lock.yml -R YunYouJun/advjs --ref main \
   -f tag=core-v0.1.2 -f options='{"dry_run":true}'
 ```
 
 只补英文，或只重写英文：
 
 ```bash
-gh workflow run release-notes-zh.lock.yml -R YunYouJun/advjs --ref dev \
+gh workflow run release-notes-zh.lock.yml -R YunYouJun/advjs --ref main \
   -f tag=v0.4.1 -f options='{"language":"en"}'
 
-gh workflow run release-notes-zh.lock.yml -R YunYouJun/advjs --ref dev \
+gh workflow run release-notes-zh.lock.yml -R YunYouJun/advjs --ref main \
   -f tag=v0.4.1 -f options='{"language":"en","force":true}'
 ```
 
