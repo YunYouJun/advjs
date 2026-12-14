@@ -10,7 +10,7 @@
  *
  * Statuses are checked against what is actually published (npm `latest`, GitHub releases, live
  * sites), not against the docs alone. Record the evidence in `note` and the date in `checked`.
- * Last full pass: 2026-12-13, against npm 0.1.6 (published 2026-12-13) and GitHub release v0.1.4.
+ * Last full pass: 2026-12-14, against npm 0.1.6 (published 2026-12-13) and GitHub release v0.1.6.
  */
 export type FeatureStatusKind = 'preview' | 'unreleased' | 'planned'
 
@@ -71,11 +71,11 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
     status: 'unreleased',
     label: { zh: 'Editor 桌面客户端', en: 'Editor desktop client' },
     note: {
-      zh: '打包流程在仓库里（apps/desktop 0.1.6）；GitHub Release v0.1.4 还没有附带客户端安装包。',
-      en: 'The packaging pipeline is in the repository (apps/desktop 0.1.6); GitHub release v0.1.4 has no client builds attached yet.',
+      zh: '打包流程在仓库里（apps/desktop 0.1.6）；GitHub Release v0.1.6 还没有附带客户端安装包。',
+      en: 'The packaging pipeline is in the repository (apps/desktop 0.1.6); GitHub release v0.1.6 has no client builds attached yet.',
     },
     docs: '/guide/editor/desktop',
-    checked: '2026-12-13',
+    checked: '2026-12-14',
   },
   'studio': {
     status: 'preview',

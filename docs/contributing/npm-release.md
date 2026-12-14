@@ -11,7 +11,7 @@
 若同版本已发布，压缩容器可能因打包平台不同而改变 SHA-512。准备流程仅在完整解压 tar 数据逐字节一致时复用已发布的原始 archive，并记录两个校验值；文件内容或 tar 元数据有任何变化都会阻止复用。
 
 ```bash
-gh workflow run release-npm.yml --ref dev -f operation=prepare
+gh workflow run release-npm.yml --ref main -f operation=prepare
 gh run list --workflow release-npm.yml
 ```
 
@@ -47,7 +47,7 @@ pnpm exec node scripts/release/configure-npm-oidc.mjs release/npm-setup
 初始化完成后，从准备候选包时的同一提交运行 `publish`：
 
 ```bash
-gh workflow run release-npm.yml --ref dev \
+gh workflow run release-npm.yml --ref main \
   -f operation=publish \
   -f candidate_run_id=<prepare-run-id>
 ```
@@ -59,7 +59,7 @@ gh workflow run release-npm.yml --ref dev \
 npm 接受上传后可能需要数分钟扫描，暂时不可安装不代表上传失败。发布作业保存 `npm-publication-<run-id>`，中断后使用其记录恢复，避免再次上传已接受但尚未公开的版本：
 
 ```bash
-gh workflow run release-npm.yml --ref dev \
+gh workflow run release-npm.yml --ref main \
   -f operation=publish \
   -f candidate_run_id=<prepare-run-id> \
   -f resume_publication_run_id=<previous-publish-run-id>

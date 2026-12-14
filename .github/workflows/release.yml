@@ -142,7 +142,7 @@ jobs:
   release-notes:
     needs: [transaction, desktop]
     if: inputs.operation == 'promote' && !inputs.dry_run
-    uses: YunYouJun/ai/.github/workflows/release-notes.lock.yml@d62e0cf890a0999c027c8e2589808b0f314d2de9
+    uses: YunYouJun/ai/.github/workflows/release-notes.lock.yml@f3e27bea15ab807cd99a384133c9f3238087f58d
     permissions:
       actions: read
       contents: write
