@@ -34,3 +34,9 @@ export const PACKAGE_SPECS = Object.freeze([
     ],
   },
 ])
+
+export const ALIGNED_PACKAGE_PATHS = Object.freeze([
+  '.',
+  'apps/desktop',
+  ...PACKAGE_SPECS.map(spec => spec.path),
+])

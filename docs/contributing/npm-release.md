@@ -4,6 +4,8 @@
 
 ## 准备固定包
 
+升级新版本时，可先运行 `pnpm release`（基于 `bumpp` 与根目录 `bump.config.ts` 自动对齐根包、桌面端、14 个公开包、`LAUNCH_VERSION`、`workspace:<version>` 依赖及 `pnpm-lock.yaml`，默认不直接提交或推送，以配合 `main` 的 PR 保护），合入 `main` 并等待 CI 通过后，再执行 `prepare` 操作。
+
 选择已通过完整 ADV.JS CI 的提交所在分支，从同一分支运行 workflow 的 `prepare` 操作。该流程检查精确提交的 CI、构建包并上传 `npm-packages-<run-id>`，其中包含 `packages.json` 和所有 `.tgz`。
 
 公开包的 `repository.url` 必须指向 `YunYouJun/advjs` 的仓库根地址，子目录填写在 `repository.directory` 中。准备、初始化和上传都会检查 tarball 内的仓库元数据，缺失或指向其他位置时停止操作，避免 OIDC provenance 验证失败。
