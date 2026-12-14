@@ -1,15 +1,16 @@
+import { existsSync } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { digest } from './integrity.mjs'
 import { inspectPackedTarball, validatePackageRepository } from './package-archive.mjs'
-import { ENTRY_PACKAGES, LAUNCH_VERSION, PACKAGE_SPECS } from './package-specs.mjs'
+import { ALIGNED_PACKAGE_PATHS, ENTRY_PACKAGES, LAUNCH_VERSION, PACKAGE_SPECS } from './package-specs.mjs'
 
 import { runPnpm as executePnpm } from './run-command.mjs'
 
 export { inspectPackedTarball, readTarEntries } from './package-archive.mjs'
-export { ENTRY_PACKAGES, LAUNCH_VERSION, PACKAGE_SPECS } from './package-specs.mjs'
+export { ALIGNED_PACKAGE_PATHS, ENTRY_PACKAGES, LAUNCH_VERSION, PACKAGE_SPECS } from './package-specs.mjs'
 
 const PUBLIC_DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies']
 
@@ -55,6 +56,17 @@ export async function validateWorkspacePackageGraph(root) {
     }
 
     packages.push(manifest)
+  }
+
+  if (existsSync(resolve(root, 'package.json'))) {
+    const publicPaths = new Set(PACKAGE_SPECS.map(spec => spec.path))
+    for (const alignedPath of ALIGNED_PACKAGE_PATHS) {
+      if (publicPaths.has(alignedPath))
+        continue
+      const manifest = await readPackageJson(root, { path: alignedPath })
+      if (manifest.version !== LAUNCH_VERSION)
+        throw new Error(`${alignedPath}/package.json must use launch version ${LAUNCH_VERSION}, received ${manifest.version}`)
+    }
   }
 
   return {

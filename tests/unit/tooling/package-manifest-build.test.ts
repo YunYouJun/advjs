@@ -1,13 +1,22 @@
 // @vitest-environment node
 
 import { Buffer } from 'node:buffer'
-import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { describe, expect, it, vi } from 'vitest'
-import { buildLaunchPackages, createPackageManifest, inspectPackedTarball, LAUNCH_VERSION, PACKAGE_SPECS } from '../../../scripts/release/package-manifest.mjs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import bumpConfig from '../../../bump.config.ts'
+import { ALIGNED_PACKAGE_PATHS, buildLaunchPackages, createPackageManifest, inspectPackedTarball, LAUNCH_VERSION, PACKAGE_SPECS, validateWorkspacePackageGraph } from '../../../scripts/release/package-manifest.mjs'
+import { syncWorkspaceVersions } from '../../../scripts/release/sync-workspace-versions.mjs'
 
 const root = resolve(import.meta.dirname, '../../..')
+const tempDirs: string[] = []
+
+afterEach(async () => {
+  for (const dir of tempDirs.splice(0))
+    await rm(dir, { force: true, recursive: true })
+})
 
 function packageArchive(files: Record<string, string>) {
   const records = Object.entries(files).flatMap(([name, content]) => {
@@ -130,5 +139,82 @@ describe('launch package executables', () => {
     expect(manifest.bin['adv-audio-server']).toBe('./bin/audio-server.mjs')
     for (const entry of new Set<string>(Object.values(manifest.bin)))
       expect(await readFile(resolve(root, 'packages/advjs', entry), 'utf8')).toMatch(/^#!\/usr\/bin\/env node/u)
+  })
+})
+
+describe('version alignment and bumpp automation', () => {
+  it('validates aligned root and desktop versions alongside the public package graph', async () => {
+    const graph = await validateWorkspacePackageGraph(root)
+    expect(graph.version).toBe(LAUNCH_VERSION)
+
+    const invalidRoot = await mkdtemp(join(tmpdir(), 'advjs-aligned-version-'))
+    tempDirs.push(invalidRoot)
+    for (const relPath of ALIGNED_PACKAGE_PATHS) {
+      const targetDir = relPath === '.' ? invalidRoot : join(invalidRoot, relPath)
+      await mkdir(targetDir, { recursive: true })
+      const src = JSON.parse(await readFile(resolve(root, relPath, 'package.json'), 'utf8'))
+      if (relPath === '.')
+        src.version = '0.1.1'
+      await writeFile(join(targetDir, 'package.json'), JSON.stringify(src, null, 2))
+    }
+
+    await expect(validateWorkspacePackageGraph(invalidRoot)).rejects.toThrow(`./package.json must use launch version ${LAUNCH_VERSION}`)
+  })
+
+  it('derives bumpp targets from ALIGNED_PACKAGE_PATHS and syncs pins without direct pushes', () => {
+    const expectedManifests = ALIGNED_PACKAGE_PATHS.map(dir => (dir === '.' ? 'package.json' : `${dir}/package.json`))
+    for (const file of [...expectedManifests, 'scripts/release/package-specs.mjs', 'tests/launch/packed-install.test.ts'])
+      expect(bumpConfig.files).toContain(file)
+
+    expect(bumpConfig.all).toBe(true)
+    expect(bumpConfig.commit).toBe(false)
+    expect(bumpConfig.tag).toBe(false)
+    expect(bumpConfig.push).toBe(false)
+    expect(bumpConfig.install).toBe(false)
+    expect(bumpConfig.execute).toBe('node scripts/release/sync-workspace-versions.mjs')
+  })
+
+  it('rewrites pinned workspace:<version> dependencies without touching workspace:*', async () => {
+    const tempRoot = await mkdtemp(join(tmpdir(), 'advjs-sync-pins-'))
+    tempDirs.push(tempRoot)
+
+    await writeFile(join(tempRoot, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n  - themes/*\n')
+    await writeFile(join(tempRoot, 'package.json'), JSON.stringify({
+      name: '@advjs/monorepo',
+      devDependencies: {
+        '@advjs/types': 'workspace:*',
+        'advjs': 'workspace:*',
+      },
+    }, null, 2))
+
+    await mkdir(join(tempRoot, 'packages/advjs'), { recursive: true })
+    await writeFile(join(tempRoot, 'packages/advjs/package.json'), JSON.stringify({
+      name: 'advjs',
+      dependencies: {
+        '@advjs/core': `workspace:${LAUNCH_VERSION}`,
+        'unrelated': '^1.0.0',
+      },
+    }, null, 2))
+
+    await mkdir(join(tempRoot, 'themes/theme-starter'), { recursive: true })
+    await writeFile(join(tempRoot, 'themes/theme-starter/package.json'), JSON.stringify({
+      name: '@advjs/theme-starter',
+      dependencies: {
+        '@advjs/client': `workspace:${LAUNCH_VERSION}`,
+      },
+    }, null, 2))
+
+    const updated = await syncWorkspaceVersions(tempRoot, '0.2.0')
+    expect(updated).toEqual(['packages/advjs/package.json', 'themes/theme-starter/package.json'])
+
+    const rootPkg = JSON.parse(await readFile(join(tempRoot, 'package.json'), 'utf8'))
+    expect(rootPkg.devDependencies.advjs).toBe('workspace:*')
+
+    const advPkg = JSON.parse(await readFile(join(tempRoot, 'packages/advjs/package.json'), 'utf8'))
+    expect(advPkg.dependencies['@advjs/core']).toBe('workspace:0.2.0')
+    expect(advPkg.dependencies.unrelated).toBe('^1.0.0')
+
+    const starterPkg = JSON.parse(await readFile(join(tempRoot, 'themes/theme-starter/package.json'), 'utf8'))
+    expect(starterPkg.dependencies['@advjs/client']).toBe('workspace:0.2.0')
   })
 })
