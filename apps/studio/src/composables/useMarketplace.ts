@@ -1,6 +1,6 @@
-import type cloudbase from '@cloudbase/js-sdk'
 import type { StudioProject } from '../stores/useStudioStore'
 import type { MarketDuration, MarketGenre, MarketStyle } from '../utils/marketTaxonomy'
+import type { RemoteApp } from '@/types/remote'
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/useAuthStore'
 import { createNotifications } from '../stores/useNotificationsStore'
@@ -99,7 +99,7 @@ export function useMarketplace() {
   const isBusy = ref(false)
   const error = ref<string | null>(null)
 
-  function getDb(cloudApp: cloudbase.app.App) {
+  function getDb(cloudApp: RemoteApp) {
     return cloudApp.database()
   }
 
@@ -121,7 +121,7 @@ export function useMarketplace() {
    * likes). See `cloudbase/README.md` → 「跨用户计数写入」.
    */
   async function callMarketStats(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     data: Record<string, unknown>,
   ): Promise<MarketStatsResult> {
     const res = await cloudApp.callFunction({ name: 'marketStats', data })
@@ -134,7 +134,7 @@ export function useMarketplace() {
    * cap in `useFollow.listFollowers`.
    */
   async function fanOutNewProject(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     authorId: string,
     marketDocId: string,
     record: Omit<MarketplaceRecord, '_id'>,
@@ -159,7 +159,7 @@ export function useMarketplace() {
    * Publish a project to the marketplace.
    */
   async function publishProject(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     project: StudioProject,
     options: {
       tags: string[]
@@ -251,7 +251,7 @@ export function useMarketplace() {
    * Browse marketplace items with search, tag filter, and sort.
    */
   async function browseMarket(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     options?: {
       search?: string
       tag?: string
@@ -325,7 +325,7 @@ export function useMarketplace() {
    * Get a single marketplace record by ID.
    */
   async function getMarketItem(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     marketId: string,
   ): Promise<MarketplaceRecord | null> {
     try {
@@ -342,7 +342,7 @@ export function useMarketplace() {
    * Increment download count when a user installs a project.
    */
   async function incrementDownloads(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     marketId: string,
   ): Promise<void> {
     try {
@@ -360,7 +360,7 @@ export function useMarketplace() {
    * Fetch published projects by a specific user (for creator profile).
    */
   async function fetchCreatorProjects(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     ownerId: string,
   ): Promise<MarketplaceRecord[]> {
     try {
@@ -384,7 +384,7 @@ export function useMarketplace() {
    * Submit a review for a marketplace item.
    */
   async function submitReview(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     marketId: string,
     rating: number,
     comment: string,
@@ -427,7 +427,7 @@ export function useMarketplace() {
    * Fetch reviews for a marketplace item.
    */
   async function fetchReviews(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     marketId: string,
     limit = 20,
   ): Promise<ReviewRecord[]> {
@@ -452,7 +452,7 @@ export function useMarketplace() {
    * like was rejected/failed, so the caller can reconcile instead of blindly +1.
    */
   async function likeReview(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     reviewId: string,
   ): Promise<number | null> {
     try {
@@ -468,7 +468,7 @@ export function useMarketplace() {
 
   /** Create or replace the project author's one-level reply to a review. */
   async function replyToReview(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     reviewId: string,
     comment: string,
   ): Promise<boolean> {
@@ -488,7 +488,7 @@ export function useMarketplace() {
 
   /** Submit one pending report per user and project. */
   async function reportProject(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     marketId: string,
     reason: ReportReason,
     details = '',
@@ -514,7 +514,7 @@ export function useMarketplace() {
    * moderation role can reuse the same write path via a cloud function.
    */
   async function setFeatured(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     marketId: string,
     featured: boolean,
   ): Promise<boolean> {
@@ -535,7 +535,7 @@ export function useMarketplace() {
    * Unlist (unpublish) a marketplace item.
    */
   async function unlistProject(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     marketId: string,
   ): Promise<boolean> {
     try {

@@ -1,12 +1,12 @@
-import type cloudbase from '@cloudbase/js-sdk'
 import type { Doc } from 'yjs'
+import type { RemoteApp } from '@/types/remote'
 import * as Y from 'yjs'
 
 // --- Types ---
 
 export interface YCloudbaseProviderOptions {
   /** CloudBase app instance */
-  cloudApp: cloudbase.app.App
+  cloudApp: RemoteApp
   /** Room ID (CloudBase collab room _id) */
   roomId: string
   /** Client identifier (usually user UID) */
@@ -78,7 +78,7 @@ const DEFAULT_AWARENESS_INTERVAL = 1000
  */
 export class YCloudbaseProvider {
   private doc: Doc
-  private cloudApp: cloudbase.app.App
+  private cloudApp: RemoteApp
   private roomId: string
   private clientId: string
   private displayName: string
@@ -547,7 +547,7 @@ export class YCloudbaseProvider {
    * Compact old updates into a single snapshot when threshold is exceeded.
    */
   private async maybeCompact(
-    db: ReturnType<cloudbase.app.App['database']>,
+    db: ReturnType<RemoteApp['database']>,
     currentSeq: number,
   ): Promise<void> {
     // Only compact every N local flushes and only if we're the one who triggered it.

@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteApp } from '@/types/remote'
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/useAuthStore'
 import { track } from '../utils/telemetry'
@@ -32,11 +32,11 @@ export function useFollow() {
   const isBusy = ref(false)
   const error = ref<string | null>(null)
 
-  function getCollection(cloudApp: cloudbase.app.App) {
+  function getCollection(cloudApp: RemoteApp) {
     return cloudApp.database().collection(COLLECTION_FOLLOWS)
   }
 
-  async function follow(cloudApp: cloudbase.app.App, followeeId: string): Promise<boolean> {
+  async function follow(cloudApp: RemoteApp, followeeId: string): Promise<boolean> {
     const followerId = authStore.userId
     if (!followerId || followerId === followeeId)
       return false
@@ -72,7 +72,7 @@ export function useFollow() {
     }
   }
 
-  async function unfollow(cloudApp: cloudbase.app.App, followeeId: string): Promise<boolean> {
+  async function unfollow(cloudApp: RemoteApp, followeeId: string): Promise<boolean> {
     const followerId = authStore.userId
     if (!followerId)
       return false
@@ -101,7 +101,7 @@ export function useFollow() {
     }
   }
 
-  async function isFollowing(cloudApp: cloudbase.app.App, followeeId: string): Promise<boolean> {
+  async function isFollowing(cloudApp: RemoteApp, followeeId: string): Promise<boolean> {
     const followerId = authStore.userId
     if (!followerId)
       return false
@@ -120,7 +120,7 @@ export function useFollow() {
   /**
    * Return the UIDs of users following `followeeId`. Used for notification fan-out.
    */
-  async function listFollowers(cloudApp: cloudbase.app.App, followeeId: string): Promise<FollowRecord[]> {
+  async function listFollowers(cloudApp: RemoteApp, followeeId: string): Promise<FollowRecord[]> {
     try {
       const result = await getCollection(cloudApp)
         .where({ followeeId })
@@ -133,7 +133,7 @@ export function useFollow() {
     }
   }
 
-  async function countFollowers(cloudApp: cloudbase.app.App, followeeId: string): Promise<number> {
+  async function countFollowers(cloudApp: RemoteApp, followeeId: string): Promise<number> {
     try {
       const result = await getCollection(cloudApp).where({ followeeId }).count()
       return (result as { total?: number }).total ?? 0
@@ -143,7 +143,7 @@ export function useFollow() {
     }
   }
 
-  async function countFollowing(cloudApp: cloudbase.app.App, followerId: string): Promise<number> {
+  async function countFollowing(cloudApp: RemoteApp, followerId: string): Promise<number> {
     try {
       const result = await getCollection(cloudApp).where({ followerId }).count()
       return (result as { total?: number }).total ?? 0

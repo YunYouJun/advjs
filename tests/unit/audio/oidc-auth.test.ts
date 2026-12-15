@@ -2,27 +2,15 @@
 import { Buffer } from 'node:buffer'
 import { rm } from 'node:fs/promises'
 import { describe, expect, it, vi } from 'vitest'
-import { createCloudBaseVoiceSessionAuthenticator } from '../../../packages/advjs/node/audio/cloudbase-auth'
+import { createOidcVoiceSessionAuthenticator } from '../../../packages/advjs/node/audio/oidc-auth'
 import { createStudioVoiceService } from '../../../packages/advjs/node/audio/server'
 import { createEditorVoiceJobsFixture } from '../../fixtures/audio/editor-voice-jobs'
 
-const envId = 'cloud1-fixture-abc123'
 const userId = '9876543210123456789'
-const endpoint = `https://${envId}.api.tcloudbasegateway.com/auth/v1/user/me`
+const endpoint = 'https://auth.yunle.fun/api/auth/oauth2/userinfo'
 const token = 'test-only.opaque-access-token'
 const rawProfile = {
   sub: userId,
-  user_id: userId,
-  status: 'ACTIVE',
-  providers: [{ id: 'email', provider_user_id: 'test-only@example.org', name: 'Email', picture: '', url: '', meta: {} }],
-  name: 'Fixture user',
-  email: 'test-only@example.org',
-  phone_number: '+86 13000000000',
-  groups: [{ id: 'user' }],
-  meta: { department: 'fixture' },
-  internal_user_type: 'generalUser',
-  type: 'external',
-  user_source: 1,
 }
 
 function profileResponse(value: unknown = rawProfile, status = 200) {
@@ -30,10 +18,10 @@ function profileResponse(value: unknown = rawProfile, status = 200) {
 }
 function authenticator(response: () => Response | Promise<Response>) {
   const fetcher = vi.fn<typeof globalThis.fetch>(async () => await response())
-  return { fetcher, authenticate: createCloudBaseVoiceSessionAuthenticator({ envId, fetch: fetcher }) }
+  return { fetcher, authenticate: createOidcVoiceSessionAuthenticator({ fetch: fetcher }) }
 }
 
-describe('cloudbase authoritative voice session adapter', () => {
+describe('oIDC voice session adapter', () => {
   it('uses the fixed official GET endpoint and opaque bearer token, returning only canonical identity', async () => {
     const host = authenticator(() => profileResponse())
     expect(await host.authenticate(token)).toEqual({ accountId: userId })
@@ -44,29 +32,17 @@ describe('cloudbase authoritative voice session adapter', () => {
     expect(init!.body).toBeUndefined()
   })
 
-  it('accepts raw profiles using sub or user_id and registered custom/provider identities', async () => {
-    const { sub: _, ...withoutSub } = rawProfile
-    const { user_id: __, ...withoutUserId } = rawProfile
-    for (const profile of [withoutSub, withoutUserId, { ...rawProfile, providers: [{ id: 'custom-provider-id' }] }])
-      expect(await authenticator(() => profileResponse(profile)).authenticate(token)).toEqual({ accountId: userId })
-  })
-
   it.each([
-    { providers: [{ id: 'anonymous' }] },
-    { providers: [{ id: 'ANONYMOUS' }] },
-    { providers: [] },
-    { providers: null },
-    { providers: [{ id: 'email' }, { id: 'anonymous' }] },
+    { sub: 'anonymous' },
+    { sub: 'service_account' },
+    { user_id: 'different' },
     { is_anonymous: true },
     { isAnonymous: true },
     { scope: 'openid anonymous' },
-    { type: 'anonymous' },
-    { internal_user_type: 'anonymous' },
     { status: 'DEFAULT' },
     { status: 'PENDING' },
     { status: 'BLOCKED' },
     { status: 'active' },
-    { sub: 'different-user' },
     { sub: null },
     { sub: 'invalid/user', user_id: 'invalid/user' },
     { sub: '..', user_id: '..' },
@@ -76,8 +52,8 @@ describe('cloudbase authoritative voice session adapter', () => {
     expect(await authenticator(() => profileResponse({ ...rawProfile, ...override })).authenticate(token)).toBeUndefined()
   })
 
-  it('rejects missing UID/status/provider evidence and nested envelopes instead of guessing an identity', async () => {
-    for (const profile of [{ ...rawProfile, sub: undefined, user_id: undefined }, { ...rawProfile, providers: undefined }, { ...rawProfile, status: undefined }, { data: rawProfile }, [rawProfile], null])
+  it('rejects missing subject and nested envelopes instead of guessing an identity', async () => {
+    for (const profile of [{ ...rawProfile, sub: undefined, user_id: undefined }, { user_id: userId }, { data: rawProfile }, [rawProfile], null])
       expect(await authenticator(() => profileResponse(profile)).authenticate(token)).toBeUndefined()
   })
 
@@ -118,10 +94,9 @@ describe('cloudbase authoritative voice session adapter', () => {
     expect(host.fetcher).not.toHaveBeenCalled()
   })
 
-  it.each(['https://cloud1.example.org', 'cloud1.example.org', 'ENV-UPPERCASE', '-env', 'env-', 'env--double', 'env/route', 'env\r\n', 'x'.repeat(64)])('rejects noncanonical environment IDs without outputting or fetching them: %j', (invalid) => {
-    const fetcher = vi.fn<typeof globalThis.fetch>()
-    expect(() => createCloudBaseVoiceSessionAuthenticator({ envId: invalid, fetch: fetcher })).toThrow('ADV_AUDIO_CLOUDBASE_AUTH_CONFIG_INVALID')
-    expect(fetcher).not.toHaveBeenCalled()
+  it('rejects custom endpoints', () => {
+    const options = { url: 'https://untrusted.example.org', timeoutMs: 10 }
+    expect(() => createOidcVoiceSessionAuthenticator(options)).toThrow('ADV_AUDIO_OIDC_AUTH_CONFIG_INVALID')
   })
 
   it('enforces declared and streamed 64KiB bounds and cancels oversize bodies', async () => {
@@ -141,7 +116,7 @@ describe('cloudbase authoritative voice session adapter', () => {
     const fetcher = vi.fn<typeof globalThis.fetch>(async (_, init) => await new Promise<Response>((_, reject) => {
       init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true })
     }))
-    const authenticate = createCloudBaseVoiceSessionAuthenticator({ envId, fetch: fetcher, timeoutMs: 5 })
+    const authenticate = createOidcVoiceSessionAuthenticator({ fetch: fetcher, timeoutMs: 5 })
     expect(await authenticate(token)).toBeUndefined()
     expect(fetcher).toHaveBeenCalledOnce()
     expect(fetcher.mock.calls[0]![1]!.signal!.aborted).toBe(true)
@@ -150,12 +125,12 @@ describe('cloudbase authoritative voice session adapter', () => {
   it('plugs directly into the real service authentication contract without supplier execution', async () => {
     const source = await createEditorVoiceJobsFixture()
     const host = authenticator(() => profileResponse())
-    const service = await createStudioVoiceService({ host: '127.0.0.1', port: 0, stateDirectory: source.storeDirectory, allowedOrigins: ['http://localhost:3388'], authenticate: host.authenticate, projects: [{ accountId: userId, projectId: 'cloudbase-project', root: source.root, config: source.config }] })
+    const service = await createStudioVoiceService({ host: '127.0.0.1', port: 0, stateDirectory: source.storeDirectory, allowedOrigins: ['http://localhost:3388'], authenticate: host.authenticate, projects: [{ accountId: userId, projectId: 'oidc-project', root: source.root, config: source.config }] })
     try {
       const address = await service.start()
-      const response = await fetch(`${address.url}/v1/audio/projects/cloudbase-project/jobs`, { headers: { authorization: `Bearer ${token}`, origin: 'http://localhost:3388' } })
+      const response = await fetch(`${address.url}/v1/audio/projects/oidc-project/jobs`, { headers: { authorization: `Bearer ${token}`, origin: 'http://localhost:3388' } })
       expect(response.status).toBe(200)
-      expect(await response.json()).toMatchObject({ accountId: userId, projectId: 'cloudbase-project', configured: true })
+      expect(await response.json()).toMatchObject({ accountId: userId, projectId: 'oidc-project', configured: true })
       expect(source.calls).toHaveLength(0)
       expect(host.fetcher).toHaveBeenCalledOnce()
     }

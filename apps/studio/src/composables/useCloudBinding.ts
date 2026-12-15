@@ -1,5 +1,5 @@
-import type cloudbase from '@cloudbase/js-sdk'
 import type { StudioProject } from '../stores/useStudioStore'
+import type { RemoteApp } from '@/types/remote'
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/useAuthStore'
 
@@ -57,7 +57,7 @@ export function useCloudBinding() {
   /**
    * Get the database instance from CloudBase app.
    */
-  function getDb(cloudApp: cloudbase.app.App) {
+  function getDb(cloudApp: RemoteApp) {
     return cloudApp.database()
   }
 
@@ -66,7 +66,7 @@ export function useCloudBinding() {
    * Returns the cloud document _id.
    */
   async function bindProject(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     project: StudioProject,
     options?: { published?: boolean, stats?: CloudProjectRecord['stats'] },
   ): Promise<string | null> {
@@ -130,7 +130,7 @@ export function useCloudBinding() {
    * Unbind a project from the cloud.
    */
   async function unbindProject(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     projectId: string,
   ): Promise<boolean> {
     const uid = authStore.userId
@@ -168,7 +168,7 @@ export function useCloudBinding() {
    * Fetch all cloud-bound projects for the current user.
    */
   async function fetchMyProjects(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
   ): Promise<CloudProjectRecord[]> {
     const uid = authStore.userId
     if (!uid)
@@ -200,7 +200,7 @@ export function useCloudBinding() {
    * Fetch published projects for a given user (for portfolio page).
    */
   async function fetchPublishedProjects(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     ownerId?: string,
   ): Promise<CloudProjectRecord[]> {
     const uid = ownerId || authStore.userId
@@ -233,7 +233,7 @@ export function useCloudBinding() {
    * Toggle the published state of a project.
    */
   async function togglePublished(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     projectId: string,
     published: boolean,
   ): Promise<boolean> {

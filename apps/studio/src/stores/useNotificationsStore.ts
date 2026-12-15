@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteApp } from '@/types/remote'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { track } from '../utils/telemetry'
@@ -46,13 +46,13 @@ export const useNotificationsStore = defineStore('notifications', () => {
   const unreadCount = computed(() => notifications.value.filter(n => !n.read).length)
 
   let pollTimer: ReturnType<typeof setInterval> | null = null
-  let pollCloudApp: cloudbase.app.App | null = null
+  let pollCloudApp: RemoteApp | null = null
 
-  function getCollection(cloudApp: cloudbase.app.App) {
+  function getCollection(cloudApp: RemoteApp) {
     return cloudApp.database().collection(COLLECTION_NOTIFICATIONS)
   }
 
-  async function load(cloudApp: cloudbase.app.App): Promise<void> {
+  async function load(cloudApp: RemoteApp): Promise<void> {
     const uid = authStore.userId
     if (!uid)
       return
@@ -71,7 +71,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
     }
   }
 
-  async function markRead(cloudApp: cloudbase.app.App, id: string): Promise<void> {
+  async function markRead(cloudApp: RemoteApp, id: string): Promise<void> {
     const target = notifications.value.find(n => n._id === id)
     if (!target || target.read)
       return
@@ -85,7 +85,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
     }
   }
 
-  async function markAllRead(cloudApp: cloudbase.app.App): Promise<void> {
+  async function markAllRead(cloudApp: RemoteApp): Promise<void> {
     const uid = authStore.userId
     if (!uid)
       return
@@ -112,7 +112,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
    * Stops automatically when the user logs out (next poll sees no uid and skips).
    * Pause / resume controlled by `stopPolling` for tests.
    */
-  function startPolling(cloudApp: cloudbase.app.App): void {
+  function startPolling(cloudApp: RemoteApp): void {
     pollCloudApp = cloudApp
     if (pollTimer)
       return
@@ -152,7 +152,7 @@ export const useNotificationsStore = defineStore('notifications', () => {
  * so iterating `.add()` is acceptable for MVP scale.
  */
 export async function createNotifications(
-  cloudApp: cloudbase.app.App,
+  cloudApp: RemoteApp,
   recipientIds: string[],
   template: Omit<NotificationRecord, '_id' | 'recipientId' | 'read' | 'createdAt'>,
 ): Promise<void> {

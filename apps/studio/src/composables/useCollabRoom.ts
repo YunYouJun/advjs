@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteApp } from '@/types/remote'
 import { storeToRefs } from 'pinia'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { IndexeddbPersistence } from 'y-indexeddb'
@@ -33,7 +33,7 @@ export function useCollabRoom() {
     myRole,
   } = storeToRefs(collabStore)
 
-  let cloudApp: cloudbase.app.App | null = null
+  let cloudApp: RemoteApp | null = null
   try {
     cloudApp = useCloudbaseApp()
   }

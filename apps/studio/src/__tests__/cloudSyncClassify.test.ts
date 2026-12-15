@@ -3,7 +3,7 @@
  * of useCloudSync.performSync. Covers the 4 decisions × baseline-set vs
  * baseline-missing matrix.
  */
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteApp } from '@/types/remote'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   classifySyncCandidates,
@@ -147,7 +147,7 @@ describe('managed asset upload', () => {
     }
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
-    configureManagedCloudSync(app as unknown as cloudbase.app.App)
+    configureManagedCloudSync(app as unknown as RemoteApp)
 
     await uploadToCloud(
       { bucket: 'managed', region: 'ap-shanghai' },
@@ -218,7 +218,7 @@ describe('managed asset upload', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('png', {
       headers: { 'content-type': 'image/png' },
     })))
-    configureManagedCloudSync(app as unknown as cloudbase.app.App)
+    configureManagedCloudSync(app as unknown as RemoteApp)
 
     const blob = await downloadBlobFromCloud(
       { bucket: 'managed', region: 'ap-shanghai' },

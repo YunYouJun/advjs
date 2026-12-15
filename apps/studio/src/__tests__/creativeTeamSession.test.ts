@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteAuth } from '@/types/remote'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -41,7 +41,7 @@ async function setup() {
   const auth = useAuthStore()
   const studio = useStudioStore()
   const store = useCreativeTeamStore()
-  const setActor = (id: string) => auth.restoreSession({ getSession: async () => session(id) } as unknown as cloudbase.auth.App)
+  const setActor = (id: string) => auth.restoreSession({ getSession: async () => session(id) } as unknown as RemoteAuth)
   await setActor('author')
   studio.currentProject = { projectId: 'station', name: 'Station', lastOpened: 0 }
   // Isolate explicit author dispatch from the independent free polling path.

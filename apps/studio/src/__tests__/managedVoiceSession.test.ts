@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteAuth } from '@/types/remote'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -34,7 +34,7 @@ async function managedSession() {
   setActivePinia(pinia)
   const auth = useAuthStore()
   const studio = useStudioStore()
-  const setActor = (id: string) => auth.restoreSession({ getSession: async () => session(id) } as unknown as cloudbase.auth.App)
+  const setActor = (id: string) => auth.restoreSession({ getSession: async () => session(id) } as unknown as RemoteAuth)
   await setActor('author')
   studio.currentProject = { projectId: 'station', name: 'Station', lastOpened: 0 }
   const sdk = { getSession: vi.fn(async (): Promise<unknown> => session()), refreshSession: vi.fn(async (): Promise<unknown> => session()) }
@@ -135,7 +135,7 @@ describe('managed voice SDK actor boundary', () => {
     useStudioStore().currentProject = { projectId: 'registered-project', name: 'Author project', lastOpened: 0 }
     let actor = 'author'
     const session = (id: string) => ({ data: { session: { access_token: `${id}-token`, refresh_token: 'refresh', expires_at: change === 'refresh' ? 1 : 9999999999, user: { id } } } })
-    const sdk = { getSession: async () => session(actor), refreshSession: async () => session('different-author') } as unknown as cloudbase.auth.App
+    const sdk = { getSession: async () => session(actor), refreshSession: async () => session('different-author') } as unknown as RemoteAuth
     const auth = useAuthStore()
     await auth.restoreSession(sdk)
     let api!: ReturnType<typeof useManagedVoiceSession>

@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteAuth } from '@/types/remote'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h, onMounted, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -23,7 +23,7 @@ async function main() {
   const pinia = createPinia()
   setActivePinia(pinia)
   // Test-only SDK session adapter; production uses the installed CloudBase SDK.
-  const sdk = { getSession: async () => ({ data: { session: { access_token: 'fixture-session', expires_at: 9999999999, user: { id: 'fixture-author' } } } }) } as unknown as cloudbase.auth.App
+  const sdk = { getSession: async () => ({ data: { session: { access_token: 'fixture-session', expires_at: 9999999999, user: { id: 'fixture-author' } } } }) } as unknown as RemoteAuth
   const fs = new MemoryFsAdapter('hosted-project')
   await fs.init()
   if (!await fs.exists('adv.config.json')) {

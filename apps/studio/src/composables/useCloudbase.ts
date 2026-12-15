@@ -1,9 +1,9 @@
-import type cloudbase from '@cloudbase/js-sdk'
 import type { InjectionKey } from 'vue'
+import type { RemoteApp, RemoteAuth } from '@/types/remote'
 import { inject } from 'vue'
 
-export const cloudbaseAppInjectionKey: InjectionKey<cloudbase.app.App> = Symbol('cloudbase:app')
-export const cloudbaseAuthInjectionKey: InjectionKey<cloudbase.auth.App> = Symbol('cloudbase:auth')
+export const cloudbaseAppInjectionKey: InjectionKey<RemoteApp> = Symbol('cloudbase:app')
+export const cloudbaseAuthInjectionKey: InjectionKey<RemoteAuth> = Symbol('cloudbase:auth')
 
 export function useCloudbaseApp() {
   const $cloudbase = inject(cloudbaseAppInjectionKey)

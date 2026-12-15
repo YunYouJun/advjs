@@ -403,7 +403,7 @@ async function doPublish(payload: {
     const file = new File([blob], `${project.projectId}.advpkg.zip`)
     const uploadResult = await cloudApp.uploadFile({
       cloudPath,
-      filePath: file as any,
+      filePath: file,
     })
 
     if (!uploadResult.fileID)

@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteApp, RemoteAuth } from '@/types/remote'
 import { audioProjectMediaPath } from '@advjs/audio'
 import { compileProject } from '@advjs/core'
 import { createPinia, setActivePinia } from 'pinia'
@@ -34,11 +34,11 @@ async function main() {
   }
   await useStudioStore().switchProject({ projectId, name: '雨夜车站 · 本地真实 Runtime 接线', source: 'local', lastOpened: Date.now() })
   const session = { access_token: 'local-runtime-fixture-only', refresh_token: 'fixture-only', expires_at: 9999999999, user: { id: 'browser-runtime-author' } }
-  const sdk = { getSession: async () => ({ data: { session } }), refreshSession: async () => ({ data: { session } }) } as unknown as cloudbase.auth.App
+  const sdk = { getSession: async () => ({ data: { session } }), refreshSession: async () => ({ data: { session } }) } as unknown as RemoteAuth
   await useAuthStore().restoreSession(sdk)
   // The identity SDK is supplied; an explicit null app keeps unrelated cloud
   // collaboration unavailable without an absent-provider framework warning.
-  const app = createApp(App).use(pinia).use(i18n).use(router).provide(cloudbaseAuthInjectionKey, sdk).provide(cloudbaseAppInjectionKey, null as unknown as cloudbase.app.App)
+  const app = createApp(App).use(pinia).use(i18n).use(router).provide(cloudbaseAuthInjectionKey, sdk).provide(cloudbaseAppInjectionKey, null as unknown as RemoteApp)
   await router.isReady()
   app.mount('#app')
   const content = useProjectContent()
