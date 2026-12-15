@@ -19,7 +19,6 @@ import { useStudioStore } from '../stores/useStudioStore'
 import { useWorldEventStore } from '../stores/useWorldEventStore'
 import { loadStudioGameSettings } from '../utils/projectRuntimeFiles'
 import { autoFixIssues, validateProject } from '../utils/projectValidation'
-import { track } from '../utils/telemetry'
 import OutlineGenerateModal from './OutlineGenerateModal.vue'
 import ProjectHealthPanel from './ProjectHealthPanel.vue'
 import ProjectSettingsModal from './ProjectSettingsModal.vue'
@@ -552,7 +551,6 @@ async function handleStandaloneExport() {
     })
     const safeName = (project.name || 'project').toLowerCase().replace(SAFE_NAME_RE, '-')
     downloadBlob(blob, `${safeName}-standalone.zip`)
-    track('standalone_exported', { project: safeName })
     showToast({
       message: t('project.standaloneSuccess'),
       duration: 2000,

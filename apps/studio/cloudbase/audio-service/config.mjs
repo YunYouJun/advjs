@@ -54,7 +54,7 @@ export default async function audioServiceConfiguration() {
         return await node.createNodeAudioPublicationHost({ root: context.root, stateDirectory: resolve(configuration.stateDirectory, 'releases', scope), approvedProfiles, projectPrefix, publicBaseUrl: settings.publicBaseUrl, storage: new CosStorage({ bucket: settings.bucket, region: settings.region, prefix: '', getAuthorization }) })
       }
     }
-    return { host: configuration.host, port: configuration.port, allowedOrigins: configuration.allowedOrigins, allowedHosts: configuration.allowedHosts, stateDirectory: resolve(configuration.stateDirectory, 'jobs'), authenticate: node.createCloudBaseVoiceSessionAuthenticator(configuration.cloudbase), projects, ...(publication ? { publication } : {}) }
+    return { host: configuration.host, port: configuration.port, allowedOrigins: configuration.allowedOrigins, allowedHosts: configuration.allowedHosts, stateDirectory: resolve(configuration.stateDirectory, 'jobs'), authenticate: node.createOidcVoiceSessionAuthenticator({}), projects, ...(publication ? { publication } : {}) }
   }
   catch (error) {
     release()

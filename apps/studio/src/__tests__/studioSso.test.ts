@@ -1,10 +1,10 @@
-import type cloudbase from '@cloudbase/js-sdk'
 import type { SsoAuthorizationResult } from '@yunlefun/sso'
 import type {
   StudioSsoAuth,
   StudioSsoBrowser,
   StudioSsoSdk,
 } from '../auth/studio-sso'
+import type { RemoteAuth } from '@/types/remote'
 import { ManagedAgentRuntime } from '@advjs/agent'
 import { SsoIdentityAdoptionError } from '@yunlefun/sso/browser'
 import { createPinia, setActivePinia } from 'pinia'
@@ -293,7 +293,7 @@ describe('studio SSO v3 session', () => {
     const auth = createAuth(async () => realSession)
     const store = useAuthStore()
 
-    await expect(store.restoreSession(auth as unknown as cloudbase.auth.App)).resolves.toBe(true)
+    await expect(store.restoreSession(auth as unknown as RemoteAuth)).resolves.toBe(true)
 
     expect(store.isLoggedIn).toBe(true)
     expect(store.userId).toBe('uid_fixture')
@@ -336,7 +336,7 @@ describe('studio SSO v3 session', () => {
     const store = useAuthStore()
     const settingsStore = useSettingsStore()
 
-    await expect(store.restoreSession(auth as unknown as cloudbase.auth.App)).resolves.toBe(true)
+    await expect(store.restoreSession(auth as unknown as RemoteAuth)).resolves.toBe(true)
 
     expect(getUserCalls).toBe(1)
     expect(store.displayName).toBe('云游君')
@@ -358,7 +358,7 @@ describe('studio SSO v3 session', () => {
     }
     const store = useAuthStore()
 
-    await expect(store.restoreSession(auth as unknown as cloudbase.auth.App)).resolves.toBe(true)
+    await expect(store.restoreSession(auth as unknown as RemoteAuth)).resolves.toBe(true)
 
     expect(store.isLoggedIn).toBe(true)
     expect(store.displayName).toBe('Fixture User')
@@ -372,7 +372,7 @@ describe('studio SSO v3 session', () => {
     }))
     const store = useAuthStore()
 
-    await expect(store.restoreSession(auth as unknown as cloudbase.auth.App)).resolves.toBe(false)
+    await expect(store.restoreSession(auth as unknown as RemoteAuth)).resolves.toBe(false)
 
     expect(store.isLoggedIn).toBe(false)
     expect(store.authError).toBe('session lookup failed')

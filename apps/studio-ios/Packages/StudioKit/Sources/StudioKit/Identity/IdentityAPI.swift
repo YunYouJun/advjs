@@ -196,7 +196,7 @@ public struct CloudbaseIdentityAPI: IdentityNetworking {
     }
 
     public func callCloudFunction(name: String, body: Data, accessToken: String, deviceID: String) async throws -> Data {
-        let url = configuration.authGateway.appending(path: "v1/functions/\(name)")
+        let url = try gateway().appending(path: "v1/functions/\(name)")
         return try await send(
             url: url,
             method: "POST",
@@ -207,8 +207,15 @@ public struct CloudbaseIdentityAPI: IdentityNetworking {
         )
     }
 
-    private func authURL(_ path: String) -> URL {
-        configuration.authGateway.appending(path: "auth/v1/\(path)")
+    private func gateway() throws -> URL {
+        guard let url = configuration.authGateway else {
+            throw IdentityError.server("Account gateway unavailable")
+        }
+        return url
+    }
+
+    private func authURL(_ path: String) throws -> URL {
+        try gateway().appending(path: "auth/v1/\(path)")
     }
 
     private func send(

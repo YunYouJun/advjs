@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteAuth } from '@/types/remote'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +14,7 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 const session = (id: string) => ({ data: { session: { access_token: `${id}-fixture-token`, user: { id, name: id }, expires_at: 9999999999 } } })
-const sdk = (methods: { getSession: () => Promise<unknown>, getUser?: () => Promise<unknown>, signOut?: () => Promise<unknown> }) => methods as unknown as cloudbase.auth.App
+const sdk = (methods: { getSession: () => Promise<unknown>, getUser?: () => Promise<unknown>, signOut?: () => Promise<unknown> }) => methods as unknown as RemoteAuth
 beforeEach(() => setActivePinia(createPinia()))
 
 describe('authoritative auth mirror ownership', () => {

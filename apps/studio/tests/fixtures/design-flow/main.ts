@@ -1,5 +1,5 @@
 import type { AdvContext } from '@advjs/client/types'
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteAuth } from '@/types/remote'
 import { injectionAdvContext } from '@advjs/client/constants'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h, onMounted, ref } from 'vue'
@@ -28,7 +28,7 @@ async function main() {
   const pinia = createPinia()
   setActivePinia(pinia)
   const localPairing = document.documentElement.dataset.voiceSession === 'local'
-  const sdk = localPairing ? undefined : { getSession: async () => ({ data: { session: { access_token: 'fixture-session', expires_at: 9999999999, user: { id: 'fixture-author' } } } }) } as unknown as cloudbase.auth.App
+  const sdk = localPairing ? undefined : { getSession: async () => ({ data: { session: { access_token: 'fixture-session', expires_at: 9999999999, user: { id: 'fixture-author' } } } }) } as unknown as RemoteAuth
   const fs = new MemoryFsAdapter('design-flow-project')
   await fs.init()
   if (!await fs.exists('adv.config.json')) {

@@ -12,7 +12,7 @@ import { createCosHttpFixture } from '../../fixtures/audio/cos-http'
 function config(root = '/srv/advjs-audio') {
   return {
     schemaVersion: 1,
-    cloudbase: { envId: 'advjs-test-123' },
+    issuer: 'https://auth.yunle.fun/api/auth',
     host: '0.0.0.0',
     port: 3389,
     allowedOrigins: ['https://studio.example.com'],

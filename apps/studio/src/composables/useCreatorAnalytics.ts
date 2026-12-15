@@ -5,8 +5,8 @@
  * providing stats like total downloads, reviews, and average rating.
  */
 
-import type cloudbase from '@cloudbase/js-sdk'
 import type { MarketplaceRecord } from './useMarketplace'
+import type { RemoteApp } from '@/types/remote'
 import { ref } from 'vue'
 
 export interface CreatorStats {
@@ -23,7 +23,7 @@ export function useCreatorAnalytics() {
   const error = ref<string | null>(null)
 
   async function loadStats(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     ownerId: string,
   ): Promise<void> {
     isLoading.value = true

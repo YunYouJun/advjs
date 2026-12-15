@@ -388,7 +388,10 @@ public struct ManagedCommunityService: CommunityService, Sendable {
     }
 
     private func invokeGatewayPublic(name: String, body: Data) async throws -> Data {
-        let url = configuration.authGateway.appending(path: "v1/functions/\(name)")
+        guard let gateway = configuration.authGateway else {
+            throw CommunityServiceError.serviceUnavailable("Community gateway unavailable")
+        }
+        let url = gateway.appending(path: "v1/functions/\(name)")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.httpBody = body

@@ -1,5 +1,5 @@
 import type { AgentRequest, AgentRun, AgentTaskSnapshot, ManagedAgentPointsAccount } from '@advjs/agent'
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteAuth } from '@/types/remote'
 import { ManagedAgentPointsClient } from '@advjs/agent'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, getActivePinia, setActivePinia } from 'pinia'
@@ -40,7 +40,7 @@ async function setupSession() {
   vi.stubGlobal('fetch', fetch)
   const auth = useAuthStore()
   const store = useManagedAgentStore()
-  const setActor = (id: string) => auth.restoreSession({ getSession: async () => sdkSession(id) } as unknown as cloudbase.auth.App)
+  const setActor = (id: string) => auth.restoreSession({ getSession: async () => sdkSession(id) } as unknown as RemoteAuth)
   await setActor('author')
   vi.spyOn(store, 'refreshPoints').mockResolvedValue()
   const configure = vi.spyOn(store, 'configure')

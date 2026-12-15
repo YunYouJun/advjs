@@ -1,6 +1,6 @@
 import type { AgentRequest } from '@advjs/agent'
-import type cloudbase from '@cloudbase/js-sdk'
 import type { StudioSsoSdk } from '../../../src/auth/studio-sso'
+import type { RemoteAuth } from '@/types/remote'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -83,7 +83,7 @@ async function main() {
       notifyIdentity?.()
       return {}
     },
-  } as unknown as cloudbase.auth.App
+  } as unknown as RemoteAuth
   await auth.restoreSession(sdk)
   const setProject = (projectId: string) => {
     studio.currentProject = { projectId, name: projectId, lastOpened: 0 }

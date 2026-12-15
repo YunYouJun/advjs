@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteApp } from '@/types/remote'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useAuthStore } from './useAuthStore'
@@ -89,7 +89,7 @@ export const useCollabStore = defineStore('collab', () => {
    * Create a collaboration room for a project.
    */
   async function createRoom(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     projectId: string,
     name: string,
   ): Promise<CollabRoom | null> {
@@ -144,7 +144,7 @@ export const useCollabStore = defineStore('collab', () => {
    * Fetch the collaboration room for a project (if any).
    */
   async function fetchRoom(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     projectId: string,
   ): Promise<CollabRoom | null> {
     const uid = authStore.userId
@@ -181,7 +181,7 @@ export const useCollabStore = defineStore('collab', () => {
    * Invite a user to the current room (via server-side cloud function).
    */
   async function inviteMember(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     targetUid: string,
     displayName: string,
     role: CollabRole = 'editor',
@@ -230,7 +230,7 @@ export const useCollabStore = defineStore('collab', () => {
    * Remove a member from the current room (via server-side cloud function).
    */
   async function removeMember(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     targetUid: string,
   ): Promise<boolean> {
     if (!currentRoom.value?._id || !isOwner.value) {
@@ -269,7 +269,7 @@ export const useCollabStore = defineStore('collab', () => {
    * Update a member's role (via server-side cloud function).
    */
   async function updateMemberRole(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     targetUid: string,
     role: CollabRole,
   ): Promise<boolean> {
@@ -313,7 +313,7 @@ export const useCollabStore = defineStore('collab', () => {
   /**
    * Start sending heartbeats and watching online presence.
    */
-  async function startPresence(cloudApp: cloudbase.app.App) {
+  async function startPresence(cloudApp: RemoteApp) {
     if (!currentRoom.value?._id || !authStore.userId)
       return
 
@@ -390,7 +390,7 @@ export const useCollabStore = defineStore('collab', () => {
    * Send a heartbeat to the presence collection.
    */
   async function sendHeartbeat(
-    db: ReturnType<cloudbase.app.App['database']>,
+    db: ReturnType<RemoteApp['database']>,
     roomId: string,
     uid: string,
   ) {
@@ -417,7 +417,7 @@ export const useCollabStore = defineStore('collab', () => {
   /**
    * Connect to a collaboration room.
    */
-  async function connect(cloudApp: cloudbase.app.App, projectId: string) {
+  async function connect(cloudApp: RemoteApp, projectId: string) {
     connectionState.value = 'connecting'
     error.value = null
 

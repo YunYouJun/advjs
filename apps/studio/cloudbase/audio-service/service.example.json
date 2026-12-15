@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "cloudbase": { "envId": "REPLACE_WITH_CLOUDBASE_ENV_ID" },
+  "issuer": "https://auth.yunle.fun/api/auth",
   "host": "0.0.0.0",
   "port": 3389,
   "allowedOrigins": ["https://studio.example.com"],
@@ -8,7 +8,7 @@
   "persistence": { "root": "/srv/advjs-audio", "volumeId": "REPLACE_WITH_PERSISTENT_VOLUME_ID", "singleInstance": true },
   "stateDirectory": "/srv/advjs-audio/private",
   "projects": [{
-    "accountId": "REPLACE_WITH_VERIFIED_CLOUDBASE_USER_ID",
+    "accountId": "REPLACE_WITH_VERIFIED_OIDC_SUBJECT",
     "projectId": "REPLACE_WITH_REGISTERED_STUDIO_PROJECT_ID",
     "root": "/srv/advjs-audio/projects/registered-project",
     "voice": {

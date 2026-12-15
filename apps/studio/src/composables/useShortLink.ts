@@ -5,7 +5,7 @@
  * Short links follow the format: `studio.advjs.org/s/:code`
  */
 
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteApp } from '@/types/remote'
 import { ref } from 'vue'
 
 export interface ShortLinkResult {
@@ -22,7 +22,7 @@ export function useShortLink() {
    * Deduplicates: if the same targetUrl already has a short link, reuses it.
    */
   async function createShortLink(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     options: {
       targetUrl: string
       projectId?: string
@@ -62,7 +62,7 @@ export function useShortLink() {
    * Resolve a short code to its target URL.
    */
   async function resolveShortLink(
-    cloudApp: cloudbase.app.App,
+    cloudApp: RemoteApp,
     code: string,
   ): Promise<string | null> {
     try {

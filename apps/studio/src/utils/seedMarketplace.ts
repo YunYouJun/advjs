@@ -1,5 +1,5 @@
-import type cloudbase from '@cloudbase/js-sdk'
 import type { MarketplaceRecord } from '../composables/useMarketplace'
+import type { RemoteApp } from '@/types/remote'
 
 /**
  * Dev-only marketplace seeder.
@@ -98,7 +98,7 @@ const SEED_SPECS: SeedSpec[] = [
   },
 ]
 
-function getDb(cloudApp: cloudbase.app.App) {
+function getDb(cloudApp: RemoteApp) {
   return cloudApp.database()
 }
 
@@ -106,7 +106,7 @@ function getDb(cloudApp: cloudbase.app.App) {
  * Fetch the projectIds of this user's existing demo records, so seeding is
  * idempotent (re-running won't create duplicates).
  */
-async function existingDemoIds(cloudApp: cloudbase.app.App, ownerId: string): Promise<Set<string>> {
+async function existingDemoIds(cloudApp: RemoteApp, ownerId: string): Promise<Set<string>> {
   const res = await getDb(cloudApp)
     .collection(COLLECTION_MARKET)
     .where({ ownerId })
@@ -125,7 +125,7 @@ async function existingDemoIds(cloudApp: cloudbase.app.App, ownerId: string): Pr
  * whose `demo-NNN` projectId already exists for this owner.
  */
 export async function seedMarketplace(
-  cloudApp: cloudbase.app.App,
+  cloudApp: RemoteApp,
   ownerId: string,
   authorName: string,
 ): Promise<{ inserted: number, skipped: number }> {
@@ -175,7 +175,7 @@ export async function seedMarketplace(
  * this only ever deletes the caller's own seed data.
  */
 export async function clearSeedMarketplace(
-  cloudApp: cloudbase.app.App,
+  cloudApp: RemoteApp,
   ownerId: string,
 ): Promise<{ removed: number }> {
   const db = getDb(cloudApp)

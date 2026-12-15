@@ -1,5 +1,5 @@
-import type cloudbase from '@cloudbase/js-sdk'
 import type { IFileSystem } from './fs'
+import type { RemoteApp } from '@/types/remote'
 
 /** Cloud sync utilities backed by the authenticated AdvJS asset authority. */
 
@@ -161,7 +161,7 @@ export function classifySyncCandidates(opts: {
   return out
 }
 
-let managedCloudApp: cloudbase.app.App | undefined
+let managedCloudApp: RemoteApp | undefined
 
 interface AssetFunctionError {
   code?: string
@@ -218,7 +218,7 @@ function inferContentType(key: string, content: Blob | string): string {
 }
 
 /** Installs the single CloudBase app used by all managed asset calls. */
-export function configureManagedCloudSync(app: cloudbase.app.App): void {
+export function configureManagedCloudSync(app: RemoteApp): void {
   managedCloudApp = app
 }
 

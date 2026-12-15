@@ -38,11 +38,10 @@ function prefix(value) {
 
 /** The operator controls this finite JSON; no HTTP request can change it. */
 export function validateAudioServiceConfiguration(raw, runtime = process) {
-  record(raw, ['schemaVersion', 'cloudbase', 'host', 'port', 'allowedOrigins', 'allowedHosts', 'persistence', 'stateDirectory', 'projects', 'publication'])
+  record(raw, ['schemaVersion', 'issuer', 'host', 'port', 'allowedOrigins', 'allowedHosts', 'persistence', 'stateDirectory', 'projects', 'publication'])
   if (raw.schemaVersion !== 1 || !['127.0.0.1', '::1', '0.0.0.0', '::'].includes(raw.host) || !Number.isInteger(raw.port) || raw.port < 1 || raw.port > 65535)
     fail('ADV_AUDIO_DEPLOY_CONFIG_INVALID')
-  record(raw.cloudbase, ['envId'])
-  if (!text(raw.cloudbase.envId) || raw.cloudbase.envId.length > 63 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(raw.cloudbase.envId))
+  if (raw.issuer !== 'https://auth.yunle.fun/api/auth')
     fail('ADV_AUDIO_DEPLOY_AUTH_INVALID')
   if (!Array.isArray(raw.allowedOrigins) || !raw.allowedOrigins.length || raw.allowedOrigins.length > 20 || !Array.isArray(raw.allowedHosts) || !raw.allowedHosts.length || raw.allowedHosts.length > 20)
     fail('ADV_AUDIO_DEPLOY_ORIGIN_INVALID')

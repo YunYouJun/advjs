@@ -7,7 +7,7 @@ const {
   buildStagingObjectKey,
   normalizeUploadRequest,
   publicAssetRecord,
-} = require('../../cloudbase/functions/advjsAssets/contract.js')
+} = require('../../tests/contracts/advjsAssets/contract.js')
 
 describe('advjsAssets cloud contract', () => {
   const valid = {

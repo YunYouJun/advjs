@@ -1,4 +1,4 @@
-import type cloudbase from '@cloudbase/js-sdk'
+import type { RemoteAuth } from '@/types/remote'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,7 @@ let pinia: ReturnType<typeof createPinia>
 function actor() {
   return { projectId: useStudioStore().currentProjectId, actorId: useAuthStore().userId }
 }
-function host(sdk?: cloudbase.auth.App, form = false) {
+function host(sdk?: RemoteAuth, form = false) {
   let api!: ReturnType<typeof useManagedVoiceSession>
   const wrapper = mount(defineComponent({
     setup() {
@@ -140,7 +140,7 @@ describe('memory-only local Studio voice pairing', () => {
     expect(localVoiceSession.value).toBeUndefined()
     await connectLocalVoiceSession({ baseUrl: 'http://localhost:3389', accessToken: token }, { actor, fetch: async () => response(snapshot()) })
     const old = api.client.value!
-    await useAuthStore().restoreSession({ getSession: async () => ({ data: { session: { user: { id: 'cloud-author' }, access_token: 'test-cloud-session' } } }) } as unknown as cloudbase.auth.App)
+    await useAuthStore().restoreSession({ getSession: async () => ({ data: { session: { user: { id: 'cloud-author' }, access_token: 'test-cloud-session' } } }) } as unknown as RemoteAuth)
     expect(localVoiceSession.value).toBeUndefined()
     expect(useAuthStore().isLoggedIn).toBe(true)
     await expect(old.request('/jobs')).rejects.toThrow('SCOPE_CHANGED')
@@ -148,7 +148,7 @@ describe('memory-only local Studio voice pairing', () => {
 
   it('uses local pairing first and restores the original cloud client after disconnect', async () => {
     vi.stubEnv('VITE_ADVJS_VOICE_SERVICE_URL', 'https://audio.example.com')
-    const sdk = { getSession: async () => ({ data: { session: { user: { id: 'cloud-author' }, access_token: 'test-cloud-session', expires_at: 9999999999 } } }) } as unknown as cloudbase.auth.App
+    const sdk = { getSession: async () => ({ data: { session: { user: { id: 'cloud-author' }, access_token: 'test-cloud-session', expires_at: 9999999999 } } }) } as unknown as RemoteAuth
     await useAuthStore().restoreSession(sdk)
     const { api } = host(sdk)
     const cloud = api.client.value
