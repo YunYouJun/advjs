@@ -40,7 +40,13 @@ struct ShareAndCommunityTests {
 
     @Test("ManagedCommunityService resolves shortlinks and enforces sign-in before writes")
     func communitySignInAndShortLink() async throws {
-        let config = SSOConfiguration.studioProduction()
+        let production = SSOConfiguration.studioProduction()
+        #expect(production.authGateway == nil)
+        let config = try SSOConfiguration(
+            issuer: production.issuer, redirectURL: production.redirectURL, exchangeURL: production.exchangeURL,
+            clientID: production.clientID, appID: production.appID,
+            authGateway: URL(string: "https://gateway.example.test")!
+        )
         let service = ManagedCommunityService(
             configuration: config,
             invokeFunction: { name, _ in

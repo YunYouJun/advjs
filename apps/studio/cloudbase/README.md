@@ -1,6 +1,8 @@
 # CloudBase 后端配置（Story Market 与托管资源）
 
-Studio 的故事市场（浏览 / 发布 / 安装 / 评价 / 创作者主页）与游戏资源 catalog 跑在 CloudBase
+> 2026-12-16 起，旧环境已销毁。以下配置仅供历史查阅，请勿按本文部署。
+
+Studio 的故事市场（浏览 / 发布 / 安装 / 评价 / 创作者主页）与游戏资源 catalog 曾运行在 CloudBase
 （腾讯云开发，env：`VITE_TCB_ENV_ID`）之上，所有读写都走客户端 `@cloudbase/js-sdk`。
 数据库结构、安全规则、索引和 Event 函数均在本目录版本化。
 

@@ -21,7 +21,7 @@ struct SsoClientProfile: Hashable, Identifiable {
 
     static let issuer = URL(string: "https://www.yunle.fun")!
     static let exchangeURL = URL(string: "https://api.yunle.fun/sso-ticket")!
-    static let authGateway = URL(string: "https://yunlefun-8g7ybcxc7345c490.api.tcloudbasegateway.com")!
+    static let authGateway = URL(string: "https://retired.invalid")!
     static let scope = "identity:bootstrap"
 
     /// Registered today for the Web Studio; reused here only to observe the provider's behaviour.

@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Endpoints and registered client metadata for YunleFun SSO + CloudBase + Managed AI.
+/// Endpoints and registered client metadata for YunleFun SSO and Managed AI.
 public struct SSOConfiguration: Equatable, Sendable {
     public let issuer: URL
     public let redirectURL: URL
@@ -9,7 +9,7 @@ public struct SSOConfiguration: Equatable, Sendable {
     public let clientID: String
     public let appID: String
     public let scope: String
-    public let authGateway: URL
+    public let authGateway: URL?
     public let aiBaseURL: URL
     public let aiApplicationID: String
 
@@ -20,14 +20,14 @@ public struct SSOConfiguration: Equatable, Sendable {
         clientID: String,
         appID: String,
         scope: String = "identity:bootstrap",
-        authGateway: URL,
+        authGateway: URL? = nil,
         aiBaseURL: URL = URL(string: "https://ai.yunle.fun")!,
         aiApplicationID: String = "advjs-studio-web"
     ) throws {
-        guard [issuer, redirectURL, exchangeURL, authGateway].allSatisfy(Self.isSecureHTTPS),
+        guard [issuer, redirectURL, exchangeURL].allSatisfy(Self.isSecureHTTPS),
               Self.isValidServiceURL(aiBaseURL),
               issuer.query == nil, issuer.path.isEmpty || issuer.path == "/",
-              authGateway.query == nil, authGateway.path.isEmpty || authGateway.path == "/",
+              authGateway.map({ Self.isSecureHTTPS($0) && $0.query == nil && ($0.path.isEmpty || $0.path == "/") }) ?? true,
               redirectURL.port == nil, redirectURL.query == nil, !redirectURL.path.isEmpty,
               exchangeURL.query == nil,
               !clientID.isEmpty,
@@ -56,7 +56,6 @@ public struct SSOConfiguration: Equatable, Sendable {
             clientID: "advjs-studio-ios",
             appID: "advjs-studio",
             scope: "identity:bootstrap",
-            authGateway: URL(string: "https://yunlefun-8g7ybcxc7345c490.api.tcloudbasegateway.com")!,
             aiBaseURL: URL(string: "https://ai.yunle.fun")!,
             aiApplicationID: "advjs-studio-web"
         )
@@ -65,7 +64,7 @@ public struct SSOConfiguration: Equatable, Sendable {
     var issuerString: String { Self.origin(issuer) }
     var origin: String { Self.origin(redirectURL) }
     var storageNamespace: String {
-        let material = "\(issuerString)|\(clientID)|\(redirectURL.absoluteString)|\(authGateway.absoluteString)"
+        let material = "\(issuerString)|\(clientID)|\(redirectURL.absoluteString)|\(authGateway?.absoluteString ?? "disabled")"
         return SHA256.hash(data: Data(material.utf8))
             .map { String(format: "%02x", $0) }
             .joined()
