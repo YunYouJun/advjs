@@ -10,11 +10,6 @@ vi.mock('../stores/useAuthStore', () => ({
   }),
 }))
 
-// Telemetry is a side-effect we don't care about here.
-vi.mock('../utils/telemetry', () => ({
-  track: vi.fn(),
-}))
-
 function makeNotification(overrides: Partial<NotificationRecord> = {}): NotificationRecord {
   return {
     _id: overrides._id ?? `n-${Math.random().toString(36).slice(2, 8)}`,

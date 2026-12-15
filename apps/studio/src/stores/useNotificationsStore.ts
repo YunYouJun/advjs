@@ -1,7 +1,6 @@
 import type { RemoteApp } from '@/types/remote'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { track } from '../utils/telemetry'
 import { useAuthStore } from './useAuthStore'
 
 const COLLECTION_NOTIFICATIONS = 'advjs_notifications'
@@ -78,7 +77,6 @@ export const useNotificationsStore = defineStore('notifications', () => {
     target.read = true
     try {
       await getCollection(cloudApp).doc(id).update({ read: true })
-      track('notification.read', { type: target.type })
     }
     catch {
       target.read = false
@@ -99,7 +97,6 @@ export const useNotificationsStore = defineStore('notifications', () => {
       await Promise.all(
         unread.map(n => getCollection(cloudApp).doc(n._id!).update({ read: true })),
       )
-      track('notification.read', { type: 'bulk', count: unread.length })
     }
     catch {
       // Best effort — if any write fails, next poll will reconcile from server.

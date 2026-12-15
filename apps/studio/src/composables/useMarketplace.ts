@@ -4,7 +4,6 @@ import type { RemoteApp } from '@/types/remote'
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/useAuthStore'
 import { createNotifications } from '../stores/useNotificationsStore'
-import { track } from '../utils/telemetry'
 import { useFollow } from './useFollow'
 
 /**
@@ -220,13 +219,11 @@ export function useMarketplace() {
       if (existing.data && existing.data.length > 0) {
         docId = (existing.data[0] as MarketplaceRecord)._id!
         await collection.doc(docId).update(record)
-        track('project_published', { projectId: project.projectId, version: record.version, tags: options.tags, genre: options.genre, style: options.style })
       }
       else {
         const result = await collection.add(record)
         docId = result.id as string
         firstPublish = true
-        track('project_published', { projectId: project.projectId, version: record.version, tags: options.tags, genre: options.genre, style: options.style, firstTime: true })
       }
 
       // Fan-out a `new_project` notification to all followers on first publish

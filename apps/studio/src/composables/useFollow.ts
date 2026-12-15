@@ -1,7 +1,6 @@
 import type { RemoteApp } from '@/types/remote'
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/useAuthStore'
-import { track } from '../utils/telemetry'
 
 const COLLECTION_FOLLOWS = 'advjs_follows'
 
@@ -60,7 +59,6 @@ export function useFollow() {
         createdAt: Date.now(),
       }
       await collection.add(record)
-      track('follow.created', { followeeId })
       return true
     }
     catch (err) {
@@ -89,7 +87,6 @@ export function useFollow() {
       if (!doc?._id)
         return true
       await collection.doc(doc._id).remove()
-      track('follow.removed', { followeeId })
       return true
     }
     catch (err) {

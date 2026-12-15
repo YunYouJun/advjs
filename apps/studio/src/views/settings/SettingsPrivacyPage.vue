@@ -1,35 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LayoutPage from '../../components/common/LayoutPage.vue'
-import SToggle from '../../components/ui/SToggle.vue'
 import { showAlert, showToast } from '../../composables/useStudioOverlay'
-import { flush as flushTelemetry, getOptIn, setOptIn } from '../../utils/telemetry'
 
 const { t } = useI18n()
-
-/**
- * Privacy preferences page.
- *
- * Replaces the legacy first-launch opt-in alert (`TelemetryOptInPrompt.vue`).
- * Defaults to OFF; users can enable anonymous telemetry here at any time and
- * the choice is persisted in `localStorage` (`advjs-studio:telemetry-opt-in`).
- */
-
-const telemetryEnabled = ref(false)
-
-onMounted(() => {
-  telemetryEnabled.value = getOptIn() === 'allow'
-})
-
-function onTelemetryChange(checked: boolean) {
-  telemetryEnabled.value = checked
-  setOptIn(checked ? 'allow' : 'deny')
-  // Best-effort flush so a user who just enabled telemetry doesn't accumulate
-  // events forever on a stale queue.
-  if (checked)
-    void flushTelemetry()
-}
 
 async function clearTelemetryQueue() {
   await showAlert({
@@ -64,48 +38,6 @@ async function clearTelemetryQueue() {
     default-href="/tabs/me/settings"
   >
     <div class="page-container">
-      <!-- Anonymous telemetry toggle -->
-      <section class="card">
-        <header class="card__header">
-          <h3 class="card__title">
-            {{ t('settings.privacy.telemetryTitle') }}
-          </h3>
-          <p class="card__desc">
-            {{ t('settings.privacy.telemetryDesc') }}
-          </p>
-        </header>
-        <div class="card__row">
-          <span class="card__row-label">{{ t('settings.privacy.telemetryEnable') }}</span>
-          <SToggle
-            :model-value="telemetryEnabled"
-            :aria-label="t('settings.privacy.telemetryEnable')"
-            @update:model-value="onTelemetryChange"
-          />
-        </div>
-      </section>
-
-      <!-- What's collected -->
-      <section class="card">
-        <header class="card__header">
-          <h3 class="card__title">
-            {{ t('settings.privacy.collectedTitle') }}
-          </h3>
-          <p class="card__desc">
-            {{ t('settings.privacy.collectedDesc') }}
-          </p>
-        </header>
-        <ul class="bullets">
-          <li>{{ t('settings.privacy.collected1') }}</li>
-          <li>{{ t('settings.privacy.collected2') }}</li>
-          <li>{{ t('settings.privacy.collected3') }}</li>
-        </ul>
-        <ul class="bullets bullets--negative">
-          <li>{{ t('settings.privacy.notCollected1') }}</li>
-          <li>{{ t('settings.privacy.notCollected2') }}</li>
-          <li>{{ t('settings.privacy.notCollected3') }}</li>
-        </ul>
-      </section>
-
       <!-- Local storage explainer -->
       <section class="card">
         <header class="card__header">

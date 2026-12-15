@@ -15,7 +15,6 @@ import { initCapacitorPlugins } from './utils/capacitor'
 import { dbReady } from './utils/db'
 
 /* Telemetry (opt-in, default OFF) */
-import { startTelemetry, track } from './utils/telemetry'
 
 /* Studio design tokens & base styles */
 import './theme/variables.css'
@@ -42,20 +41,11 @@ const app = createApp(App)
 /* Global error handler — catches uncaught errors from components */
 app.config.errorHandler = (err, _instance, info) => {
   console.error(`[Vue Error] ${info}:`, err)
-  track('error.vue', {
-    info,
-    msg: err instanceof Error ? err.message : String(err),
-    stack: err instanceof Error ? (err.stack || '').slice(0, 800) : undefined,
-  })
 }
 
 /* Catch unhandled promise rejections globally */
 window.addEventListener('unhandledrejection', (event) => {
   console.error('[Unhandled Rejection]', event.reason)
-  track('error.promise', {
-    msg: event.reason instanceof Error ? event.reason.message : String(event.reason),
-    stack: event.reason instanceof Error ? (event.reason.stack || '').slice(0, 800) : undefined,
-  })
 })
 
 async function bootstrap(): Promise<void> {
@@ -63,8 +53,6 @@ async function bootstrap(): Promise<void> {
   useAuthStore(pinia).clearSession()
   app.mount('#app')
   initCapacitorPlugins()
-
-  startTelemetry()
 }
 
 void bootstrap()

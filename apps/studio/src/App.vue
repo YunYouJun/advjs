@@ -4,7 +4,6 @@ import { RouterView } from 'vue-router'
 import ErrorBoundary from './components/ErrorBoundary.vue'
 import OfflineBanner from './components/OfflineBanner.vue'
 import OnboardingOverlay from './components/OnboardingOverlay.vue'
-import TelemetryOptInPrompt from './components/TelemetryOptInPrompt.vue'
 import StudioOverlayHost from './components/ui/StudioOverlayHost.vue'
 import UpdatePrompt from './components/UpdatePrompt.vue'
 import { useOnboardingTour } from './composables/useOnboardingTour'
@@ -21,7 +20,6 @@ onMounted(() => autoStart())
     </ErrorBoundary>
     <OnboardingOverlay />
     <UpdatePrompt />
-    <TelemetryOptInPrompt />
     <StudioOverlayHost />
   </div>
 </template>

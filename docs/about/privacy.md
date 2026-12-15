@@ -14,7 +14,6 @@ ADV.JS Studio ("the App", "we") is an open-source visual novel creation tool pub
 - **Your project files stay on your device by default.** Stories, characters, scenes, and asset references live in your chosen local workspace or the app's local storage unless you explicitly use a hosted feature.
 - **Studio AI is a managed service.** A signed-in AI task sends only the capability-specific saved project files needed for that request to the ADV.JS AI Runtime and its server-selected model provider.
 - **Studio production does not ask for or store model-provider API keys.** Legacy browser BYOK data is deleted locally during upgrade without being read or uploaded. Use the local Editor workflow when you want to manage your own provider.
-- **Anonymous telemetry is OFF by default.** You can turn it on in `Me → Privacy` if you want to help us improve the app.
 
 ## 1. Data the App stores on your device
 
@@ -25,7 +24,7 @@ The App stores the following on-device:
 | Project content (chapters, characters, scenes, audio refs) | Local workspace / IndexedDB / Documents folder                | Your visual novel projects               |
 | App preferences (theme, language, layout)                  | localStorage                                                  | Personalization                          |
 | Managed task UI state and resumable cursor                 | App state; authoritative task state is on the managed Runtime | Resume task progress and show settlement |
-| Telemetry queue (only if telemetry is on)                  | localStorage (`advjs-studio:telemetry-queue`)                 | Buffer events until next flush           |
+| Legacy telemetry queue                                     | localStorage (`advjs-studio:telemetry-queue`)                 | Retained until cleared locally           |
 
 Clearing your browser data (web) or deleting the app (iOS) removes all of the above.
 
@@ -43,29 +42,13 @@ General chat, character chat, image generation, cloud TTS, managed ASR, content 
 
 Hosted asset publishing uses account authentication and a short-lived, single-object upload URL. The browser does not receive a permanent COS SecretId/SecretKey. Project source sync and binary asset publishing are separate features.
 
-### 2.3 Anonymous telemetry (opt-in, OFF by default)
+### 2.3 Anonymous telemetry
 
-If you toggle telemetry ON in `Me → Privacy`, the App sends anonymous usage events to our self-hosted CloudBase function (`advjs-telemetry`):
+Studio no longer records or uploads usage events. You can delete a queue left by an older version in `Me → Privacy`.
 
-**What we collect:**
+### 2.4 Account features
 
-- Aggregated UI events (page view, button click)
-- Crash stack traces and uncaught Promise rejections (with long fields truncated)
-- App version, language, platform metadata
-- A random session id (regenerated every session, not tied to your account)
-
-**What we never collect:**
-
-- Project content, chapter text, character cards
-- AI prompts, AI responses, conversation history
-- API keys, login credentials, email, phone number, user-id
-- File paths beyond the relative `adv/` subfolder
-
-You can disable telemetry at any time in `Me → Privacy`. Disabling deletes the local queue and stops further uploads.
-
-### 2.4 Account features (optional)
-
-If you sign in through YunLeFun SSO, the Studio session is adopted by CloudBase Auth. Account identity is used for managed AI tasks, AI point settlement, and community features. Opening and editing a supported local project remains available without starting an AI task.
+The current local editor does not sign in to the retired account service. Opening and editing local projects does not require an account.
 
 ## 3. Tracking
 
@@ -77,7 +60,6 @@ The App is not directed at children under 13. We do not knowingly collect person
 
 ## 5. Your choices
 
-- **Turn telemetry on / off**: `Me → Privacy → Allow anonymous telemetry`
 - **Clear all local data**: `Me → Settings → Clear Cache`
 - **Clear pending telemetry queue**: `Me → Privacy → Clear pending telemetry queue`
 - **Delete your account** (if signed in): contact us at the email below
