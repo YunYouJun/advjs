@@ -288,9 +288,8 @@ final class ChapterPlaytestUITests: XCTestCase {
         attachScreenshot(app, "chapter-diagnostic-source-location")
     }
 
-    func testSavedFixtureShowsBothOfficialActivities() throws {
-        let app = XCUIApplication()
-        openNewProject(app, name: "Offline Fixture", captureTemplates: true)
+    private func openOfflineFixture(_ app: XCUIApplication, captureTemplates: Bool = false) throws {
+        openNewProject(app, name: "Offline Fixture", captureTemplates: captureTemplates)
         let documents = try studioUITestingDocuments()
         let root = documents.appending(path: "Offline Fixture")
         let config = root.appending(path: "adv.config.json")
@@ -324,21 +323,72 @@ final class ChapterPlaytestUITests: XCTestCase {
         }
         XCTAssertTrue(play.waitForExistence(timeout: 15), app.debugDescription)
         play.tap()
+    }
+
+    private func playbackAction(_ app: XCUIApplication, id: String, label: String) {
+        let options = app.descendants(matching: .any)["player-options"].firstMatch
+        // UIKit's menu elements can expose a label without the SwiftUI identifier.
+        let action = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ OR label == %@", id, label)).firstMatch
+        for _ in 0..<3 {
+            options.tap()
+            if action.waitForExistence(timeout: 6) { break }
+        }
+        XCTAssertTrue(action.exists, app.debugDescription)
+        action.tap()
+    }
+
+    func testSavedFixturePlayerTools() throws {
+        let app = XCUIApplication()
+        try openOfflineFixture(app)
         let progress = app.descendants(matching: .any)["player-loading"].firstMatch
         if progress.waitForExistence(timeout: 1) {
             attachScreenshot(app, "offline-player-startup-progress")
         }
 
-        let web = app.webViews.firstMatch
         waitForPlayerDialogue("断网也能试玩吗", in: app)
         if progress.exists { XCTAssertTrue(progress.waitForNonExistence(timeout: 20)) }
         attachScreenshot(app, "saved-offline-fixture-dialogue")
         XCUIDevice.shared.press(.home)
         app.activate()
         waitForPlayerDialogue("断网也能试玩吗", in: app)
+
+        playbackAction(app, id: "player-inspector", label: "Inspector")
+        let inspectorNode = app.descendants(matching: .any)["inspector-node"].firstMatch
+        XCTAssertTrue(inspectorNode.waitForExistence(timeout: 10), "Missing inspector-node")
+        XCTAssertTrue(app.buttons["inspector-export"].exists, "Missing inspector-export")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(inspectorNode.waitForNonExistence(timeout: 10), "Inspector sheet did not dismiss")
+
+        playbackAction(app, id: "player-branch-graph", label: "Branch Graph")
+        let branchZoom = app.sliders["branch-graph-zoom"].firstMatch
+        XCTAssertTrue(branchZoom.waitForExistence(timeout: 15), "Branch Graph did not finish loading")
+        XCTAssertTrue(app.descendants(matching: .any)["branch-graph-list"].firstMatch.exists, "Missing branch-graph-list")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(branchZoom.waitForNonExistence(timeout: 10), "Branch Graph sheet did not dismiss")
+
+        playbackAction(app, id: "player-story-stats", label: "Story Stats")
+        let statsList = app.descendants(matching: .any)["story-stats-list"].firstMatch
+        XCTAssertTrue(statsList.waitForExistence(timeout: 10), "Missing story-stats-list")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(statsList.waitForNonExistence(timeout: 10), "Story Stats sheet did not dismiss")
+
+        playbackAction(app, id: "player-cg-gallery", label: "CG Gallery")
+        let cgView = app.descendants(matching: .any)["cg-gallery-view"].firstMatch
+        XCTAssertTrue(cgView.waitForExistence(timeout: 10), "Missing cg-gallery-view")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(cgView.waitForNonExistence(timeout: 10), "CG Gallery sheet did not dismiss")
+    }
+
+    func testSavedFixtureShowsBothOfficialActivities() throws {
+        let app = XCUIApplication()
+        try openOfflineFixture(app, captureTemplates: true)
+        let play = app.buttons["overview-play"].firstMatch
+        let web = app.webViews.firstMatch
+        waitForPlayerDialogue("断网也能试玩吗", in: app)
         // Keep a stable landscape viewport for settings and both activities.
         // tearDown restores the original device orientation.
-        if !isPad {
+        if UIDevice.current.userInterfaceIdiom == .phone {
             originalOrientation = XCUIDevice.shared.orientation
             XCUIDevice.shared.orientation = .landscapeLeft
             XCTAssertGreaterThan(app.frame.width, app.frame.height)
@@ -386,33 +436,21 @@ final class ChapterPlaytestUITests: XCTestCase {
         // Resolve before the WebKit activity opens its modal.
         let closeLocation = playerCoordinate(in: app, frame: close.frame)
 
-        func playbackAction(id: String, label: String) {
-            // UIKit's menu elements can expose a label without the SwiftUI identifier.
-            let action = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier == %@ OR label == %@", id, label)).firstMatch
-            for _ in 0..<3 {
-                options.tap()
-                if action.waitForExistence(timeout: 6) { break }
-            }
-            XCTAssertTrue(action.exists, app.debugDescription)
-            action.tap()
-        }
-
         func confirmRestart() {
-            playbackAction(id: "player-restart", label: "Restart")
+            playbackAction(app, id: "player-restart", label: "Restart")
             let confirm = app.buttons["confirm-restart"].firstMatch
             XCTAssertTrue(confirm.waitForExistence(timeout: 10), "Missing confirm-restart button")
             confirm.tap()
         }
 
-        playbackAction(id: "player-chapter-lighthouse", label: "lighthouse")
+        playbackAction(app, id: "player-chapter-lighthouse", label: "lighthouse")
         waitForPlayerDialogue("Lanterns are lit across the harbor.", in: app)
         app.buttons["player-back"].firstMatch.tap()
         waitForPlayerDialogue("断网也能试玩吗", in: app)
         attachScreenshot(app, "saved-offline-fixture-chapter-back")
 
-        // Verify Save/Load slots and Inspector before restarting.
-        playbackAction(id: "player-save-game", label: "Save Game…")
+        // Verify Save/Load slots before restarting.
+        playbackAction(app, id: "player-save-game", label: "Save Game…")
         let slot1 = app.buttons["save-slot-1"].firstMatch
         XCTAssertTrue(slot1.waitForExistence(timeout: 10), "Missing save-slot-1")
         slot1.tap()
@@ -432,37 +470,11 @@ final class ChapterPlaytestUITests: XCTestCase {
         waitForPlayerDialogue("探针结束", in: app)
 
         // Load Slot 1 back to the opening node before testing star-map.
-        playbackAction(id: "player-load-game", label: "Load Game…")
+        playbackAction(app, id: "player-load-game", label: "Load Game…")
         XCTAssertTrue(slot1.waitForExistence(timeout: 10), "Missing load slot-1")
         slot1.tap()
         XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), "Load sheet did not dismiss")
         let restored = waitForPlayerDialogue("断网也能试玩吗", in: app)
-
-        playbackAction(id: "player-inspector", label: "Inspector")
-        let inspectorNode = app.descendants(matching: .any)["inspector-node"].firstMatch
-        XCTAssertTrue(inspectorNode.waitForExistence(timeout: 10), "Missing inspector-node")
-        XCTAssertTrue(app.buttons["inspector-export"].exists, "Missing inspector-export")
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(inspectorNode.waitForNonExistence(timeout: 10), "Inspector sheet did not dismiss")
-
-        playbackAction(id: "player-branch-graph", label: "Branch Graph")
-        let branchZoom = app.sliders["branch-graph-zoom"].firstMatch
-        XCTAssertTrue(branchZoom.waitForExistence(timeout: 15), "Branch Graph did not finish loading")
-        XCTAssertTrue(app.descendants(matching: .any)["branch-graph-list"].firstMatch.exists, "Missing branch-graph-list")
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(branchZoom.waitForNonExistence(timeout: 10), "Branch Graph sheet did not dismiss")
-
-        playbackAction(id: "player-story-stats", label: "Story Stats")
-        let statsList = app.descendants(matching: .any)["story-stats-list"].firstMatch
-        XCTAssertTrue(statsList.waitForExistence(timeout: 10), "Missing story-stats-list")
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(statsList.waitForNonExistence(timeout: 10), "Story Stats sheet did not dismiss")
-
-        playbackAction(id: "player-cg-gallery", label: "CG Gallery")
-        let cgView = app.descendants(matching: .any)["cg-gallery-view"].firstMatch
-        XCTAssertTrue(cgView.waitForExistence(timeout: 10), "Missing cg-gallery-view")
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(cgView.waitForNonExistence(timeout: 10), "CG Gallery sheet did not dismiss")
 
         let choice = web.buttons["先看星图"].firstMatch
         for _ in 0..<3 where !choice.exists { restored.tap() }
