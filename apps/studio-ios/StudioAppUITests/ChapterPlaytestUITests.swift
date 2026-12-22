@@ -120,6 +120,17 @@ final class ChapterPlaytestUITests: XCTestCase {
         attachScreenshot(app, "saved-chapter-source")
     }
 
+    // Hit-testing a native control over WebKit can stall XCTest for minutes.
+    private func playerCoordinate(in app: XCUIApplication, frame: CGRect) -> XCUICoordinate {
+        let bounds = app.frame
+        XCTAssertFalse(frame.isEmpty)
+        XCTAssertTrue(bounds.contains(frame))
+        return app.coordinate(withNormalizedOffset: CGVector(
+            dx: (frame.midX - bounds.minX) / bounds.width,
+            dy: (frame.midY - bounds.minY) / bounds.height
+        ))
+    }
+
     func testDraftAndSavedChapterPlaytest() throws {
         let app = XCUIApplication()
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -164,7 +175,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         }
         let draft = app.buttons["Playtest Draft"].firstMatch
         XCTAssertTrue(draft.waitForExistence(timeout: 10))
-        let close = app.buttons["close-player"]
+        let close = app.buttons["close-player"].firstMatch
         if !isPad {
             app.buttons["Cancel"].firstMatch.tap()
             XCTAssertTrue(draft.waitForNonExistence(timeout: 5))
@@ -188,7 +199,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         }
         XCTAssertEqual(try Data(contentsOf: url), saved)
 
-        close.tap()
+        playerCoordinate(in: app, frame: close.frame).tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.webViews.firstMatch.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
@@ -198,7 +209,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         app.buttons["Save and Playtest"].firstMatch.tap()
         waitForPlayerDialogue("Draft lighthouse", in: app)
         XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("Draft lighthouse"))
-        close.tap()
+        playerCoordinate(in: app, frame: close.frame).tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         XCTAssertEqual(position.label, originalPosition)
@@ -327,16 +338,9 @@ final class ChapterPlaytestUITests: XCTestCase {
         waitForPlayerDialogue("断网也能试玩吗", in: app)
         let close = app.buttons["close-player"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 10), app.debugDescription)
-        let appFrame = app.frame
+        // Resolve before the WebKit activity opens its modal.
         let closeFrame = close.frame
-        XCTAssertFalse(closeFrame.isEmpty)
-        XCTAssertTrue(appFrame.contains(closeFrame))
-        // Resolve the native hit target before the WebKit activity opens its modal.
-        // Resolving the button again inside that modal can stall the iPad AX query.
-        let closeLocation = app.coordinate(withNormalizedOffset: CGVector(
-            dx: (closeFrame.midX - appFrame.minX) / appFrame.width,
-            dy: (closeFrame.midY - appFrame.minY) / appFrame.height
-        ))
+        let closeLocation = playerCoordinate(in: app, frame: closeFrame)
         let options = app.descendants(matching: .any)["player-options"].firstMatch
         let optionsFrame = options.frame
         XCTAssertLessThan(web.frame.minY, closeFrame.minY)
@@ -346,13 +350,10 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertFalse(settingsFrame.intersects(optionsFrame))
         // WebKit doesn't expose the settings panel's close icon as a button.
         // Its hit area overlaps the settings gear once the panel is open.
-        let settingsLocation = app.coordinate(withNormalizedOffset: CGVector(
-            dx: (settingsFrame.midX - appFrame.minX) / appFrame.width,
-            dy: (settingsFrame.midY - appFrame.minY) / appFrame.height
-        ))
+        let settingsLocation = playerCoordinate(in: app, frame: settingsFrame)
         let textSettings = web.buttons["Text"].firstMatch
         for _ in 0..<3 {
-            settings.tap()
+            settingsLocation.tap()
             if textSettings.waitForExistence(timeout: 6) { break }
         }
         XCTAssertTrue(textSettings.exists, app.debugDescription)
