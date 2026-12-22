@@ -8,7 +8,7 @@ const { isDark, toggle } = useGameColorMode()
 
 function nextLocale() {
   const order = ['en', 'zh-CN', 'ja', ...availableLocales]
-  const languages = [...new Set(order)].filter(code => availableLocales.includes(code))
+  const languages = [...availableLocales].sort((a, b) => order.indexOf(a) - order.indexOf(b))
   const next = languages[(languages.indexOf(locale.value) + 1) % languages.length]
   if (next)
     locale.value = next

@@ -6,10 +6,10 @@ import { toAtFS } from '../resolver'
 
 export const templateLocales: VirtualModuleTemplate = {
   id: '/@advjs/locales',
-  async getContent({ roots }) {
+  async getContent({ roots, playerLocales: languages = ['zh-CN', 'en', 'ja'] }) {
     const imports: string[] = [
       'import { createDefu } from "defu"',
-      'const messages = { "zh-CN": {}, en: {}, ja: {} }',
+      `const messages = ${JSON.stringify(Object.fromEntries(languages.map(code => [code, {}])))}`,
       `
   const replaceArrMerge = createDefu((obj, key, value) => {
     if (key && obj[key] && Array.isArray(obj[key]) && Array.isArray(value)) {
@@ -19,7 +19,6 @@ export const templateLocales: VirtualModuleTemplate = {
   })
   `,
     ]
-    const languages = ['zh-CN', 'en', 'ja']
 
     roots.forEach((root, i) => {
       languages.forEach((lang) => {

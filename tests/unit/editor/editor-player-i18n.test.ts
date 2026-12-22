@@ -12,7 +12,7 @@ import AdvFullscreenBtn from '../../../packages/client/components/menu/AdvFullsc
 
 vi.mock('../../../packages/advjs/node/options/utils', () => ({ resolveOptions: async () => ({}) }))
 vi.mock('../../../packages/advjs/node/vite/framework', () => ({
-  default: (_options: unknown, pluginOptions: unknown) => ({ name: 'test:adv', pluginOptions }),
+  default: (options: unknown, pluginOptions: unknown) => ({ name: 'test:adv', options, pluginOptions }),
 }))
 vi.mock('../../../editor/core/app/constants/index', () => ({
   appDescription: 'Editor',
@@ -50,7 +50,7 @@ afterAll(() => {
 
 describe('editor embedded-player translations', () => {
   it('uses Nuxt as the single locale compiler and keeps locale choice with the editor', () => {
-    expect(config.vite.plugins).toContainEqual({ name: 'test:adv', pluginOptions: { i18n: false } })
+    expect(config.vite.plugins).toContainEqual({ name: 'test:adv', options: { playerLocales: config.i18n.locales.map(locale => locale.code) }, pluginOptions: { i18n: false } })
     expect(config.modules.filter(module => module === '@nuxtjs/i18n')).toHaveLength(1)
     expect(config.i18n.strategy).toBe('no_prefix')
     expect(config.i18n.defaultLocale).toBe('en')

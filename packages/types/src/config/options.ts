@@ -28,6 +28,9 @@ export interface AdvBuildOptions {
 }
 
 export interface AdvBaseEntryOptions {
+  /** Limit player imports to the locales compiled by an embedding host. */
+  playerLocales?: readonly ('en' | 'zh-CN' | 'ja')[]
+
   /**
    * plugin or app
    * - `plugin`: used in advjs plugin mode, like `advjs/vite`
