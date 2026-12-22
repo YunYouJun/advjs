@@ -336,11 +336,16 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         app.activate()
         waitForPlayerDialogue("断网也能试玩吗", in: app)
+        // Exercise the wide settings layout on both devices. The compact
+        // WebKit modal stalls iPhone accessibility snapshots on locale changes.
+        if !isPad {
+            originalOrientation = XCUIDevice.shared.orientation
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        }
         let close = app.buttons["close-player"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 10), app.debugDescription)
-        // Resolve before the WebKit activity opens its modal.
         let closeFrame = close.frame
-        let closeLocation = playerCoordinate(in: app, frame: closeFrame)
         let options = app.descendants(matching: .any)["player-options"].firstMatch
         let optionsFrame = options.frame
         XCTAssertLessThan(web.frame.minY, closeFrame.minY)
@@ -378,6 +383,13 @@ final class ChapterPlaytestUITests: XCTestCase {
             if zhSettings.waitForExistence(timeout: 6) { break }
         }
         XCTAssertTrue(zhSettings.exists, app.debugDescription)
+        if !isPad {
+            XCUIDevice.shared.orientation = .portrait
+            XCTAssertLessThan(app.frame.width, app.frame.height)
+            waitForPlayerDialogue("断网也能试玩吗", in: app)
+        }
+        // Resolve after rotation but before the WebKit activity opens its modal.
+        let closeLocation = playerCoordinate(in: app, frame: close.frame)
 
         func playbackAction(id: String, label: String) {
             // UIKit's menu elements can expose a label without the SwiftUI identifier.
