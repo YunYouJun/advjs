@@ -259,7 +259,10 @@ describe('github Actions launch baseline', () => {
     expect(stepByCommand(phoneFixture).if).toBe('matrix.shard == \'iphone-playtest\'')
     expectCommandBefore(shards, phoneBoot, phoneFixture)
     expectCommandBefore(shards, phoneFixture, phonePlaytestUI)
-    expect(phonePlaytestUI).toContain(`-skip-testing:${fixture} `)
+    for (const test of [fixture, 'StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureSynchronizesPlayerLanguages']) {
+      expect(phoneFixture).toContain(`-only-testing:${test} `)
+      expect(phonePlaytestUI).toContain(`-skip-testing:${test} `)
+    }
     expect(stepByCommand(phonePlaytestUI).if).toContain('!cancelled() && matrix.shard == \'iphone-playtest\'')
     expect(stepByCommand(phoneLifecycleUI).if).toBe('matrix.shard == \'iphone-lifecycle\'')
     expect(stepByCommand(phoneFeaturesUI).if).toBe('matrix.shard == \'iphone-features\'')
