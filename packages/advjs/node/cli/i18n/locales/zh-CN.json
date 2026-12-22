@@ -87,6 +87,7 @@
   "config": {
     "desc": "合并配置到单个文件",
     "merge_desc": "合并配置到单个文件",
+    "studio_desc": "将可试玩的 Studio 项目导出到新目录",
     "target_desc": "目标目录",
     "base64_desc": "将图片转换为 base64",
     "resolving": "正在解析选项...",

@@ -327,6 +327,10 @@ export async function loadProject(options: LoadProjectOptions = {}): Promise<Loa
   else if (configPath) {
     configSource = { format: 'module', path: configPath }
     config = await readModuleConfig(root, configPath, 'adv')
+    // A shared label or option object can appear in several declarations. Clone
+    // this data before stableJson removes repeated references in plugin graphs.
+    if (config.settings !== undefined)
+      config = { ...config, settings: JSON.parse(JSON.stringify(config.settings)) }
   }
   else if (options.compatibility) {
     configSource = { format: 'synthetic' }

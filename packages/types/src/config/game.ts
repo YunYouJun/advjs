@@ -2,6 +2,7 @@ import type { AssetsManifest } from 'pixi.js'
 import type { AudioMixerConfig } from '../audio/mixer'
 import type { VoiceLedger } from '../audio/voice'
 import type { AdvChapter, AdvCharacter, AdvMusic, AdvScene } from '../game'
+import type { GameSettingsConfig } from '../player-settings'
 import type { JsonObject } from '../runtime'
 
 export interface AdvGameAudioSource {
@@ -101,6 +102,8 @@ export interface AdvGameProgressionConfig {
  * 描述游戏具体内容的配置
  */
 export interface AdvGameConfig {
+  /** Host rendering hint. Unknown extensions stay with the game panel. */
+  settings?: GameSettingsConfig
   /** Exact canonical entry chapter shared by project builds and browser compilation. */
   entryChapterId?: string
   audio?: AdvGameAudioConfig

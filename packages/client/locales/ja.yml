@@ -1,0 +1,112 @@
+button:
+  fullscreen: 全画面表示を切り替える
+  rotate: 画面を回転
+  about: このゲームについて
+  back: 戻る
+  close: 閉じる
+  go: 決定
+  home: ホーム
+  toggle_dark: ダークモードを切り替える
+  toggle_langs: 言語を切り替える
+  start: スタート
+  had_closed_adblock: 広告ブロックを解除しました。再読み込みします！
+intro:
+  desc: 未来志向のフロントエンド向けアドベンチャーゲームエンジン
+  progress: 開発中です。お楽しみに！
+  hi: これからの冒険でお会いしましょう！
+not-found: ページが見つかりません
+menu:
+  new_game: はじめから
+  continue_game: 続きから
+  load_game: ロード
+  save_game: セーブ
+  back_home: タイトルに戻る
+  save_global: 共通設定に保存
+  use_global: 共通設定に戻す
+  reset_settings: 設定を初期化
+  settings: 設定
+  flow_chart: フローチャート
+  extras: おまけ
+  help: ヘルプ
+  quit: 終了
+save:
+  quick_save: クイックセーブ
+  quick_load: クイックロード
+  quick_slot: クイックセーブ
+  auto_slot: 'オートセーブ {index}'
+  manual_slot: 'セーブ {index}'
+  system_page: クイック・オートセーブ
+  system_page_short: 自動
+  system_managed: システム管理
+  page_navigation: セーブページ
+  manual_page: 'セーブページ {page}'
+  empty_manual: 選択してセーブ
+  empty_quick: クイックセーブはありません
+  empty_auto: 物語の節目で自動保存されます
+  saved_position: セーブ位置
+  save_to_slot: '{slot} にセーブ'
+  load_from_slot: '{slot} をロード'
+  saving: セーブ中
+  loading: ロード中
+  memo: メモ
+  memo_placeholder: メモを入力
+  save_memo: 保存
+  quick_saved: クイックセーブしました
+  quick_loaded: クイックロードしました
+  quick_empty: クイックセーブはありません
+  quick_save_failed: クイックセーブに失敗しました
+  quick_load_failed: クイックロードに失敗しました
+settings:
+  tabs:
+    dialogue: 会話
+    display: 画面
+    audio: 音量
+    speech: 音声
+    game: ゲーム
+  appearance_language: 外観と言語
+  title: 設定
+  fullscreen: 全画面表示
+  play_speed: 表示速度
+  font_size: 文字サイズ
+  display_mode: 表示方法
+  example_text: ここで文字の大きさや表示速度を確認できます。
+  landscape: 横画面
+  speech_synthesis: テキスト読み上げ
+  speech_language: 読み上げ言語
+  script_path: スクリプトのパス
+  animation_duration: アニメーション時間
+  motion: 画面の動き
+  motion_full: 標準
+  motion_reduced: 控えめ
+  motion_none: オフ
+  sound_volume: 音量
+  music_volume: BGM 音量
+  music_volume_level: BGM 音量レベル
+  audio_master: 全体音量
+  audio_music: BGM
+  audio_ambience: 環境音
+  audio_voice: ボイス
+  audio_sfx: 効果音
+  audio_ui: 操作音
+  audio_level: '{bus} の音量'
+  history:
+    empty: 履歴はありません
+play_speed:
+  slow: 遅い
+  normal: 普通
+  fast: 速い
+  very_fast: 最速
+font_size:
+  small: 小
+  normal: 標準
+  big: 大
+  extra_large: 特大
+display_mode:
+  type: タイプライター
+  soft: フェード
+ui:
+  dialog: 会話
+  history: 履歴
+  hide_interface: 画面表示を隠す
+  characters: 立ち絵を表示
+  mute_music: BGM をミュート

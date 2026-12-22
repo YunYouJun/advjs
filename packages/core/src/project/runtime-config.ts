@@ -112,6 +112,7 @@ export function createProjectGameConfig(compilation: AdvProjectCompileResult, fi
   const musicIds = currentProgramMusicIds(compilation)
 
   return {
+    ...(project.settings && { settings: project.settings }),
     audio: {
       assets: Object.fromEntries((project.assets?.assets ?? []).filter(asset => isRuntimeAudioAsset(asset, selectedVoiceIds) && (!asset.music || musicIds.has(asset.id))).map(asset => [asset.id, projectRuntimeAudioAsset(asset)])),
       ...(files['adv/audio/mixer.json'] ? { mixer: parseAudioMixerConfig(JSON.parse(files['adv/audio/mixer.json'])) } : {}),

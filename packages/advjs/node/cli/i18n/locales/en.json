@@ -87,6 +87,7 @@
   "config": {
     "desc": "Merge Config to a single file",
     "merge_desc": "merge config to a single file",
+    "studio_desc": "Export a playable Studio project to a new folder",
     "target_desc": "target directory",
     "base64_desc": "convert image to base64",
     "resolving": "Resolving options...",

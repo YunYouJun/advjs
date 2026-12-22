@@ -344,18 +344,95 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         let settingsFrame = settings.frame
         XCTAssertFalse(settingsFrame.intersects(optionsFrame))
-        // WebKit doesn't expose the settings panel's close icon as a button.
-        // Its hit area overlaps the settings gear once the panel is open.
         let settingsLocation = app.coordinate(withNormalizedOffset: CGVector(
             dx: (settingsFrame.midX - appFrame.minX) / appFrame.width,
             dy: (settingsFrame.midY - appFrame.minY) / appFrame.height
         ))
-        let textSettings = web.buttons["Text"].firstMatch
-        for _ in 0..<3 {
-            settings.tap()
-            if textSettings.waitForExistence(timeout: 6) { break }
+        let font = app.buttons["player-setting-font"].firstMatch
+        func openSettings() {
+            for _ in 0..<3 {
+                settings.tap()
+                if font.waitForExistence(timeout: 6) { return }
+            }
+            XCTFail(app.debugDescription)
         }
-        XCTAssertTrue(textSettings.exists, app.debugDescription)
+        openSettings()
+        let preview = app.staticTexts["player-preview-line"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 8))
+        XCTAssertTrue(preview.label.contains("断网也能试玩吗"), preview.label)
+        let resize = app.buttons["player-settings-resize"].firstMatch
+        XCTAssertEqual(resize.exists, !isPad)
+        attachScreenshot(app, "offline-player-native-settings")
+        app.buttons["player-preview-replay"].firstMatch.tap()
+        if !isPad {
+            let initialY = font.frame.minY
+            resize.tap()
+            XCTAssertLessThan(font.frame.minY, initialY)
+            attachScreenshot(app, "offline-player-expanded-settings")
+        }
+        font.tap()
+        app.buttons["Big"].firstMatch.tap()
+        app.buttons["player-settings-done"].firstMatch.tap()
+        XCTAssertTrue(font.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        // A fresh WebView has no localStorage. Only the host can restore this preference.
+        close.tap()
+        XCTAssertTrue(web.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(play.waitForExistence(timeout: 15))
+        play.tap()
+        waitForPlayerDialogue("断网也能试玩吗", in: app)
+        openSettings()
+        attachScreenshot(app, "offline-player-restored-settings")
+        XCTAssertTrue(font.value as? String == "Big" || font.label.contains("Big"), font.debugDescription)
+        if !isPad { resize.tap() }
+        let hints = app.switches["player-setting-game.hints"].firstMatch
+        let shake = app.sliders["player-setting-game.shake"].firstMatch
+        // A full swipe on the short iPad sheet scrolls the switch past the top edge.
+        if isPad {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300)),
+                        withVelocity: .slow, thenHoldForDuration: 0.2)
+        } else {
+            for _ in 0..<3 where !shake.isHittable { app.swipeUp() }
+        }
+        XCTAssertTrue(hints.exists, app.debugDescription)
+        let difficulty = app.buttons["player-setting-game.difficulty"].firstMatch
+        XCTAssertFalse(difficulty.exists)
+        // SwiftUI exposes the full row as a switch. Tap the thumb, not the row label.
+        hints.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(hints.value as? String, "0")
+        XCTAssertTrue(difficulty.waitForExistence(timeout: 5))
+        difficulty.tap()
+        app.buttons["Hard"].firstMatch.tap()
+        shake.adjust(toNormalizedSliderPosition: 0.8)
+        attachScreenshot(app, "offline-player-custom-settings")
+        let music = app.buttons["player-setting-music.enabled"].firstMatch
+        let volume = app.sliders["player-setting-music.gain"].firstMatch
+        for _ in 0..<3 where !volume.isHittable { app.swipeUp() }
+        volume.adjust(toNormalizedSliderPosition: 0.45)
+        let savedVolume = volume.value as? String
+        music.tap()
+        XCTAssertFalse(volume.isEnabled)
+        attachScreenshot(app, "offline-player-music-muted")
+        music.tap()
+        XCTAssertTrue(volume.isEnabled)
+        XCTAssertEqual(volume.value as? String, savedVolume)
+        let reset = app.buttons["player-settings-reset"].firstMatch
+        for _ in 0..<4 where !reset.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["player-settings-global"].firstMatch.exists)
+        attachScreenshot(app, "offline-player-audio-settings")
+        reset.tap()
+        app.buttons["player-settings-confirm-reset"].firstMatch.tap()
+        // The font picker is offscreen and may have been recycled by Form.
+        app.buttons["player-settings-done"].firstMatch.tap()
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        openSettings()
+        XCTAssertTrue(font.value as? String == "Normal" || font.label.contains("Normal"), font.debugDescription)
+        let more = app.buttons["player-settings-more"].firstMatch
+        for _ in 0..<4 where !more.isHittable { app.swipeUp() }
+        more.tap()
+        let textSettings = web.buttons["Text"].firstMatch
+        XCTAssertTrue(textSettings.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(textSettings.frame.intersects(optionsFrame))
         attachScreenshot(app, "offline-player-edge-to-edge-settings")
         func changeLanguage(_ label: String, expecting expected: XCUIElement) {
@@ -379,17 +456,36 @@ final class ChapterPlaytestUITests: XCTestCase {
             }
             XCTFail("Expected language switch target after tapping \(label)\n\(app.debugDescription)")
         }
+        func checkNativeLanguage(_ code: String, gear: String, done: String, size: String, reopenWeb: Bool) {
+            let localizedGear = web.buttons[gear].firstMatch
+            for _ in 0..<3 {
+                settingsLocation.tap()
+                if localizedGear.waitForExistence(timeout: 6) { break }
+            }
+            XCTAssertTrue(localizedGear.exists)
+            localizedGear.tap()
+            XCTAssertTrue(font.waitForExistence(timeout: 8))
+            let finish = app.buttons["player-settings-done"].firstMatch
+            attachScreenshot(app, "offline-player-native-settings-\(code)")
+            XCTAssertEqual(finish.label, done)
+            XCTAssertTrue(font.label.contains(size), font.debugDescription)
+            if reopenWeb {
+                for _ in 0..<4 where !more.isHittable { app.swipeUp() }
+                more.tap()
+            } else {
+                finish.tap()
+                XCTAssertTrue(localizedGear.waitForExistence(timeout: 8))
+            }
+        }
         let zhDialogue = web.buttons["对白"].firstMatch
         changeLanguage("Change languages", expecting: zhDialogue)
         attachScreenshot(app, "offline-player-settings-zh")
-        changeLanguage("切换语言", expecting: textSettings)
+        changeLanguage("切换语言", expecting: web.buttons["会話"].firstMatch)
+        attachScreenshot(app, "offline-player-settings-ja")
+        checkNativeLanguage("ja", gear: "設定", done: "完了", size: "文字サイズ", reopenWeb: true)
+        changeLanguage("言語を切り替える", expecting: textSettings)
         changeLanguage("Change languages", expecting: zhDialogue)
-        let zhSettings = web.buttons["设置"].firstMatch
-        for _ in 0..<3 {
-            settingsLocation.tap()
-            if zhSettings.waitForExistence(timeout: 6) { break }
-        }
-        XCTAssertTrue(zhSettings.exists, app.debugDescription)
+        checkNativeLanguage("zh", gear: "设置", done: "完成", size: "字体大小", reopenWeb: false)
 
         func playbackAction(id: String, label: String) {
             // UIKit's menu elements can expose a label without the SwiftUI identifier.

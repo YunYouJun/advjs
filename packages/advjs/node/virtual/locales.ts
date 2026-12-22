@@ -9,7 +9,7 @@ export const templateLocales: VirtualModuleTemplate = {
   async getContent({ roots }) {
     const imports: string[] = [
       'import { createDefu } from "defu"',
-      'const messages = { "zh-CN": {}, en: {} }',
+      'const messages = { "zh-CN": {}, en: {}, ja: {} }',
       `
   const replaceArrMerge = createDefu((obj, key, value) => {
     if (key && obj[key] && Array.isArray(obj[key]) && Array.isArray(value)) {
@@ -19,7 +19,7 @@ export const templateLocales: VirtualModuleTemplate = {
   })
   `,
     ]
-    const languages = ['zh-CN', 'en']
+    const languages = ['zh-CN', 'en', 'ja']
 
     roots.forEach((root, i) => {
       languages.forEach((lang) => {

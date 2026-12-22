@@ -47,12 +47,21 @@ const menuItems = computed<MenuButtonItem[]>(() => {
         },
       }]
     : []), {
-    title: t('menu.reset_settings'),
+    title: t($adv.preferences?.hasGlobal() ? 'menu.use_global' : 'menu.reset_settings'),
     icon: 'i-ri-restart-line',
     do: () => {
+      if ($adv.preferences)
+        return $adv.preferences.reset()
       settings.resetSettings()
+      $adv.gameSettings?.reset()
     },
-  }, ...(hasPage('/help')
+  }, ...($adv.preferences
+    ? [{
+        title: t('menu.save_global'),
+        icon: 'i-ri-global-line',
+        do: $adv.preferences.saveGlobal,
+      }]
+    : []), ...(hasPage('/help')
     ? [{
         title: t('menu.help'),
         icon: 'i-ri-question-line',

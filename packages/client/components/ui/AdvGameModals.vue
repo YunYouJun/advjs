@@ -18,6 +18,7 @@ const app = useAppStore()
   </AdvModal>
 
   <AdvModal
+    v-if="!app.nativeSettings"
     v-model:open="app.menus.settings"
     :label="t('menu.settings')"
   >
