@@ -358,32 +358,19 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(textSettings.exists, app.debugDescription)
         XCTAssertFalse(textSettings.frame.intersects(optionsFrame))
         attachScreenshot(app, "offline-player-edge-to-edge-settings")
-        func changeLanguage(_ label: String, expecting expected: XCUIElement) {
-            let button = web.buttons[label].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 10), "Missing button \(label)")
-            let frame = button.frame
-            let center = CGPoint(x: frame.midX, y: frame.midY)
-            // Avoid querying WebKit's `isHittable` or tapping `button` directly inside the settings modal:
-            // on iPad it can report an invalid activation point, and on iPhone CI runners `button.tap()`
-            // can stall WebKit's AX daemon while hit-testing. Coordinate taps avoid that stall.
-            let fallback = settingsLocation.withOffset(CGVector(dx: -60, dy: 16))
-            let target = (!frame.isEmpty && appFrame.contains(center))
-                ? app.coordinate(withNormalizedOffset: CGVector(
-                    dx: (center.x - appFrame.minX) / appFrame.width,
-                    dy: (center.y - appFrame.minY) / appFrame.height
-                ))
-                : fallback
-            for attempt in 0..<3 {
-                (attempt == 0 ? target : fallback).tap()
-                if expected.waitForExistence(timeout: 6) { return }
-            }
-            XCTFail("Expected language switch target after tapping \(label)\n\(app.debugDescription)")
+        // The language control stays next to the close icon in both locales.
+        // Even looking up its translated label can stall WebKit's accessibility
+        // snapshot after a locale change. Verify each tap via the dialogue tab.
+        let languageLocation = settingsLocation.withOffset(CGVector(dx: -60, dy: 16))
+        func changeLanguage(expecting tab: String) {
+            languageLocation.tap()
+            XCTAssertTrue(web.buttons[tab].firstMatch.waitForExistence(timeout: 10),
+                          "Expected dialogue tab after language switch: \(tab)")
         }
-        let zhDialogue = web.buttons["对白"].firstMatch
-        changeLanguage("Change languages", expecting: zhDialogue)
+        changeLanguage(expecting: "对白")
         attachScreenshot(app, "offline-player-settings-zh")
-        changeLanguage("切换语言", expecting: textSettings)
-        changeLanguage("Change languages", expecting: zhDialogue)
+        changeLanguage(expecting: "Text")
+        changeLanguage(expecting: "对白")
         let zhSettings = web.buttons["设置"].firstMatch
         for _ in 0..<3 {
             settingsLocation.tap()
