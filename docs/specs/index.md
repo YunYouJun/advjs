@@ -4,6 +4,7 @@
 
 ## 运行时与创作工具
 
+- [跨平台游戏设置](./2026-12-23-player-settings)。
 - [统一运行时与扩展体系](./2026-07-16-unified-runtime-design)。
 - [多轨音频与 AI 配音系统](./2026-08-12-audio-system-design)。
 - [Codex 资产工作流与云端 Agent 路线图](./2026-08-13-codex-asset-workflow-roadmap)。

@@ -23,6 +23,8 @@ menu:
   load_game: Load Game
   save_game: Save Game
   back_home: Back Home
+  save_global: Save as global preferences
+  use_global: Use global preferences
   reset_settings: Reset Settings
   settings: Settings
   flow_chart: Flow Chart
@@ -60,6 +62,7 @@ save:
 
 settings:
   tabs:
+    game: Game
     dialogue: Text
     display: Display
     audio: Audio

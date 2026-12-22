@@ -3,6 +3,7 @@ import type { DisplayMode, DisplaySpeed } from '@advjs/client'
 import type { GlossaryReference } from '../../utils/glossary'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { glossaryReferences } from '../../utils/glossary'
+import { printIntervals } from '../../utils/printSpeed'
 
 const props = withDefaults(defineProps<{
   speed?: DisplaySpeed
@@ -60,13 +61,6 @@ const printed = defineModel('printed', {
   default: false,
 })
 
-const speedMap = {
-  slow: 100,
-  normal: 50,
-  fast: 25,
-  very_fast: 10,
-}
-
 const len = ref(0)
 let intervalId: ReturnType<typeof setInterval> | undefined
 let completed = false
@@ -100,7 +94,7 @@ function playWordsAnimation() {
     len.value++
     if (len.value >= props.words.length)
       finish()
-  }, props.typeInterval ?? speedMap[props.speed])
+  }, props.typeInterval ?? printIntervals[props.speed])
 }
 
 onMounted(playWordsAnimation)

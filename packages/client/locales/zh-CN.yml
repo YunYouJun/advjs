@@ -24,6 +24,8 @@ menu:
   load_game: 加载存档
   save_game: 存储存档
   back_home: 回主菜单
+  save_global: 设为全局偏好
+  use_global: 恢复全局偏好
   reset_settings: 重置设置
   flow_chart: 流程图
   extras: 附录
@@ -62,6 +64,7 @@ save:
 # settings
 settings:
   tabs:
+    game: 游戏
     dialogue: 对白
     display: 画面
     audio: 音频

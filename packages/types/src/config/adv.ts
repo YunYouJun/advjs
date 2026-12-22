@@ -10,6 +10,7 @@ import type { AdvAuthoringVoiceConfig } from './voice'
  * - 游戏内容位于 `game.config.ts` 中
  */
 export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
+  settings?: AdvGameConfig['settings']
   /** Author-only voice services; excluded from player configuration and exports. */
   authoring?: { voice?: AdvAuthoringVoiceConfig }
 

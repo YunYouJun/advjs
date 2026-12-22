@@ -12,6 +12,7 @@ import type { RuntimeGalleryController } from '../runtime/gallery'
 import type { RuntimeProgressionController } from '../runtime/progression'
 import type { RuntimeReadLogController } from '../runtime/read-log'
 import type { AdvStore } from '../stores'
+import type { createGameSettings } from '../stores/settings/game'
 import type { ADV_RUNTIME } from '../utils'
 import type { ActivityRendererRegistry } from './activity'
 
@@ -22,6 +23,8 @@ export interface AdvContext {
   store: AdvStore
   config: ComputedRef<AdvConfig>
   gameConfig: ComputedRef<AdvGameConfig>
+  preferences?: { saveGlobal: () => void, reset: () => void, hasGlobal: () => boolean }
+  gameSettings: ReturnType<typeof createGameSettings>
   themeConfig: ComputedRef<AdvConfig['themeConfig']>
   functions: Record<string, () => void>
 

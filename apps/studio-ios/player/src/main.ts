@@ -7,7 +7,7 @@ import 'virtual:uno.css'
 
 const i18n = createI18n({
   legacy: false,
-  locale: navigator.language.startsWith('zh') ? 'zh-CN' : 'en',
+  locale: navigator.language.startsWith('zh') ? 'zh-CN' : navigator.language.startsWith('ja') ? 'ja' : 'en',
   fallbackLocale: 'en',
   messages: gameMessages,
 })

@@ -224,7 +224,8 @@ export default defineNuxtConfig({
 
     plugins: [
       editorBundledPlugins(process.env.ADVJS_EDITOR_PLUGIN_ENTRIES, process.env.ADVJS_EDITOR_PLUGIN_PACKAGES),
-      ADV(options, { i18n: false }),
+      // Nuxt compiles only the two locale files registered below.
+      ADV({ ...options, playerLocales: ['en', 'zh-CN'] }, { i18n: false }),
     ],
   },
 

@@ -1,3 +1,4 @@
+import type { Locale } from 'vue-i18n'
 import type { UserModule } from '../types'
 import { createI18n } from 'vue-i18n'
 
@@ -17,9 +18,12 @@ import { createI18n } from 'vue-i18n'
 // @ts-expect-error virtual
 import messages from '/@advjs/locales'
 
+const preferred = navigator.language.startsWith('zh') ? 'zh-CN' : navigator.language.startsWith('ja') ? 'ja' : 'en'
+const locales = Object.keys(messages) as Locale[]
 const i18n = createI18n({
   legacy: false,
-  locale: navigator.language === 'zh-CN' ? 'zh-CN' : 'en',
+  locale: locales.find(code => code === preferred) ?? 'en',
+  fallbackLocale: 'en',
   messages,
 })
 

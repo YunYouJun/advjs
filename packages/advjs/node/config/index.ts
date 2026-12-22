@@ -1,6 +1,6 @@
 import type { AdvConfig, AdvEntryOptions, AdvGameConfig, ThemeConfig } from '@advjs/types'
 import process from 'node:process'
-import { createProjectGameConfig } from '@advjs/core'
+import { createProjectGameConfig, parseGameSettings } from '@advjs/core'
 import { loadConfig } from 'c12'
 import defu from 'defu'
 import { defaultAdvConfig, defaultGameConfig } from '../../shared'
@@ -90,10 +90,12 @@ export async function loadAdvConfigs(options: AdvEntryOptions) {
   const audio = await loadProjectAudioConfig(root, runtimeIds)
   const flowGame = config.format === 'flow' ? await loadStandardFlowGame(root, audio) : undefined
 
+  const resolvedGame = defu(flowGame, audio ? { audio } : {}, gameConfig, config.gameConfig, defaultGameConfig)
+  const settings = parseGameSettings(config.settings ?? resolvedGame.settings)
   return {
     config,
     configFile,
-    gameConfig: defu(flowGame, audio ? { audio } : {}, gameConfig, config.gameConfig, defaultGameConfig),
+    gameConfig: settings ? { ...resolvedGame, settings } : resolvedGame,
     gameConfigFile,
     themeConfig,
     themeConfigFile,

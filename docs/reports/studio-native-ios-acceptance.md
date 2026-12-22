@@ -5,6 +5,38 @@
 - 范围：[实施计划](../plans/2026-10-21-studio-native-ios)的验收证据；设计与决策见[设计规格](../specs/2026-10-21-studio-native-ios-design)。
 - 边界：本报告只记录实际运行结果。验收以 iOS 模拟器为准（用户 2026-10-21 决定），实机差异列为风险。
 
+## 跨平台游戏设置第一阶段
+
+2026-12-23，[播放器设置协议](../specs/2026-12-23-player-settings)在 iOS 27.0 的 iPhone 18 Pro 竖屏和 iPad Pro 11-inch（M5）横屏通过 `ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities`。从齿轮打开原生表单，字号从默认改为大，关闭播放器后重新进入仍为大，确认恢复默认后回到正常。继续进入完整游戏设置、切换语言、切章、存读档和两项官方活动均通过。两端测试附件为 `offline-player-native-settings`、`offline-player-restored-settings` 和 `offline-player-edge-to-edge-settings`。
+
+同日两端复验彩色 SF Symbols 和音量百分比，检查 `offline-player-native-settings`、`offline-player-audio-settings` 附件中的图标留白、分隔线及滑杆对齐。截图为系统默认字号、英文、浅色外观。
+
+客户端 `player-settings`、`settings-tools`、`dialog-bar`、`dialog-controls` 四组共 26 项通过，覆盖宿主能力、非法值、偏好恢复和混音继承。引擎 28 项、StudioKit 59 项（含 389 个 golden 用例对照）、Web Studio 904 项通过。离线播放器构建、根目录类型检查和变更的 TypeScript／Vue 文件 ESLint 通过。未在真机验证音频听感或滑块延迟。
+
+2026-12-23 追加对白预览、半屏与音量验证。上述双分支用例在 iPhone 18 Pro 竖屏和 iPad Pro 11-inch（M5）横屏均通过。核对预览与当前对白一致，手动重播、改字号、关闭后重新进入、调节音乐音量、静音禁用滑杆、恢复原音量和重置。iPhone 默认半屏，展开后字号控件位置上移；iPad 保持居中表单。附件为 `offline-player-native-settings`、`offline-player-expanded-settings`（仅 iPhone）、`offline-player-restored-settings`、`offline-player-music-muted` 和 `offline-player-audio-settings`。客户端对白播放、旁白、设置、操作栏 26 项测试通过。未覆盖窄分屏、深色外观、辅助功能字号和真机听感。
+
+## 跨平台游戏设置第二阶段
+
+2026-12-23，使用同一份 `adv.config.ts` 运行 Web 生产构建和 `adv config --studio`。在 390 像素宽的 Chromium 中分别使用 zh-CN、en-US 和 ja-JP，检查「游戏」页签、剧情分组和本地化字段，修改提示和难度，刷新后保留选值。将导出的文件夹交给 iOS 引擎，在 Chromium 中加载离线播放器并模拟 WebKit 消息通道。三种语言的原生快照均返回预期分组和标签，恢复提示开关及回传难度修改通过。
+
+iOS 27.0 的 iPhone 18 Pro 竖屏和 iPad Pro 11-inch（M5）横屏均通过 `ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities`。原生英文表单的 `offline-player-custom-settings` 附件显示提示已关闭、难度为 Hard、镜头震动已调整。完整 Web 面板的中文与日文截图见 `offline-player-settings-zh` 和 `offline-player-settings-ja`。模拟器未逐一切换系统语言检查原生中文、日文布局。
+
+客户端与项目加载相关测试 223 项、Web Studio 904 项、iOS 引擎 28 项和 StudioKit 59 项通过，包含 389 个 golden 用例对照。未在真机验证，语言覆盖范围为播放器设置，未验证整个 Studio 的本地化。
+
+## 跨平台游戏设置第三阶段
+
+2026-12-23，使用 `tests/fixtures/game-settings/adv.config.ts` 做 Web 生产构建和 Studio 文件夹导出。Chromium 中通过 `setups/main.ts` 注册 `DifficultyPicker`，关闭提示后显示组件，选择困难并保存全局偏好。检查存储确认全局记录只含内置项和提示开关，本作记录只含难度。刷新后难度仍是困难，恢复全局偏好后回到普通，提示仍关闭。
+
+用打包的 iOS 引擎读取同一份导出文件，Chromium 加载离线播放器并模拟 WebKit 消息通道。英文会话改变提示开关，表单字段由两项变成三项。日文新游戏继承提示开关和字号，私有难度使用默认值；中文重开后可以用作品默认值覆盖全局值，并可恢复继承。该检查覆盖全局保存和回传协议，未操作真机，也未在模拟器修改全局偏好记录。
+
+iOS 27.0 的 iPhone 18 Pro 竖屏与 iPad Pro 11-inch（M5）横屏均通过 `ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities`。原生表单初次打开时没有难度控件，关闭提示后出现选择器，可选困难并继续调节滑杆。已核对 `offline-player-custom-settings`、`offline-player-audio-settings` 附件中的原生回退控件、全局保存入口和重置入口。
+
+客户端与项目加载 228 项、Web Studio 904 项、iOS 引擎 28 项、StudioKit 59 项通过，含 389 个 golden 用例对照。引擎压缩后为 697.7 KiB，低于 768 KiB 预算。根目录类型检查、变更的 TypeScript／Vue 文件 ESLint 通过。
+
+2026-12-23 追加图标验收。iPad Pro 11-inch（M5）横屏复跑上述用例通过，`offline-player-custom-settings` 附件显示橙色灯泡、靛蓝柱状图和青色波形。390 像素宽 Chromium 生产构建中核对三项主题图标，三者均已加载且宽度为 19 像素。设置与导出测试 18 项通过。本次图标改动未重跑 iPhone 截图。
+
+2026-12-23 追加原生面板语言切换验收。iOS 27.0 的 iPad Pro 11-inch（M5）横屏通过 `ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities`。从英文 App 的完整游戏面板切换语言，关闭后重新打开原生齿轮，分别断言日文的「完了」「文字サイズ」与中文的「完成」「字体大小」。核对 `offline-player-native-settings-ja` 和 `offline-player-native-settings-zh` 附件中的标题、预览标签、选项和作品分组，当前剧情原文保持不变。此次语言切换用例未在 iPhone 或真机复跑。
+
 ## P8 合规、打包门禁与发布检查（N15、N16）
 
 2026-12-06，在 `feat/studio-ios-p5-account-agent-cloud` 分支完成原生 iOS App 合规收口、Archive 实测与切换文档更新：

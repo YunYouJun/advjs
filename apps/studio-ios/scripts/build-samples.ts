@@ -10,6 +10,7 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import process from 'node:process'
 import JSZip from 'jszip'
+import fixtureConfig from '../../../tests/fixtures/game-settings/adv.config'
 import { readProjectSnapshot } from '../engine/golden/cases'
 import { call } from '../engine/src/index'
 import { engineRoot, repoRoot } from '../engine/workspace'
@@ -25,6 +26,7 @@ async function buildOfflineFixture() {
   const source = resolve(engineRoot, '../spike/fixtures/offline-player')
   const output = resolve(engineRoot, '../StudioAppUITests/OfflineFixture.bundle')
   await cp(source, output, { recursive: true })
+  await writeFile(resolve(output, 'adv.config.json'), JSON.stringify(fixtureConfig))
   const path = 'adv/chapters/start.adv.md'
   const original = await readFile(resolve(source, path), 'utf8')
   const settingsPath = 'adv/settings/game.json'

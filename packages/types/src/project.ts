@@ -1,6 +1,7 @@
 import type { AdvAssetManifest } from './config/assets'
 import type { AdvChapter } from './game/chapter'
 import type { AdvCharacter } from './game/character'
+import type { GameSettingsConfig } from './player-settings'
 import type { JsonObject, JsonValue } from './runtime/json'
 import type { RuntimeProgram } from './runtime/program'
 
@@ -67,6 +68,7 @@ export interface AdvProjectExtensions {
 }
 
 export interface NormalizedAdvProject {
+  settings?: GameSettingsConfig
   schemaVersion: 1
   id: string
   format: 'adv-md' | 'flow'
