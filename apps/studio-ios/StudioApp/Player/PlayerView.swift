@@ -4,13 +4,15 @@ import WebKit
 
 struct PlayerView: View {
     private enum Sheet: String, Identifiable {
-        case save, load, inspector, branchGraph, storyStats, cgGallery
+        case settings, save, load, inspector, branchGraph, storyStats, cgGallery
         var id: String { rawValue }
     }
 
     @State private var session: PlayerSession
     @State private var sheet: Sheet?
     @State private var confirmingRestart = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -73,8 +75,16 @@ struct PlayerView: View {
         }
         .onDisappear { session.close() }
         .onChange(of: phase, initial: true) { _, phase in session.setActive(phase == .active) }
-        .sheet(item: $sheet) { route in
+        .onChange(of: session.settings != nil) { _, showing in
+            if showing { sheet = .settings }
+        }
+        .sheet(item: $sheet, onDismiss: {
+            if session.settings != nil { session.closeSettings() }
+        }) { route in
             switch route {
+            case .settings:
+                PlayerSettingsView(session: session, allowsHalfSheet: horizontalSizeClass == .compact && verticalSizeClass != .compact)
+                    .environment(\.locale, Locale(identifier: session.settings?.locale ?? Locale.current.identifier))
             case .save:
                 PlayerSaveSlotsView(session: session, saveStore: model.saveStore, mode: .save)
             case .load:

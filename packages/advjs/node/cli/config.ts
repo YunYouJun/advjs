@@ -7,6 +7,7 @@ import { colors } from 'consola/utils'
 import { gameModules } from '../../shared'
 import { loadAdvGameConfigFromType } from '../config/game'
 import { resolveOptions } from '../options'
+import { exportStudioFolder } from '../project/studio'
 import { ensureDir, writeJSON } from '../utils/fs'
 import { t } from './i18n'
 import { commonOptions } from './utils'
@@ -22,6 +23,11 @@ export function installConfigCommand(cli: Argv) {
     t('config.desc'),
     args =>
       commonOptions(args)
+        .option('studio', {
+          describe: t('config.studio_desc'),
+          type: 'string',
+          requiresArg: true,
+        })
         .option('merge', {
           alias: 'm',
           default: true,
@@ -41,7 +47,12 @@ export function installConfigCommand(cli: Argv) {
           describe: t('config.base64_desc'),
           type: 'boolean',
         }),
-    async ({ target, base64 }) => {
+    async ({ target, base64, studio }) => {
+      if (studio) {
+        const folder = await exportStudioFolder(process.cwd(), studio)
+        consola.success(t('config.merged', colors.dim(folder)))
+        return
+      }
       consola.start(t('config.resolving'))
       const options = await resolveOptions({}, 'build')
       const { gameConfig } = options.data

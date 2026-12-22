@@ -40,7 +40,7 @@ export default defineConfig({
       load(id) {
         if (id !== '\0virtual:advjs-locales')
           return
-        const messages = Object.fromEntries(['en', 'zh-CN'].map(locale => [
+        const messages = Object.fromEntries(['en', 'zh-CN', 'ja'].map(locale => [
           locale,
           parseYaml(readFileSync(path.join(repoRoot, `packages/client/locales/${locale}.yml`), 'utf8')),
         ]))

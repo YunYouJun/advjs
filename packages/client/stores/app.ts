@@ -14,6 +14,7 @@ export const useAppStore = defineStore('@advjs/client/app', () => {
   /**
    * 菜单状态
    */
+  const nativeSettings = ref(false)
   const menus = ref({
     /**
      * 设置
@@ -70,6 +71,7 @@ export const useAppStore = defineStore('@advjs/client/app', () => {
     showDialogControls,
 
     menus,
+    nativeSettings,
 
     toggleUi,
     toggleShowSaveMenu,

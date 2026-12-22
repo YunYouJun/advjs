@@ -1,6 +1,70 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Save as Global Preferences?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共通設定に保存？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设为全局偏好？"
+          }
+        }
+      }
+    },
+    "Save as Global Preferences": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共通設定に保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设为全局偏好"
+          }
+        }
+      }
+    },
+    "Use Global Preferences?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共通設定に戻す？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复全局偏好？"
+          }
+        }
+      }
+    },
+    "Use Global Preferences": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共通設定に戻す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复全局偏好"
+          }
+        }
+      }
+    },
     "%@": {
       "localizations": {
         "zh-Hans": {
@@ -63,6 +127,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 个文件"
+          }
+        }
+      }
+    },
+    "A breeze stirs the leaves. The story begins.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微风拂过树梢，故事从这里开始。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "風が木の葉を揺らし、物語が始まる。"
           }
         }
       }
@@ -1397,6 +1477,22 @@
         }
       }
     },
+    "Collapse Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起设置"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定を縮小"
+          }
+        }
+      }
+    },
     "Complete projects from the ADV.JS contest, ready to play and change.": {
       "localizations": {
         "zh-Hans": {
@@ -1927,6 +2023,22 @@
         }
       }
     },
+    "Dialogue Preview": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对白预览"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話プレビュー"
+          }
+        }
+      }
+    },
     "Diaries": {
       "localizations": {
         "zh-Hans": {
@@ -2003,6 +2115,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "完成"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了"
           }
         }
       }
@@ -2277,6 +2395,22 @@
         }
       }
     },
+    "Expand Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开设置"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定を広げる"
+          }
+        }
+      }
+    },
     "Expertise Prompt": {
       "localizations": {
         "zh-Hans": {
@@ -2463,6 +2597,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "增益"
+          }
+        }
+      }
+    },
+    "Game Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游戏设置"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲーム設定"
           }
         }
       }
@@ -3377,6 +3527,22 @@
         }
       }
     },
+    "More Game Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多游戏设置"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他のゲーム設定"
+          }
+        }
+      }
+    },
     "More Music Details": {
       "localizations": {
         "zh-Hans": {
@@ -3473,6 +3639,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "静音"
+          }
+        }
+      }
+    },
+    "Muted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已静音"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミュート中"
           }
         }
       }
@@ -4817,6 +4999,22 @@
         }
       }
     },
+    "Replay Dialogue": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重播对白"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を再生"
+          }
+        }
+      }
+    },
     "Reserved / Charged Points": {
       "localizations": {
         "zh-Hans": {
@@ -4863,6 +5061,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新开始试玩？"
+          }
+        }
+      }
+    },
+    "Restore Defaults": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复默认设置"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "初期設定に戻す"
+          }
+        }
+      }
+    },
+    "Restore Game Defaults?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复游戏默认设置？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲーム設定を初期化しますか？"
           }
         }
       }
@@ -5637,6 +5867,22 @@
         }
       }
     },
+    "Sound On": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声音已开启"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サウンドオン"
+          }
+        }
+      }
+    },
     "Source": {
       "localizations": {
         "zh-Hans": {
@@ -5943,6 +6189,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "与孔子、图灵和达芬奇对话"
+          }
+        }
+      }
+    },
+    "Tap a channel icon to mute or unmute it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点声道图标即可静音或恢复声音。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンをタップしてミュートを切り替えます。"
           }
         }
       }
@@ -6473,6 +6735,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "时间线筛选"
+          }
+        }
+      }
+    },
+    "Toggle Mute": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换静音"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミュートを切り替える"
           }
         }
       }

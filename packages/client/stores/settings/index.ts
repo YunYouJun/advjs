@@ -3,7 +3,7 @@ import { ns } from '@advjs/core'
 import { useFullscreen, useSpeechSynthesis, useStorage } from '@vueuse/core'
 
 import { acceptHMRUpdate, defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 export * from './types'
 
@@ -35,10 +35,25 @@ export const useSettingsStore = defineStore('@advjs/client/settings', () => {
     return defaultSettings
   }
 
-  const userClientSettings = useStorage(ns('settings'), getDefaultSettings())
+  const legacy = useStorage(ns('settings'), getDefaultSettings())
+  const scoped = ref<SettingOptions>()
+  const userClientSettings = computed(() => scoped.value ?? legacy.value)
+
+  function scopePreferences() {
+    // Speech stays device-local. Reading preferences are persisted by the player.
+    scoped.value = {
+      ...getDefaultSettings(),
+      get speech() { return legacy.value.speech },
+      set speech(value) { legacy.value.speech = value },
+      speechOptions: legacy.value.speechOptions,
+    }
+  }
 
   const resetSettings = () => {
-    userClientSettings.value = getDefaultSettings()
+    if (scoped.value)
+      scopePreferences()
+    else
+      legacy.value = getDefaultSettings()
   }
 
   const speechContent = ref('大家好，我是渣渣辉！')
@@ -46,6 +61,7 @@ export const useSettingsStore = defineStore('@advjs/client/settings', () => {
   return {
     storage: userClientSettings,
 
+    scopePreferences,
     resetSettings,
 
     speechContent,

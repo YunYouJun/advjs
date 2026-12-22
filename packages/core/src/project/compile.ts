@@ -25,6 +25,7 @@ import {
 import { normalizeAdvAssetManifest } from '../assets'
 import { compileFlowProgram, compileMarkdownProgram, isRuntimeIdentifier } from '../compiler'
 import { validateGameExtras } from '../extras/validate'
+import { parseGameSettings } from '../player-settings'
 import { validateProjectAudio } from './audio'
 import { collectProjectFlowChapters } from './flow'
 
@@ -41,6 +42,7 @@ const NONDETERMINISTIC_FIELDS = new Set([
   'updatedAt',
 ])
 const CONFIG_FIELDS = new Set([
+  'settings',
   'authoring',
   'entryChapterId',
   'format',
@@ -752,6 +754,18 @@ export async function compileProject(
     })
   }
   const config = parseJsonObject(files, configPath, diagnostics)
+  let settings: ReturnType<typeof parseGameSettings>
+  try {
+    settings = parseGameSettings(config.settings)
+  }
+  catch (error) {
+    diagnostics.push({
+      code: 'ADV_PROJECT_INVALID_SETTINGS',
+      severity: 'error',
+      message: error instanceof Error ? error.message : String(error),
+      path: configPath ?? 'adv.config.json',
+    })
+  }
 
   let root = 'adv'
   if (typeof config.root === 'string') {
@@ -934,6 +948,7 @@ export async function compileProject(
       theme: typeof config.theme === 'string' ? config.theme : undefined,
       entryChapterId,
       game: normalizedGame(gameConfig),
+      ...(settings && { settings }),
       chapters: chapters.map(({ id, title, sources, flow }) => ({ id, title, sources, ...(flow ? { flow } : {}) })),
       characters: characterResult.characters,
       scenes: sceneResult.scenes,

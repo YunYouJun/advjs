@@ -206,7 +206,11 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     }
 
     private struct Event: Decodable {
-        enum Kind: String, Decodable { case ready, loaded, diagnostic, snapshot, restored, inspector }
+        enum Kind: String, Decodable {
+            case ready, loaded, diagnostic, snapshot, restored, inspector
+            case settingsOpen = "settings.open"
+            case settingsChanged = "settings.changed"
+        }
         struct SnapshotSummary: Decodable {
             let chapterId: String
             let nodeId: String
@@ -227,6 +231,10 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         let ok: Bool?
         let error: String?
         let inspector: PlayerInspectorSnapshot?
+        let settings: PlayerSettingsSnapshot?
+        let preferences: [String: ContentValue]?
+        let globalPreferences: [String: ContentValue]?
+        let sections: [PlayerSettingsSnapshot.Group]?
     }
 
     private struct Request: Encodable {
@@ -522,6 +530,16 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             return
         }
         switch event.type {
+        case .settingsOpen:
+            if isPlaying { settings = event.settings }
+        case .settingsChanged:
+            if let sections = event.sections { settings?.sections = sections }
+            if let global = event.globalPreferences, let data = try? JSONEncoder().encode(global) {
+                UserDefaults.standard.set(data, forKey: globalPreferencesKey)
+            }
+            if let preferences = event.preferences, let data = try? JSONEncoder().encode(preferences) {
+                UserDefaults.standard.set(data, forKey: preferencesKey)
+            }
         case .ready:
             guard phase == .starting(.openingWebView) || phase == .starting(.loadingResources) else { return }
             phase = .starting(.renderingScene)
@@ -587,6 +605,65 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         }
     }
 
+    private(set) var settings: PlayerSettingsSnapshot?
+    var showWebSettings = false
+    private let globalPreferencesKey = "advjs.player.settings.v1.global"
+    private var preferencesKey: String { "advjs.player.settings.v1.\(launch.projectID.uuidString)" }
+    private var pendingPreferences: [String: ContentValue] = [:]
+    private var preferenceTimer: Task<Void, Never>?
+
+    func updatePreference(_ key: String, _ value: ContentValue, continuous: Bool = false) {
+        settings?.values[key] = value
+        pendingPreferences[key] = value
+        guard continuous else { flushPreferences(); return }
+        if preferenceTimer == nil {
+            preferenceTimer = Task {
+                try? await Task.sleep(for: .milliseconds(80))
+                if !Task.isCancelled { flushPreferences() }
+            }
+        }
+    }
+
+    func flushPreferences() {
+        preferenceTimer?.cancel()
+        preferenceTimer = nil
+        guard !pendingPreferences.isEmpty else { return }
+        sendSettings("settings.patch", patch: pendingPreferences)
+        pendingPreferences.removeAll()
+    }
+
+    func saveGlobalPreferences() {
+        flushPreferences()
+        sendSettings("settings.saveGlobal")
+    }
+
+    func resetPreferences() {
+        pendingPreferences.removeAll()
+        flushPreferences()
+        sendSettings("settings.reset")
+    }
+
+    func closeSettings() {
+        flushPreferences()
+        sendSettings("settings.close", web: showWebSettings)
+        settings = nil
+        showWebSettings = false
+    }
+
+    private func sendSettings(_ type: String, patch: [String: ContentValue] = [:], web: Bool = false) {
+        let command: [String: ContentValue] = [
+            "protocol": .number(1), "type": .string(type), "patch": .object(patch), "web": .bool(web)
+        ]
+        Task {
+            do {
+                let data = try JSONEncoder().encode(command)
+                try await dispatch(String(decoding: data, as: UTF8.self))
+            } catch {
+                fail("PLAYER_BRIDGE", String(localized: "The offline player couldn’t complete the command."))
+            }
+        }
+    }
+
     private func load() async {
         do {
             guard let config = launch.build.gameConfigJSON, let program = launch.build.programJSON else {
@@ -594,10 +671,17 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
                 return
             }
             loadedFold = fold
-            let locale = Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true ? "zh-CN" : "en"
+            let language = Bundle.main.preferredLocalizations.first ?? "en"
+            let locale = language.hasPrefix("zh") ? "zh-CN" : (language.hasPrefix("ja") ? "ja" : "en")
+            func preferences(_ key: String) -> [String: Any] {
+                UserDefaults.standard.data(forKey: key)
+                    .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            }
             let properties = try JSONSerialization.data(withJSONObject: [
                 "type": "load", "protocol": 1, "colorScheme": launch.build.colorScheme.rawValue,
                 "locale": locale,
+                "settings": ["version": 1, "preferences": preferences(preferencesKey),
+                             "globalPreferences": preferences(globalPreferencesKey)] as [String: Any],
                 "fold": fold?.properties as Any? ?? NSNull(),
                 "gameConfig": JSONSerialization.jsonObject(with: config),
                 "program": JSONSerialization.jsonObject(with: program),

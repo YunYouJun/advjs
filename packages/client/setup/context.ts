@@ -26,6 +26,9 @@ import {
   validateSpritesheetImages,
 } from '../runtime'
 import { useAdvStore, useAudioStore, useGameStore, useSettingsStore } from '../stores'
+import { createGameSettings } from '../stores/settings/game'
+import { createPlayerSettings } from '../stores/settings/player'
+import { bindBrowserPreferences } from '../stores/settings/preferences'
 import { ADV_RUNTIME, initGameRuntime } from '../utils'
 
 const BOOTSTRAP_PROGRAM: RuntimeProgram = {
@@ -91,6 +94,7 @@ export function setupAdvContext(ctx: {
   pinia?: Pinia
   fetcher?: CompileClientRuntimeProgramOptions['fetcher']
   runtimePlugins?: unknown
+  gameSettingsStorage?: Storage | false
   progressionStorage?: Storage | false
   galleryStorage?: Storage | false
   extrasStorage?: Storage | false
@@ -187,10 +191,16 @@ export function setupAdvContext(ctx: {
   }
   let compiledProgram: { config: AdvGameConfig, program: Promise<RuntimeProgram | undefined> } | undefined
 
+  const identity = () => ctx.config.value.id ?? `${import.meta.env.BASE_URL}:${ctx.gameConfig.value.title}`
+  const preferencesStorage = ctx.gameSettingsStorage === false ? undefined : ctx.gameSettingsStorage ?? progressionStorage
   advContext = {
     store,
     config: ctx.config,
     gameConfig: ctx.gameConfig,
+    gameSettings: createGameSettings(
+      () => ctx.gameConfig.value.settings ?? ctx.config.value.settings,
+      identity,
+    ),
     themeConfig: ctx.themeConfig,
     functions: {},
     runtime,
@@ -298,6 +308,10 @@ export function setupAdvContext(ctx: {
     $characters: undefined as never,
     $audio: undefined as never,
     $auto: undefined as never,
+  }
+  if (preferencesStorage) {
+    const player = createPlayerSettings(ctx.gameConfig.value, key => key, advContext.gameSettings, undefined, ctx.pinia)
+    advContext.preferences = bindBrowserPreferences(player, preferencesStorage, identity)
   }
   advContext.$tachies = useAdvTachies(advContext)
   advContext.$characters = useAdvCharacters(advContext)

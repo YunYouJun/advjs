@@ -1,4 +1,4 @@
-import type { AdvGameConfig, JsonValue, RuntimeAddress, RuntimeProgram } from '@advjs/types'
+import type { AdvGameConfig, JsonValue, PlayerPreferences, PlayerSettingsSnapshot, RuntimeAddress, RuntimeProgram } from '@advjs/types'
 
 export const PLAYER_PROTOCOL_VERSION = 1
 
@@ -52,7 +52,10 @@ export interface PlayerInspectorPayload {
 }
 
 export type HostCommand
-  = | { type: 'load', gameConfig: AdvGameConfig, program: RuntimeProgram, address: RuntimeAddress, colorScheme: 'dark' | 'light', locale?: 'en' | 'zh-CN', fold?: PlayerFold | null }
+  = | { type: 'load', settings?: { version: number, preferences: PlayerPreferences, globalPreferences?: PlayerPreferences }, gameConfig: AdvGameConfig, program: RuntimeProgram, address: RuntimeAddress, colorScheme: 'dark' | 'light', locale?: 'en' | 'zh-CN' | 'ja', fold?: PlayerFold | null }
+    | { type: 'settings.patch', patch: PlayerPreferences }
+    | { type: 'settings.reset' | 'settings.saveGlobal' }
+    | { type: 'settings.close', web: boolean }
     | { type: 'fold', fold: PlayerFold | null }
     | { type: 'restart' | 'back' | 'pause' | 'resume' | 'dispose' }
     | { type: 'chapter', chapterId: string }
@@ -62,6 +65,8 @@ export type HostCommand
 
 export type PlayerEvent
   = | { type: 'ready' }
+    | { type: 'settings.open', settings: PlayerSettingsSnapshot & { locale: string, hasGlobal?: boolean, preview: { text?: string, intervals: Record<string, number> } } }
+    | { type: 'settings.changed', preferences: PlayerPreferences, globalPreferences?: PlayerPreferences, sections?: PlayerSettingsSnapshot['sections'] }
     | { type: 'loaded', chapterId: string, nodeId: string }
     | { type: 'diagnostic', code: string, severity: 'error' | 'warning', message: string }
     | { type: 'snapshot', requestId: string, snapshot: unknown, summary: PlayerSnapshotSummary }

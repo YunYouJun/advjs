@@ -10,7 +10,7 @@ const model = defineModel<T>({ required: true })
 
 <template>
   <fieldset class="settings-radio-group">
-    <legend>{{ legend }}</legend>
+    <legend><slot name="icon" />{{ legend }}</legend>
     <div class="settings-radio-options">
       <label v-for="option in options" :key="option.value" class="settings-radio-option" :class="{ selected: model === option.value }">
         <input v-model="model" type="radio" :name="name" :value="option.value">

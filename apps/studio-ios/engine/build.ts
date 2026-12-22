@@ -127,6 +127,8 @@ export async function buildEngine(options: { minify?: boolean } = {}): Promise<E
     bundle: true,
     format: 'iife',
     globalName: 'AdvEngine',
+    // JavaScriptCore reads UTF-8 directly. Avoid expanding localized text into escape sequences.
+    charset: 'utf8',
     platform: 'neutral',
     mainFields: ['module', 'main'],
     conditions: ['import', 'default'],

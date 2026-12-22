@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import type { AdvContext } from '@advjs/client/types'
-import type { AdvConfig, AdvGameConfig, JsonValue, RuntimeAddress, RuntimeProgram, RuntimeSnapshot } from '@advjs/types'
+import type { AdvConfig, AdvGameConfig, JsonValue, PlayerPreferences, RuntimeAddress, RuntimeProgram, RuntimeSnapshot } from '@advjs/types'
 import type { PlayerFold, PlayerInspectorChoice, PlayerInspectorTraceEntry } from './bridge'
 import { useAppStore } from '@advjs/client'
 import AdvGame from '@advjs/client/components/game/AdvGame.vue'
+import { useGameControlsI18n } from '@advjs/client/composables/useGameControlsI18n'
 import { injectionAdvContext } from '@advjs/client/constants'
 import { setupAdvContext } from '@advjs/client/setup/context'
+import { createPlayerSettings } from '@advjs/client/stores/settings/player'
+import { bindPreferences } from '@advjs/client/stores/settings/preferences'
+import { printIntervals } from '@advjs/client/utils/printSpeed'
+import { supportsNativeSettings } from '@advjs/core'
 import { civilization, starMap } from '@advjs/plugin-interactions'
 import CivilizationActivity from '@advjs/plugin-interactions/client/CivilizationActivity.vue'
 import StarMapActivity from '@advjs/plugin-interactions/client/StarMapActivity.vue'
@@ -14,7 +19,8 @@ import { useI18n } from 'vue-i18n'
 import { installHostReceiver, postToHost, reportPlayerError } from './bridge'
 
 const app = useAppStore()
-const { locale } = useI18n({ useScope: 'global' })
+const { t: controls } = useGameControlsI18n()
+const { locale, t } = useI18n({ useScope: 'global' })
 const edges = ['top', 'right', 'bottom', 'left'] as const
 const quarterTurns = computed(() => (app.rotation % 360) / 90)
 const stageInsets = computed(() => {
@@ -95,6 +101,7 @@ const config = computed(() => ({
 
 const adv = setupAdvContext({
   config,
+  gameSettingsStorage: false,
   gameConfig,
   themeConfig,
   runtimePlugins: [
@@ -201,7 +208,33 @@ watch(adv.compileDiagnostics, (diagnostics, previous) => {
   }
 })
 
+let playerSettings: ReturnType<typeof createPlayerSettings> | undefined
+let stopPreferences: (() => void) | undefined
+
+function presentSettings() {
+  if (!playerSettings)
+    return
+  const node = adv.store.current
+  const line = node?.kind === 'dialog' || node?.kind === 'text' ? node.data?.text : undefined
+  const text = typeof line === 'string' ? Array.from(line.trim()).slice(0, 120).join('') : ''
+  postToHost({
+    type: 'settings.open',
+    settings: { ...playerSettings.snapshot(), hasGlobal: adv.preferences?.hasGlobal(), locale: locale.value, preview: { ...(text && { text }), intervals: printIntervals } },
+  })
+}
+
+watch(() => app.menus.settings, (open) => {
+  if (open && playerSettings && supportsNativeSettings(1, gameConfig.value.settings)) {
+    app.nativeSettings = true
+    presentSettings()
+  }
+  else {
+    app.nativeSettings = false
+  }
+}, { flush: 'sync' })
+
 function dispose() {
+  stopPreferences?.()
   adv.$auto.stop()
   adv.$audio.dispose()
   adv.runtime.dispose()
@@ -218,6 +251,29 @@ installHostReceiver(async (message) => {
       if (message.locale)
         locale.value = message.locale
       fold.value = message.fold ?? null
+      stopPreferences?.()
+      adv.preferences = undefined
+      playerSettings = undefined
+      if (message.settings?.version === 1) {
+        playerSettings = createPlayerSettings(message.gameConfig, key =>
+          key.startsWith('skipSettings.') || key.startsWith('barSettings.') ? controls(key) : t(key), adv.gameSettings, () => locale.value)
+        const player = playerSettings
+        player.scopePreferences()
+        const sendChanges = (preferences: PlayerPreferences, globalPreferences?: PlayerPreferences) => {
+          postToHost({ type: 'settings.changed', preferences, globalPreferences, sections: app.nativeSettings && message.gameConfig.settings?.sections?.some(section => section.items.some(field => field.visibleWhen))
+            ? player.snapshot().sections
+            : undefined })
+        }
+        if (message.settings.globalPreferences) {
+          const layers = bindPreferences(player, message.settings.globalPreferences, message.settings.preferences, sendChanges)
+          adv.preferences = layers
+          stopPreferences = layers.stop
+        }
+        else {
+          player.apply(message.settings.preferences)
+          stopPreferences = watch(player.preferences, preferences => sendChanges(preferences))
+        }
+      }
       ready.value = true
       await nextTick()
       await adv.init({ persistence: false, compiledProgram: message.program })
@@ -233,6 +289,26 @@ installHostReceiver(async (message) => {
     }
     case 'fold':
       fold.value = message.fold
+      break
+    case 'settings.patch':
+      playerSettings?.apply(message.patch)
+      break
+    case 'settings.saveGlobal':
+      adv.preferences?.saveGlobal()
+      if (app.nativeSettings)
+        presentSettings()
+      break
+    case 'settings.reset':
+      if (adv.preferences)
+        adv.preferences.reset()
+      else
+        playerSettings?.reset()
+      if (app.nativeSettings)
+        presentSettings()
+      break
+    case 'settings.close':
+      app.nativeSettings = false
+      app.menus.settings = message.web
       break
     case 'restart':
       if (start && program) {
