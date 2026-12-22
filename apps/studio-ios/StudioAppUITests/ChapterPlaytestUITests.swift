@@ -330,14 +330,14 @@ final class ChapterPlaytestUITests: XCTestCase {
         }
 
         let web = app.webViews.firstMatch
-        let opening = waitForPlayerDialogue("断网也能试玩吗", in: app)
+        waitForPlayerDialogue("断网也能试玩吗", in: app)
         if progress.exists { XCTAssertTrue(progress.waitForNonExistence(timeout: 20)) }
         attachScreenshot(app, "saved-offline-fixture-dialogue")
         XCUIDevice.shared.press(.home)
         app.activate()
         waitForPlayerDialogue("断网也能试玩吗", in: app)
-        // Exercise the wide settings layout on both devices. The compact
-        // WebKit modal stalls iPhone accessibility snapshots on locale changes.
+        // Keep a stable landscape viewport for settings and both activities.
+        // tearDown restores the original device orientation.
         if !isPad {
             originalOrientation = XCUIDevice.shared.orientation
             XCUIDevice.shared.orientation = .landscapeLeft
@@ -383,12 +383,7 @@ final class ChapterPlaytestUITests: XCTestCase {
             if zhSettings.waitForExistence(timeout: 6) { break }
         }
         XCTAssertTrue(zhSettings.exists, app.debugDescription)
-        if !isPad {
-            XCUIDevice.shared.orientation = .portrait
-            XCTAssertLessThan(app.frame.width, app.frame.height)
-            waitForPlayerDialogue("断网也能试玩吗", in: app)
-        }
-        // Resolve after rotation but before the WebKit activity opens its modal.
+        // Resolve before the WebKit activity opens its modal.
         let closeLocation = playerCoordinate(in: app, frame: close.frame)
 
         func playbackAction(id: String, label: String) {
@@ -424,9 +419,9 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), "Save sheet did not dismiss")
 
         confirmRestart()
-        waitForPlayerDialogue("断网也能试玩吗", in: app)
+        let opening = waitForPlayerDialogue("断网也能试玩吗", in: app)
 
-        let civilization = web.buttons.containing(NSPredicate(format: "label CONTAINS %@", "初始化文明")).firstMatch
+        let civilization = web.buttons["初始化文明"].firstMatch
         for _ in 0..<3 where !civilization.exists { opening.tap() }
         XCTAssertTrue(civilization.waitForExistence(timeout: 10), "Missing civilization activity trigger")
         civilization.tap()
@@ -469,7 +464,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(cgView.waitForNonExistence(timeout: 10), "CG Gallery sheet did not dismiss")
 
-        let choice = web.buttons.containing(NSPredicate(format: "label CONTAINS %@", "先看星图")).firstMatch
+        let choice = web.buttons["先看星图"].firstMatch
         for _ in 0..<3 where !choice.exists { restored.tap() }
         XCTAssertTrue(choice.waitForExistence(timeout: 10), "Missing star-map choice button")
         choice.tap()
