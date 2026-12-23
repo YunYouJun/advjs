@@ -97,6 +97,11 @@ settings:
   audio_level: '{bus}音量'
 
   history:
+    timeline: 时间线
+    rewind: 回溯
+    choice: 重新选择
+    activity: 返回互动
+    unavailable: 这段记录已无法回溯。请重新打开历史记录。
     empty: 暂无历史记录
 
 play_speed:

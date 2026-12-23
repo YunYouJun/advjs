@@ -49,6 +49,8 @@ export interface AdvRuntimeHost {
   choose: (choiceId: string) => Promise<RuntimeUpdate>
   completeActivity: (result: JsonValue) => Promise<RuntimeUpdate>
   go: (target: RuntimeAddress | string) => Promise<RuntimeUpdate>
+  timeline: AdvRuntime['timeline']
+  rewind: AdvRuntime['rewind']
   back: () => RuntimeUpdate
   forward: () => RuntimeUpdate
   snapshot: () => RuntimeSnapshot
@@ -131,6 +133,8 @@ export function createAdvRuntimeHost(options: CreateAdvRuntimeHostOptions): AdvR
     choose: choiceId => requireRuntime().choose(choiceId),
     completeActivity: result => requireRuntime().completeActivity(result),
     go: target => requireRuntime().go(target),
+    timeline: () => requireRuntime().timeline(),
+    rewind: id => requireRuntime().rewind(id),
     back: () => requireRuntime().back(),
     forward: () => requireRuntime().forward(),
     snapshot: () => requireRuntime().snapshot(),

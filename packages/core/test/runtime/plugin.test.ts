@@ -126,12 +126,13 @@ describe('runtime plugins', () => {
     })
     const linked = await linkRuntimeProgram({
       id: 'non-resumable-activity',
-      entry: { chapterId: 'one', nodeId: 'compare' },
+      entry: { chapterId: 'one', nodeId: 'intro' },
       requiredPlugins: { observer: '1.0.0' },
       chapters: [{
         id: 'one',
-        entry: 'compare',
+        entry: 'intro',
         nodes: [
+          { id: 'intro', kind: 'text', data: { text: 'Before' }, next: { chapterId: 'one', nodeId: 'compare' } },
           { id: 'compare', kind: 'observer/compare', next: { chapterId: 'one', nodeId: 'end' } },
           { id: 'end', kind: 'end' },
         ],
@@ -140,7 +141,13 @@ describe('runtime plugins', () => {
     const runtime = createAdvRuntime({ program: linked.program!, plugins: [observer] })
 
     await runtime.start()
+    await runtime.next()
     await runtime.completeActivity(null)
+    runtime.restore(runtime.snapshot())
+    const [intro] = runtime.timeline()
+    expect(runtime.timeline().map(entry => entry.canRewind)).toEqual([false, false])
+    expect(() => runtime.rewind(intro.id)).toThrow(/ADV_RUNTIME_ACTIVITY_ROLLBACK_UNSUPPORTED/)
+    expect(runtime.timeline()).toHaveLength(2)
     expect(() => runtime.back()).toThrow(/ADV_RUNTIME_ACTIVITY_ROLLBACK_UNSUPPORTED/)
     expect(runtime.state.status).toBe('ended')
   })

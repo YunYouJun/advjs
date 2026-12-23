@@ -82,7 +82,7 @@ describe('runtime snapshots', () => {
     const roundTripped = JSON.parse(JSON.stringify(snapshot)) as RuntimeSnapshot
 
     expect(roundTripped).toMatchObject({
-      schemaVersion: 3,
+      schemaVersion: 4,
       program: { id: program.id, hash: program.hash },
       state: {
         status: 'playing',
@@ -138,7 +138,7 @@ describe('runtime snapshots', () => {
     }
     runtime.restore(legacy)
     const upgraded = runtime.snapshot()
-    expect(upgraded.schemaVersion).toBe(3)
+    expect(upgraded.schemaVersion).toBe(4)
     expect(upgraded.checkpoints[0].state).toEqual(state)
     runtime.restore(JSON.parse(JSON.stringify(upgraded)))
     expect(runtime.back().state).toEqual(state)
@@ -203,9 +203,9 @@ describe('runtime snapshots', () => {
     const snapshot = runtime.snapshot()
 
     snapshot.state.variables.observationCount = 999
-    snapshot.checkpoints[0].state.stage.background = 'mutated.webp'
+    snapshot.checkpoints[0].state.stage!.background = 'mutated.webp'
     expect(runtime.state.variables.observationCount).toBe(2)
-    expect(runtime.snapshot().checkpoints[0].state.stage.background).toBe('night.webp')
+    expect(runtime.snapshot().checkpoints[0].state.stage!.background).toBe('night.webp')
 
     const valid = runtime.snapshot()
     runtime.back()
@@ -214,7 +214,7 @@ describe('runtime snapshots', () => {
   })
 
   it.each([
-    ['schema', (snapshot: RuntimeSnapshot) => { snapshot.schemaVersion = 4 as 2 }],
+    ['schema', (snapshot: RuntimeSnapshot) => { snapshot.schemaVersion = 5 as 2 }],
     ['program id', (snapshot: RuntimeSnapshot) => { snapshot.program.id = 'other' }],
     ['program hash', (snapshot: RuntimeSnapshot) => { snapshot.program.hash = 'other' }],
     ['cursor', (snapshot: RuntimeSnapshot) => { snapshot.state.cursor.nodeId = 'missing' }],

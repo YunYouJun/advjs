@@ -2,11 +2,12 @@ import type {
   RuntimeCheckpoint,
   RuntimeProgram,
   RuntimeSnapshot,
-  RuntimeSnapshotCheckpoint,
   RuntimeState,
 } from '@advjs/types'
+import type { Frame } from './checkpoints'
 import { RUNTIME_SNAPSHOT_SCHEMA_VERSION } from '@advjs/types'
-import { isHistoryValue } from './history'
+import { encodeFrames, frameFor } from './checkpoints'
+import { isHistoryValue, isRouteList, TIMELINE_INTERVAL } from './history'
 import { getRuntimeNode } from './state'
 
 export class RuntimeSnapshotError extends Error {
@@ -60,11 +61,12 @@ function assertJsonData(value: unknown, path: string, ancestors: Set<object>): v
   ancestors.delete(value)
 }
 
-function assertRuntimeState(value: unknown, program: RuntimeProgram, path: string, history?: RuntimeState): void {
+const statuses = new Set(['idle', 'playing', 'waiting-choice', 'waiting-activity', 'ended', 'error'])
+
+function assertRuntimeState(value: unknown, program: RuntimeProgram, path: string, history?: RuntimeState, delta = false): void {
   if (!isRecord(value))
     invalid(`${path} must be an object`)
 
-  const statuses = new Set(['idle', 'playing', 'waiting-choice', 'waiting-activity', 'ended', 'error'])
   if (typeof value.status !== 'string' || !statuses.has(value.status))
     invalid(`${path}.status is invalid`)
   if (!isRecord(value.cursor)
@@ -78,17 +80,43 @@ function assertRuntimeState(value: unknown, program: RuntimeProgram, path: strin
   })) {
     invalid(`${path}.cursor references unknown node ${value.cursor.chapterId}#${value.cursor.nodeId}`)
   }
-  if (!isRecord(value.variables))
+  if ((!delta || value.variables !== undefined) && !isRecord(value.variables))
     invalid(`${path}.variables must be an object`)
-  if (!isRecord(value.stage)
-    || typeof value.stage.background !== 'string'
-    || Object.hasOwn(value.stage, 'bgm')
-    || !isRecord(value.stage.audio)
-    || typeof value.stage.cg !== 'string'
-    || !isRecord(value.stage.tachies)) {
+  if (!delta || value.stage !== undefined)
+    assertStage(value.stage, path)
+  for (const key of ['visited', 'choices'] as const) {
+    if (!isHistoryValue(value[key], history?.[key]))
+      invalid(`${path}.${key} history is invalid`)
+  }
+  if (value.pendingActivity !== undefined) {
+    if (!isRecord(value.pendingActivity)
+      || typeof value.pendingActivity.id !== 'string'
+      || typeof value.pendingActivity.type !== 'string'
+      || !isRecord(value.pendingActivity.input)
+      || !isRecord(value.pendingActivity.node)
+      || typeof value.pendingActivity.node.chapterId !== 'string'
+      || typeof value.pendingActivity.node.nodeId !== 'string') {
+      invalid(`${path}.pendingActivity is invalid`)
+    }
+    if (!getRuntimeNode(program, {
+      chapterId: value.pendingActivity.node.chapterId,
+      nodeId: value.pendingActivity.node.nodeId,
+    })) {
+      invalid(`${path}.pendingActivity references an unknown node`)
+    }
+  }
+}
+
+function assertStage(stage: unknown, path: string): void {
+  if (!isRecord(stage)
+    || typeof stage.background !== 'string'
+    || Object.hasOwn(stage, 'bgm')
+    || !isRecord(stage.audio)
+    || typeof stage.cg !== 'string'
+    || !isRecord(stage.tachies)) {
     invalid(`${path}.stage is invalid`)
   }
-  const audio = value.stage.audio
+  const audio = stage.audio
   if (Object.keys(audio).some(key => !['bgm', 'ambience'].includes(key)) || !isRecord(audio.ambience))
     invalid(`${path}.stage.audio must contain persistent BGM and ambience only`)
   const track = (entry: unknown, trackPath: string): void => {
@@ -113,27 +141,6 @@ function assertRuntimeState(value: unknown, program: RuntimeProgram, path: strin
     if (!['bed', 'weather', 'crowd', 'detail'].includes(slot))
       invalid(`${path}.stage.audio.ambience has an unknown slot: ${slot}`)
     track(entry, `${path}.stage.audio.ambience.${slot}`)
-  }
-  for (const key of ['visited', 'choices'] as const) {
-    if (!isHistoryValue(value[key], history?.[key]))
-      invalid(`${path}.${key} history is invalid`)
-  }
-  if (value.pendingActivity !== undefined) {
-    if (!isRecord(value.pendingActivity)
-      || typeof value.pendingActivity.id !== 'string'
-      || typeof value.pendingActivity.type !== 'string'
-      || !isRecord(value.pendingActivity.input)
-      || !isRecord(value.pendingActivity.node)
-      || typeof value.pendingActivity.node.chapterId !== 'string'
-      || typeof value.pendingActivity.node.nodeId !== 'string') {
-      invalid(`${path}.pendingActivity is invalid`)
-    }
-    if (!getRuntimeNode(program, {
-      chapterId: value.pendingActivity.node.chapterId,
-      nodeId: value.pendingActivity.node.nodeId,
-    })) {
-      invalid(`${path}.pendingActivity references an unknown node`)
-    }
   }
 }
 
@@ -166,7 +173,7 @@ export function validateRuntimeSnapshot(snapshot: unknown, program: RuntimeProgr
   assertJsonData(snapshot, 'snapshot', new Set())
   if (!isRecord(snapshot))
     invalid('snapshot must be an object')
-  if (snapshot.schemaVersion !== 2 && snapshot.schemaVersion !== RUNTIME_SNAPSHOT_SCHEMA_VERSION)
+  if (snapshot.schemaVersion !== 2 && snapshot.schemaVersion !== 3 && snapshot.schemaVersion !== RUNTIME_SNAPSHOT_SCHEMA_VERSION)
     invalid(`unsupported schema version: ${String(snapshot.schemaVersion)}`)
   if (!isRecord(snapshot.program)
     || typeof snapshot.program.id !== 'string'
@@ -184,51 +191,44 @@ export function validateRuntimeSnapshot(snapshot: unknown, program: RuntimeProgr
   const history = snapshot.schemaVersion === 2 ? undefined : snapshot.state as RuntimeState
   if (!Array.isArray(snapshot.checkpoints))
     invalid('snapshot.checkpoints must be an array')
+  const ids = new Set<string>()
+  const delta = snapshot.schemaVersion === RUNTIME_SNAPSHOT_SCHEMA_VERSION
+  if (delta && !isRouteList(snapshot.routes))
+    invalid('snapshot.routes is invalid')
   snapshot.checkpoints.forEach((checkpoint, index) => {
     if (!isRecord(checkpoint)
       || typeof checkpoint.id !== 'string'
       || !Number.isFinite(checkpoint.createdAt)) {
       invalid(`snapshot.checkpoints[${index}] is invalid`)
     }
-    assertRuntimeState(checkpoint.state, program, `snapshot.checkpoints[${index}].state`, history)
+    const state = checkpoint.state
+    if (delta) {
+      if (!checkpoint.id || ids.has(checkpoint.id) || !isRecord(state) || !isRouteList(checkpoint.routes))
+        invalid(`snapshot.checkpoints[${index}] is invalid`)
+      ids.add(checkpoint.id)
+    }
+    assertRuntimeState(state, program, `snapshot.checkpoints[${index}].state`, history, delta && index % TIMELINE_INTERVAL !== 0)
   })
 
   return structuredClone(snapshot) as unknown as RuntimeSnapshot
 }
 
-// A restored or plugin-modified checkpoint need not be on the current branch.
-// Only replace exact prefixes. Divergent histories stay self-contained.
-function compactCheckpoint(checkpoint: RuntimeCheckpoint, current: RuntimeState): RuntimeSnapshotCheckpoint {
-  const { visited, choices } = checkpoint.state
-  const sharedVisits = visited.length <= current.visited.length
-    && visited.every((address, index) => address === current.visited[index])
-  const sharedChoices = choices.length <= current.choices.length
-    && choices.every((choice, index) => JSON.stringify(choice) === JSON.stringify(current.choices[index]))
-  return {
-    ...checkpoint,
-    state: {
-      ...checkpoint.state,
-      visited: sharedVisits ? visited.length : visited,
-      choices: sharedChoices ? choices.length : choices,
-    },
+export function snapshotFromFrames(
+  program: RuntimeProgram,
+  state: RuntimeState,
+  frames: Frame[],
+  createdAt: number,
+  routes: string[] = [],
+): RuntimeSnapshot {
+  const snapshot: RuntimeSnapshot = {
+    schemaVersion: RUNTIME_SNAPSHOT_SCHEMA_VERSION,
+    program: { id: program.id, hash: program.hash },
+    state,
+    checkpoints: encodeFrames(frames),
+    createdAt,
+    ...(routes.length ? { routes } : {}),
   }
-}
-
-/** Called only after validation and cloning, before installing the restored timeline. */
-export function restoreCheckpoints(snapshot: RuntimeSnapshot): RuntimeCheckpoint[] {
-  if (snapshot.schemaVersion === 2)
-    return snapshot.checkpoints
-  return snapshot.checkpoints.map((checkpoint) => {
-    const { visited, choices } = checkpoint.state
-    return {
-      ...checkpoint,
-      state: {
-        ...checkpoint.state,
-        visited: typeof visited === 'number' ? snapshot.state.visited.slice(0, visited) : visited,
-        choices: typeof choices === 'number' ? snapshot.state.choices.slice(0, choices) : choices,
-      },
-    }
-  })
+  return validateRuntimeSnapshot(snapshot, program)
 }
 
 export function createRuntimeSnapshot(
@@ -237,12 +237,8 @@ export function createRuntimeSnapshot(
   checkpoints: RuntimeCheckpoint[],
   createdAt: number,
 ): RuntimeSnapshot {
-  const snapshot: RuntimeSnapshot = {
-    schemaVersion: RUNTIME_SNAPSHOT_SCHEMA_VERSION,
-    program: { id: program.id, hash: program.hash },
-    state,
-    checkpoints: checkpoints.map(checkpoint => compactCheckpoint(checkpoint, state)),
-    createdAt,
-  }
-  return validateRuntimeSnapshot(snapshot, program)
+  const frames: Frame[] = []
+  for (const checkpoint of checkpoints)
+    frames.push(frameFor(checkpoint, state, frames.at(-1)))
+  return snapshotFromFrames(program, state, frames, createdAt)
 }

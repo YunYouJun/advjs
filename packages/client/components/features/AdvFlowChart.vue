@@ -1,16 +1,51 @@
 <script lang="ts" setup>
 import type { Edge, Node } from '@vue-flow/core'
+import { createRuntimeRouteGraph, visibleRuntimeRouteGraph } from '@advjs/core'
 import { Background } from '@vue-flow/background'
 import { Panel, useVueFlow, VueFlow } from '@vue-flow/core'
-import { nextTick, shallowRef, watch } from 'vue'
+import { computed, h, nextTick, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useAdvContext } from '../../composables/useAdvContext'
 import { useAdvExtras } from '../../composables/useAdvExtras'
 import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
 import { useExtrasI18n } from '../../composables/useExtrasI18n'
 import { useFlowLayout } from '../../composables/useFlowLayout'
+import '@vue-flow/core/dist/style.css'
+import '@vue-flow/core/dist/theme-default.css'
 
+const props = defineProps<{ targets?: ReadonlyMap<string, string> }>()
+const emit = defineEmits<{ rewind: [id: string] }>()
+const { $adv } = useAdvContext()
+const { t: translate } = useI18n()
 const { t } = useExtrasI18n()
 const motion = useAdvMotionPreference()
-const { route, visibleRoute } = useAdvExtras()
+// The title page shows lifetime unlocks. In-game history only shows this route.
+const extras = props.targets ? undefined : useAdvExtras()
+const route = computed(() => {
+  if (extras)
+    return extras.route.value
+  const program = $adv.store.program
+  return program && createRuntimeRouteGraph(program)
+})
+const visibleRoute = computed(() => extras
+  ? extras.visibleRoute.value
+  : route.value && visibleRuntimeRouteGraph(route.value, new Set($adv.store.state.visited)))
+
+function label(id: string, text: string) {
+  const target = props.targets?.get(id)
+  if (!target)
+    return text
+  return () => h('button', {
+    'type': 'button',
+    'class': 'adv-route-rewind nodrag',
+    'data-route-address': id,
+    'aria-label': `${translate('settings.history.rewind')} ${text}`,
+    onClick(event: MouseEvent) {
+      event.stopPropagation()
+      emit('rewind', target)
+    },
+  }, [h('span', { 'class': 'i-ri-arrow-go-back-line', 'aria-hidden': true }), text])
+}
 const nodes = shallowRef<Node[]>([])
 const edges = shallowRef<Edge[]>([])
 const direction = shallowRef<'LR' | 'TB'>('LR')
@@ -25,7 +60,7 @@ watch(visibleRoute, (graph) => {
     id: node.id,
     position: { x: 0, y: 0 },
     class: node.entry ? 'adv-route-node is-entry' : 'adv-route-node',
-    data: { label: node.entry && node.title !== node.chapterTitle ? `${node.chapterTitle} · ${node.title}` : node.title },
+    data: { label: label(node.id, node.entry && node.title !== node.chapterTitle ? `${node.chapterTitle} · ${node.title}` : node.title) },
   }))
   edges.value = (graph?.edges ?? []).map(edge => ({ id: edge.id, source: edge.source, target: edge.target }))
 }, { immediate: true })
@@ -93,6 +128,25 @@ async function layoutGraph(next: 'LR' | 'TB' = direction.value) {
 </template>
 
 <style scoped>
+.layout-flow :deep(.adv-route-rewind) {
+  width: 100%;
+  min-height: calc(44px / var(--adv-screen-scale, 1));
+  color: var(--adv-c-primary);
+  font: inherit;
+  font-size: calc(14px / var(--adv-screen-scale, 1));
+  cursor: pointer;
+}
+
+.layout-flow :deep(.adv-route-rewind:is(:hover, :focus-visible)) {
+  outline: 2px solid var(--adv-c-focus, var(--adv-c-primary));
+  outline-offset: 2px;
+}
+
+.layout-flow :deep(.adv-route-rewind span) {
+  display: inline-block;
+  margin-inline-end: 0.4em;
+}
+
 .route-summary {
   border: 1px solid var(--adv-border-color, color-mix(in srgb, var(--adv-c-text, #f3eee4) 16%, transparent));
   border-radius: var(--adv-control-radius, 4px);
@@ -160,8 +214,8 @@ async function layoutGraph(next: 'LR' | 'TB' = direction.value) {
   border-radius: var(--adv-control-radius, 4px);
   color: var(--adv-c-text, #f3eee4);
   font-size: 16px;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
