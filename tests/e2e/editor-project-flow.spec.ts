@@ -426,3 +426,90 @@ test('reloads the same browser source after an external edit and navigates to th
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('playtests from a Story Map node with unique live radar badge and locate-playing', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  const { main, flow } = await openFlow(page)
+  const storyNode = flow.locator('[data-flow-kind="story"]').filter({ hasText: '原稿' }).first()
+  await storyNode.locator('[data-testid="flow-node-actions"]').click()
+  await page.getByRole('menuitem', { name: '从此处试玩' }).click()
+
+  await expect(main.getByRole('tab', { name: '游戏', exact: true })).toHaveAttribute('data-state', 'active')
+  const banner = page.getByTestId('flow-draft-preview-banner')
+  await expect(banner).toBeVisible()
+  await expect(banner).toContainText('节点跳测中')
+
+  await banner.getByRole('button', { name: '返回流程图' }).click()
+  await expect(flow.locator('[data-testid="flow-node-playing"]')).toHaveCount(1)
+  const locateBtn = flow.getByTestId('flow-locate-playing')
+  await expect(locateBtn).toBeEnabled()
+  await locateBtn.click()
+  await expect(flow.locator('[data-testid="flow-node-playing"]')).toHaveCount(1)
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('reviews a Markdown proposal, blocks stale revisions, applies valid changes, and reprojects Story Map', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => {
+    const store = { lastText: '' }
+    ;(window as unknown as { __copiedText?: string }).__copiedText = ''
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          store.lastText = text
+          ;(window as unknown as { __copiedText?: string }).__copiedText = text
+        },
+        readText: async () => store.lastText,
+      },
+    })
+  })
+  const { main, flow } = await openFlow(page)
+  const drawer = flow.getByTestId('flow-proposal-drawer')
+  await drawer.locator('summary').first().click()
+
+  // 1. Stale revision must block Apply
+  const staleProposal = JSON.stringify({
+    schemaVersion: 1,
+    projectRevision: `sha256:${'0'.repeat(64)}`,
+    patches: [{ kind: 'raw-text', path: startPath, content: startContent.replace('原稿：', '过期：') }],
+  })
+  await drawer.getByTestId('proposal-json-input').fill(staleProposal)
+  await drawer.getByTestId('proposal-review-btn').click()
+  await expect(drawer.getByTestId('proposal-blocked-reasons')).toContainText('ADV_STORY_PROPOSAL_REVISION_MISMATCH')
+  await expect(drawer.getByTestId('proposal-apply-btn')).toBeDisabled()
+
+  // 2. Copy baseline template, edit text, review, and apply
+  await drawer.getByTestId('proposal-copy-template').click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __copiedText?: string }).__copiedText || '')).toContain('schemaVersion')
+  const updatedText = '提案修订：信封里的地图指向图书馆。'
+  const validProposal = await page.evaluate(({ path, content, next, old }) => {
+    const raw = (window as unknown as { __copiedText?: string }).__copiedText || ''
+    const parsed = JSON.parse(raw) as { patches: Array<{ kind: string, path: string, content: string }> }
+    parsed.patches[0] = { kind: 'raw-text', path, content: content.replace(old, next) }
+    return JSON.stringify(parsed, null, 2)
+  }, { path: startPath, content: startContent, old: '原稿：信中的地址通向两条路。', next: updatedText })
+
+  await drawer.getByTestId('proposal-json-input').fill(validProposal)
+  await drawer.getByTestId('proposal-review-btn').click()
+  await expect(drawer.getByTestId('proposal-gate')).toHaveAttribute('data-can-apply', 'true')
+  await expect(drawer.getByTestId('proposal-node-changes')).toBeVisible()
+  await expect(drawer.getByTestId('proposal-apply-btn')).toBeEnabled()
+
+  // 3. Narrow 320px check while proposal drawer is open
+  const pane = main
+  await pane.evaluate(element => Object.assign((element as HTMLElement).style, { width: '320px', flex: '0 0 320px' }))
+  await expect.poll(() => flow.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await pane.evaluate(element => Object.assign((element as HTMLElement).style, { width: '', flex: '' }))
+
+  // 4. Apply writes to disk and reprojects Story Map
+  await drawer.getByTestId('proposal-apply-btn').click()
+  await expect.poll(async () => readFile(join(projectRoot, startPath), 'utf8')).toContain(updatedText)
+  await flow.getByRole('button', { name: '全部剧情详情', exact: true }).click()
+  await expect(flow.locator('[data-flow-kind="story"]').filter({ hasText: '提案修订' })).toHaveCount(1)
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0)
+  expect(errors).toEqual([])
+})

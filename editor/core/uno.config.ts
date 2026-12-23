@@ -39,5 +39,6 @@ export default defineConfig({
     ...editorIconSafelist,
     ...new Set(Object.values(STORY_NODE_META).map(meta => meta.icon)),
     'i-ri-play-line',
+    'i-ri-edit-line',
   ],
 })
