@@ -17,6 +17,7 @@ import {
 } from 'advjs'
 import { z } from 'zod'
 import { registerFlowProposalTools } from './flow-tools'
+import { registerStoryContextTools } from './story-context-tools'
 import { registerAdvWorkspaceApp } from './workspace-app'
 
 // Re-export for external use
@@ -273,6 +274,7 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
   })
 
   registerFlowProposalTools(server, { cwd, projectLoader })
+  registerStoryContextTools(server, { cwd, projectLoader })
 
   registerAdvWorkspaceApp(server, {
     cwd,

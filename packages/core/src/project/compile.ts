@@ -114,7 +114,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
 }
 
-function normalizeProjectPath(input: string) {
+export function normalizeProjectPath(input: string) {
   const slashPath = input.replaceAll('\\', '/')
   if (slashPath.startsWith('/') || WINDOWS_DRIVE_RE.test(slashPath))
     throw new Error(`Project paths must be relative: ${input}`)
@@ -346,6 +346,179 @@ function collectChapters(
     ids.add(chapter.id)
   }
   return chapters
+}
+
+/** Normalize a project file map using the exact same path normalization rules as `compileProject`. */
+export function normalizeProjectFileMap(input: AdvProjectFileMap): AdvProjectFileMap {
+  const { files } = normalizeFiles(input)
+  return Object.fromEntries([...files.entries()].sort(([left], [right]) => compareText(left, right)))
+}
+
+/** Read declared `requiredPlugins` from the active game config regardless of whether compilation produced a program. */
+export function readConfiguredRequiredPlugins(input: AdvProjectFileMap): Record<string, string> {
+  const { files } = normalizeFiles(input)
+  const root = resolveCompiledProjectRoot(input)
+  const gameConfigPath = findFirstFile(files, [
+    `${root}/settings/game.json`,
+    `${root}/game.config.json`,
+    'game.config.json',
+  ])
+  const gameConfig = parseJsonObject(files, gameConfigPath, [])
+  return requiredPlugins(gameConfig.requiredPlugins)
+}
+
+function collectConsentRecordPaths(value: unknown, out: Set<string>, depth = 0): void {
+  if (depth > 20 || value === null || typeof value !== 'object')
+    return
+  if (Array.isArray(value)) {
+    for (const item of value)
+      collectConsentRecordPaths(item, out, depth + 1)
+    return
+  }
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (key === 'consentRecord' && typeof item === 'string' && item.trim()) {
+      try {
+        out.add(normalizeProjectPath(item))
+      }
+      catch {
+        // Invalid consent record paths are reported by validateProjectAudio.
+      }
+    }
+    else {
+      collectConsentRecordPaths(item, out, depth + 1)
+    }
+  }
+}
+
+/** Resolve the normalized project root using the exact same rules as `compileProject`. */
+export function resolveCompiledProjectRoot(input: AdvProjectFileMap): string {
+  const { files } = normalizeFiles(input)
+  const configPath = files.has('adv.config.json') ? 'adv.config.json' : undefined
+  const config = parseJsonObject(files, configPath, [])
+  if (typeof config.root === 'string') {
+    try {
+      return normalizeProjectPath(config.root)
+    }
+    catch {
+      return 'adv'
+    }
+  }
+  return 'adv'
+}
+
+/**
+ * Return deterministically sorted compilation-relevant paths that exist in `input`.
+ * Shares path normalization, game config discovery, asset fragment resolution,
+ * consent record discovery, and chapter source discovery directly with `compileProject`.
+ */
+export function discoverProjectRevisionFiles(input: AdvProjectFileMap): string[] {
+  const { files } = normalizeFiles(input)
+  const root = resolveCompiledProjectRoot(input)
+  const relevant = new Set<string>()
+  const addIfPresent = (path: string | undefined) => {
+    if (path && files.has(path))
+      relevant.add(path)
+  }
+
+  addIfPresent('adv.config.json')
+  const gameConfigPath = findFirstFile(files, [
+    `${root}/settings/game.json`,
+    `${root}/game.config.json`,
+    'game.config.json',
+  ])
+  addIfPresent(gameConfigPath)
+  addIfPresent('game.config.json')
+
+  const assetsPath = findFirstFile(files, [`${root}/assets.json`, 'assets.json'])
+  if (assetsPath) {
+    addIfPresent(assetsPath)
+    const manifestObj = parseJsonObject(files, assetsPath, [])
+    if (Array.isArray(manifestObj.includes)) {
+      for (const include of manifestObj.includes) {
+        if (typeof include !== 'string')
+          continue
+        try {
+          addIfPresent(joinProjectPath(projectDirname(assetsPath), include))
+        }
+        catch {
+          // Invalid include paths are surfaced as compile diagnostics.
+        }
+      }
+    }
+  }
+
+  addIfPresent(`${root}/glossary.md`)
+  addIfPresent(`${root}/world.md`)
+  addIfPresent(`${root}/outline.md`)
+
+  const config = parseJsonObject(files, files.has('adv.config.json') ? 'adv.config.json' : undefined, [])
+  const rawFormat = typeof config.format === 'string' ? config.format : 'adv-md'
+  const format = rawFormat === 'fountain' ? 'adv-md' : rawFormat
+  const gameConfig = parseJsonObject(files, gameConfigPath, [])
+  if (format === 'flow') {
+    for (const chapter of collectProjectFlowChapters(files, root, gameConfig, gameConfigPath, [])) {
+      for (const source of chapter.sources)
+        addIfPresent(source)
+    }
+  }
+  else {
+    for (const chapter of collectChapters(files, root, gameConfig, [])) {
+      for (const source of chapter.sources)
+        addIfPresent(source)
+    }
+  }
+
+  const consentPaths = new Set<string>()
+  const rootPrefix = `${root}/`
+  for (const path of files.keys()) {
+    if (!path.startsWith(rootPrefix))
+      continue
+    const rel = path.slice(rootPrefix.length)
+    if (/^(?:characters|scenes|locations|knowledge)\/.+\.md$/iu.test(rel)) {
+      relevant.add(path)
+    }
+    else if (/^audio\/[^/]+\.json$/u.test(rel)) {
+      relevant.add(path)
+      collectConsentRecordPaths(parseJsonObject(files, path, []), consentPaths)
+    }
+    else if (/^assets\/[^/]+\.json$/u.test(rel)) {
+      relevant.add(path)
+    }
+  }
+  // Also scan audio config inside gameConfig for referenced voice consent records.
+  collectConsentRecordPaths(gameConfig, consentPaths)
+  for (const consentPath of consentPaths)
+    addIfPresent(consentPath)
+
+  return [...relevant].sort(compareText)
+}
+
+/**
+ * Return existing `.adv.md` chapter source paths actually discovered and compiled by `compileProject`.
+ * Excludes unreferenced scratch files when `gameConfig.chapters` is explicitly configured.
+ */
+export function discoverConfiguredMarkdownChapterPaths(input: AdvProjectFileMap): string[] {
+  const { files } = normalizeFiles(input)
+  const config = parseJsonObject(files, files.has('adv.config.json') ? 'adv.config.json' : undefined, [])
+  const rawFormat = typeof config.format === 'string' ? config.format : 'adv-md'
+  const format = rawFormat === 'fountain' ? 'adv-md' : rawFormat
+  if (format !== 'adv-md')
+    return []
+  const root = resolveCompiledProjectRoot(input)
+  const gameConfigPath = findFirstFile(files, [
+    `${root}/settings/game.json`,
+    `${root}/game.config.json`,
+    'game.config.json',
+  ])
+  const gameConfig = parseJsonObject(files, gameConfigPath, [])
+  const paths = new Set<string>()
+  for (const chapter of collectChapters(files, root, gameConfig, [])) {
+    for (const source of chapter.sources) {
+      if (/\.adv\.md$/iu.test(source) && files.has(source))
+        paths.add(source)
+    }
+  }
+  return [...paths].sort(compareText)
 }
 
 function collectCharacters(
