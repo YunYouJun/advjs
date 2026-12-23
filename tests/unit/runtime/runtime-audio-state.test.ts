@@ -65,7 +65,7 @@ describe('canonical runtime audio protocol', () => {
       expect(history.effects.map(effect => effect.type)).not.toContain('dialogue.voice')
     }
     expect(JSON.stringify(snapshot)).not.toMatch(/sfx.door|selectedTake|voiceProgress/u)
-    expect(snapshot.schemaVersion).toBe(2)
+    expect(snapshot.schemaVersion).toBe(3)
   })
 
   it.each([
