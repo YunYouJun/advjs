@@ -6,6 +6,10 @@ ADV.JS 从「编辑器优先」转向「AI 优先」的完整战略文档。
 
 > **目标读者**：ADV.JS 核心开发者、插件作者、希望用 AI 创作视觉小说的创作者。
 
+::: info 文档状态
+本文记录 ADV.JS 转向 AI 优先的基础战略思考。关于 Editor 的最新架构边界（只读优先叙事分支图、极薄手动编辑、`.chapter.json` 冻结定位），以 [AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map)为准。
+:::
+
 ---
 
 ## 一、理念转变：为什么是 AI 优先而非编辑器优先
@@ -67,7 +71,7 @@ tags: [主角, 女性]
 
 ### 1.3 结论：纯 Markdown 方案胜出
 
-在 [`docs/ai/strategy.md`](/ai/strategy) 中，我们曾讨论过三种生成策略：
+在 [`docs/archive/ai/generation-strategy.md`](/archive/ai/generation-strategy) 中，我们曾讨论过三种生成策略：
 
 1. **JSON 方案**：嵌套深、Token 消耗大、AI 难以生成正确结构
 2. **Markdown 方案**：易读易写，但需要解析
@@ -712,6 +716,10 @@ AI：正在分析项目分支结构…
 
 ## 五、编辑器的新定位
 
+::: tip 架构更新（2026-12-23）
+下述表格为早期战略构想。最新收敛方案中，**叙事分支图（只读优先自动绘图）**保留为一等公民，**Monaco 源码直达与轻量确定性属性微调（薄手动编辑）**按需保留而非移除，仅冻结重型拖拽连线编程与节点内重表单。权威说明见 [AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map)。
+:::
+
 ### 5.1 理念转变
 
 编辑器从「全能创作工具」转型为「预览器 + 项目管理器」。
@@ -938,7 +946,7 @@ AI：（读取 world.md、kai.character.md、outline.md）
 
 | 文档                                                          | 状态             | 说明                                                                         |
 | ------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------- |
-| [`docs/ai/strategy.md`](/ai/strategy)                         | 保留作为历史参考 | 早期的 JSON vs Markdown 讨论，本文的「纯 Markdown 方案」是其最终结论         |
+| [`docs/archive/ai/generation-strategy.md`](/archive/ai/generation-strategy) | 已归档历史参考 | 早期的 JSON vs Markdown 讨论，本文的「纯 Markdown 方案」是其最终结论         |
 | [`docs/ai/formats.md`](/ai/formats)                           | ✅ 已完成        | Phase 1 产出：AI 创作文件格式规范（world.md / outline.md / scenes/\*.md 等） |
 | [`docs/ai/mcp.md`](/ai/mcp)                                   | 待扩展           | 本文第四章的 MCP 设计实现后，补充到该文档                                    |
 | [`docs/ai/skills/roadmap.md`](/ai/skills/roadmap)             | 继续有效         | 本文第四章的 Skills 设计与 roadmap 互补                                      |

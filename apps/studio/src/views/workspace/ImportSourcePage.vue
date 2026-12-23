@@ -14,7 +14,7 @@
     • Desktop (≥ 768px): side-by-side progress + preview
     • Mobile (< 768px): stacked — progress pinned, preview scrolls below
 
-  UX standard (see docs/studio/ai-contest-2026.md §4.1):
+  UX standard (see docs/archive/studio/ai-contest-2026.md §4.1):
     1. First character name visible within < 10s of clicking Generate
     2. Progress tree shows 4 steps + per-step children as they arrive
     3. Cancel button always present while generating
