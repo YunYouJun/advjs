@@ -26,6 +26,8 @@ export function validateSpritesheetDeclarations(gameConfig: Readonly<AdvGameConf
       if (!positiveInteger(sprite.frameWidth)
         || !positiveInteger(sprite.frameHeight)
         || !positiveInteger(sprite.frames)
+        || (sprite.playOn !== undefined && sprite.playOn !== 'always' && sprite.playOn !== 'speaking')
+        || (sprite.playOn === 'speaking' && sprite.frames < 2)
         || !Number.isFinite(sprite.fps)
         || sprite.fps <= 0) {
         diagnostics.push(diagnostic(

@@ -542,3 +542,53 @@ for (const cors of [false, true]) {
     await expect.poll(cursor).toEqual(saved)
   })
 }
+
+test('speaking sprites follow the active reader and respect reduced motion', async ({ page }) => {
+  await page.goto(demoUrl)
+  await page.getByRole('button', { name: /开始观测/ }).click()
+  await waitForRuntime(page)
+  await expect(page.locator('.adv-black')).toContainText('冷气把盛夏挡在玻璃幕墙之外')
+  await page.evaluate(() => {
+    const characters = (window as any).$adv.resources.charactersMap
+    const frames = [1, 4, 8].map((ry, index) => `<ellipse cx="${index * 64 + 32}" cy="42" rx="10" ry="${ry}"/>`)
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="64">${frames.join('')}</svg>`
+    characters.set('reader', {
+      ...characters.get('reader'),
+      tachies: {
+        default: {
+          src: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+          sprite: { frameWidth: 64, frameHeight: 64, frames: 3, fps: 6, playOn: 'speaking' },
+        },
+      },
+    })
+  })
+
+  const next = () => page.evaluate(async () => (window as any).$adv.runtime.next())
+  // Keep the typewriter from completing between animation assertions on slow runners.
+  await page.clock.install()
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000))
+  const reader = page.locator('.tachie-sprite[data-speaking]')
+  await next()
+  await expect(reader).toHaveAttribute('data-speaking', 'false')
+  await expect(reader).toHaveCSS('animation-name', 'none')
+  await expect(page.locator('.tachie-sprite:not([data-speaking])')).toHaveCSS('animation-name', /adv-sprite-play/)
+  await next()
+  await expect(reader).toHaveAttribute('data-speaking', 'true')
+  await reader.evaluate((element) => {
+    const animation = element.getAnimations().find(item => item instanceof CSSAnimation && item.animationName.includes('adv-sprite-play'))!
+    animation.pause()
+    animation.currentTime = 400
+  })
+  await expect(reader).toHaveCSS('background-position-x', '100%')
+  await page.locator('.adv-dialog-box .dialog-content').dispatchEvent('click')
+  await expect(reader).toHaveAttribute('data-speaking', 'false')
+  await expect(reader).toHaveCSS('background-position-x', '0px')
+  await next()
+  await next()
+  await expect(reader).toHaveAttribute('data-speaking', 'false')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await next()
+  await expect(reader).toHaveAttribute('data-speaking', 'true')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(reader).toHaveAttribute('data-speaking', 'false')
+})

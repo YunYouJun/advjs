@@ -383,6 +383,8 @@ export interface AdvTachie {
     frames: number
     fps: number
     loop?: boolean
+    /** Use the first frame at rest and animate only during this character's dialogue. */
+    playOn?: 'always' | 'speaking'
   }
   class?: string | string[]
   style?: Record<string, string>
