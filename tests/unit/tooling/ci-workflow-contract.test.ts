@@ -242,10 +242,12 @@ describe('github Actions launch baseline', () => {
     const commands = runCommands(shards)
     expect(commands.some(command => command.includes('pnpm ') || command.includes('swift test') || command.includes('build-for-testing'))).toBe(false)
     const xcodeTests = commands.filter(command => command.includes('xcodebuild test-without-building'))
-    expect(xcodeTests).toHaveLength(6)
+    expect(xcodeTests).toHaveLength(7)
     const stepByCommand = (command: string) => shards.steps.find(step => step.run === command)!
     const padBoot = 'node apps/studio-ios/scripts/simulator-destinations.mjs --only ipad --boot'
     const phoneAudioUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/AudioAuthoringUITests '))!
+    const fixture = 'StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities'
+    const phoneFixture = commands.find(command => command.includes('--only iphone') && command.includes(`-only-testing:${fixture} `))!
     const phonePlaytestUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ChapterPlaytestUITests '))!
     const phoneLifecycleUI = commands.find(command => command.includes('--only iphone') && command.includes('-only-testing:StudioAppUITests/ProjectLifecycleUITests '))!
     const phoneFeaturesUI = commands.find(command => command.includes('--only iphone') && command.includes('-skip-testing:StudioAppUITests/AudioAuthoringUITests '))!
@@ -254,7 +256,14 @@ describe('github Actions launch baseline', () => {
     expect(stepByCommand(phoneBoot).if).toBe('matrix.shard != \'ipad\'')
     expect(stepByCommand(padBoot).if).toBe('matrix.shard == \'ipad\'')
     expect(stepByCommand(phoneAudioUI).if).toBe('matrix.shard == \'iphone-audio\'')
-    expect(stepByCommand(phonePlaytestUI).if).toBe('matrix.shard == \'iphone-playtest\'')
+    expect(stepByCommand(phoneFixture).if).toBe('matrix.shard == \'iphone-playtest\'')
+    expectCommandBefore(shards, phoneBoot, phoneFixture)
+    expectCommandBefore(shards, phoneFixture, phonePlaytestUI)
+    for (const test of [fixture, 'StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureSynchronizesPlayerLanguages']) {
+      expect(phoneFixture).toContain(`-only-testing:${test} `)
+      expect(phonePlaytestUI).toContain(`-skip-testing:${test} `)
+    }
+    expect(stepByCommand(phonePlaytestUI).if).toContain('!cancelled() && matrix.shard == \'iphone-playtest\'')
     expect(stepByCommand(phoneLifecycleUI).if).toBe('matrix.shard == \'iphone-lifecycle\'')
     expect(stepByCommand(phoneFeaturesUI).if).toBe('matrix.shard == \'iphone-features\'')
     expect(stepByCommand(padLayout).if).toBe('matrix.shard == \'ipad\'')

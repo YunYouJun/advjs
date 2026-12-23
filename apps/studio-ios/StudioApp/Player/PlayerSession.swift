@@ -254,6 +254,9 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     #if DEBUG
     private var audioMeasurement: Task<Void, Never>?
     #endif
+    #if targetEnvironment(simulator)
+    private var layoutMeasurement: Task<Void, Never>?
+    #endif
     private var active = true
     private var mediaSuspended = false
     private var fold: PlayerFold?
@@ -369,6 +372,10 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     func close() {
         guard phase != .closed else { return }
         phase = .closed
+        #if targetEnvironment(simulator)
+        layoutMeasurement?.cancel()
+        layoutMeasurement = nil
+        #endif
         timeout?.cancel()
         timeout = nil
         #if DEBUG
@@ -559,6 +566,9 @@ final class PlayerSession: NSObject, WKScriptMessageHandler, WKNavigationDelegat
             if PlayerAudioTestProbe.enabled, let webView {
                 audioMeasurement = Task { await PlayerAudioTestProbe.measure(in: webView) }
             }
+            #endif
+            #if targetEnvironment(simulator)
+            if let webView { layoutMeasurement = PlayerLayoutTestProbe.start(in: webView) }
             #endif
             setActive(active)
             // The display may have changed while the first node was rendering.

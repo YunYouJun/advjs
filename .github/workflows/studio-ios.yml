@@ -272,13 +272,22 @@ jobs:
         run: |
           XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
           xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/AudioAuthoringUITests -resultBundlePath build/UITests-iPhone-Audio.xcresult
-      - name: Playtest UI tests on iPhone
+      # Give the WebKit fixture a fresh test runner and its own result bundle.
+      - name: Offline player fixture on iPhone
+        id: offline-player
         if: matrix.shard == 'iphone-playtest'
-        timeout-minutes: 30
+        timeout-minutes: 17
         working-directory: apps/studio-ios
         run: |
           XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
-          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/ChapterPlaytestUITests -resultBundlePath build/UITests-iPhone-Playtest.xcresult
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities -only-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureSynchronizesPlayerLanguages -resultBundlePath build/UITests-iPhone-OfflinePlayer.xcresult
+      - name: Playtest UI tests on iPhone
+        if: ${{ !cancelled() && matrix.shard == 'iphone-playtest' && steps.offline-player.outcome != 'skipped' }}
+        timeout-minutes: 21
+        working-directory: apps/studio-ios
+        run: |
+          XCTESTRUN=$(ls build/DerivedData/Build/Products/StudioApp_*.xctestrun | head -n 1)
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -maximum-test-execution-time-allowance 540 -retry-tests-on-failure -test-iterations 2 $(node scripts/simulator-destinations.mjs --only iphone) -only-testing:StudioAppUITests/ChapterPlaytestUITests -skip-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities -skip-testing:StudioAppUITests/ChapterPlaytestUITests/testSavedFixtureSynchronizesPlayerLanguages -resultBundlePath build/UITests-iPhone-Playtest.xcresult
       - name: Lifecycle UI tests on iPhone
         if: matrix.shard == 'iphone-lifecycle'
         timeout-minutes: 30

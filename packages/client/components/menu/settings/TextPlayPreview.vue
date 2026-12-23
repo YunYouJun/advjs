@@ -141,7 +141,9 @@ const displayModeItem = computed<AdvMenuItemProps<'RadioGroup', DisplayModeOptio
   <MenuItem :item="displayModeItem" />
 
   <div class="adv-settings-reading-sample">
-    <div class="adv-dialog-reading" :class="`text-${settings.storage.text.curFontSize}`">
+    <!-- Keep the looping glyph animation out of accessibility snapshots. -->
+    <span class="sr-only">{{ t('settings.example_text') }}</span>
+    <div class="adv-dialog-reading" :class="`text-${settings.storage.text.curFontSize}`" aria-hidden="true">
       <PrintWords :speed="settings.storage.text.curSpeed" :mode="settings.storage.text.curDisplayMode" :words="words" @end="onEnd" />
     </div>
   </div>
