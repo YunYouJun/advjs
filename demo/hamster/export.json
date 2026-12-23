@@ -1,0 +1,38 @@
+[
+  { "chapter": "hamster-cage", "choice": "lower-volume" },
+  { "choice": "continue-to-world-destruction" },
+  { "choice": "reveal-directly" },
+  { "choice": "ask-for-proof" },
+  { "choice": "wait-for-ending" },
+  {
+    "chapter": "world-ending",
+    "activity": "star-map/compare",
+    "actions": [
+      { "selector": "[data-testid=rotation]", "fill": "0" },
+      { "selector": "[data-testid=scale]", "fill": "1" },
+      { "selector": "role=button[name='确认比对']" }
+    ]
+  },
+  { "choice": "read-academy-report" },
+  { "choice": "enter-forty-second-simulation" },
+  { "choice": "hear-the-only-god" },
+  { "choice": "ask-what-comes-after" },
+  { "choice": "witness-new-species" },
+  {
+    "chapter": "duelist-romance",
+    "activity": "civilization/initialize",
+    "actions": [
+      { "selector": "role=textbox[name='文明名称']", "fill": "仓人文明档案" },
+      { "selector": "role=button[name=/记忆/]" },
+      { "selector": "role=spinbutton[name='初始演化等级']", "fill": "2" },
+      { "selector": "role=button[name='执行初始化']" }
+    ]
+  },
+  { "choice": "face-the-lizard-king" },
+  { "choice": "follow-ba-home" },
+  { "choice": "accelerate-hamster-history" },
+  { "choice": "read-post-rain-history" },
+  { "choice": "awaken-explorer-king" },
+  { "choice": "return-to-solar-system" },
+  { "choice": "give-final-answer" }
+]

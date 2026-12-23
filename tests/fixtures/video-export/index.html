@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>ADV.JS tab capture calibration</title>
+  <style>
+    body {
+      background: black;
+    }
+    button {
+      opacity: 0.001;
+    }
+  </style>
+  <button>Start</button>
+  <script>
+    // Synthetic driver only. Keep the start button invisible to black-frame detection.
+    document.querySelector('button').onclick = (event) => {
+      event.target.remove()
+      const audio = new AudioContext()
+      const params = new URLSearchParams(location.search)
+      const state = { cursor: { chapterId: 'sync', nodeId: 'ready' }, status: 'playing' }
+      window.$adv = {
+        store: { state },
+        $auto: { enabled: { value: true } },
+        $audio: { voicePlaying: { value: false }, inspect: () => ({ errors: [] }) },
+      }
+      let count = 0
+      function mark() {
+        requestAnimationFrame(() => {
+          state.cursor.nodeId = String(++count)
+          if (!params.has('black')) document.body.style.background = 'white'
+          if (!params.has('silent')) {
+            const tone = audio.createOscillator()
+            const gain = audio.createGain()
+            gain.gain.value = 0.25
+            tone.connect(gain).connect(audio.destination)
+            tone.start()
+            tone.stop(audio.currentTime + 0.25)
+          }
+          setTimeout(() => (document.body.style.background = 'black'), 250)
+          const long = params.has('long')
+          if (count < (long ? 11 : 3)) setTimeout(mark, long ? 60000 : 2500)
+          else setTimeout(() => (state.status = 'ended'), 600)
+        })
+      }
+      setTimeout(mark, 2000)
+    }
+  </script>
+</html>

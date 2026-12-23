@@ -77,11 +77,13 @@
   },
   "export": {
     "desc": "导出为视频",
-    "opening_page": "正在打开页面",
-    "page_loaded": "页面 domcontentloaded",
-    "recording": "正在录制视频...",
-    "screenshot_index": "截图索引：",
-    "recording_done": "视频录制完成",
+    "url": "本地玩家页面 URL",
+    "route": "JSON 路线文件",
+    "start": "开始按钮选择器",
+    "until": "进入指定章节 ID 时停止",
+    "offset": "音频偏移毫秒数（负值提前）",
+    "delay": "自动翻页延迟（毫秒）",
+    "timeout": "总超时（秒）",
     "video_saved": "视频已保存到"
   },
   "config": {

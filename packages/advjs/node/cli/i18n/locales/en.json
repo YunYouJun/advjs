@@ -77,11 +77,13 @@
   },
   "export": {
     "desc": "Export to Video",
-    "opening_page": "Opening page",
-    "page_loaded": "Page domcontentloaded",
-    "recording": "Recording video...",
-    "screenshot_index": "Screenshot index:",
-    "recording_done": "Recording video done",
+    "url": "Local player URL",
+    "route": "JSON route file",
+    "start": "Start button selector",
+    "until": "Stop on entering chapter ID",
+    "offset": "Audio offset in ms (negative advances)",
+    "delay": "Auto delay (ms)",
+    "timeout": "Total timeout (s)",
     "video_saved": "Video saved to"
   },
   "config": {

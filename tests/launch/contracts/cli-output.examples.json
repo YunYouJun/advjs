@@ -88,6 +88,40 @@
       ]
     }
   },
+  "export": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "export",
+      "ok": true,
+      "data": {
+        "output": "/tmp/game.webm",
+        "width": 1280,
+        "height": 720,
+        "peak": -6,
+        "chapters": [
+          "opening"
+        ],
+        "steps": 1,
+        "status": "ended",
+        "node": "end"
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "export",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_INTERNAL",
+          "message": "Silent or missing tab audio"
+        }
+      ]
+    }
+  },
   "editor": {
     "success": {
       "schemaVersion": 1,

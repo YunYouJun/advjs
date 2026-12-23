@@ -1,72 +1,161 @@
 import type { Argv } from 'yargs'
+import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { link, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import process from 'node:process'
+import { promisify } from 'node:util'
 import { consola } from 'consola'
-import { colors } from 'consola/utils'
+import { dirname, join, resolve } from 'pathe'
 import { t } from './i18n'
-import { commonOptions } from './utils'
+import { runCliCommand } from './output'
+import { startCapture } from './video/capture'
+import { parseRoute, playRoute } from './video/route'
 
-/**
- * advjs export xxx.mp4
- */
-export function installExportCommand(cli: Argv) {
-  cli.command(
-    'export',
-    t('export.desc'),
-    args => commonOptions(args),
-    async () => {
-      const { chromium } = await import('@playwright/test')
-      const browser = await chromium.launch({
-        // headless: true,
-      })
+const execute = promisify(execFile)
 
-      const targetUrl = 'https://love.demo.advjs.org/#/start'
-      const videoSize = {
-        width: 1920,
-        height: 1080,
+export function validateTarget(url: string, output: string, width: number, height: number, timeout: number, delay: number) {
+  const target = new URL(url)
+  if (target.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || target.username || target.password)
+    throw new Error('Expected a trusted local HTTP player URL')
+  if (!output.endsWith('.webm'))
+    throw new Error('Expected a .webm output')
+  if (![width, height].every(n => Number.isInteger(n) && n >= 2 && n <= 4096 && n % 2 === 0))
+    throw new Error('Expected even dimensions between 2 and 4096')
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 86400 || !Number.isInteger(delay) || delay < 0 || delay > 60000)
+    throw new Error('Invalid timeout (1–86400 s) or delay (0–60000 ms)')
+}
+
+interface Options {
+  url: string
+  output: string
+  width: number
+  height: number
+  timeout: number
+  delay: number
+  route?: string
+  start?: string
+  until?: string
+  audioOffset: number
+}
+
+// Remux for seeking, leaving VP9 and Opus packets intact. Decode a separate
+// audio output because an audio track can be present but completely silent.
+async function finalizeVideo(raw: string, result: string, offset: number, signal: AbortSignal) {
+  const inputs = ['-i', raw, '-itsoffset', String(offset / 1000), '-i', raw]
+  const copy = ['-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', result]
+  const check = ['-map', '0:a:0', '-af', 'volumedetect', '-f', 'null', '-']
+  // Stop decoding video once we have a frame with visible content.
+  const visible = 'blackframe=amount=0:threshold=30,metadata=mode=select:key=lavfi.blackframe.pblack:value=99.5:function=less,metadata=mode=print:file=-'
+  const frame = ['-map', '0:v:0', '-vf', visible, '-frames:v', '1', '-f', 'null', '-']
+  const flags = ['-nostdin', '-hide_banner', '-nostats', '-xerror']
+  const { stdout, stderr } = await execute('ffmpeg', [...flags, ...inputs, ...copy, ...check, ...frame], { signal })
+  if (!/lavfi\.blackframe\.pblack=\d{1,2}\b/.test(stdout))
+    throw new Error('Black or missing tab video')
+  const peak = Number(stderr.match(/max_volume: ([-.\d]+) dB/)?.[1])
+  if (!(peak > -90))
+    throw new Error('Silent or missing tab audio')
+  return peak
+}
+
+async function exportVideo(options: Options) {
+  const { url, output, width, height, timeout, delay, route, start, until } = options
+  validateTarget(url, output, width, height, timeout, delay)
+  if (!Number.isInteger(options.audioOffset) || Math.abs(options.audioOffset) > 2000)
+    throw new Error('Invalid audio offset (±2000 ms)')
+  if (existsSync(output))
+    throw new Error(`Output already exists: ${output}`)
+  const steps = parseRoute(route ? JSON.parse(await readFile(route, 'utf8')) : [])
+  const require = createRequire(resolve('package.json'))
+  let chromium: typeof import('@playwright/test').chromium
+  try {
+    chromium = require('@playwright/test').chromium
+  }
+  catch (cause) {
+    throw new Error('Install @playwright/test in the project and run pnpm exec playwright install chromium', { cause })
+  }
+  await execute('ffmpeg', ['-version'])
+  await mkdir(dirname(output), { recursive: true })
+  const dir = await mkdtemp(join(dirname(output), '.adv-export-'))
+  const raw = join(dir, 'raw.webm')
+  const result = join(dir, 'video.webm')
+  const controller = new AbortController()
+  const interrupt = () => controller.abort(new Error('Export interrupted'))
+  const timer = setTimeout(() => controller.abort(new Error(`Export timed out after ${timeout}s`)), timeout * 1000)
+  process.once('SIGINT', interrupt)
+  process.once('SIGTERM', interrupt)
+  try {
+    const browser = await chromium.launch({
+      channel: 'chromium',
+      ignoreDefaultArgs: ['--mute-audio'],
+      handleSIGINT: false,
+      handleSIGTERM: false,
+      args: ['--auto-accept-this-tab-capture', '--autoplay-policy=no-user-gesture-required'],
+    })
+    const { signal } = controller
+    let playback: Awaited<ReturnType<typeof playRoute>>
+    signal.addEventListener('abort', () => {
+      void browser.close()
+    }, { once: true })
+    try {
+      signal.throwIfAborted()
+      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 })
+      page.setDefaultTimeout(20000)
+      page.on('pageerror', error => controller.abort(error))
+      await page.goto(url, { waitUntil: 'domcontentloaded' })
+      if (new URL(page.url()).origin !== new URL(url).origin)
+        throw new Error('Player redirected to a different origin')
+      if (start) {
+        await page.locator(start).waitFor()
       }
-
-      const context = await browser.newContext({
-        deviceScaleFactor: 2,
-        viewport: {
-          ...videoSize,
-        },
-        recordVideo: {
-          dir: 'dist/videos',
-          size: videoSize,
-        },
-      })
-
-      const page = await context.newPage()
-      consola.info(t('export.opening_page'), colors.cyan(targetUrl))
-      await page.goto(targetUrl, {
-        waitUntil: 'domcontentloaded',
-      })
-      consola.success(t('export.page_loaded'))
-      await page.waitForTimeout(1000)
-
-      console.log()
-      consola.start(t('export.recording'))
-
-      await page.waitForTimeout(3000)
-
-      /**
-       * screenshot
-       */
-      async function screenshot(index?: number) {
-        await page.screenshot({ path: `dist/screenshots/${index}.png`, fullPage: true, omitBackground: true })
+      else {
+        await page.waitForFunction(() => {
+          const state = (window as any).$adv?.store?.state
+          return state?.cursor?.nodeId && state.status !== 'idle'
+        })
       }
-
-      for (let i = 0; i < 200; i++) {
-        if (i % 60 === 0) {
-          consola.info(t('export.screenshot_index'), colors.dim(i))
-        }
-        await screenshot(i)
-      }
-
-      consola.success(t('export.recording_done'))
+      await page.addStyleTag({ content: '#__advjs-devtools-container__ { display: none !important }' })
+      const finish = await startCapture(page, raw, error => controller.abort(error))
+      if (start)
+        await page.locator(start).click()
+      else if (!await page.evaluate(() => (window as any).$adv.$audio.unlock()))
+        throw new Error('Cannot unlock player audio. Use --start from the title page.')
+      playback = await playRoute(page, steps, delay, signal, until)
+      await finish()
+    }
+    finally {
       await browser.close()
+    }
+    const peak = await finalizeVideo(raw, result, options.audioOffset, signal)
+    signal.throwIfAborted()
+    await link(result, output)
+    return { output: resolve(output), width, height, peak, ...playback }
+  }
+  catch (error) {
+    throw controller.signal.reason ?? error
+  }
+  finally {
+    process.off('SIGINT', interrupt)
+    process.off('SIGTERM', interrupt)
+    clearTimeout(timer)
+    await rm(dir, { recursive: true, force: true })
+  }
+}
 
-      const path = await page.video()?.path()
-      consola.success(t('export.video_saved'), colors.dim(path || ''))
-    },
-  )
+export function installExportCommand(cli: Argv) {
+  cli.command('export', t('export.desc'), args => args
+    .option('url', { type: 'string', demandOption: true, describe: t('export.url') })
+    .option('output', { type: 'string', default: 'dist/videos/game.webm' })
+    .option('route', { type: 'string', describe: t('export.route') })
+    .option('start', { type: 'string', describe: t('export.start') })
+    .option('until', { type: 'string', describe: t('export.until') })
+    .option('width', { type: 'number', default: 1920 })
+    .option('height', { type: 'number', default: 1080 })
+    .option('audio-offset', { type: 'number', default: 0, describe: t('export.offset') })
+    .option('delay', { type: 'number', default: 2000, describe: t('export.delay') })
+    .option('timeout', { type: 'number', default: 3600, describe: t('export.timeout') }), async (argv) => {
+    const data = await runCliCommand({ command: 'export', json: !!argv.json, run: () => exportVideo({ ...argv, audioOffset: argv['audio-offset'] }) })
+    if (data && !argv.json)
+      consola.success(t('export.video_saved'), data.output)
+  })
 }

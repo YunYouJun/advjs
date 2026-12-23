@@ -53,6 +53,7 @@ describe('launch CLI contracts', () => {
       'init',
       'check',
       'build',
+      'export',
       'editor',
       'agent.install',
       'assets',

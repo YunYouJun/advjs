@@ -15,6 +15,10 @@
       "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/buildSuccess",
       "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/buildFailure"
     },
+    "export": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/exportSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/exportFailure"
+    },
     "editor": {
       "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/editorSuccess",
       "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/editorFailure"

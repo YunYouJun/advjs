@@ -72,6 +72,7 @@
             "init",
             "check",
             "build",
+            "export",
             "editor",
             "agent.install",
             "assets",
@@ -863,6 +864,89 @@
           "properties": {
             "command": {
               "const": "build"
+            }
+          }
+        }
+      ]
+    },
+    "exportData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "output": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "peak": {
+          "type": "number"
+        },
+        "chapters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "steps": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "node": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "output",
+        "width",
+        "height",
+        "peak",
+        "chapters",
+        "steps",
+        "status",
+        "node"
+      ]
+    },
+    "exportSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "export"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/exportData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "exportFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "export"
             }
           }
         }

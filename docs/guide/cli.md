@@ -158,33 +158,71 @@ adv build --base /my-game/
 
 ## `adv export`
 
-将交互过程自动录制为视频。基于 [Playwright Video Recording](https://playwright.dev/docs/videos#record-video) 实现。
+把正在本机运行的游戏录成有声 WebM。命令在独立的 Chromium 标签页中运行玩家界面，使用游戏自带的自动播放，按路线处理分支与活动。实时录制需要等待剧情实际播完。
+
+### 录制《仓鼠》
+
+确保 PATH 中有带 `volumedetect`、`blackframe` 和 `metadata` 的 FFmpeg。独立项目需在项目目录执行 `pnpm add -D @playwright/test`。仓库里的《仓鼠》已声明此开发依赖。完成仓库依赖安装和构建后，在第一个终端启动游戏。
 
 ```bash
-adv export
+cd demo/hamster
+pnpm exec playwright install chromium
+pnpm dev --port 3457
 ```
 
-- 需要安装 `@playwright/test` 依赖
-- 导出分辨率为 1920×1080
-- 视频保存至 `dist/videos/` 目录
-- 截图保存至 `dist/screenshots/` 目录
-- 默认导出格式为 `WebM`
-
-### 格式转换
-
-使用 [FFmpeg](https://ffmpeg.org/) 将 `WebM` 转换为 `MP4`：
+在另一个终端从仓库根目录进入同一项目，使用实际启动的端口。
 
 ```bash
-ffmpeg -i dist/videos/test.webm dist/videos/test.mp4
+cd demo/hamster
+pnpm exec adv export --url http://localhost:3457/ \
+  --start 'role=button[name=/开始观测/]' \
+  --route export.json --delay 750 --output dist/videos/hamster.webm
 ```
 
-也可使用 [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) 在浏览器中进行转换。
+只对可信项目使用此命令。自动授权只用于本地 HTTP 地址（localhost、127.0.0.1、[::1]），录制源必须是浏览器标签页。建议从标题页开始，`--start` 指定录制开始后要点击的 Playwright 选择器。也可直接传入带引号的游戏页 URL（如 `'http://localhost:3457/#/game'`），省略 `--start`。直接进入游戏可能漏掉播放器就绪前的片头或无法解锁音频。
 
-::: warning TODO
+### 编写路线
 
-- 命令行导出：Playwright recordVideo 质量较低
-- 浏览器录制：考虑使用浏览器原生 MediaRecorder 替代 RecordRTC
-  :::
+`--route` 接受 JSON 数组。每次出现选项或活动都按顺序消费一步，单选也需要声明。没有分支和活动的线性剧情可省略路线。以下示例录到进入第三章为止，将其保存为 `alternate.json`。
+
+```json
+[
+  { "chapter": "hamster-cage", "choice": "record-reaction" },
+  { "choice": "continue-to-world-destruction" },
+  { "choice": "reveal-gently" },
+  { "choice": "ask-for-proof" }
+]
+```
+
+```bash
+pnpm exec adv export --url http://localhost:3457/ \
+  --start 'role=button[name=/开始观测/]' --route alternate.json \
+  --until starry-fantasy --width 1280 --height 720 --output dist/videos/alternate.webm
+```
+
+- `choice` 填当前可选项的 ID。可选的 `chapter` 用于校验此步的章节 ID。
+- `activity` 填插件活动类型，`actions` 按顺序操作界面。每项包含 `selector`，有 `fill` 时填入字符串，否则点击。最后一步应使游戏离开当前活动。参见 [《仓鼠》完整路线](https://github.com/YunYouJun/advjs/blob/main/demo/hamster/export.json) 的星图比对与文明初始化。更换语言或界面后应检查选择器。
+- 路线缺步、多步、章节不符、选项不可用或活动不匹配会报错。导出不会猜测答案或跳过活动。
+
+### 录制参数与限制
+
+| 参数                  | 默认值                  | 行为                                                                                |
+| --------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| `--output`            | `dist/videos/game.webm` | 新建文件，拒绝覆盖                                                                  |
+| `--width`、`--height` | 1920、1080              | 每边取 2 至 4096 的偶数，受当前 Chromium 支持能力限制                               |
+| `--delay`             | 2000                    | 文本和语音完成后的自动翻页等待毫秒数，可设 0 至 60000                               |
+| `--until`             | 播到结局                | 进入指定章节后停下，保留约 1.2 秒尾帧                                               |
+| `--timeout`           | 3600                    | 录制和封装超时秒数，上限 86400                                                      |
+| `--audio-offset`      | 0                       | 音频时间戳偏移毫秒数，范围 ±2000。若校准测得声音晚 95 毫秒，传 `--audio-offset=-95` |
+| `--json`              | 关闭                    | 返回路径、尺寸、音频峰值（dBFS）、经过的章节、已执行步骤数和终点                    |
+
+自动播放保留分页和语音等待逻辑。页面操作等待上限为 20 秒，剧情节点连续 120 秒无进展会报错。不支持当前标签页采集、音频引擎报错、全黑、没有音轨或整段近乎静音时，命令失败并清理临时文件。请检查音乐和语音资源、浏览器版本与音量。命令不会调用配音服务。
+
+画面以 VP9 可变帧率编码，目标 30 fps，音频为标签页混合的 Opus。机器负载、静止画面、远程资源与浏览器调度会改变帧间隔和时长。FFmpeg 重新封装以便拖动定位。需要 MP4 时可执行以下转换。
+
+```bash
+ffmpeg -i dist/videos/hamster.webm -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart dist/videos/hamster.mp4
+```
 
 ## `adv config`
 
