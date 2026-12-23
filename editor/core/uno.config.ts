@@ -3,6 +3,7 @@ import extractorMdc from '@unocss/extractor-mdc'
 import { defineConfig, presetAttributify, presetIcons, presetTypography, presetWind4, transformerDirectives, transformerVariantGroup } from 'unocss'
 import { safelist } from '../../packages/gui/unocss'
 import { editorIconSafelist } from './app/extensions/icons'
+import { STORY_NODE_META } from './app/utils/story-node-icons'
 
 export default defineConfig({
   presets: [
@@ -36,5 +37,7 @@ export default defineConfig({
   safelist: [
     ...safelist,
     ...editorIconSafelist,
+    ...new Set(Object.values(STORY_NODE_META).map(meta => meta.icon)),
+    'i-ri-play-line',
   ],
 })

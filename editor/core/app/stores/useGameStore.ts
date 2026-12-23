@@ -9,6 +9,14 @@ import { shallowRef, watch } from 'vue'
 import { shouldFetchEditorResource } from '../../capabilities'
 import { useEditorCapabilities } from '../composables/useEditorCapabilities'
 
+export interface EditorPreviewJumpState {
+  kind?: 'native-flow' | 'story-map'
+  path: string
+  chapterId: string
+  nodeId: string
+  warnings?: string[]
+}
+
 export interface EditorGameLoadOptions {
   /** Reject an obsolete authoring request before it installs or starts a game. */
   isCurrent?: () => boolean
@@ -42,7 +50,7 @@ export const useGameStore = defineStore('@advjs/editor:game', () => {
 
   const { $adv } = useAdvContext()
   let loadSequence = 0
-  const flowDraftPreview = shallowRef<{ path: string, chapterId: string, nodeId: string }>()
+  const flowDraftPreview = shallowRef<EditorPreviewJumpState>()
   watch(() => [projectStore.workspace, projectStore.project], () => {
     if (flowDraftPreview.value)
       clientGameStore.loadStatus = AdvGameLoadStatusEnum.IDLE
