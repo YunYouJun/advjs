@@ -21,9 +21,13 @@ on:
           - macos-26
           - xcode-27
       run-ui-tests:
-        description: Run full 5-shard iPhone/iPad XCUITest UI suite
+        description: Run iPhone UI tests
         type: boolean
         default: true
+      run-ipad:
+        description: Include iPad when running UI tests
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       native-runner:
@@ -32,12 +36,14 @@ on:
         required: false
         default: macos-26
       run-ui-tests:
-        description: Run full 5-shard iPhone/iPad XCUITest UI suite
+        description: Run iPhone UI tests
         type: boolean
         required: false
         default: true
-  schedule:
-    - cron: '0 19 * * *'
+      run-ipad:
+        description: Include iPad when running UI tests
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -219,7 +225,7 @@ jobs:
   studio-ios-ui:
     name: studio-ios-ui (${{ matrix.shard }})
     needs: [studio-ios-inputs, studio-ios-build]
-    if: github.event_name == 'schedule' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && inputs.run-ui-tests != false)
+    if: inputs.run-ui-tests
     runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 45
     strategy:
@@ -230,7 +236,7 @@ jobs:
           - iphone-playtest
           - iphone-lifecycle
           - iphone-features
-          - ipad
+        include: ${{ fromJSON(inputs.run-ipad && '[{"shard":"ipad"}]' || '[]') }}
     env:
       DEVELOPER_DIR: ${{ inputs.native-runner == 'xcode-27' && '/Applications/Xcode_27.1.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
     steps:

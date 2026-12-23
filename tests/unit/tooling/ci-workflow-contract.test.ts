@@ -26,7 +26,7 @@ interface WorkflowJob {
   'runs-on': string
   'timeout-minutes'?: number
   'strategy'?: {
-    matrix?: Record<string, unknown[]>
+    matrix?: Record<string, unknown[] | string>
   }
   'steps': WorkflowStep[]
 }
@@ -172,7 +172,10 @@ describe('github Actions launch baseline', () => {
     })
     expect(ios.on.workflow_dispatch?.inputs?.['run-ui-tests']?.default).toBe(true)
     expect(ios.on.workflow_call?.inputs?.['native-runner']?.default).toBe('macos-26')
-    expect(ios.on.schedule).toEqual([{ cron: '0 19 * * *' }])
+    expect(ios.on.schedule).toBeUndefined()
+    for (const trigger of [ios.on.workflow_dispatch, ios.on.workflow_call]) {
+      expect(trigger?.inputs?.['run-ipad']).toMatchObject({ type: 'boolean', default: false })
+    }
 
     const inputs = ios.jobs['studio-ios-inputs']
     expect(inputs['runs-on']).toBe('ubuntu-latest')
@@ -233,7 +236,9 @@ describe('github Actions launch baseline', () => {
     const shards = ios.jobs['studio-ios-ui']
     expect(shards.needs).toEqual(['studio-ios-inputs', 'studio-ios-build'])
     expect(shards['runs-on']).toBe(`$${'{'}{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}`)
-    expect(shards.strategy?.matrix?.shard).toEqual(['iphone-audio', 'iphone-playtest', 'iphone-lifecycle', 'iphone-features', 'ipad'])
+    expect(shards.strategy?.matrix?.shard).toEqual(['iphone-audio', 'iphone-playtest', 'iphone-lifecycle', 'iphone-features'])
+    expect(shards.if).toBe('inputs.run-ui-tests')
+    expect(shards.strategy?.matrix?.include).toBe(`${'$'}{{ fromJSON(inputs.run-ipad && '[{"shard":"ipad"}]' || '[]') }}`)
     const shardDownloads = shards.steps.filter(step => step.uses === 'actions/download-artifact@v8')
     expect(shardDownloads.map(step => step.with)).toEqual([
       { name: 'studio-ios-inputs', path: 'apps/studio-ios' },

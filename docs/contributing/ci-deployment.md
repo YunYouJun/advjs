@@ -41,9 +41,9 @@ gh api repos/YunYouJun/advjs/rulesets --method POST --input /tmp/advjs-required-
 
 原生的 Apple 构建与测试已拆分为独立工作流 `.github/workflows/studio-ios.yml`（`ADV.JS Studio iOS`）：
 
-- **触发时机**：在 `main` 发生 `apps/studio-ios/**` 改动的 `push` / `pull_request`、每日定时（`0 19 * * *`）、手动 `workflow_dispatch` 与 `workflow_call` 时触发。
+- **触发时机**：在 `main` 发生 `apps/studio-ios/**` 改动的 `push` / `pull_request`、手动 `workflow_dispatch` 与 `workflow_call` 时触发。
 - **输入与构建复用**：`studio-ios-inputs`（Linux）生成引擎、golden 数据、示例包与离线播放器等平台无关产物，通过 `studio-ios-inputs` artifact（保留 7 天）传入 macOS；`studio-ios-build` 统一编译 `StudioApp` 与 `StudioKit` 测试产物并校验 51,200 KB 包体上限；`studio-ios-unit` 在 iPhone 模拟器运行 `StudioKit` 与 `StudioAppTests`。
-- **分片 XCUITest（`studio-ios-ui`）**：包含 `iphone-audio`、`iphone-playtest`、`iphone-lifecycle`、`iphone-features` 与 `ipad` 5 个分片，仅在定时调度、手动触发或 `workflow_call`（`run-ui-tests` 默认为 `true`）时运行，验收结果 artifact 保留 30 天。
+- **分片 XCUITest（`studio-ios-ui`）** 仅在手动触发或通过 `workflow_call` 调用时运行。默认运行 `iphone-audio`、`iphone-playtest`、`iphone-lifecycle` 和 `iphone-features`。按需开启 `run-ipad` 可追加 iPad 布局与章节试玩测试。关闭 `run-ui-tests` 会跳过所有 UI 分片。验收结果保留 30 天。
 - **Apple 工具链选择**：默认使用 `macos-26` 与固定 Xcode 26.6 在 iOS 26 模拟器运行；需要验证 iOS 27 时，可手动触发 `ADV.JS Studio iOS` 并将 `native-runner` 选择为 `xcode-27`（固定 Xcode 27.1，GitHub 预览镜像可能存在[容量与排队问题](https://github.com/actions/runner-images/issues/14404)）。
 
 构建复用不减少测试套件或平台覆盖。五项必需检查名称保持稳定；新增主工作流作业时，同时更新 `scripts/ci/launch-required.mjs` 的权威作业清单。合并作业会串行执行其中的检查，实际耗时以 GitHub Actions 新运行结果为准。
