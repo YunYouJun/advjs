@@ -1,5 +1,30 @@
 import type { RuntimeSaveRecord, RuntimeStorage } from '@advjs/core'
 import { validateRuntimeSaveRecord } from '@advjs/core'
+import { strFromU8, strToU8, unzlibSync, zlibSync } from 'fflate'
+
+// A long route repeats much of the same state in each checkpoint. Keep small
+// records as plain JSON and compress only when the encoded snapshot is smaller.
+const compressedPrefix = 'zlib-v1:'
+
+function encodeRecord(record: RuntimeSaveRecord) {
+  const snapshot = JSON.stringify(record.snapshot)
+  if (snapshot.length >= 128 * 1024) {
+    const bytes = zlibSync(strToU8(snapshot), { level: 1 })
+    const encoded = compressedPrefix + btoa(strFromU8(bytes, true))
+    if (encoded.length < snapshot.length)
+      return JSON.stringify({ ...record, snapshot: encoded })
+  }
+  return JSON.stringify(record)
+}
+
+function decodeRecord(value: string) {
+  const record = JSON.parse(value)
+  if (typeof record?.snapshot === 'string' && record.snapshot.startsWith(compressedPrefix)) {
+    const bytes = strToU8(atob(record.snapshot.slice(compressedPrefix.length)), true)
+    record.snapshot = JSON.parse(strFromU8(unzlibSync(bytes)))
+  }
+  return validateRuntimeSaveRecord(record)
+}
 
 export interface BrowserRuntimeStorageOptions {
   storage?: Storage
@@ -32,17 +57,17 @@ export function createBrowserRuntimeStorage(
           continue
         const value = storage.getItem(key)
         if (value)
-          records.push(validateRuntimeSaveRecord(JSON.parse(value)))
+          records.push(decodeRecord(value))
       }
       return records.sort(compareRecords)
     },
     async get(id) {
       const value = storage.getItem(keyForId(id))
-      return value ? validateRuntimeSaveRecord(JSON.parse(value)) : undefined
+      return value ? decodeRecord(value) : undefined
     },
     async set(record) {
       const valid = validateRuntimeSaveRecord(record)
-      storage.setItem(keyForId(valid.id), JSON.stringify(valid))
+      storage.setItem(keyForId(valid.id), encodeRecord(valid))
     },
     async remove(id) {
       storage.removeItem(keyForId(id))

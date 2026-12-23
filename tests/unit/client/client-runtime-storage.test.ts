@@ -72,6 +72,21 @@ describe('browser runtime storage', () => {
     expect(await storage.get('slot-b')).toBeUndefined()
   })
 
+  it('round trips large snapshots alongside plain saves after reopening storage', async () => {
+    const webStorage = new MemoryWebStorage()
+    const storage = createBrowserRuntimeStorage({ storage: webStorage })
+    const small = record('quick', 1)
+    const large = record('auto:1', 2)
+    large.snapshot.state.variables.story = '长篇对话与回忆🌙'.repeat(20000)
+    await storage.set(small)
+    await storage.set(large)
+    expect(JSON.parse(webStorage.getItem('advjs:runtime-save:quick')!)).toEqual(small)
+    expect(webStorage.getItem('advjs:runtime-save:auto%3A1')!.length).toBeLessThan(10000)
+    const reopened = createBrowserRuntimeStorage({ storage: webStorage })
+    expect(await reopened.get(large.id)).toEqual(large)
+    expect(await reopened.list()).toEqual([large, small])
+  })
+
   it('rejects malformed records before touching web storage', async () => {
     const webStorage = new MemoryWebStorage()
     const storage = createBrowserRuntimeStorage({ storage: webStorage })
