@@ -172,12 +172,13 @@ async function prepareAsset({
   objectPrefix,
   promptVersion,
   releaseRoot,
-  sceneId,
+  id,
 }) {
-  const relativeSource = kind === 'character'
-    ? `characters/${characterId}/standing/${expression}.webp`
-    : `backgrounds/${sceneId}.webp`
-  const sourcePath = join(assetRoot, relativeSource)
+  const bundle = `${kind}s`
+  const relativeStem = kind === 'character'
+    ? `characters/${characterId}/standing/${expression}`
+    : `${bundle}/${id}`
+  const sourcePath = join(assetRoot, `${relativeStem}.webp`)
 
   let bytes
   try {
@@ -192,10 +193,7 @@ async function prepareAsset({
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   const hash = sha256.slice(0, 12)
   const dimensions = readWebpDimensions(bytes)
-  const relativeObject = kind === 'character'
-    ? `characters/${characterId}/standing/${expression}.${hash}.webp`
-    : `backgrounds/${sceneId}.${hash}.webp`
-  const objectKey = `${objectPrefix}${relativeObject}`
+  const objectKey = `${objectPrefix}${relativeStem}.${hash}.webp`
   const releasePath = join(releaseRoot, objectKey)
 
   await mkdir(dirname(releasePath), { recursive: true })
@@ -204,11 +202,12 @@ async function prepareAsset({
   return {
     id: kind === 'character'
       ? `character/${characterId}/${expression}`
-      : `background/${sceneId}`,
+      : `${kind}/${id}`,
     kind,
     type: 'image',
-    bundle: kind === 'character' ? 'characters' : 'backgrounds',
-    ...(characterId ? { characterId, expression } : { sceneId }),
+    bundle,
+    ...(characterId ? { characterId, expression } : {}),
+    ...(kind === 'background' ? { sceneId: id } : {}),
     objectKey,
     sha256,
     width: dimensions.width,
@@ -380,60 +379,46 @@ export async function prepareRelease({
     }))
   const scenes = (adaptation.scenes ?? []).filter(scene => scene.needsBackground)
 
+  // Preserve the original provenance for image families outside a partial refresh.
+  function imageOptions(kind) {
+    const source = adaptation.artSources?.[kind]
+    return {
+      assetRoot,
+      createdAt: source?.createdAt ?? createdAt,
+      kind,
+      license,
+      model: source?.model ?? model,
+      objectPrefix,
+      promptVersion: source?.promptVersion ?? promptVersion,
+      releaseRoot,
+    }
+  }
+
   const assets = []
   for (const character of characters) {
     for (const expression of character.requiredExpressions) {
       assets.push(await prepareAsset({
-        assetRoot,
+        ...imageOptions('character'),
         characterId: character.id,
-        createdAt,
         expression,
-        kind: 'character',
-        license,
-        model,
-        objectPrefix,
-        promptVersion,
-        releaseRoot,
       }))
     }
   }
-  for (const scene of scenes) {
-    assets.push(await prepareAsset({
-      assetRoot,
-      createdAt,
-      kind: 'background',
-      license,
-      model,
-      objectPrefix,
-      promptVersion,
-      releaseRoot,
-      sceneId: scene.id,
-    }))
+  for (const scene of scenes)
+    assets.push(await prepareAsset({ ...imageOptions('background'), id: scene.id }))
+  const illustrations = new Set()
+  for (const { id } of adaptation.illustrations ?? []) {
+    if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/u.test(id))
+      throw new Error('illustration id must be a lowercase slug')
+    if (illustrations.has(id))
+      throw new Error(`duplicate illustration id: ${id}`)
+    illustrations.add(id)
+    assets.push(await prepareAsset({ ...imageOptions('illustration'), id }))
   }
-  for (const spec of adaptation.gallery ?? []) {
-    assets.push(await prepareCgAsset({
-      assetRoot,
-      createdAt,
-      license,
-      model,
-      objectPrefix,
-      promptVersion,
-      releaseRoot,
-      spec,
-    }))
-  }
-  for (const spec of adaptation.animations ?? []) {
-    assets.push(await prepareAnimationAsset({
-      assetRoot,
-      createdAt,
-      license,
-      model,
-      objectPrefix,
-      promptVersion,
-      releaseRoot,
-      spec,
-    }))
-  }
+  for (const spec of adaptation.gallery ?? [])
+    assets.push(await prepareCgAsset({ ...imageOptions('cg'), spec }))
+  for (const spec of adaptation.animations ?? [])
+    assets.push(await prepareAnimationAsset({ ...imageOptions('animation'), spec }))
   for (const spec of adaptation.bgm ?? []) {
     assets.push(await prepareBgmAsset({
       assetRoot,
@@ -462,6 +447,7 @@ export async function prepareRelease({
     bundles: [
       { id: 'characters' },
       { id: 'backgrounds', preload: true },
+      ...(illustrations.size ? [{ id: 'illustrations' }] : []),
       { id: 'cg' },
       { id: 'audio' },
     ],
