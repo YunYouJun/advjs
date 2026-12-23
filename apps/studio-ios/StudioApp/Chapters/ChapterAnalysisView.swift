@@ -1,11 +1,17 @@
 import StudioKit
+import StudioUI
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct ChapterAnalysisView: View {
     let session: ProjectSession
     @Environment(PlaytestCoordinator.self) private var playtest
     @State private var compilation: EngineCompilation?
     @State private var failed = false
+    @State private var contextNotice: (text: String, isError: Bool)?
+    @State private var copyGeneration = 0
 
     private var input: EngineProjectInput? { try? session.sourceInput(.draft) }
 
@@ -63,6 +69,22 @@ struct ChapterAnalysisView: View {
                         Label("Story Stats", systemImage: "chart.bar")
                     }
                     .accessibilityIdentifier("analysis-story-stats")
+                    NavigationLink {
+                        StoryProposalReviewView(session: session)
+                    } label: {
+                        Label("Review Story Proposal", systemImage: "doc.text.magnifyingglass")
+                    }
+                    .accessibilityIdentifier("analysis-story-proposal")
+                }
+                if let contextNotice {
+                    Section {
+                        Label(
+                            contextNotice.text,
+                            systemImage: contextNotice.isError ? "exclamationmark.triangle" : "checkmark.circle"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(contextNotice.isError ? StudioTheme.danger : .secondary)
+                    }
                 }
                 Section("Diagnostics") {
                     if compilation.diagnostics.isEmpty {
@@ -89,6 +111,12 @@ struct ChapterAnalysisView: View {
                                         Button("Play from This Node", systemImage: "play") {
                                             playtest.offer(session, start: .node(RuntimeAddress(chapterId: chapter, nodeId: node), location))
                                         }
+                                        Button("Copy AI Context", systemImage: "doc.on.doc") {
+                                            Task {
+                                                await copyNodeContext(chapterId: chapter, nodeId: node)
+                                            }
+                                        }
+                                        .accessibilityIdentifier("copy-ai-context-\(chapter)-\(node)")
                                     }
                                 }
                             }
@@ -104,6 +132,8 @@ struct ChapterAnalysisView: View {
             }
         }
         .task(id: input) {
+            copyGeneration += 1
+            contextNotice = nil
             compilation = nil
             failed = false
             guard let input else { return }
@@ -114,11 +144,32 @@ struct ChapterAnalysisView: View {
             }
             catch { if !Task.isCancelled { failed = true } }
         }
+        .onDisappear {
+            copyGeneration += 1
+        }
         .navigationTitle("Diagnostics and Program")
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private func row(_ issue: EngineDiagnostic) -> some View {
         IssueRow(isError: issue.severity == .error, message: issue.message, location: issue.location?.display ?? issue.code)
+    }
+
+    private func copyNodeContext(chapterId: String, nodeId: String) async {
+        copyGeneration += 1
+        let generation = copyGeneration
+        let expectedInput = input
+        do {
+            let ctx = try await session.storyNodeContext(chapterId: chapterId, nodeId: nodeId)
+            guard generation == copyGeneration, self.input == expectedInput else { return }
+            #if canImport(UIKit)
+            UIPasteboard.general.string = ctx.markdown
+            #endif
+            contextNotice = (String(localized: "Copied AI context (\(ctx.projectRevision.prefix(19)))"), false)
+        }
+        catch {
+            guard generation == copyGeneration, self.input == expectedInput else { return }
+            contextNotice = (StudioAlert.describe(error), true)
+        }
     }
 }

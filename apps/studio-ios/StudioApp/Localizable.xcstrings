@@ -1,70 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Save as Global Preferences?": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "共通設定に保存？"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设为全局偏好？"
-          }
-        }
-      }
-    },
-    "Save as Global Preferences": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "共通設定に保存"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设为全局偏好"
-          }
-        }
-      }
-    },
-    "Use Global Preferences?": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "共通設定に戻す？"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "恢复全局偏好？"
-          }
-        }
-      }
-    },
-    "Use Global Preferences": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "共通設定に戻す"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "恢复全局偏好"
-          }
-        }
-      }
-    },
     "%@": {
       "localizations": {
         "zh-Hans": {
@@ -127,6 +63,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 个文件"
+          }
+        }
+      }
+    },
+    "+ Added": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ 新增"
+          }
+        }
+      }
+    },
+    "? Ambiguous": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "? 歧义"
           }
         }
       }
@@ -427,6 +383,16 @@
         }
       }
     },
+    "After Revision": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "变更后修订"
+          }
+        }
+      }
+    },
     "Afternoon": {
       "localizations": {
         "zh-Hans": {
@@ -623,6 +589,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "应用所选"
+          }
+        }
+      }
+    },
+    "Applying failed at %@ and rollback could not restore: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入 %@ 失败，且以下文件未能自动回滚：%@"
           }
         }
       }
@@ -863,6 +839,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "背景音乐"
+          }
+        }
+      }
+    },
+    "Baseline Revision": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基线修订"
           }
         }
       }
@@ -1493,6 +1479,26 @@
         }
       }
     },
+    "Compact diff preview truncated; expand Full Resulting Content below.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紧凑差异预览已截断，请展开下方「查看完整写入后文本」核对。"
+          }
+        }
+      }
+    },
+    "Compilation Errors": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编译错误"
+          }
+        }
+      }
+    },
     "Complete projects from the ADV.JS contest, ready to play and change.": {
       "localizations": {
         "zh-Hans": {
@@ -1613,12 +1619,32 @@
         }
       }
     },
+    "Copied AI context (%@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制 AI 上下文（%@）"
+          }
+        }
+      }
+    },
     "Copied to clipboard": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "已复制到剪贴板"
+          }
+        }
+      }
+    },
+    "Copy AI Context": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制 AI 上下文"
           }
         }
       }
@@ -2511,6 +2537,26 @@
         }
       }
     },
+    "File Diffs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本差异"
+          }
+        }
+      }
+    },
+    "File changed externally before writing: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入前文件已被外部修改：%@"
+          }
+        }
+      }
+    },
     "Filename": {
       "localizations": {
         "zh-Hans": {
@@ -2591,6 +2637,16 @@
         }
       }
     },
+    "Full Resulting Content": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看完整写入后文本"
+          }
+        }
+      }
+    },
     "Gain": {
       "localizations": {
         "zh-Hans": {
@@ -2613,6 +2669,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ゲーム設定"
+          }
+        }
+      }
+    },
+    "Gate Status": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "门禁状态"
           }
         }
       }
@@ -3187,6 +3253,16 @@
         }
       }
     },
+    "Line ending changed: %@ → %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换行符变更：%@ → %@"
+          }
+        }
+      }
+    },
     "Linked Characters": {
       "localizations": {
         "zh-Hans": {
@@ -3413,6 +3489,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Markdown"
+          }
+        }
+      }
+    },
+    "Markdown Proposal JSON": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown 提案 JSON"
           }
         }
       }
@@ -3889,6 +3975,16 @@
         }
       }
     },
+    "No semantic or structural node changes detected.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未检测到剧情节点语义或结构变化。"
+          }
+        }
+      }
+    },
     "No trace events recorded": {
       "localizations": {
         "zh-Hans": {
@@ -4185,6 +4281,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "语速"
+          }
+        }
+      }
+    },
+    "Paste a schemaVersion 1 proposal generated from adv_story_node_context / adv_story_proposal_plan or the desktop editor.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴由 adv_story_node_context / adv_story_proposal_plan 或桌面编辑器生成的 schemaVersion 1 提案。"
+          }
+        }
+      }
+    },
+    "Paste from Clipboard": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从剪贴板粘贴"
           }
         }
       }
@@ -4569,6 +4685,16 @@
         }
       }
     },
+    "Proposal JSON": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提案 JSON"
+          }
+        }
+      }
+    },
     "Provider ID": {
       "localizations": {
         "zh-Hans": {
@@ -4635,6 +4761,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "RPG"
+          }
+        }
+      }
+    },
+    "Ready to Apply": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可采纳写入"
           }
         }
       }
@@ -5045,6 +5181,16 @@
         }
       }
     },
+    "Resolve external file conflicts before applying this proposal.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先处理外部文件冲突后再采纳此提案。"
+          }
+        }
+      }
+    },
     "Restart": {
       "localizations": {
         "zh-Hans": {
@@ -5107,6 +5253,16 @@
         }
       }
     },
+    "Review & Validate": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比较与校验"
+          }
+        }
+      }
+    },
     "Review Proposal": {
       "localizations": {
         "zh-Hans": {
@@ -5137,12 +5293,32 @@
         }
       }
     },
+    "Review Story Proposal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审阅剧情提案"
+          }
+        }
+      }
+    },
     "Review this music and its license before binding it.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "请先试听并审核此音乐及其许可，再绑定。"
+          }
+        }
+      }
+    },
+    "Reviewing proposal…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在校验提案…"
           }
         }
       }
@@ -5273,6 +5449,48 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存并试玩"
+          }
+        }
+      }
+    },
+    "Save as Global Preferences": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共通設定に保存"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设为全局偏好"
+          }
+        }
+      }
+    },
+    "Save as Global Preferences?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共通設定に保存？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设为全局偏好？"
+          }
+        }
+      }
+    },
+    "Save or discard local drafts before applying this proposal.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先保存或放弃本地草稿后再采纳此提案。"
           }
         }
       }
@@ -5423,6 +5641,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在边栏中选择一个项目，或新建项目。"
+          }
+        }
+      }
+    },
+    "Semantic & Structural Changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语义与结构变更"
           }
         }
       }
@@ -5993,6 +6221,16 @@
         }
       }
     },
+    "Status": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态"
+          }
+        }
+      }
+    },
     "Step %lld of %lld": {
       "localizations": {
         "zh-Hans": {
@@ -6039,6 +6277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "剧情概览"
+          }
+        }
+      }
+    },
+    "Story Proposal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剧情提案"
           }
         }
       }
@@ -6459,6 +6707,16 @@
         }
       }
     },
+    "The project changed after this proposal was reviewed. Re-review before applying.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目在审阅后发生了变化，请重新审阅后再写入。"
+          }
+        }
+      }
+    },
     "The project changed. Reload the audio library and try again.": {
       "localizations": {
         "zh-Hans": {
@@ -6659,6 +6917,16 @@
         }
       }
     },
+    "This proposal did not pass the zero-error gate and cannot be applied.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该提案未通过零错误门禁，无法写入项目。"
+          }
+        }
+      }
+    },
     "This removes the catalog entry and keeps the original audio file in the project.": {
       "localizations": {
         "zh-Hans": {
@@ -6815,6 +7083,16 @@
         }
       }
     },
+    "Undo refused because the file changed after apply: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法撤销，因为文件在应用后已被修改：%@"
+          }
+        }
+      }
+    },
     "Unexpected": {
       "localizations": {
         "zh-Hans": {
@@ -6921,6 +7199,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "按此方案导入音乐"
+          }
+        }
+      }
+    },
+    "Use Global Preferences": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共通設定に戻す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复全局偏好"
+          }
+        }
+      }
+    },
+    "Use Global Preferences?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共通設定に戻す？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复全局偏好？"
           }
         }
       }
@@ -7175,6 +7485,16 @@
         }
       }
     },
+    "Writes replace files atomically one by one through coordinated storage with rollback on mid-batch errors.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写入通过协调存储逐文件原子替换，中途失败时会尝试回滚。"
+          }
+        }
+      }
+    },
     "Yes": {
       "localizations": {
         "zh-Hans": {
@@ -7265,12 +7585,32 @@
         }
       }
     },
+    "~ Modified": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "~ 修改"
+          }
+        }
+      }
+    },
     "“%@” already exists. Choose another name.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "“%@”已存在，请换一个名称。"
+          }
+        }
+      }
+    },
+    "− Removed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "− 删除"
           }
         }
       }

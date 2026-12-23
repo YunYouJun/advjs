@@ -38,12 +38,19 @@ public enum CoordinatedFiles {
         try replace(data, at: url, filePresenter: filePresenter) { _ in }
     }
 
-    static func write(_ data: Data, to url: URL, matching baseSHA256: String?, filePresenter: NSFilePresenter?) throws {
+    static func write(
+        _ data: Data,
+        to url: URL,
+        matching baseSHA256: String?,
+        strict: Bool = false,
+        filePresenter: NSFilePresenter?
+    ) throws {
         try replace(data, at: url, filePresenter: filePresenter) { url in
             let existing: Data?
             do { existing = try Data(contentsOf: url) }
             catch let error as CocoaError where error.code == .fileReadNoSuchFile { existing = nil }
-            guard existing == data || existing.map(DraftStore.sha256) == baseSHA256 else {
+            let matchesBase = existing.map(DraftStore.sha256) == baseSHA256
+            guard strict ? matchesBase : (existing == data || matchesBase) else {
                 throw WriteError.sourceChanged
             }
         }
@@ -108,6 +115,22 @@ public enum CoordinatedFiles {
             var result: Result<Void, Error> = .failure(CocoaError(.fileWriteUnknown))
             coordinator.coordinate(writingItemAt: url, options: .forDeleting, error: error) { deleteURL in
                 result = Result { try FileManager.default.removeItem(at: deleteURL) }
+            }
+            return result
+        }
+    }
+
+    static func delete(_ url: URL, matching expectedSHA256: String, filePresenter: NSFilePresenter?) throws {
+        try coordinate(filePresenter: filePresenter) { coordinator, error in
+            var result: Result<Void, Error> = .failure(CocoaError(.fileWriteUnknown))
+            coordinator.coordinate(writingItemAt: url, options: .forDeleting, error: error) { deleteURL in
+                result = Result {
+                    let existing = try Data(contentsOf: deleteURL)
+                    guard DraftStore.sha256(existing) == expectedSHA256 else {
+                        throw WriteError.sourceChanged
+                    }
+                    try FileManager.default.removeItem(at: deleteURL)
+                }
             }
             return result
         }

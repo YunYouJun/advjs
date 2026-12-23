@@ -118,7 +118,7 @@ describe('launch CLI contracts', () => {
       },
       skills: {
         default: ['adv-create', 'adv-debug', 'adv-review', 'adv-art'],
-        optional: ['adv-story', 'adv-adapt', 'adv-theme'],
+        optional: ['adv-story', 'adv-story-edit', 'adv-adapt', 'adv-theme'],
         repositoryOnly: ['adv-hamster-demo'],
       },
       agentClients: ['codex', 'claude-code', 'cursor'],

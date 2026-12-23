@@ -138,6 +138,25 @@ public struct EngineStoryProposalReview: Decodable, Equatable, Sendable {
 }
 
 extension EngineBridge {
+    /// Compute the canonical project revision independently of compilation errors.
+    public func canonicalProjectRevision(
+        files: [String: String],
+        native: Bool = true
+    ) throws -> String {
+        struct Input: Encodable {
+            let files: [String: String]
+            let native: Bool
+        }
+        struct Response: Decodable {
+            let projectRevision: String
+        }
+        return try call(
+            "project.canonicalRevision",
+            input: Input(files: files, native: native),
+            as: Response.self
+        ).projectRevision
+    }
+
     /// Review a raw JSON `MarkdownStoryProposal` string against the provided project files.
     public func reviewStoryProposal(
         files: [String: String],

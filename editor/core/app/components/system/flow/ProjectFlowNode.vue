@@ -22,7 +22,7 @@ const props = defineProps<{
   canPlaytest?: boolean
   playtestReason?: string
 }>()
-const emit = defineEmits<{ open: [], expand: [], inspect: [], audio: [], playtest: [], copyContext: [] }>()
+const emit = defineEmits<{ open: [], expand: [], inspect: [], audio: [], playtest: [], copyContext: [], quickEdit: [] }>()
 const diffLabels = computed<Record<StoryNodeDiffStatus, string>>(() => ({
   added: props.zh ? '+ 新增' : '+ Added',
   modified: props.zh ? '~ 修改' : '~ Modified',
@@ -67,6 +67,15 @@ const actionMenu = computed<ToolbarDropdown>(() => ({
           label: props.zh ? '从此处试玩' : 'Playtest from here',
           disabled: props.busy || !props.canPlaytest,
           onClick: () => emit('playtest'),
+        }]
+      : []),
+    ...((props.data.kind === 'choice' || (props.data.kind === 'story' && (props.data.runtimeKind === 'dialog' || props.data.runtimeKind === 'narration'))) && props.data.source?.path.endsWith('.adv.md')
+      ? [{
+          type: 'item' as const,
+          icon: 'i-ri-edit-line',
+          label: props.zh ? '快速微调' : 'Quick edit',
+          disabled: props.busy,
+          onClick: () => emit('quickEdit'),
         }]
       : []),
     {

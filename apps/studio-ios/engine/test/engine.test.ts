@@ -43,6 +43,7 @@ const EXPECTED_OPERATIONS = [
   'package.standalone',
   'project.applyPatches',
   'project.authoringProgram',
+  'project.canonicalRevision',
   'project.compile',
   'project.fixReferences',
   'project.fromTemplate',
@@ -548,5 +549,40 @@ describe('project operations', () => {
     expect(review.ok).toBe(true)
     expect(review.result.canApply).toBe(true)
     expect(review.result.writes).toHaveLength(1)
+  })
+
+  it('computes canonical projectRevision even when the baseline project has compilation errors', async () => {
+    const brokenFiles = {
+      'adv/settings/game.json': JSON.stringify({
+        title: 'Broken Baseline',
+        entryChapterId: 'ch1',
+        chapters: [{ id: 'ch1', sources: ['chapters/ch1.adv.md'] }],
+      }),
+      'adv/chapters/ch1.adv.md': '# 开场 {#start}\n\n- [坏链接](#missing)\n',
+    }
+    const rev = JSON.parse(await call('project.canonicalRevision', JSON.stringify({
+      files: brokenFiles,
+      native: true,
+    })))
+    expect(rev.ok).toBe(true)
+    expect(rev.result.projectRevision).toMatch(/^sha256:[\da-f]{64}$/u)
+
+    const fixedReview = JSON.parse(await call('project.reviewStoryProposal', JSON.stringify({
+      files: brokenFiles,
+      native: true,
+      proposal: {
+        schemaVersion: 1,
+        projectRevision: rev.result.projectRevision,
+        patches: [{
+          kind: 'raw-text',
+          path: 'adv/chapters/ch1.adv.md',
+          content: '# 开场 {#start}\n\n> 已修复。\n',
+        }],
+      },
+    })))
+    expect(fixedReview.ok).toBe(true)
+    expect(fixedReview.result.beforeErrorCount).toBeGreaterThan(0)
+    expect(fixedReview.result.afterErrorCount).toBe(0)
+    expect(fixedReview.result.canApply).toBe(true)
   })
 })

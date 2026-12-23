@@ -57,6 +57,8 @@ describe('story map radar UI', () => {
     wrapper.find('[data-testid="menu-item-0"]').trigger('click')
     expect(wrapper.emitted('playtest')).toHaveLength(1)
     wrapper.find('[data-testid="menu-item-1"]').trigger('click')
+    expect(wrapper.emitted('quickEdit')).toHaveLength(1)
+    wrapper.find('[data-testid="menu-item-2"]').trigger('click')
     expect(wrapper.emitted('copyContext')).toHaveLength(1)
   })
 
@@ -81,6 +83,8 @@ describe('story map radar UI', () => {
     expect(choiceWrapper.text()).toContain('复制 AI 上下文')
     expect(choiceWrapper.text()).not.toContain('从此处试玩')
     await choiceWrapper.find('[data-testid="menu-item-0"]').trigger('click')
+    expect(choiceWrapper.emitted('quickEdit')).toHaveLength(1)
+    await choiceWrapper.find('[data-testid="menu-item-1"]').trigger('click')
     expect(choiceWrapper.emitted('copyContext')).toHaveLength(1)
   })
 

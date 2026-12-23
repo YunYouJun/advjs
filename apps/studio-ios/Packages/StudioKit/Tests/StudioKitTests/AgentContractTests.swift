@@ -166,4 +166,63 @@ struct AgentContractTests {
 
         await session.close()
     }
+
+    @Test("Story proposal apply repairs broken baselines, enforces strict SHA match, and blocks destructive undo")
+    @MainActor
+    func storyProposalRepairStrictAndConditionalUndo() async throws {
+        let studio = try TemporaryStudio()
+        defer { studio.remove() }
+        let library = ProjectLibrary(directories: studio.directories)
+        let record = try await library.create(name: "StoryProposalSafe", templateID: "school-romance")
+
+        let session = ProjectSession(id: record.id, name: record.name, store: library.store, directories: studio.directories)
+        await session.open()
+        #expect(session.state == .ready)
+
+        let chapterPath = try #require(session.index?.chapters.first?.file)
+        let broken = "# 开场 {#start}\n\n- [坏链接](#missing)\n"
+        try await session.save(broken, to: chapterPath)
+
+        let files = try #require(session.snapshot?.files)
+        let brokenRevision = try await session.engine.canonicalProjectRevision(files: files)
+        let fixed = "# 开场 {#start}\n\n> 已修复。\n"
+        let review = try await session.reviewStoryProposal(
+            EngineMarkdownStoryProposal(
+                projectRevision: brokenRevision,
+                summary: "Repair broken jump target",
+                patches: [.rawText(path: chapterPath, content: fixed)]
+            )
+        )
+        #expect(review.beforeErrorCount > 0)
+        #expect(review.afterErrorCount == 0)
+        #expect(review.canApply == true)
+
+        // Strict write check: external writer installing identical proposed bytes must still fail with sourceChanged.
+        let chapterURL = try session.fileURL(chapterPath)
+        let brokenSHA = DraftStore.sha256(Data(broken.utf8))
+        try CoordinatedFiles.write(Data(fixed.utf8), to: chapterURL)
+        #expect(throws: CoordinatedFiles.WriteError.sourceChanged) {
+            try CoordinatedFiles.write(Data(fixed.utf8), to: chapterURL, matching: brokenSHA, strict: true, filePresenter: nil)
+        }
+        await #expect(throws: ProjectSession.StoryProposalApplyError.revisionMismatch) {
+            _ = try await session.applyStoryProposalReview(review)
+        }
+
+        // Restore broken baseline, apply cleanly, then verify conditional undo blocks overwriting post-apply edits.
+        try CoordinatedFiles.write(Data(broken.utf8), to: chapterURL)
+        await session.reload()
+        let applied = try await session.applyStoryProposalReview(review)
+        #expect(applied == [chapterPath])
+        #expect(try String(contentsOf: chapterURL, encoding: .utf8) == fixed)
+
+        let laterEdit = "# 开场 {#start}\n\n> 后续人工修改。\n"
+        try CoordinatedFiles.write(Data(laterEdit.utf8), to: chapterURL)
+        await #expect(throws: ProjectSession.StoryProposalApplyError.undoBlocked(chapterPath)) {
+            try await session.undoLastProposal()
+        }
+        #expect(try String(contentsOf: chapterURL, encoding: .utf8) == laterEdit)
+        #expect(session.lastProposalUndo != nil)
+
+        await session.close()
+    }
 }

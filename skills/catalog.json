@@ -10,6 +10,7 @@
     "optional": [
       "adv-adapt",
       "adv-story",
+      "adv-story-edit",
       "adv-theme"
     ],
     "repositoryOnly": [
@@ -58,6 +59,12 @@
       "group": "optional",
       "revision": "0.1.2",
       "integrity": "1b6931e03c5641e763dd0f56c80842e56f95906b193b040d403b9aae562e0ba4"
+    },
+    {
+      "name": "adv-story-edit",
+      "group": "optional",
+      "revision": "0.1.2",
+      "integrity": "2b1bd3ce50adfb9629546e6f2def233ebb9eb597bbe645ebc952000a2a8fbdb9"
     },
     {
       "name": "adv-theme",

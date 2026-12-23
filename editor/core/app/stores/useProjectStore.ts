@@ -418,15 +418,25 @@ export const useProjectStore = defineStore('@advjs/editor:project', () => {
     return await activateProject(snapshot)
   }
 
+  let writeInFlight = false
+
   async function writeProjectFiles(changes: ProjectFileChange[], expectedWorkspace?: ProjectWorkspace) {
     const source = workspace.value
     if (expectedWorkspace && source !== expectedWorkspace)
       throw new Error('The active workspace changed before writing files.')
     if (!source?.writeFiles)
       throw new Error('Workspace does not support file changes')
-    const snapshot = await source.writeFiles(changes)
-    if (workspace.value === source)
-      return await activateProject(snapshot)
+    if (writeInFlight)
+      throw new Error('ADV_PROJECT_WRITE_IN_PROGRESS: Another project write is already in progress.')
+    writeInFlight = true
+    try {
+      const snapshot = await source.writeFiles(changes)
+      if (workspace.value === source)
+        return await activateProject(snapshot)
+    }
+    finally {
+      writeInFlight = false
+    }
   }
 
   async function projectAssetUrl(path: string) {
