@@ -228,13 +228,21 @@ final class ChapterPlaytestUITests: XCTestCase {
         let outside = Data("> Edited elsewhere.\n".utf8)
         try coordinatedWrite(outside, to: file)
 
-        func requestPlaytest() {
+        // The file watcher updates the editor and its toolbar asynchronously.
+        // Opening the menu during that update can leave the popover unselected.
+        XCTAssertTrue(app.buttons["conflict-keep-mine"].firstMatch.waitForExistence(timeout: 20))
+
+        func requestPlaytest(_ action: String) {
             app.buttons["play-chapter"].firstMatch.tap()
-            app.buttons["play-chapter-start"].firstMatch.tap()
+            let start = app.buttons["play-chapter-start"].firstMatch
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            start.tap()
+            let choice = app.buttons[action].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 10))
+            choice.tap()
         }
 
-        requestPlaytest()
-        app.buttons["Save and Playtest"].firstMatch.tap()
+        requestPlaytest("Save and Playtest")
         let diagnostics = app.navigationBars["Can’t Start Playtest"].firstMatch
         XCTAssertTrue(diagnostics.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertFalse(app.webViews.firstMatch.exists)
@@ -244,8 +252,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["chapter-source-position"].label, position)
 
-        requestPlaytest()
-        app.buttons["Playtest Draft"].firstMatch.tap()
+        requestPlaytest("Playtest Draft")
         XCTAssertTrue(diagnostics.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertFalse(app.webViews.firstMatch.exists)
         XCTAssertEqual(try Data(contentsOf: file), outside)
@@ -291,7 +298,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         attachScreenshot(app, "chapter-diagnostic-source-location")
     }
 
-    private func openOfflineFixture(_ app: XCUIApplication, captureTemplates: Bool = false) throws {
+    private func openOfflineFixture(_ app: XCUIApplication, captureTemplates: Bool = false, measureLayout: Bool = false) throws {
         openNewProject(app, name: "Offline Fixture", captureTemplates: captureTemplates)
         let documents = try studioUITestingDocuments()
         let root = documents.appending(path: "Offline Fixture")
@@ -307,6 +314,7 @@ final class ChapterPlaytestUITests: XCTestCase {
         try Data(contentsOf: fixture.appending(path: "adv.config.json")).write(to: config, options: .atomic)
 
         app.launchArguments.removeAll { $0 == "-studioResetData" }
+        if measureLayout { app.launchArguments.append("-studioMeasurePlayerLayout") }
         app.launch()
         let play = app.buttons["overview-play"].firstMatch
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -477,23 +485,26 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(font.waitForNonExistence(timeout: 10))
     }
 
+    private func measuredFixture(_ app: XCUIApplication, captureTemplates: Bool = false) throws -> PlayerLayout.Reader {
+        try openOfflineFixture(app, captureTemplates: captureTemplates, measureLayout: true)
+        let url = try studioUITestingDocuments().deletingLastPathComponent().appending(path: "player-layout.json")
+        let layout = PlayerLayout.Reader(app: app, url: url)
+        try layout.target("断网也能试玩吗", timeout: 30)
+        return layout
+    }
+
     func testSavedFixtureSynchronizesPlayerLanguages() throws {
         let app = XCUIApplication()
-        try openOfflineFixture(app)
+        let layout = try measuredFixture(app)
         let web = app.webViews.firstMatch
-        waitForPlayerDialogue("断网也能试玩吗", in: app)
         let close = app.buttons["close-player"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 10))
         let closeFrame = close.frame
         let options = app.descendants(matching: .any)["player-options"].firstMatch
         let optionsFrame = options.frame
         XCTAssertLessThan(web.frame.minY, closeFrame.minY)
-        let settings = web.buttons["Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        let settingsFrame = settings.frame
-        XCTAssertFalse(settingsFrame.intersects(optionsFrame))
-        let settingsLocation = playerCoordinate(in: app, frame: settingsFrame)
-        settingsLocation.tap()
+        XCTAssertFalse(try layout.target("Settings").intersects(optionsFrame))
+        try layout.tap("Settings")
         let font = app.buttons["player-setting-font"].firstMatch
         XCTAssertTrue(font.waitForExistence(timeout: 10))
         func showWebSettings() {
@@ -508,27 +519,15 @@ final class ChapterPlaytestUITests: XCTestCase {
             more.tap()
         }
         showWebSettings()
-        let textSettings = web.buttons["Text"].firstMatch
-        XCTAssertTrue(textSettings.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertFalse(textSettings.frame.intersects(optionsFrame))
+        XCTAssertFalse(try layout.target("Text").intersects(optionsFrame))
         attachScreenshot(app, "offline-player-edge-to-edge-settings")
-        // The language control stays next to the close icon in all locales.
-        // Even looking up its translated label can stall WebKit's accessibility
-        // snapshot after a locale change. Verify each tap via the dialogue tab.
-        let languageLocation = settingsLocation.withOffset(CGVector(dx: -60, dy: 16))
-        func changeLanguage(expecting tab: String) {
-            languageLocation.tap()
-            XCTAssertTrue(web.buttons[tab].firstMatch.waitForExistence(timeout: 10),
-                          "Expected dialogue tab after language switch: \(tab)")
+        func changeLanguage(_ button: String, expecting tab: String) throws {
+            try layout.tap(button)
+            try layout.target(tab)
         }
-        func checkNativeLanguage(_ code: String, gear: String, done: String, size: String, reopenWeb: Bool) {
-            let localizedGear = web.buttons[gear].firstMatch
-            for _ in 0..<3 {
-                settingsLocation.tap()
-                if localizedGear.waitForExistence(timeout: 6) { break }
-            }
-            XCTAssertTrue(localizedGear.exists)
-            settingsLocation.tap()
+        func checkNativeLanguage(_ code: String, gear: String, done: String, size: String, reopenWeb: Bool) throws {
+            try layout.tap("modal-close")
+            try layout.tap(gear)
             XCTAssertTrue(font.waitForExistence(timeout: 8))
             let finish = app.buttons["player-settings-done"].firstMatch
             attachScreenshot(app, "offline-player-native-settings-\(code)")
@@ -536,28 +535,27 @@ final class ChapterPlaytestUITests: XCTestCase {
             XCTAssertTrue(font.label.contains(size), font.debugDescription)
             if reopenWeb {
                 showWebSettings()
-                XCTAssertTrue(web.buttons["会話"].firstMatch.waitForExistence(timeout: 10))
+                try layout.target("会話")
             } else {
                 finish.tap()
-                XCTAssertTrue(localizedGear.waitForExistence(timeout: 8))
+                try layout.target(gear)
             }
         }
-        changeLanguage(expecting: "对白")
+        try changeLanguage("Change languages", expecting: "对白")
         attachScreenshot(app, "offline-player-settings-zh")
-        changeLanguage(expecting: "会話")
+        try changeLanguage("切换语言", expecting: "会話")
         attachScreenshot(app, "offline-player-settings-ja")
-        checkNativeLanguage("ja", gear: "設定", done: "完了", size: "文字サイズ", reopenWeb: true)
-        changeLanguage(expecting: "Text")
-        changeLanguage(expecting: "对白")
-        checkNativeLanguage("zh", gear: "设置", done: "完成", size: "字体大小", reopenWeb: false)
+        try checkNativeLanguage("ja", gear: "設定", done: "完了", size: "文字サイズ", reopenWeb: true)
+        try changeLanguage("言語を切り替える", expecting: "Text")
+        try changeLanguage("Change languages", expecting: "对白")
+        try checkNativeLanguage("zh", gear: "设置", done: "完成", size: "字体大小", reopenWeb: false)
     }
 
     func testSavedFixtureShowsBothOfficialActivities() throws {
         let app = XCUIApplication()
-        try openOfflineFixture(app, captureTemplates: true)
+        let layout = try measuredFixture(app, captureTemplates: true)
         let play = app.buttons["overview-play"].firstMatch
         let web = app.webViews.firstMatch
-        waitForPlayerDialogue("断网也能试玩吗", in: app)
         let close = app.buttons["close-player"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 10))
         // Resolve before the WebKit activity opens its modal.
@@ -571,9 +569,9 @@ final class ChapterPlaytestUITests: XCTestCase {
         }
 
         playbackAction(app, id: "player-chapter-lighthouse", label: "lighthouse")
-        waitForPlayerDialogue("Lanterns are lit across the harbor.", in: app)
+        try layout.target("Lanterns are lit across the harbor.")
         app.buttons["player-back"].firstMatch.tap()
-        waitForPlayerDialogue("断网也能试玩吗", in: app)
+        try layout.target("断网也能试玩吗")
         attachScreenshot(app, "saved-offline-fixture-chapter-back")
 
         // Verify Save/Load slots before restarting.
@@ -584,30 +582,27 @@ final class ChapterPlaytestUITests: XCTestCase {
         XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), "Save sheet did not dismiss")
 
         confirmRestart()
-        let opening = waitForPlayerDialogue("断网也能试玩吗", in: app)
-
-        let civilization = web.buttons["初始化文明"].firstMatch
-        for _ in 0..<3 where !civilization.exists { opening.tap() }
-        XCTAssertTrue(civilization.waitForExistence(timeout: 10), "Missing civilization activity trigger")
-        civilization.tap()
-        let initialize = web.buttons["Initialize Civilization"].firstMatch
-        XCTAssertTrue(initialize.waitForExistence(timeout: 10), "Missing initialize button")
+        func choose(_ title: String) throws {
+            try layout.target("断网也能试玩吗")
+            for _ in 0..<2 {
+                if (try? layout.target(title, timeout: 1)) != nil { break }
+                try layout.tap("断网也能试玩吗")
+            }
+            try layout.tap(title)
+        }
+        try choose("初始化文明")
+        try layout.target("Initialize Civilization")
         attachScreenshot(app, "saved-offline-fixture-civilization")
-        initialize.tap()
-        waitForPlayerDialogue("探针结束", in: app)
+        try layout.tap("Initialize Civilization")
+        try layout.target("探针结束")
 
         // Load Slot 1 back to the opening node before testing star-map.
         playbackAction(app, id: "player-load-game", label: "Load Game…")
         XCTAssertTrue(slot1.waitForExistence(timeout: 10), "Missing load slot-1")
         slot1.tap()
         XCTAssertTrue(slot1.waitForNonExistence(timeout: 10), "Load sheet did not dismiss")
-        let restored = waitForPlayerDialogue("断网也能试玩吗", in: app)
-
-        let choice = web.buttons["先看星图"].firstMatch
-        for _ in 0..<3 where !choice.exists { restored.tap() }
-        XCTAssertTrue(choice.waitForExistence(timeout: 10), "Missing star-map choice button")
-        choice.tap()
-        XCTAssertTrue(web.buttons["Reset Star Map"].waitForExistence(timeout: 10), "Missing reset star-map button")
+        try choose("先看星图")
+        try layout.target("Reset Star Map")
         attachScreenshot(app, "saved-offline-fixture-star-map")
         for _ in 0..<3 {
             closeLocation.tap()
