@@ -19,6 +19,9 @@ skills/
 │   ├── SKILL.md          # Interactive narrative player
 │   └── examples/
 │       └── demo.adv.md   # Example script
+├── adv-story-edit/
+│   ├── SKILL.md          # Context-anchored Markdown proposal editing via MCP
+│   └── agents/openai.yaml
 ├── adv-create/
 │   ├── SKILL.md          # Project creation workflow
 │   └── examples/

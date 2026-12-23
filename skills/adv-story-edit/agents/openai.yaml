@@ -1,0 +1,4 @@
+interface:
+  display_name: ADV Story Edit
+  short_description: Safely edit .adv.md stories with context anchors and verified proposals
+  default_prompt: Use $adv-story-edit to fetch node context, build a schemaVersion 1 Markdown story proposal, and verify it with adv_story_proposal_plan.
