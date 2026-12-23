@@ -1,2 +1,1 @@
-export * from './global'
-export * from './tts'
+export * from './voice'

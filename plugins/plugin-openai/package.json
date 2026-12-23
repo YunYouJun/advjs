@@ -2,7 +2,7 @@
   "name": "@advjs/plugin-openai",
   "type": "module",
   "version": "0.0.1",
-  "description": "OpenAI Plugin for ADV.JS to support TTS and more.",
+  "description": "OpenAI Realtime voice synthesis for ADV.JS authoring.",
   "author": {
     "name": "YunYouJun",
     "email": "me@yunyoujun.cn",
@@ -27,16 +27,15 @@
   ],
   "scripts": {
     "build": "tsdown",
-    "dev": "tsdown --watch",
-    "start": "tsx scripts/index.ts"
+    "dev": "tsdown --watch"
   },
   "dependencies": {
     "@advjs/types": "workspace:*",
-    "dotenv": "catalog:cli",
-    "openai": "catalog:ai",
-    "pathe": "catalog:utils"
+    "pathe": "catalog:utils",
+    "ws": "catalog:utils"
   },
   "devDependencies": {
+    "@types/ws": "catalog:types",
     "tsdown": "catalog:build"
   }
 }

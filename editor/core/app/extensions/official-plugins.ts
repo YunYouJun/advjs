@@ -44,11 +44,11 @@ export const officialPlugins: readonly OfficialPluginDescriptor[] = [
     name: 'OpenAI TTS',
     packageName: '@advjs/plugin-openai',
     sourcePath: 'plugins/plugin-openai',
-    summary: { 'zh-CN': '通过可信 Node 宿主调用云端 Speech API。', 'en': 'Use the cloud Speech API through a trusted Node host.' },
+    summary: { 'zh-CN': '通过可信 Node 宿主调用云端 Realtime API。', 'en': 'Use the cloud Realtime API through a trusted Node host.' },
     capabilities: { 'zh-CN': '内置音色、多语言；支持的模型可使用风格指令，不提供声音克隆。', 'en': 'Built-in voices and multilingual speech; supported models accept style instructions. Voice cloning is unavailable.' },
     platform: { 'zh-CN': 'macOS / Windows / Linux 的 Node 宿主；合成需要联网与可用账号。', 'en': 'Node hosts on macOS, Windows, or Linux. Synthesis requires network access and an eligible account.' },
-    requirements: { 'zh-CN': '无需本地 GPU 或模型权重。密钥由宿主环境 OPENAI_API_KEY 或受信任客户端提供；实际生成可能计费。', 'en': 'No local GPU or model weights. Provide OPENAI_API_KEY in the host environment or inject a trusted client. Synthesis may incur charges.' },
-    preparation: { 'zh-CN': '从 @advjs/plugin-openai/voice 导入 createOpenAiTtsProvider()，注册到 adv.config.ts 并配置内置音色预设。诊断只确认凭证是否配置，未验证远端服务、账号权限或额度。', 'en': 'Import createOpenAiTtsProvider() from @advjs/plugin-openai/voice and register it with a built-in voice preset in adv.config.ts. Diagnostics only check credential configuration; remote service access, permissions, and quota remain unverified.' },
+    requirements: { 'zh-CN': '无需本地 GPU 或模型权重。密钥由宿主环境 OPENAI_API_KEY 或可信服务端注入的传输提供；实际生成可能计费。', 'en': 'No local GPU or model weights. Provide OPENAI_API_KEY in the host environment or inject a trusted Realtime transport. Synthesis may incur charges.' },
+    preparation: { 'zh-CN': '从 @advjs/plugin-openai/voice 导入 createOpenAiTtsProvider()，注册到 adv.config.ts 并配置内置音色预设。离线诊断只检查运行环境，不读取密钥。', 'en': 'Import createOpenAiTtsProvider() from @advjs/plugin-openai/voice and register it with a built-in voice preset in adv.config.ts. Offline diagnostics check the runtime without reading credentials.' },
   },
 ]
 

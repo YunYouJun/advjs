@@ -751,6 +751,9 @@ catalogs:
     '@types/wicg-file-system-access':
       specifier: ^2023.10.7
       version: 2023.10.7
+    '@types/ws':
+      specifier: ^8.18.2
+      version: 8.18.2
     '@types/xml2js':
       specifier: ^0.4.14
       version: 0.4.14
@@ -870,6 +873,9 @@ catalogs:
     unstorage:
       specifier: ^1.17.5
       version: 1.17.5
+    ws:
+      specifier: 8.21.2
+      version: 8.21.2
     xml2js:
       specifier: ^0.6.2
       version: 0.6.2
@@ -2783,16 +2789,16 @@ importers:
       '@advjs/types':
         specifier: workspace:*
         version: link:../../packages/types
-      dotenv:
-        specifier: catalog:cli
-        version: 17.4.2
-      openai:
-        specifier: catalog:ai
-        version: 7.4.0(@aws-sdk/credential-provider-node@3.972.78)(@smithy/signature-v4@5.6.12)(ws@8.21.2(bufferutil@4.1.0))(zod@4.4.3)
       pathe:
         specifier: catalog:utils
         version: 2.0.3
+      ws:
+        specifier: catalog:utils
+        version: 8.21.2(bufferutil@4.1.0)
     devDependencies:
+      '@types/ws':
+        specifier: catalog:types
+        version: 8.18.2
       tsdown:
         specifier: catalog:build
         version: 0.23.8(@volar/typescript@2.4.28(typescript@5.9.3))(@vue/language-core@3.3.13)(tsx@4.23.15)(typescript@5.9.3)(vue-tsc@3.3.13(typescript@5.9.3))
@@ -7576,6 +7582,9 @@ packages:
 
   '@types/wrap-ansi@3.0.0':
     resolution: {integrity: sha512-ltIpx+kM7g/MLRZfkbL7EsCEjfzCcScLpkg37eXEtx5kmrAKBkTJwd1GIAjDSL8wTpM6Hzn5YO4pSb91BEwu1g==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@types/xml2js@0.4.14':
     resolution: {integrity: sha512-4YnrRemBShWRO2QjvUin8ESA41rH+9nQGLUGZV/1IDhi3SL9OhdpNC/MrulTWuptXKwhx/aDxE7toV0f/ypIXQ==}
@@ -21566,6 +21575,10 @@ snapshots:
   '@types/wicg-file-system-access@2023.10.7': {}
 
   '@types/wrap-ansi@3.0.0': {}
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 24.19.2
 
   '@types/xml2js@0.4.14':
     dependencies:

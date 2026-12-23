@@ -146,7 +146,7 @@ export default defineAdvConfig({
 }
 ```
 
-`OPENAI_API_KEY` 由本机进程环境或可信服务端提供，不写入预设。`./voice` 的导入、`providers`、`doctor` 和 `preview --list` 均不创建客户端、不联网、不要求密钥。`doctor` 只检查配置并提示 2027-01-06 旧模型停用迁移，不能确认额度、权限或连通性。历史包根入口仍含旧 SDK 单例与已标弃用的 `createSpeechFromText()`，作者工作流使用 `./voice`。
+插件根入口与 `./voice` 均导出 `createOpenAiTtsProvider()`。旧的 `openai` 单例、`createSpeechFromText()`、`client` 注入和 Speech API 脚本已移除。仅合成时从可信 Node 宿主读取 `OPENAI_API_KEY`，也可由服务端注入 `realtime` 传输。密钥不要写入预设。导入、`providers`、`doctor` 和 `preview --list` 不联网、不读取密钥。诊断只检查运行环境，无法确认账号权限或额度。
 
 ```bash
 adv voice providers --json
@@ -160,14 +160,15 @@ adv voice preview --provider openai-tts --preset openai --list --json
 adv voice preview --provider openai-tts --preset openai --character guide --text '欢迎回来。' --json
 ```
 
-本适配器仅支持内置音色，不开放创建或克隆声音。各代模型参数限制如下，遇到不兼容字段会显式报错而不静默替换：
+迁移时保留 `openai-tts` 和原预设名，显式修改 `model`。复查每个角色的 `voice`、`speed` 和 `instructions`。旧音色 `fable`、`onyx`、`nova` 需要手动重选。适配器拒绝不兼容的预设，不改写历史候选、台账或已采用的音频。
 
-| 模型系列                      | 支持模型                                                                                             | 内置音色                                                                                | 语速范围   | `instructions`             |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------- | -------------------------- |
-| Realtime API（推荐）          | `gpt-realtime-2.1-mini`、`gpt-realtime-2.1`、`gpt-realtime-mini`、`gpt-realtime`、`gpt-realtime-1.5` | `alloy`、`ash`、`ballad`、`coral`、`echo`、`sage`、`shimmer`、`verse`、`marin`、`cedar` | `0.25–1.5` | 支持（1–4096 字）          |
-| Speech API（2027-01-06 停用） | `gpt-4o-mini-tts`、`gpt-4o-mini-tts-2025-12-15`、`tts-1`、`tts-1-hd`                                 | 上述 10 种 + `fable`、`onyx`、`nova`                                                    | `0.25–4`   | `tts-1`／`tts-1-hd` 不接受 |
+- 模型支持 `gpt-realtime-2.1-mini`、`gpt-realtime-2.1`、`gpt-realtime-mini`、`gpt-realtime`、`gpt-realtime-1.5`。
+- 内置音色支持 `alloy`、`ash`、`ballad`、`coral`、`echo`、`sage`、`shimmer`、`verse`、`marin`、`cedar`。不提供声音创建或克隆。
+- 语速范围为 `0.25–1.5`。台词和可选风格指令各限 1–4096 字。
 
-`--seed`、`--reference-mode`、`--offline` 显式报错。合成均输出 24 kHz、单声道、16 位 PCM 封装的 WAV（Realtime 通过 WebSocket 收集 `response.output_audio.delta` 并在 `response.done` 完成后写盘），写到 `.advjs/voice/previews/openai/<任务ID>/`，包含不可变音频与候选 manifest。失败、取消、超时、断连或执行中修改预设会清理本次部分文件，不自动重试或登记资产。已完成的云端请求可能已经计费；清理文件或取消不代表退费，也不提供断点续跑保证。参数依据 [OpenAI Realtime 指南](https://developers.openai.com/api/docs/guides/realtime-conversations#working-with-audio-output-from-a-websocket)与 [OpenAI Speech API](https://developers.openai.com/api/reference/resources/audio/subresources/speech/methods/create)。
+首次验收时，先试听一句带数字、停顿和问句的中文台词，逐字核对是否有增删或回答问题。每次只调整音色、语速或风格中的一项。候选目录的 `manifest.json` 在 `timings` 中按角色记录从发起连接到首个音频分片（`firstAudioMs`）和成功完成（`completedMs`）的毫秒数。取消一次请求后检查本次目录是否已清理。确认听感前请勿批量生成或替换现有配音。
+
+`--seed`、`--reference-mode`、`--offline` 显式报错。合成均输出 24 kHz、单声道、16 位 PCM 封装的 WAV（Realtime 通过 WebSocket 收集 `response.output_audio.delta` 并在 `response.done` 完成后写盘），写到 `.advjs/voice/previews/openai/<任务ID>/`，包含不可变音频与候选 manifest。失败、取消、超时、断连或执行中修改预设会清理本次部分文件，不自动重试或登记资产。已完成的云端请求可能已经计费；清理文件或取消不代表退费，也不提供断点续跑保证。参数依据 [OpenAI Realtime 指南](https://developers.openai.com/api/docs/guides/realtime-conversations#working-with-audio-output-from-a-websocket)与 [Realtime 参数参考](https://developers.openai.com/api/reference/resources/realtime/client-events)。
 
 同时接入 Qwen 时，把两个工厂放入 `providers`，分别配置预设，并用 `presetProviders: { reference: 'qwen-tts', openai: 'openai-tts' }` 路由。Qwen 的参考模式默认值只作用于参考预设；不要把 `--seed` 或 `--reference-mode` 显式传给 OpenAI。
 
