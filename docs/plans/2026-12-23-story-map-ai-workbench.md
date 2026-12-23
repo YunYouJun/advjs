@@ -20,13 +20,13 @@
 
 复用与现状边界：
 
-| 资产 | 位置 | 复用与修正 |
-| --- | --- | --- |
-| 跨格式试玩快照原语 | `editor/core/app/utils/story-preview-address.ts` | Phase 2 已抽离并修复响应式代理 `DataCloneError`；跳测时必须先完成 `loadGameFromConfig`，再从已安装程序构造快照 |
-| 预览会话加载与横幅 | `editor/core/app/stores/useGameStore.ts`、`AdvGamePreview.vue` | 复用 `loadGameFromConfig(config, { isCurrent, start: false, persistence: false })` 与会话横幅 |
-| 提案与基线冲突契约 | `packages/agent/src/proposals/review.ts` | **需加固**：当前仅阻止新增错误（不阻止既有错误）且保留可变 `candidate` 引用；Phase 3 必须改为零错误门禁并冻结审阅结果 |
-| 项目写入与重投影 | `editor/core/app/stores/useProjectStore.ts` | 统一经 `writeProjectFiles` 写入并重投影；明确浏览器 OPFS／本地桥接仅保证**单文件原子替换**，并非跨文件 ACID 事务 |
-| 只读叙事图投影与分页 | `editor/core/app/utils/project-flow.ts`、`project-flow-view.ts` | 复用 `projectFlowNodeSelection` 精准分页定位；但节点位置 ID 跨版本会漂移，Diff 不可仅按 `node.id` 匹配 |
+| 资产                 | 位置                                                            | 复用与修正                                                                                                            |
+| -------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 跨格式试玩快照原语   | `editor/core/app/utils/story-preview-address.ts`                | Phase 2 已抽离并修复响应式代理 `DataCloneError`；跳测时必须先完成 `loadGameFromConfig`，再从已安装程序构造快照        |
+| 预览会话加载与横幅   | `editor/core/app/stores/useGameStore.ts`、`AdvGamePreview.vue`  | 复用 `loadGameFromConfig(config, { isCurrent, start: false, persistence: false })` 与会话横幅                         |
+| 提案与基线冲突契约   | `packages/agent/src/proposals/review.ts`                        | **需加固**：当前仅阻止新增错误（不阻止既有错误）且保留可变 `candidate` 引用；Phase 3 必须改为零错误门禁并冻结审阅结果 |
+| 项目写入与重投影     | `editor/core/app/stores/useProjectStore.ts`                     | 统一经 `writeProjectFiles` 写入并重投影；明确浏览器 OPFS／本地桥接仅保证**单文件原子替换**，并非跨文件 ACID 事务      |
+| 只读叙事图投影与分页 | `editor/core/app/utils/project-flow.ts`、`project-flow-view.ts` | 复用 `projectFlowNodeSelection` 精准分页定位；但节点位置 ID 跨版本会漂移，Diff 不可仅按 `node.id` 匹配                |
 
 ## 2. 分里程碑实施方案
 

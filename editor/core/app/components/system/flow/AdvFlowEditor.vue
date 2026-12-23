@@ -274,10 +274,10 @@ const visiblePlayingNodeId = computed<string | undefined>(() => {
   const visible = flowStore.visibleNodes
   if (visible.some(item => item.id === targetId))
     return targetId
-  const section = visible.find(item => item.data.kind === 'section' && item.data.aggregate?.nodeIds.includes(targetId))
+  const section = visible.find(item => item.data?.kind === 'section' && item.data.aggregate?.nodeIds.includes(targetId))
   if (section)
     return section.id
-  const chapter = visible.find(item => item.data.kind === 'chapter' && Boolean(activeChapterId.value) && item.data.chapterId === activeChapterId.value)
+  const chapter = visible.find(item => item.data?.kind === 'chapter' && Boolean(activeChapterId.value) && item.data.chapterId === activeChapterId.value)
   return chapter?.id
 })
 function isNodeActive(node: ProjectFlowViewNode) {

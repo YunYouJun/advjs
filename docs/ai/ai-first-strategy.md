@@ -944,13 +944,13 @@ AI：（读取 world.md、kai.character.md、outline.md）
 
 ### A. 与现有文档的关系
 
-| 文档                                                          | 状态             | 说明                                                                         |
-| ------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------- |
+| 文档                                                                        | 状态           | 说明                                                                         |
+| --------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------- |
 | [`docs/archive/ai/generation-strategy.md`](/archive/ai/generation-strategy) | 已归档历史参考 | 早期的 JSON vs Markdown 讨论，本文的「纯 Markdown 方案」是其最终结论         |
-| [`docs/ai/formats.md`](/ai/formats)                           | ✅ 已完成        | Phase 1 产出：AI 创作文件格式规范（world.md / outline.md / scenes/\*.md 等） |
-| [`docs/ai/mcp.md`](/ai/mcp)                                   | 待扩展           | 本文第四章的 MCP 设计实现后，补充到该文档                                    |
-| [`docs/ai/skills/roadmap.md`](/ai/skills/roadmap)             | 继续有效         | 本文第四章的 Skills 设计与 roadmap 互补                                      |
-| [`docs/guide/project-structure.md`](/guide/project-structure) | ✅ 已更新        | Phase 1 已同步添加 world.md / outline.md / README.md / scenes/\*.md 等新文件 |
+| [`docs/ai/formats.md`](/ai/formats)                                         | ✅ 已完成      | Phase 1 产出：AI 创作文件格式规范（world.md / outline.md / scenes/\*.md 等） |
+| [`docs/ai/mcp.md`](/ai/mcp)                                                 | 待扩展         | 本文第四章的 MCP 设计实现后，补充到该文档                                    |
+| [`docs/ai/skills/roadmap.md`](/ai/skills/roadmap)                           | 继续有效       | 本文第四章的 Skills 设计与 roadmap 互补                                      |
+| [`docs/guide/project-structure.md`](/guide/project-structure)               | ✅ 已更新      | Phase 1 已同步添加 world.md / outline.md / README.md / scenes/\*.md 等新文件 |
 
 ### B. 核心类型参考
 

@@ -55,6 +55,7 @@ const reachability = computed(() => ({
 })[props.data.reachability])
 const sourceLabel = computed(() => props.data.source ? `${props.data.source.path}:${props.data.source.line}` : '')
 const actionMenu = computed<ToolbarDropdown>(() => ({
+  type: 'dropdown',
   name: '',
   title: props.zh ? `更多操作：${nodeLabel.value}` : `More actions: ${nodeLabel.value}`,
   icon: 'i-ri-more-2-line',

@@ -11,41 +11,41 @@
 
 ### A. 主干：只读叙事分支图（10 个文件，2,212 行）— 保留并强化为主干
 
-| 文件 | 行数 | 当前职责 |
-| --- | ---: | --- |
-| `editor/core/app/components/system/flow/AdvFlowEditor.vue` | 339 | 流程图总入口；当前按项目格式分支渲染只读图或静态导入 `NativeFlowEditor` |
-| `editor/core/app/stores/flow.ts` | 283 | `useFlowStore`，管理 `ProjectFlowGraph`、分层视图缓存、方向与视口记忆 |
-| `editor/core/app/utils/project-flow.ts` | 571 | 从 `RuntimeProgram` 与章节源码构建只读图模型及静态可达性分析 |
-| `editor/core/app/utils/project-flow-view.ts` | 440 | 章节概览 → 段落 → 详情分层投影、分页与密集连接汇总 |
-| `editor/core/app/composables/flow/useFlowLayout.ts` | 147 | 自动排版引擎与布局缓存 |
-| `editor/core/app/composables/flow/index.ts` | 1 | 导出出口 |
-| `editor/core/app/components/system/flow/ProjectFlowNode.vue` | 152 | 只读节点卡片（类型图标、可达性状态、定位源码、展开、音频入口） |
-| `editor/core/app/components/system/flow/ProjectFlowToolbar.vue` | 99 | 章节筛选、方向切换、自动排版、分页与刷新工具栏 |
-| `editor/core/app/components/system/flow/ProjectFlowRoutes.vue` | 88 | 节点／汇聚边跳转明细抽屉 |
-| `editor/core/app/components/system/flow/ProjectFlowDiagnostics.vue` | 92 | 编译诊断与源码定位列表 |
+| 文件                                                                | 行数 | 当前职责                                                                |
+| ------------------------------------------------------------------- | ---: | ----------------------------------------------------------------------- |
+| `editor/core/app/components/system/flow/AdvFlowEditor.vue`          |  339 | 流程图总入口；当前按项目格式分支渲染只读图或静态导入 `NativeFlowEditor` |
+| `editor/core/app/stores/flow.ts`                                    |  283 | `useFlowStore`，管理 `ProjectFlowGraph`、分层视图缓存、方向与视口记忆   |
+| `editor/core/app/utils/project-flow.ts`                             |  571 | 从 `RuntimeProgram` 与章节源码构建只读图模型及静态可达性分析            |
+| `editor/core/app/utils/project-flow-view.ts`                        |  440 | 章节概览 → 段落 → 详情分层投影、分页与密集连接汇总                      |
+| `editor/core/app/composables/flow/useFlowLayout.ts`                 |  147 | 自动排版引擎与布局缓存                                                  |
+| `editor/core/app/composables/flow/index.ts`                         |    1 | 导出出口                                                                |
+| `editor/core/app/components/system/flow/ProjectFlowNode.vue`        |  152 | 只读节点卡片（类型图标、可达性状态、定位源码、展开、音频入口）          |
+| `editor/core/app/components/system/flow/ProjectFlowToolbar.vue`     |   99 | 章节筛选、方向切换、自动排版、分页与刷新工具栏                          |
+| `editor/core/app/components/system/flow/ProjectFlowRoutes.vue`      |   88 | 节点／汇聚边跳转明细抽屉                                                |
+| `editor/core/app/components/system/flow/ProjectFlowDiagnostics.vue` |   92 | 编译诊断与源码定位列表                                                  |
 
 ### B. 极薄属性直改范式（1 个文件，156 行）— 保留并作为后续薄直改模板
 
-| 文件 | 行数 | 当前职责 |
-| --- | ---: | --- |
-| `editor/core/app/components/system/flow/ProjectFlowAudioInspector.vue` | 156 | 直接读取 `.adv.md` 目标行 → 表单微调 → `patchMarkdownAudioOperations` 带 `expected` 防并发覆盖写回，无第二套草稿格式 |
+| 文件                                                                   | 行数 | 当前职责                                                                                                             |
+| ---------------------------------------------------------------------- | ---: | -------------------------------------------------------------------------------------------------------------------- |
+| `editor/core/app/components/system/flow/ProjectFlowAudioInspector.vue` |  156 | 直接读取 `.adv.md` 目标行 → 表单微调 → `patchMarkdownAudioOperations` 带 `expected` 防并发覆盖写回，无第二套草稿格式 |
 
 ### C. `.chapter.json` 重型编辑器兼容层（12 个文件，2,441 行）— 抽离通用原语后冻结并异步隔离
 
-| 文件 | 行数 | 当前职责 |
-| --- | ---: | --- |
-| `editor/core/app/components/system/flow/NativeFlowEditor.vue` | 219 | `.chapter.json` 可视化编辑主容器 |
-| `editor/core/app/components/system/flow/NativeFlowCanvas.vue` | 271 | 拖拽、连线与避障布线画布 |
-| `editor/core/app/components/system/flow/NativeFlowNode.vue` | 172 | 可编辑 Flow 节点 |
-| `editor/core/app/components/system/flow/NativeFlowEdge.vue` | 38 | 自定义连线渲染 |
-| `editor/core/app/components/system/flow/NativeFlowInspector.vue` | 287 | 节点内重属性表单 |
-| `editor/core/app/components/system/flow/NativeFlowJsonPreview.vue` | 147 | 提案前后 JSON 预览 |
-| `editor/core/app/components/system/flow/NativeFlowProposalPanel.vue` | 174 | 单章节提案 JSON 比较与载入草稿面板 |
-| `editor/core/app/composables/useNativeFlowAuthoring.ts` | 362 | 独立草稿、撤销／重做栈、冲突校验与保存状态机 |
-| `editor/core/app/composables/useNativeFlowPreview.ts` | 111 | 草稿内存编译与选中节点试玩状态 |
-| `editor/core/app/utils/native-flow-layout.ts` | 184 | 原生 Flow 自动布局 |
-| `editor/core/app/utils/native-flow-routing.ts` | 379 | 正交避障连线路由 |
-| `editor/core/app/utils/native-flow-preview.ts` | 97 | 节点／`lineId` 到 `RuntimeAddress` 解析与试玩快照构造 |
+| 文件                                                                 | 行数 | 当前职责                                              |
+| -------------------------------------------------------------------- | ---: | ----------------------------------------------------- |
+| `editor/core/app/components/system/flow/NativeFlowEditor.vue`        |  219 | `.chapter.json` 可视化编辑主容器                      |
+| `editor/core/app/components/system/flow/NativeFlowCanvas.vue`        |  271 | 拖拽、连线与避障布线画布                              |
+| `editor/core/app/components/system/flow/NativeFlowNode.vue`          |  172 | 可编辑 Flow 节点                                      |
+| `editor/core/app/components/system/flow/NativeFlowEdge.vue`          |   38 | 自定义连线渲染                                        |
+| `editor/core/app/components/system/flow/NativeFlowInspector.vue`     |  287 | 节点内重属性表单                                      |
+| `editor/core/app/components/system/flow/NativeFlowJsonPreview.vue`   |  147 | 提案前后 JSON 预览                                    |
+| `editor/core/app/components/system/flow/NativeFlowProposalPanel.vue` |  174 | 单章节提案 JSON 比较与载入草稿面板                    |
+| `editor/core/app/composables/useNativeFlowAuthoring.ts`              |  362 | 独立草稿、撤销／重做栈、冲突校验与保存状态机          |
+| `editor/core/app/composables/useNativeFlowPreview.ts`                |  111 | 草稿内存编译与选中节点试玩状态                        |
+| `editor/core/app/utils/native-flow-layout.ts`                        |  184 | 原生 Flow 自动布局                                    |
+| `editor/core/app/utils/native-flow-routing.ts`                       |  379 | 正交避障连线路由                                      |
+| `editor/core/app/utils/native-flow-preview.ts`                       |   97 | 节点／`lineId` 到 `RuntimeAddress` 解析与试玩快照构造 |
 
 **关键问题**：`AdvFlowEditor.vue:13` 当前使用静态 `import NativeFlowEditor from './NativeFlowEditor.vue'`，导致打开标准 Markdown 项目也会把这 2,441 行重编辑器打包进同一加载块。
 
@@ -56,19 +56,19 @@
 
 ### D. 左侧「故事线」树面板（2 个文件，189 行）— 修复并收薄，联动主干叙事地图
 
-| 文件 | 行数 | 当前职责 |
-| --- | ---: | --- |
-| `editor/core/app/components/panel/view/AEViewStoryLine.vue` | 184 | 左侧树形大纲视图 |
-| `editor/core/app/components/panel/view/StoryLineView.vue` | 5 | 视图容器包装 |
+| 文件                                                        | 行数 | 当前职责         |
+| ----------------------------------------------------------- | ---: | ---------------- |
+| `editor/core/app/components/panel/view/AEViewStoryLine.vue` |  184 | 左侧树形大纲视图 |
+| `editor/core/app/components/panel/view/StoryLineView.vue`   |    5 | 视图容器包装     |
 
 **关键缺陷**：`AEViewStoryLine.vue:22` 写死了 `$adv.gameConfig.value.chapters?.[0]`，多章项目只能看到第一章；且点击树项没有源码定位或联动分支图的动作。
 
 ### E. 确认无引用的历史死代码（2 个文件，51 行）— 直接清理
 
-| 文件 | 行数 | 当前职责 |
-| --- | ---: | --- |
-| `editor/core/app/constants/data/default.ts` | 36 | `defaultElements`（遗留 `fs/select_file`、`image/sharp`、`fs/copy` 样例，全仓无引用） |
-| `editor/core/app/types/flow/index.ts` | 15 | `AdvFlowItem`（全仓无引用） |
+| 文件                                        | 行数 | 当前职责                                                                              |
+| ------------------------------------------- | ---: | ------------------------------------------------------------------------------------- |
+| `editor/core/app/constants/data/default.ts` |   36 | `defaultElements`（遗留 `fs/select_file`、`image/sharp`、`fs/copy` 样例，全仓无引用） |
+| `editor/core/app/types/flow/index.ts`       |   15 | `AdvFlowItem`（全仓无引用）                                                           |
 
 > 说明：`editor/core/app/templates/flow/` 仍被 `tests/unit/desktop/desktop-project-creation.test.ts` 引用，本阶段不动，后续单独评估是否退役新建 Flow 项目模板。
 
@@ -118,14 +118,14 @@ pnpm e2e -- tests/e2e/editor-project-flow.spec.ts tests/e2e/editor-flow-hierarch
 
 ## 4. 验证记录（2026-12-23）
 
-| 检查项 | 命令／位置 | 结果 |
-| --- | --- | --- |
-| 死代码清理 | 移除 `editor/core/app/constants/data/default.ts`、`editor/core/app/types/flow/index.ts` 及对应 barrel 导出 | 已完成 |
-| 异步分包隔离 | `editor/core/dist/_nuxt/` | `AdvFlowEditor`（`CTzKj2JU.js`，84.6 KB）不含原生编辑器；`NativeFlowEditor` 独立拆出（`DhUn_Vrl.js`，57.9 KB + `NativeFlowEditor.BlNOblS0.css`，9.4 KB） |
-| 定向单测 | `pnpm vitest run ...`（15 个测试文件） | 15/15 文件、167/167 用例通过（含新增 `story-preview-address.test.ts` 与 `editor-story-line.test.ts`） |
-| 类型检查与构建 | `pnpm typecheck && pnpm -C editor/core build` | 退出码 0，通过 |
-| ESLint | 修改与新增的 9 个 TS/Vue 文件 | 0 errors、0 warnings |
-| Playwright E2E | `pnpm exec playwright test tests/e2e/editor-project-flow.spec.ts tests/e2e/editor-native-flow.spec.ts --project=chromium` | 12/12 通过（17.6s），覆盖 320px 窄面板亮暗主题、跨章定位、草稿冲突与提案审阅 |
+| 检查项         | 命令／位置                                                                                                                | 结果                                                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 死代码清理     | 移除 `editor/core/app/constants/data/default.ts`、`editor/core/app/types/flow/index.ts` 及对应 barrel 导出                | 已完成                                                                                                                                                   |
+| 异步分包隔离   | `editor/core/dist/_nuxt/`                                                                                                 | `AdvFlowEditor`（`CTzKj2JU.js`，84.6 KB）不含原生编辑器；`NativeFlowEditor` 独立拆出（`DhUn_Vrl.js`，57.9 KB + `NativeFlowEditor.BlNOblS0.css`，9.4 KB） |
+| 定向单测       | `pnpm vitest run ...`（15 个测试文件）                                                                                    | 15/15 文件、167/167 用例通过（含新增 `story-preview-address.test.ts` 与 `editor-story-line.test.ts`）                                                    |
+| 类型检查与构建 | `pnpm typecheck && pnpm -C editor/core build`                                                                             | 退出码 0，通过                                                                                                                                           |
+| ESLint         | 修改与新增的 9 个 TS/Vue 文件                                                                                             | 0 errors、0 warnings                                                                                                                                     |
+| Playwright E2E | `pnpm exec playwright test tests/e2e/editor-project-flow.spec.ts tests/e2e/editor-native-flow.spec.ts --project=chromium` | 12/12 通过（17.6s），覆盖 320px 窄面板亮暗主题、跨章定位、草稿冲突与提案审阅                                                                             |
 
 > 说明：`editor-flow-hierarchy.spec.ts`、`editor-starter-flow.spec.ts`、`editor-retained-views.spec.ts` 未在本次定向回归中重复运行；`AEViewStoryLine` 重构暂未单独截取浏览器视觉截图，可在合并前全量视觉回归时补充。
 
