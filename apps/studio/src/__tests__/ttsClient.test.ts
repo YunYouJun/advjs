@@ -4,6 +4,7 @@ import {
   getTtsProvider,
   listTtsProviders,
   registerTtsProvider,
+  ttsSpeak,
   ttsStop,
 } from '../utils/ttsClient'
 
@@ -12,17 +13,9 @@ describe('ttsClient registry', () => {
     const providers = listTtsProviders()
     const ids = providers.map(p => p.id)
     expect(ids).toContain('web-speech')
-    expect(ids).toContain('openai')
+    expect(ids).not.toContain('openai')
     expect(ids).toContain('doubao')
     expect(ids).toContain('custom')
-  })
-
-  it('gets provider by id', () => {
-    const openai = getTtsProvider('openai')
-    expect(openai).toBeDefined()
-    expect(openai!.name).toBe('OpenAI TTS')
-    expect(openai!.canGenerateBlob).toBe(true)
-    expect(openai!.needsKey).toBe(true)
   })
 
   it('returns undefined for unknown provider', () => {
@@ -55,13 +48,20 @@ describe('ttsClient registry', () => {
   })
 })
 
-describe('openai TTS generate', () => {
+describe('custom TTS generate', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn())
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('rejects retired OpenAI settings without forwarding credentials or switching providers', async () => {
+    const settings = { apiKey: 'private', voice: 'echo', speed: 1, model: 'tts-1', customBaseURL: 'https://api.openai.com/v1' }
+    for (const provider of ['openai', 'custom'])
+      await expect(ttsSpeak('hello', { ...settings, provider })).rejects.toThrow('Realtime')
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('calls /audio/speech endpoint with correct params', async () => {
@@ -72,23 +72,23 @@ describe('openai TTS generate', () => {
     }
     vi.mocked(fetch).mockResolvedValue(mockResponse as any)
 
-    const provider = getTtsProvider('openai')!
+    const provider = getTtsProvider('custom')!
     const blob = await provider.generate!({
       text: 'Hello world',
       voice: 'nova',
-      model: 'tts-1',
+      model: 'custom-model',
       speed: 1.0,
       apiKey: 'sk-test',
-      baseURL: 'https://api.openai.com/v1',
+      baseURL: 'https://tts.example.test/v1',
     })
 
     expect(fetch).toHaveBeenCalledOnce()
     const [url, options] = vi.mocked(fetch).mock.calls[0]
-    expect(url).toBe('https://api.openai.com/v1/audio/speech')
+    expect(url).toBe('https://tts.example.test/v1/audio/speech')
     expect(options?.method).toBe('POST')
 
     const body = JSON.parse(options?.body as string)
-    expect(body.model).toBe('tts-1')
+    expect(body.model).toBe('custom-model')
     expect(body.input).toBe('Hello world')
     expect(body.voice).toBe('nova')
     expect(body.speed).toBe(1.0)
@@ -103,15 +103,15 @@ describe('openai TTS generate', () => {
       text: () => Promise.resolve('Unauthorized'),
     } as any)
 
-    const provider = getTtsProvider('openai')!
+    const provider = getTtsProvider('custom')!
     await expect(
       provider.generate!({
         text: 'test',
         voice: 'alloy',
-        model: 'tts-1',
+        model: 'custom-model',
         speed: 1.0,
         apiKey: 'bad-key',
-        baseURL: 'https://api.openai.com/v1',
+        baseURL: 'https://tts.example.test/v1',
       }),
     ).rejects.toThrow('Invalid API key')
   })
@@ -123,15 +123,15 @@ describe('openai TTS generate', () => {
       text: () => Promise.resolve('Rate limited'),
     } as any)
 
-    const provider = getTtsProvider('openai')!
+    const provider = getTtsProvider('custom')!
     await expect(
       provider.generate!({
         text: 'test',
         voice: 'alloy',
-        model: 'tts-1',
+        model: 'custom-model',
         speed: 1.0,
         apiKey: 'sk-test',
-        baseURL: 'https://api.openai.com/v1',
+        baseURL: 'https://tts.example.test/v1',
       }),
     ).rejects.toThrow('Rate limit')
   })

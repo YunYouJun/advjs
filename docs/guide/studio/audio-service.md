@@ -75,7 +75,7 @@ export default createLocalVoiceServiceOptions({
 
 每个已授权的账号／项目组合对应独立的真实目录。提前创建这些空目录即可，Studio 会在作者明确审核任务时同步原生文件；无需手工复制章节。目录不能互相嵌套，任务状态目录必须放在所有项目之外。一个项目和状态目录由一个服务实例负责写入。
 
-`audio-server.config.mjs` 示例使用 OpenAI 插件。账号 ID 必须是身份服务校验后返回的真实用户 ID，项目 ID 是已登记的 Studio 项目 ID；两者不是任意客户端声明。
+`audio-server.config.mjs` 示例使用 OpenAI Realtime 插件。请按[作者语音指南](/guide/authoring-voice#openai-云端插件)配置服务端预设。Studio 聊天已移除旧版 OpenAI Speech 直连，旧聊天配置需重新选择朗读服务。账号 ID 必须是身份服务校验后返回的真实用户 ID，项目 ID 是已登记的 Studio 项目 ID；两者不是任意客户端声明。
 
 ```js
 import { createOpenAiTtsProvider } from '@advjs/plugin-openai/voice'
