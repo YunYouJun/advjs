@@ -2,6 +2,7 @@
 import type { TachieState } from '@advjs/client'
 import { useAdvContext } from '@advjs/client'
 import { computed } from 'vue'
+import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
 
 const props = withDefaults(defineProps<{
   tachie: TachieState
@@ -15,6 +16,7 @@ const props = withDefaults(defineProps<{
 
 const { $adv } = useAdvContext()
 const advStore = $adv.store
+const motion = useAdvMotionPreference()
 
 const active = computed(() => {
   const node = advStore.current
@@ -31,6 +33,8 @@ const curTachie = computed(() => {
   const tachies = $adv.resources.charactersMap.get(props.characterId)?.tachies
   return tachies?.[props.tachie.status] ?? tachies?.default
 })
+
+const speaking = computed(() => active.value && !props.leaving && motion.value === 'full' && $adv.$auto.speaking.value)
 
 const position = computed(() => {
   const value = props.tachie.position
@@ -90,6 +94,7 @@ const spriteStyle = computed(() => {
         class="tachie-character tachie-sprite"
         :class="characterClass"
         :style="spriteStyle"
+        :data-speaking="curTachie.sprite.playOn === 'speaking' ? speaking : undefined"
         role="img"
         :aria-label="$adv.resources.charactersMap.get(characterId)?.name"
       />
@@ -180,6 +185,15 @@ const spriteStyle = computed(() => {
   background-repeat: no-repeat;
   background-size: calc(var(--adv-sprite-frames) * 100%) 100%;
   animation: adv-sprite-play var(--adv-sprite-duration) steps(var(--adv-sprite-steps)) var(--adv-sprite-iteration);
+
+  &[data-speaking='false'] {
+    animation: none;
+  }
+
+  &[data-speaking='true'] {
+    // Include the final mouth pose for a full frame, even on two-frame sheets.
+    animation-timing-function: steps(var(--adv-sprite-frames), jump-none);
+  }
 }
 
 .adv-tachie-status-enter-active,

@@ -1,7 +1,7 @@
 import type { SkipMode } from '../stores/settings/types'
 import type { AdvContext } from '../types'
 import { useStorage } from '@vueuse/core'
-import { getCurrentScope, onScopeDispose, shallowRef, watch } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, shallowRef, watch } from 'vue'
 
 /**
  * Auto-play and skip mode controller.
@@ -20,7 +20,12 @@ export function useAdvAuto($adv: AdvContext, options: { skipMode?: () => SkipMod
   const skipInterval = useStorage('advjs-skip-interval', 80)
 
   let timer: ReturnType<typeof setTimeout> | null = null
-  let printDone = false
+  const printDone = shallowRef(false)
+  const voiced = shallowRef(false)
+  // A short recording can end before the typewriter. Never restart the mouth on that line.
+  const speaking = computed<boolean>(() => !paused.value && !skipEnabled.value
+    && $adv.store.state.status === 'playing' && $adv.store.current?.kind === 'dialog'
+    && ($adv.$audio.voicePlaying.value || (!voiced.value && !printDone.value)))
 
   function clearTimer() {
     if (timer !== null) {
@@ -60,7 +65,7 @@ export function useAdvAuto($adv: AdvContext, options: { skipMode?: () => SkipMod
       timer = setTimeout(advance, skipInterval.value)
       return
     }
-    if (!enabled.value || !printDone || $adv.$audio.voicePlaying.value)
+    if (!enabled.value || !printDone.value || $adv.$audio.voicePlaying.value)
       return
     timer = setTimeout(advance, delay.value)
   }
@@ -90,16 +95,21 @@ export function useAdvAuto($adv: AdvContext, options: { skipMode?: () => SkipMod
 
   /** Remember completion even when auto-play is enabled after the line finishes. */
   function notifyPrintDone() {
-    printDone = true
+    printDone.value = true
     scheduleAdvance()
   }
 
-  watch(() => $adv.$audio.voicePlaying.value, scheduleAdvance, { flush: 'sync' })
+  watch(() => $adv.$audio.voicePlaying.value, (playing) => {
+    if (playing)
+      voiced.value = true
+    scheduleAdvance()
+  }, { flush: 'sync' })
 
   // Skip mode keeps the flow running even if a node has no typewriter
   // (scene transitions, narration without PrintWords, etc.).
   watch(() => $adv.store.current, () => {
-    printDone = false
+    printDone.value = false
+    voiced.value = false
     scheduleAdvance()
   }, { flush: 'sync' })
 
@@ -132,5 +142,6 @@ export function useAdvAuto($adv: AdvContext, options: { skipMode?: () => SkipMod
     toggle,
     toggleSkip,
     notifyPrintDone,
+    speaking,
   }
 }

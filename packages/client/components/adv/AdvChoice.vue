@@ -41,7 +41,6 @@ function choose(choice: RuntimeChoice) {
     flex="~ col"
     w="full"
     h="full"
-    text="4xl"
     font="bold"
   >
     <ul class="adv-options-container">
@@ -64,6 +63,8 @@ function choose(choice: RuntimeChoice) {
 <style lang="scss" scoped>
 .adv-choice {
   box-sizing: border-box;
+  font-size: max(2.25rem, 14px / var(--adv-screen-scale, 1));
+  line-height: max(2.5rem, 16px / var(--adv-screen-scale, 1));
   padding-bottom: calc(
     var(--adv-dialog-controls-height, 32px) + var(--adv-control-bottom, 8px) + 8px / var(--adv-screen-scale, 1)
   );
@@ -122,8 +123,11 @@ function choose(choice: RuntimeChoice) {
 }
 
 .adv-option {
+  box-sizing: border-box;
   flex-shrink: 0;
   width: 50%;
+  min-height: calc(44px / var(--adv-screen-scale, 1));
+  overflow-wrap: anywhere;
   margin: 1rem;
   border: 1px solid var(--adv-choice-border, white);
   border-radius: var(--adv-choice-radius, 0);
@@ -161,14 +165,11 @@ function choose(choice: RuntimeChoice) {
   }
 
   .adv-option {
-    box-sizing: border-box;
     width: 100%;
-    min-height: calc(44px / var(--adv-screen-scale, 1));
     margin: 0;
     padding: calc(8px / var(--adv-screen-scale, 1));
     font-size: calc(14px / var(--adv-screen-scale, 1));
     line-height: 1.4;
-    overflow-wrap: anywhere;
   }
 }
 </style>
