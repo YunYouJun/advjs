@@ -1,7 +1,8 @@
-import type { AdvExtrasUnlockKind } from '@advjs/core'
+import type { AdvExtrasUnlockKind, AdvMusicRoomTrack } from '@advjs/core'
 import type { AdvGameExtraItem, AdvGameReplayConfig, JsonObject, RuntimeProgram } from '@advjs/types'
 import { createRuntimeRouteGraph, isReplayAvailable, musicRoomTracks, unlockedExtraIds, visibleRuntimeRouteGraph } from '@advjs/core'
 import { computed, onMounted, shallowRef } from 'vue'
+import { resolveDownloadAudioSource } from '../audio'
 import { useAdvContext } from './useAdvContext'
 
 export interface AdvExtraEntry extends AdvGameExtraItem {
@@ -10,6 +11,11 @@ export interface AdvExtraEntry extends AdvGameExtraItem {
 
 export interface AdvReplayEntry extends AdvGameReplayConfig {
   available: boolean
+}
+
+export interface AdvExtrasTrackEntry extends AdvMusicRoomTrack {
+  heard: boolean
+  downloadable: boolean
 }
 
 /**
@@ -49,7 +55,11 @@ export function useAdvExtras() {
     ...replay,
     available: Boolean(program.value) && isReplayAvailable(replay, visited.value, program.value),
   })))
-  const tracks = computed(() => musicRoomTracks(game.value).map(track => ({ ...track, heard: heard.value.has(track.id) })))
+  const tracks = computed<AdvExtrasTrackEntry[]>(() => musicRoomTracks(game.value).map(track => ({
+    ...track,
+    heard: heard.value.has(track.id),
+    downloadable: track.allowDownload && Boolean(resolveDownloadAudioSource(game.value.audio?.assets[track.id])),
+  })))
   const route = computed(() => program.value ? createRuntimeRouteGraph(program.value) : undefined)
   const visibleRoute = computed(() => route.value ? visibleRuntimeRouteGraph(route.value, visited.value) : undefined)
 

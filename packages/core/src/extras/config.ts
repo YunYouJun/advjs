@@ -28,6 +28,7 @@ export interface AdvMusicRoomTrack {
   id: string
   title: string
   description?: string
+  allowDownload: boolean
 }
 
 const ID_PATTERN = /^[\w:/.-]+$/u
@@ -42,6 +43,12 @@ function optionalString(value: Record<string, unknown>, field: string, path: str
   if (value[field] !== undefined && typeof value[field] !== 'string')
     throw new TypeError(`${path}.${field} must be a string`)
   return value[field] as string | undefined
+}
+
+function optionalBoolean(value: Record<string, unknown>, field: string, path: string) {
+  if (value[field] !== undefined && typeof value[field] !== 'boolean')
+    throw new TypeError(`${path}.${field} must be a boolean`)
+  return value[field] as boolean | undefined
 }
 
 function requiredId(value: Record<string, unknown>, field: string, path: string) {
@@ -114,21 +121,25 @@ function parseReplay(value: unknown, path: string): AdvGameReplayConfig {
 function parseMusicRoom(value: unknown, path: string): AdvGameMusicRoomConfig {
   if (!isRecord(value))
     throw new TypeError(`${path} must be an object`)
+  const allowDownload = optionalBoolean(value, 'allowDownload', path)
   if (value.tracks === undefined)
-    return {}
+    return allowDownload === undefined ? {} : { allowDownload }
   if (!Array.isArray(value.tracks))
     throw new TypeError(`${path}.tracks must be an array`)
   return {
+    ...(allowDownload === undefined ? {} : { allowDownload }),
     tracks: uniqueIds(value.tracks.map((track, index): AdvGameMusicTrack => {
       const trackPath = `${path}.tracks[${index}]`
       if (!isRecord(track))
         throw new TypeError(`${trackPath} must be an object`)
       const title = optionalString(track, 'title', trackPath)
       const description = optionalString(track, 'description', trackPath)
+      const trackAllowDownload = optionalBoolean(track, 'allowDownload', trackPath)
       return {
         id: requiredId(track, 'id', trackPath),
         ...(title === undefined ? {} : { title }),
         ...(description === undefined ? {} : { description }),
+        ...(trackAllowDownload === undefined ? {} : { allowDownload: trackAllowDownload }),
       }
     }), `${path}.tracks`),
   }
@@ -206,6 +217,7 @@ export function isReplayFinished(
 /** Music room entries: declared tracks, or every BGM asset when none are declared. */
 export function musicRoomTracks(game: Pick<AdvGameConfig, 'audio' | 'musicRoom'>): AdvMusicRoomTrack[] {
   const assets = game.audio?.assets ?? {}
+  const defaultAllowDownload = game.musicRoom?.allowDownload ?? true
   const declared: AdvGameMusicTrack[] = game.musicRoom?.tracks
     ?? Object.entries(assets).filter(([, asset]) => asset.kind === 'bgm').map(([id]) => ({ id }))
   return declared
@@ -214,5 +226,6 @@ export function musicRoomTracks(game: Pick<AdvGameConfig, 'audio' | 'musicRoom'>
       id: track.id,
       title: track.title ?? assets[track.id].title ?? track.id,
       ...(track.description ? { description: track.description } : {}),
+      allowDownload: track.allowDownload ?? defaultAllowDownload,
     }))
 }

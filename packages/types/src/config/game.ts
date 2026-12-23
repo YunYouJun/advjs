@@ -82,9 +82,13 @@ export interface AdvGameMusicTrack {
   id: string
   title?: string
   description?: string
+  /** Overrides `musicRoom.allowDownload` for this track. */
+  allowDownload?: boolean
 }
 
 export interface AdvGameMusicRoomConfig {
+  /** Allow players to download heard BGM tracks from the music room; defaults to `true`. */
+  allowDownload?: boolean
   /** Display order and metadata; omitted means every BGM asset in the catalog. */
   tracks?: AdvGameMusicTrack[]
 }

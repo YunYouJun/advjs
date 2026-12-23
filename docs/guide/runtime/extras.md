@@ -36,12 +36,12 @@
 }
 ```
 
-| 字段           | 作用                                                                    |
-| -------------- | ----------------------------------------------------------------------- |
-| `endings`      | 结局列表；`key` 默认为 `unlockedEndings`                                |
-| `achievements` | 成就列表；`key` 默认为 `unlockedAchievements`                           |
-| `replays`      | 可回想场景；`nodeId` 默认为章节入口，`variables` 覆盖回想时的初始变量   |
-| `musicRoom`    | 音乐鉴赏；`tracks` 指定顺序、标题与说明，省略时列出资源目录中的全部 BGM |
+| 字段           | 作用                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `endings`      | 结局列表；`key` 默认为 `unlockedEndings`                                                                             |
+| `achievements` | 成就列表；`key` 默认为 `unlockedAchievements`                                                                        |
+| `replays`      | 可回想场景；`nodeId` 默认为章节入口，`variables` 覆盖回想时的初始变量                                                |
+| `musicRoom`    | 音乐鉴赏；`tracks` 指定顺序、标题、说明与单曲下载权限，省略时列出资源目录中的全部 BGM；`allowDownload` 默认为 `true` |
 
 条目的 `hint` 在未解锁时显示，省略则只显示“尚未达成”；`description` 在解锁后显示。`key` 应同时出现在 `progression.keys` 中，否则解锁不会进入下一次新游戏的初始变量。
 
@@ -74,6 +74,8 @@ actions:
 ## 音乐鉴赏
 
 音乐鉴赏列出 `kind: bgm` 的音频资源，标题优先取 `musicRoom.tracks[].title`，其次取资源目录条目的 `title`。只有成为过当前主音乐的曲目才能播放，播放经过同一 AudioEngine 与 Mixer 的 music 总线，遵守玩家的音量与静音设置。离开页面或开始游戏时停止播放。
+
+已听过的 BGM 支持在音乐鉴赏中直接下载到本地。`musicRoom.allowDownload` 默认为 `true`，设为 `false` 可关闭整个音乐鉴赏的下载入口；也可以在 `musicRoom.tracks[].allowDownload` 中按曲目单独覆盖该设置。
 
 ## 路线图
 
