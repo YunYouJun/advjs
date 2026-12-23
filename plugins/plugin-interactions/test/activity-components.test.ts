@@ -52,6 +52,23 @@ describe('interaction activity components', () => {
     expect(confirm.attributes()).toHaveProperty('disabled')
   })
 
+  it('allows a story to accept an imperfect alignment with its actual score', async () => {
+    const i18n = createI18n({ legacy: false, locale: 'zh-CN', fallbackLocale: 'en' })
+    const wrapper = mount(StarMapActivity, {
+      props: { activity: activity('star-map/compare', { allowImperfect: true }) },
+      global: { plugins: [i18n] },
+    })
+    const submit = wrapper.findAll('button').find(button => button.text() === '保留偏差')!
+    expect(submit.attributes()).not.toHaveProperty('disabled')
+    await submit.trigger('click')
+    expect(wrapper.emitted('complete')).toEqual([[{ matched: false, score: 0.64 }]])
+    await wrapper.get('[data-testid="rotation"]').setValue('0')
+    await wrapper.get('[data-testid="scale"]').setValue('1')
+    expect(submit.text()).toBe('确认比对')
+    await submit.trigger('click')
+    expect(wrapper.emitted('complete')?.[1]).toEqual([{ matched: true, score: 1 }])
+  })
+
   it('emits civilization name, level, and principle', async () => {
     const i18n = createI18n({ legacy: false, locale: 'zh-CN', fallbackLocale: 'en' })
     const wrapper = mount(CivilizationActivity, {

@@ -200,6 +200,7 @@ exit:
 type: activity
 use: star-map/compare
 input:
+  allowImperfect: true
   stars: 7
   hint: 对齐最明亮的三颗星
 ```
