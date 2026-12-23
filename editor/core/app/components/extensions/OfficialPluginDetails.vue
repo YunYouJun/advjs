@@ -49,7 +49,7 @@ const canCheck = computed(() => !props.loading && !props.readFailed && !props.ch
       {{ zh ? '状态检查未完成，可稍后重试。未执行安装、下载或合成。' : 'The status check did not complete. Retry later. No setup, download, or synthesis was performed.' }}
     </p>
     <p v-if="item.entry.id === 'openai-tts'" class="official-plugin-note" data-testid="official-openai-scope">
-      {{ zh ? '仅检查宿主凭证配置，未验证远端服务、账号权限或额度。' : 'Only host credential configuration is checked. Remote service access, permissions, and quota are unverified.' }}
+      {{ zh ? '仅检查运行环境，不读取密钥，未验证远端服务、账号权限或额度。' : 'Offline checks skip credentials. The remote service access, permissions, and quota are unverified.' }}
     </p>
     <ul v-if="item.diagnosis?.checks.length" class="official-plugin-checks" :aria-label="zh ? `${item.entry.name} 检查结果` : `${item.entry.name} check results`">
       <li v-for="check in item.diagnosis.checks" :key="check.id" class="official-plugin-check">

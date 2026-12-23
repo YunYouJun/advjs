@@ -10,6 +10,6 @@ export default defineConfig({
   clean: true,
   outExtensions: () => ({ js: '.mjs', dts: '.d.mts' }),
   deps: {
-    neverBundle: ['@advjs/types', 'openai', 'pathe'],
+    neverBundle: ['@advjs/types', 'pathe', 'ws'],
   },
 })

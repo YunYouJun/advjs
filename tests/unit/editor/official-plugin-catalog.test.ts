@@ -54,6 +54,8 @@ describe('official audio plugin catalog', () => {
     expect(f.element.textContent).toContain('16 GB')
     await f.select('openai-tts')
     expect(f.element.textContent).toContain('Node 宿主')
+    expect(f.element.textContent).toContain('Realtime API')
+    expect(f.element.textContent).toContain('不读取密钥')
     expect(f.element.textContent).toContain('未验证远端服务')
     expect(f.button('openai-tts').disabled).toBe(true)
     expect(f.port.value!.doctor).not.toHaveBeenCalled()

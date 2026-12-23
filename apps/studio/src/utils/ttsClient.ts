@@ -3,7 +3,6 @@
  *
  * Provides a unified interface for multiple TTS providers:
  * - Web Speech API (browser built-in, free, offline)
- * - OpenAI TTS (high quality, API key required)
  * - Doubao/ByteDance TTS (OpenAI-compatible format)
  * - Custom (any OpenAI-compatible TTS endpoint)
  *
@@ -138,9 +137,11 @@ export function getWebSpeechVoices(): Promise<SpeechSynthesisVoice[]> {
   })
 }
 
-// 2. OpenAI TTS
+// Speech-compatible HTTP services (Doubao and custom hosts only)
 
 async function openaiCompatibleGenerate(options: TtsGenerateOptions): Promise<Blob> {
+  if (new URL(options.baseURL, 'https://localhost').hostname.replace(/\.$/u, '') === 'api.openai.com')
+    throw new TtsError('OpenAI Speech API retired. Use the Node openai-tts Realtime provider for authoring.', 'not_found')
   const url = `${options.baseURL.replace(TRAILING_SLASHES, '')}/audio/speech`
 
   const headers: Record<string, string> = {
@@ -153,7 +154,7 @@ async function openaiCompatibleGenerate(options: TtsGenerateOptions): Promise<Bl
     method: 'POST',
     headers,
     body: JSON.stringify({
-      model: options.model || 'tts-1',
+      model: options.model || undefined,
       input: options.text,
       voice: options.voice || 'alloy',
       speed: options.speed || 1.0,
@@ -177,22 +178,7 @@ async function openaiCompatibleGenerate(options: TtsGenerateOptions): Promise<Bl
   return await response.blob()
 }
 
-const openaiTtsProvider: TtsProvider = {
-  id: 'openai',
-  name: 'OpenAI TTS',
-  type: 'tts-provider',
-  version: '1.0.0',
-  description: 'OpenAI text-to-speech API with saveable MP3 output',
-  needsKey: true,
-  baseURL: 'https://api.openai.com/v1',
-  models: ['tts-1', 'tts-1-hd'],
-  voices: ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'],
-  registrationUrl: 'https://platform.openai.com/',
-  canGenerateBlob: true,
-  generate: openaiCompatibleGenerate,
-}
-
-// 3. Doubao (ByteDance) TTS — OpenAI-compatible format
+// 2. Doubao (ByteDance) TTS — OpenAI-compatible format
 
 const doubaoTtsProvider: TtsProvider = {
   id: 'doubao',
@@ -216,7 +202,7 @@ const doubaoTtsProvider: TtsProvider = {
   generate: openaiCompatibleGenerate,
 }
 
-// 4. Custom (any OpenAI-compatible TTS endpoint)
+// 3. Custom (any OpenAI-compatible TTS endpoint)
 
 const customTtsProvider: TtsProvider = {
   id: 'custom',
@@ -231,7 +217,6 @@ const customTtsProvider: TtsProvider = {
 
 // Register all built-in providers
 registerTtsProvider(webSpeechProvider)
-registerTtsProvider(openaiTtsProvider)
 registerTtsProvider(doubaoTtsProvider)
 registerTtsProvider(customTtsProvider)
 
@@ -267,6 +252,8 @@ export async function ttsSpeak(
   ttsStop()
 
   const provider = getTtsProvider(settings.provider)
+  if (!provider && settings.provider === 'openai')
+    throw new TtsError('OpenAI Speech API retired. Choose a different chat voice provider or use the Node openai-tts Realtime provider for authoring.', 'not_found')
   if (!provider)
     throw new TtsError(`Unknown TTS provider: ${settings.provider}`, 'not_found')
 
