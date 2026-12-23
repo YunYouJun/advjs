@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TabsTrigger } from 'reka-ui'
+import { focusTrigger } from '../../utils/focus-trigger'
 
 defineProps<{
   value: string
@@ -8,7 +9,7 @@ defineProps<{
 </script>
 
 <template>
-  <TabsTrigger class="adv-settings-tab" :value="value">
+  <TabsTrigger class="adv-settings-tab" :value="value" @click.capture="focusTrigger">
     <slot>{{ title }}</slot>
   </TabsTrigger>
 </template>

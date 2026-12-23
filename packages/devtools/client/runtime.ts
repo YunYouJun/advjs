@@ -20,9 +20,10 @@ button:focus-visible { outline: 2px solid var(--agui-c-blue); outline-offset: 2p
 .launcher { position: absolute; right: 12px; bottom: 12px; }
 .panel { position: absolute; z-index: 1; right: 12px; bottom: 48px; width: min(920px, calc(100% - 24px)); height: min(620px, calc(100% - 72px)); background: var(--agui-c-bg-panel); border: 1px solid var(--agui-c-divider); pointer-events: auto; display: flex; flex-direction: column; }
 .panel[hidden] { display: none; }
-/* Keep the launcher between the game's top toolbar and wrapped mobile save controls. */
-@media (max-width: 600px) {
-  .launcher { top: 50%; bottom: auto; transform: translateY(-50%); }
+/* Leave the middle of narration and the bottom row of save controls readable. */
+@media (max-width: 600px), (max-width: 1024px) and (max-height: 500px) {
+  .launcher { top: 50%; right: 0; bottom: auto; transform: translateY(-50%); width: 24px; height: 48px; padding: 0; font-size: 0; }
+  .launcher::after { content: 'DEV'; writing-mode: vertical-rl; font: 600 11px system-ui; letter-spacing: 1px; }
 }
 header { display: flex; align-items: center; justify-content: space-between; padding: 3px 6px; color: var(--agui-c-text-1); background: var(--agui-c-bg-panel-title); border-bottom: 1px solid var(--agui-c-divider); }
 iframe { border: 0; flex: 1; width: 100%; min-height: 0; }
@@ -30,6 +31,7 @@ iframe { border: 0; flex: 1; width: 100%; min-height: 0; }
 const launcher = document.createElement('button')
 launcher.className = 'launcher'
 launcher.textContent = 'ADV.JS DevTools'
+launcher.setAttribute('aria-label', launcher.textContent)
 launcher.setAttribute('aria-controls', 'advjs-devtools-panel')
 launcher.setAttribute('aria-expanded', 'false')
 const panel = document.createElement('section')

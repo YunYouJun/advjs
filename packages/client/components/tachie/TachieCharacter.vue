@@ -84,6 +84,7 @@ const spriteStyle = computed(() => {
 <template>
   <div
     class="tachie-slot"
+    :data-position="tachie.position ?? 'center'"
     :class="[motionClass, { 'has-sprite': Boolean(curTachie?.sprite), 'is-leaving': leaving, 'is-instant': instant }]"
     :style="wrapperStyle"
   >
@@ -261,6 +262,22 @@ const spriteStyle = computed(() => {
     bottom: 11rem;
     width: min(58vw, 34rem);
     height: 91%;
+  }
+}
+
+.is-portrait-phone .tachie-slot {
+  // The lower edge can blend into the dialogue gradient, above the speaker.
+  top: var(--adv-toolbar-height, 0px);
+  bottom: var(--adv-tachie-bottom, max(0px, calc(var(--adv-dialog-height, 0px) - 24px)));
+  height: auto;
+  width: 48%;
+
+  &[data-position='center']:only-child {
+    width: 94%;
+  }
+
+  &:has(.active) {
+    z-index: 1;
   }
 }
 

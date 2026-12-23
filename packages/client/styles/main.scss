@@ -10,6 +10,10 @@ body,
 #app {
   width: 100vw;
   height: 100vh;
+  // The browser address bar can cover the bottom controls on a phone.
+  @supports (height: 100dvh) {
+    height: 100dvh;
+  }
   margin: 0;
   padding: 0;
   color: var(--adv-c-text);

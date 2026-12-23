@@ -56,4 +56,7 @@ const { t } = useGameControlsI18n()
   bottom: 12px;
   z-index: 5;
 }
+.adv-screen.is-portrait-phone :deep(.adv-start-rotate) {
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
 </style>

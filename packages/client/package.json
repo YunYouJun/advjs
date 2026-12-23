@@ -53,6 +53,7 @@
     "consola": "catalog:cli",
     "dayjs": "catalog:utils",
     "defu": "catalog:utils",
+    "fflate": "catalog:",
     "modern-screenshot": "catalog:frontend",
     "nprogress": "catalog:frontend",
     "pinia": "catalog:frontend",

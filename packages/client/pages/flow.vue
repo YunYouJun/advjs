@@ -14,7 +14,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <AdvGame class="h-screen w-screen" :frontmatter="advConfig" />
+  <AdvGame class="h-full w-full" :frontmatter="advConfig" />
   <AdvDevTools v-if="isDev" />
 </template>
 

@@ -280,6 +280,11 @@ test.describe('Hamster flagship demo', () => {
     await page.goto(demoUrl)
 
     await expect(page.getByRole('button', { name: /开始观测/ })).toBeVisible()
+    const saveErrors: string[] = []
+    page.on('console', (message) => {
+      if (message.text().includes('[advjs] Automatic save failed'))
+        saveErrors.push(message.text())
+    })
     await attachScreenshot(page, testInfo, 'title-mobile')
     await page.getByRole('button', { name: '设置' }).click()
     const settings = page.locator('.hamster-settings')
@@ -311,8 +316,9 @@ test.describe('Hamster flagship demo', () => {
     const devtools = page.locator('#__advjs-devtools-container__')
     const launcher = devtools.getByRole('button', { name: 'ADV.JS DevTools', exact: true })
     await expect(launcher).toBeVisible()
-    for (const width of [320, 390]) {
-      await page.setViewportSize({ width, height: 844 })
+    for (const [width, height] of [[320, 568], [667, 375], [390, 844]] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(launcher).toHaveCSS('width', '24px')
       await expect(launcher).toBeInViewport({ ratio: 1 })
       await expect.poll(() => launcher.evaluate((button) => {
         const launcher = button.getBoundingClientRect()
@@ -381,6 +387,20 @@ test.describe('Hamster flagship demo', () => {
     await page.goto(`${demoUrl}#/gallery`)
     await expect(page.getByText('8 / 8')).toBeVisible()
     await attachScreenshot(page, testInfo, 'gallery-complete-mobile')
+
+    // The gallery can unlock even when a full WebKit storage quota prevents autosaving.
+    expect(saveErrors).toEqual([])
+    const latest = await page.evaluate(() => Object.entries(localStorage)
+      .filter(([key]) => key.startsWith('advjs:records:auto%3A'))
+      .map(([, value]) => JSON.parse(value) as { id: string, updatedAt: number })
+      .sort((a, b) => b.updatedAt - a.updatedAt)[0]
+      ?.id)
+    expect(latest).toMatch(/^auto:[1-5]$/)
+    await page.goto(`${demoUrl}#/start`)
+    await page.reload()
+    await page.getByRole('button', { name: '读取记录' }).click()
+    await page.locator(`.saved-card[data-save-kind="auto"][data-save-index="${latest!.split(':')[1]}"] .saved-card__content`).click()
+    await expect(page.getByRole('heading', { name: '观测归档完成' })).toBeVisible()
   })
 })
 

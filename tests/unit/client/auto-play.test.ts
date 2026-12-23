@@ -202,3 +202,20 @@ it('uses voice duration even when the typewriter finishes earlier or later', () 
   voicePlaying.value = false
   expect(auto.speaking.value).toBe(false)
 })
+
+it('allows one reading delay per page and forgets pagination on a new line', async () => {
+  const { auto, current, next } = createPlayback()
+  const page = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+  auto.notifyPrintDone(page)
+  auto.toggle()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(page).toHaveBeenCalledOnce()
+  expect(next).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(next).toHaveBeenCalledOnce()
+  current.value = { id: 'another', kind: 'dialog' }
+  auto.notifyPrintDone()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(page).toHaveBeenCalledTimes(2)
+  expect(next).toHaveBeenCalledTimes(2)
+})

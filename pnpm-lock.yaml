@@ -453,6 +453,9 @@ catalogs:
     express:
       specifier: ^5.2.1
       version: 5.2.1
+    fflate:
+      specifier: ^0.8.3
+      version: 0.8.3
     floating-vue:
       specifier: ^5.2.2
       version: 5.4.0
@@ -2093,6 +2096,9 @@ importers:
       defu:
         specifier: catalog:utils
         version: 6.1.7
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
       modern-screenshot:
         specifier: catalog:frontend
         version: 4.7.0
