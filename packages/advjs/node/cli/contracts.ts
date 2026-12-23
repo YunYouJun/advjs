@@ -6,6 +6,7 @@ export const ADV_CLI_COMMANDS = [
   'init',
   'check',
   'build',
+  'export',
   'editor',
   'agent.install',
   'assets',
