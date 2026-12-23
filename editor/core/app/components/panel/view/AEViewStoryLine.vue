@@ -1,92 +1,203 @@
 <script setup lang="ts">
-import type { AdvDialoguesNode } from '@advjs/types'
+import type { AdvDialoguesNode, RuntimeAddress } from '@advjs/types'
+import type { ProjectFlowSource } from '../../../utils/project-flow'
 import { useAdvContext } from '@advjs/client'
+import { Toast } from '@advjs/gui'
 import { TreeItem, TreeRoot } from 'reka-ui'
+import { computed, ref, watch } from 'vue'
+import { useEditorLocale } from '../../../composables/useEditorLocale'
+import { useProjectSourceNavigation } from '../../../composables/useProjectSourceNavigation'
+import { useFlowStore } from '../../../stores/flow'
+import { useProjectStore } from '../../../stores/useProjectStore'
+import { STORY_NODE_META, storyNodeIcon } from '../../../utils/story-node-icons'
 
-const { $adv } = useAdvContext()
-
-export interface TreeNode {
+export interface StoryLineTreeNode {
   id: string
+  kind: 'chapter' | 'story' | 'choice' | 'dialogue'
+  chapterId: string
   title: string
-  icon?: string
-  children?: TreeNode[]
+  icon: string
+  address?: RuntimeAddress
+  source?: ProjectFlowSource
+  children?: StoryLineTreeNode[]
 }
 
-const activeNodeId = computed(() => $adv.store.state.cursor.nodeId)
-const activeFlowNodeId = computed(() => activeNodeId.value.split('.dialog-')[0])
-const activeDialogIndex = computed(() => {
-  const match = activeNodeId.value.match(/\.dialog-(\d+)$/)
-  return match ? Number(match[1]) - 1 : 0
+const { $adv } = useAdvContext()
+const project = useProjectStore()
+const flowStore = useFlowStore()
+const navigation = useProjectSourceNavigation()
+const { locale } = useEditorLocale()
+const zh = computed(() => locale.value === 'zh-CN')
+const busy = computed(() => flowStore.loading || navigation.busy.value)
+
+watch(() => [project.workspace, project.project] as const, ([workspace, model]) => {
+  void flowStore.ensureProjectLoaded(model, workspace)
+}, { immediate: true, flush: 'sync' })
+
+const activeChapterId = computed(() => $adv.store?.state?.cursor?.chapterId ?? '')
+const activeNodeId = computed(() => $adv.store?.state?.cursor?.nodeId ?? '')
+const activeBaseNodeId = computed(() => activeNodeId.value.split('.dialog-')[0] ?? '')
+
+const items = computed<StoryLineTreeNode[]>(() => {
+  if (project.project) {
+    const graph = flowStore.graph
+    if (!graph?.chapters.length)
+      return []
+    const nodeById = new Map(graph.nodes.map(node => [node.id, node]))
+    return graph.chapters.map((chapter) => {
+      const header = nodeById.get(`chapter:${chapter.id}`)
+      const children: StoryLineTreeNode[] = []
+      for (const nodeId of chapter.nodeIds) {
+        const node = nodeById.get(nodeId)
+        if (!node)
+          continue
+        children.push({
+          id: node.id,
+          kind: node.kind === 'choice' ? 'choice' : 'story',
+          chapterId: node.chapterId,
+          title: node.label,
+          icon: storyNodeIcon(node.kind, node.runtimeKind),
+          address: node.address,
+          source: node.source,
+        })
+      }
+      return {
+        id: `chapter:${chapter.id}`,
+        kind: 'chapter',
+        chapterId: chapter.id,
+        title: chapter.title || chapter.id,
+        icon: STORY_NODE_META.chapter!.icon,
+        source: header?.source,
+        children: children.length ? children : undefined,
+      }
+    })
+  }
+
+  // Standalone preview fallback when no project workspace is open.
+  const chapters = $adv.gameConfig?.value?.chapters ?? []
+  return chapters.map((chapter, chapterIndex) => {
+    const chapterId = chapter.id || `chapter-${chapterIndex}`
+    const nodes = (chapter.nodes ?? []).map((node): StoryLineTreeNode => {
+      const treeNode: StoryLineTreeNode = {
+        id: `${chapterId}:${node.id}`,
+        kind: node.type === 'choices' ? 'choice' : 'story',
+        chapterId,
+        title: node.id,
+        icon: storyNodeIcon('story', String(node.type)),
+        address: { chapterId, nodeId: node.id },
+      }
+      if (node.type === 'dialogues') {
+        const dialoguesNode = node as unknown as AdvDialoguesNode
+        if (dialoguesNode.dialogues?.length) {
+          treeNode.children = dialoguesNode.dialogues.map((child, index) => ({
+            id: `${chapterId}:${node.id}.dialog-${index + 1}`,
+            kind: 'dialogue',
+            chapterId,
+            title: `${index + 1}. ${child.speaker}`,
+            icon: STORY_NODE_META.dialogue!.icon,
+            address: {
+              chapterId,
+              nodeId: index === 0 ? node.id : `${node.id}.dialog-${index + 1}`,
+            },
+          }))
+        }
+      }
+      return treeNode
+    })
+    return {
+      id: `chapter:${chapterId}`,
+      kind: 'chapter',
+      chapterId,
+      title: chapter.title || chapterId,
+      icon: STORY_NODE_META.chapter!.icon,
+      children: nodes.length ? nodes : undefined,
+    }
+  })
 })
 
-const items = computed(() => {
-  const curChapter = $adv.gameConfig.value.chapters?.[0]
-  if (!curChapter)
-    return []
-
-  // if (typeof curChapter.data === 'string')
-  // return []
-
-  const nodes = curChapter.nodes.map((node) => {
-    const treeNode: TreeNode = {
-      id: node.id,
-      title: node.id,
-      icon: 'lucide:file',
-    }
-
-    switch (String(node.type)) {
-      case 'background':
-        treeNode.icon = 'i-ri:signpost-line'
-        break
-      case 'choices':
-        treeNode.icon = 'i-ri:toggle-line'
-        break
-      case 'tachie':
-        treeNode.icon = 'i-ri:user-line'
-        break
-      case 'narration':
-        treeNode.icon = 'i-ri:chat-2-line'
-        break
-      default:
-        break
-    }
-
-    if (node.type === 'dialogues') {
-      const curNode = node as unknown as AdvDialoguesNode
-      if (curNode.dialogues.length > 0) {
-        treeNode.children = curNode.dialogues.map((child, i) => ({
-          id: `${node.id}-${i}`,
-          title: `${i}. ${child.speaker}`,
-          icon: 'i-ri-message-2-line',
-        }))
-      }
-    }
-    return treeNode
-  })
-
-  return nodes
+const emptyMessage = computed(() => {
+  if (!project.project)
+    return zh.value ? '打开项目后查看章节与剧情大纲。' : 'Open a project to view chapters and story outline.'
+  if (flowStore.loading)
+    return zh.value ? '正在更新故事线…' : 'Updating story outline…'
+  if (flowStore.graph?.status === 'invalid')
+    return zh.value ? '项目编译未通过，请先修复诊断。' : 'Compilation failed. Fix diagnostics first.'
+  return zh.value ? '当前项目尚无可展示的章节。' : 'No chapters are available in this project.'
 })
 
 const expanded = ref<string[]>([])
 watch(
-  activeFlowNodeId,
-  (nodeId) => {
-    if (!nodeId)
+  activeChapterId,
+  (chapterId) => {
+    if (!chapterId)
       return
-    expanded.value = [nodeId]
+    const key = `chapter:${chapterId}`
+    if (!expanded.value.includes(key))
+      expanded.value = [...expanded.value, key]
   },
   { immediate: true },
 )
+
+function collectHighlightableNodes(nodes: StoryLineTreeNode[], out: StoryLineTreeNode[] = []) {
+  for (const node of nodes) {
+    if (node.kind === 'story' || node.kind === 'dialogue')
+      out.push(node)
+    if (node.children?.length)
+      collectHighlightableNodes(node.children, out)
+  }
+  return out
+}
+
+// Match at most one story/dialogue node: choice items share their parent's
+// runtime address in project-flow, and expanded dialogue lines share a base id.
+const activeItemId = computed<string | undefined>(() => {
+  if (!activeNodeId.value)
+    return undefined
+  const candidates = collectHighlightableNodes(items.value).filter(item =>
+    item.address && (!activeChapterId.value || item.address.chapterId === activeChapterId.value),
+  )
+  const exact = candidates.find(item => item.address?.nodeId === activeNodeId.value)
+  if (exact)
+    return exact.id
+  const baseMatch = candidates.find(item => item.kind === 'story' && item.address?.nodeId === activeBaseNodeId.value)
+  return baseMatch?.id
+})
+
+function isActiveChapter(item: StoryLineTreeNode) {
+  return item.kind === 'chapter' && Boolean(activeChapterId.value) && item.chapterId === activeChapterId.value
+}
+
+function isActiveNode(item: StoryLineTreeNode) {
+  return Boolean(activeItemId.value && item.id === activeItemId.value)
+}
+
+async function activateItem(item: StoryLineTreeNode) {
+  if (busy.value)
+    return
+  flowStore.selectChapter(item.chapterId)
+  if (item.kind !== 'chapter' && item.source) {
+    const opened = await navigation.navigate(item.source)
+    if (!opened && navigation.error.value) {
+      Toast({
+        title: zh.value ? '无法定位源码' : 'Could not open source',
+        description: navigation.error.value,
+        type: 'error',
+      })
+    }
+  }
+}
 </script>
 
 <template>
   <TreeRoot
+    v-if="items.length"
     v-slot="{ flattenItems }"
     v-model:expanded="expanded"
     class="ae-storyline-tree list-none flex flex-col select-none"
     :items="items"
-    :get-key="(item) => item.id || ''"
+    :get-key="(item) => item.id"
     :multiple="false"
+    :aria-busy="flowStore.loading"
   >
     <TreeItem
       v-for="item in flattenItems"
@@ -96,25 +207,21 @@ watch(
       :style="{ 'padding-left': `${item.level * 0.75}rem` }"
       class="ae-storyline-item flex gap-1.5 cursor-pointer items-center"
       :class="{
-        'is-active-node': item.value.id === activeFlowNodeId,
-        'is-active-dialog': item.value.id === `${activeFlowNodeId}-${activeDialogIndex}`,
+        'is-active-node': isActiveChapter(item.value),
+        'is-active-dialog': isActiveNode(item.value),
       }"
+      :data-storyline-id="item.value.id"
+      :data-storyline-kind="item.value.kind"
+      @select="activateItem(item.value)"
     >
-      <template v-if="item.hasChildren">
-        <div
-          v-if="!isExpanded"
-          class="i-vscode-icons:folder-type-log shrink-0 size-4"
-          aria-hidden="true"
-        />
-        <div
-          v-else
-          class="i-vscode-icons:folder-type-log-opened shrink-0 size-4"
-          aria-hidden="true"
-        />
-      </template>
       <div
-        v-else
-        :class="item.value.icon || 'i-ri:file-3-line'"
+        v-if="item.hasChildren"
+        :class="isExpanded ? 'i-ri-arrow-down-s-line' : 'i-ri-arrow-right-s-line'"
+        class="ae-storyline-icon shrink-0 size-3.5"
+        aria-hidden="true"
+      />
+      <div
+        :class="item.value.icon"
         class="ae-storyline-icon shrink-0 size-3.5"
         aria-hidden="true"
       />
@@ -123,6 +230,9 @@ watch(
       </div>
     </TreeItem>
   </TreeRoot>
+  <p v-else class="ae-storyline-empty" role="status" :aria-busy="flowStore.loading">
+    {{ emptyMessage }}
+  </p>
 </template>
 
 <style scoped>
@@ -130,6 +240,15 @@ watch(
   margin: 0;
   padding: var(--agui-space-1, 4px);
   color: var(--agui-c-text-1);
+  font-family: var(--agui-font-family-ui);
+  font-size: var(--agui-font-size-body, 12px);
+  line-height: 1.5;
+}
+
+.ae-storyline-empty {
+  margin: 0;
+  padding: var(--agui-space-2, 8px);
+  color: var(--agui-c-text-2);
   font-family: var(--agui-font-family-ui);
   font-size: var(--agui-font-size-body, 12px);
   line-height: 1.5;

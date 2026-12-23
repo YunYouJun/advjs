@@ -12,23 +12,32 @@ export interface ContentStringifyOptions {
   source?: string
 }
 
+function findFrontmatterBounds(start: string): { fmStart: number, fmEnd: number, afterEnd: number } | undefined {
+  const open = /^---[ \t]*\r?\n/u.exec(start)
+  if (!open)
+    return undefined
+  const fmStart = open[0].length
+  const rest = start.slice(fmStart)
+  // Require closing `---` on a standalone line so inline values like `title: Hello---World` never split frontmatter.
+  const close = /^---[ \t]*(?=\r?\n|$)/mu.exec(rest)
+  if (!close)
+    return undefined
+  const fmEnd = fmStart + close.index
+  const afterEnd = fmEnd + close[0].length
+  return { fmStart, fmEnd, afterEnd }
+}
+
 /**
  * Split a Markdown document into its YAML frontmatter text and trimmed body.
- *
- * The closing delimiter is the first `---` after the opening one, matching the
- * project compiler and the Studio loaders.
  */
 export function parseFrontmatterAndBody(content: string): { frontmatter: string, body: string } {
   const trimmed = content.trim()
-  if (!trimmed.startsWith('---'))
+  const bounds = findFrontmatterBounds(trimmed)
+  if (!bounds)
     return { frontmatter: '', body: trimmed }
 
-  const endIndex = trimmed.indexOf('---', 3)
-  if (endIndex === -1)
-    return { frontmatter: '', body: trimmed }
-
-  const frontmatter = trimmed.slice(3, endIndex).trim()
-  const body = trimmed.slice(endIndex + 3).trim()
+  const frontmatter = trimmed.slice(bounds.fmStart, bounds.fmEnd).trim()
+  const body = trimmed.slice(bounds.afterEnd).trim()
   return { frontmatter, body }
 }
 
@@ -68,14 +77,12 @@ export interface FrontmatterSource {
 /** Split `source` for an in-place update, or `undefined` when it has no frontmatter. */
 export function readFrontmatterSource(source: string): FrontmatterSource | undefined {
   const start = source.trimStart()
-  if (!start.startsWith('---'))
+  const bounds = findFrontmatterBounds(start)
+  if (!bounds)
     return undefined
-  const endIndex = start.indexOf('---', 3)
-  if (endIndex === -1)
-    return undefined
-  const bodyRaw = start.slice(endIndex + 3)
+  const bodyRaw = start.slice(bounds.afterEnd)
   return {
-    data: loadFrontmatterObject(start.slice(3, endIndex).trim()),
+    data: loadFrontmatterObject(start.slice(bounds.fmStart, bounds.fmEnd).trim()),
     body: bodyRaw.trim(),
     bodyRaw,
   }

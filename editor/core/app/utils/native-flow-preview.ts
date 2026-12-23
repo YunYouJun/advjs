@@ -1,6 +1,7 @@
 import type { FlowEditDocument } from '@advjs/core'
 import type { AdvProjectFileMap, JsonObject, RuntimeAddress, RuntimeProgram, RuntimeSnapshot } from '@advjs/types'
-import { createInitialRuntimeState, createProjectGameConfig, derivePresentationState, planFlowChapterCreation, runtimeConditionMatches, serializeFlowDocument, validateFlowEdit, visibleRuntimeChoices } from '@advjs/core'
+import { createProjectGameConfig, derivePresentationState, planFlowChapterCreation, serializeFlowDocument, validateFlowEdit } from '@advjs/core'
+import { createPreviewSnapshotAtAddress, resolvePlayableCursor } from './story-preview-address'
 
 export interface NativeFlowPreviewSelection {
   document: FlowEditDocument
@@ -36,38 +37,9 @@ export async function compileNativeFlowPreview(input: NativeFlowPreviewSelection
     return { ...result, files, config: undefined }
   const config = createProjectGameConfig(result.compilation, files)
   const selected = nativeFlowPreviewAddress(result.compilation.project.program, input)
-  const { cursor } = nativeFlowPreviewCursor(result.compilation.project.program, selected, config.variables)
+  const { cursor } = resolvePlayableCursor(result.compilation.project.program, selected, config.variables)
   derivePresentationState(result.compilation.project.program, cursor, config.variables)
   return { ...result, files, config }
-}
-
-function nativeFlowPreviewCursor(program: RuntimeProgram, selected: RuntimeAddress, variables: JsonObject = {}) {
-  const state = createInitialRuntimeState(program, variables)
-  const silentKinds = new Set(['anchor', 'scene', 'effects', 'actions'])
-  const seen = new Set<string>()
-  let cursor = selected
-  let terminal = false
-  while (true) {
-    const key = `${cursor.chapterId}#${cursor.nodeId}`
-    if (seen.has(key) || seen.size >= 1000)
-      throw new Error('ADV_FLOW_PREVIEW_SILENT_LOOP: No playable node follows this selection')
-    seen.add(key)
-    const node = program.chapters[cursor.chapterId]?.nodes[cursor.nodeId]
-    if (!node)
-      throw new Error('ADV_FLOW_PREVIEW_NODE_MISSING: The selected route is no longer available')
-    if (runtimeConditionMatches(node.when, variables) && !silentKinds.has(node.kind)
-      && (node.kind !== 'choices' || visibleRuntimeChoices(node.data, state).length > 0)) {
-      break
-    }
-    // The compiler has already resolved implicit order. Never fall through an
-    // explicitly disconnected or redirected Flow edge using array positions.
-    if (!node.next) {
-      terminal = true
-      break
-    }
-    cursor = node.next
-  }
-  return { cursor, terminal, state }
 }
 
 /** Same durable-stage primitive as Studio authoring; no entry traversal, actions or one-shot cues. */
@@ -78,20 +50,6 @@ export function nativeFlowPreviewSnapshot(
   variables: JsonObject = {},
 ) {
   const selected = nativeFlowPreviewAddress(program, selection)
-  const { cursor, terminal, state } = nativeFlowPreviewCursor(program, selected, variables)
-  const node = program.chapters[cursor.chapterId]!.nodes[cursor.nodeId]!
-  const derived = derivePresentationState(program, cursor, variables)
-  const snapshot: RuntimeSnapshot = {
-    ...structuredClone(origin),
-    state: {
-      ...state,
-      status: terminal || node.kind === 'end' ? 'ended' : node.kind === 'choices' ? 'waiting-choice' : 'playing',
-      cursor: structuredClone(cursor),
-      stage: derived.stage,
-      visited: [`${cursor.chapterId}#${cursor.nodeId}`],
-    },
-    checkpoints: [],
-    createdAt: Date.now(),
-  }
-  return { snapshot, selected, diagnostics: derived.diagnostics }
+  const { snapshot, diagnostics } = createPreviewSnapshotAtAddress(program, origin, selected, variables)
+  return { snapshot, selected, diagnostics }
 }

@@ -70,14 +70,14 @@ function browserDirectory(files: AdvProjectFileMap, failWrite: () => string | un
       async getDirectoryHandle(child: string, options?: { create?: boolean }): Promise<ReturnType<typeof directory>> {
         const childPath = `${prefix}${child}`
         if (!options?.create && !Object.keys(files).some(candidate => candidate.startsWith(`${childPath}/`)))
-          throw new Error(`Directory not found: ${childPath}`)
+          throw new DOMException(`Directory not found: ${childPath}`, 'NotFoundError')
         return directory(childPath, child)
       },
       async getFileHandle(child: string, options?: { create?: boolean }) {
         const childPath = `${prefix}${child}`
         if (!(childPath in files)) {
           if (!options?.create)
-            throw new Error(`File not found: ${childPath}`)
+            throw new DOMException(`File not found: ${childPath}`, 'NotFoundError')
           files[childPath] = ''
         }
         return file(childPath)

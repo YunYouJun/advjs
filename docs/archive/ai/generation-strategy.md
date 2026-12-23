@@ -1,4 +1,10 @@
-# 生成策略
+---
+search: false
+---
+
+# 生成策略（已归档）
+
+> 历史资料，归档于 2026-12-23。本文记录早期关于 JSON、Markdown 与混合 Fountain 方案的探索；当前权威结论为「纯 Markdown 方案」，请查阅 [AI 优先战略](/ai/ai-first-strategy) 与 [创作文件格式规范](/ai/formats)。
 
 生成 ADV.JS 可直接运行的游戏配置有两种方案。
 

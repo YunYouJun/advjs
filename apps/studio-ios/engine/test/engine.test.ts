@@ -51,8 +51,10 @@ const EXPECTED_OPERATIONS = [
   'project.legacyChapters',
   'project.playerConfig',
   'project.readCover',
+  'project.reviewStoryProposal',
   'project.setCover',
   'project.slug',
+  'project.storyNodeContext',
   'project.templates',
   'project.validate',
 ]
@@ -411,5 +413,140 @@ describe('project operations', () => {
       expect.objectContaining({ kind: 'scene', label: 'Beacon' }),
     ]))
     expect(response.result.edges.length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('builds bounded story node AI context with canonical projectRevision', async () => {
+    const response = JSON.parse(await call('project.storyNodeContext', JSON.stringify({
+      files: {
+        'adv.config.json': JSON.stringify({ id: 'engine-ctx', root: 'adv' }),
+        'adv/settings/game.json': JSON.stringify({
+          title: 'Engine Context',
+          entryChapterId: 'ch1',
+          chapters: [
+            { id: 'ch1', sources: ['chapters/ch1.adv.md'] },
+            { id: 'ch2', sources: ['chapters/ch2.adv.md'] },
+          ],
+        }),
+        'adv/chapters/ch1.adv.md': [
+          '---',
+          'title: 第一章',
+          'plotSummary: 引擎测试摘要',
+          '---',
+          '',
+          '# 开场 {#start}',
+          '',
+          '> 欢迎。',
+          '',
+          '- [下一章](ch2#next)',
+        ].join('\n'),
+        'adv/chapters/ch2.adv.md': '# 下一章 {#next}\n\n> 到达。\n',
+      },
+      chapterId: 'ch1',
+    })))
+    expect(response.ok).toBe(true)
+    expect(response.result.schemaVersion).toBe(1)
+    expect(response.result.projectRevision).toMatch(/^sha256:[a-f0-9]{64}$/u)
+    expect(response.result.plotSummary).toBe('引擎测试摘要')
+    expect(response.result.outgoing.some((edge: any) => edge.crossChapter && edge.to.chapterId === 'ch2')).toBe(true)
+    expect(response.result.markdown).toContain('# ADV.JS Story Context')
+  })
+
+  it('reviews Markdown story proposals with semantic diff, revision guard, and path allowlist', async () => {
+    const files = {
+      'adv.config.json': JSON.stringify({ id: 'engine-prop', root: 'adv' }),
+      'adv/settings/game.json': JSON.stringify({
+        title: 'Engine Proposal',
+        entryChapterId: 'ch1',
+        chapters: [{ id: 'ch1', sources: ['chapters/ch1.adv.md'] }],
+      }),
+      'adv/chapters/ch1.adv.md': '# 开场 {#start}\n\n> 旧台词。\n',
+    }
+    const ctx = JSON.parse(await call('project.storyNodeContext', JSON.stringify({ files, chapterId: 'ch1' })))
+    const revision = ctx.result.projectRevision as string
+
+    const ok = JSON.parse(await call('project.reviewStoryProposal', JSON.stringify({
+      files,
+      proposal: {
+        schemaVersion: 1,
+        projectRevision: revision,
+        summary: 'Update opening line',
+        patches: [{
+          kind: 'raw-text',
+          path: 'adv/chapters/ch1.adv.md',
+          content: '# 开场 {#start}\n\n> 新台词。\n',
+        }],
+      },
+    })))
+    expect(ok.ok).toBe(true)
+    expect(ok.result.canApply).toBe(true)
+    expect(ok.result.writes).toHaveLength(1)
+    expect(ok.result.nodeChanges.length).toBeGreaterThan(0)
+
+    const stale = JSON.parse(await call('project.reviewStoryProposal', JSON.stringify({
+      files,
+      proposal: {
+        schemaVersion: 1,
+        projectRevision: `sha256:${'0'.repeat(64)}`,
+        patches: [{
+          kind: 'raw-text',
+          path: 'adv/chapters/ch1.adv.md',
+          content: '# 开场 {#start}\n\n> 新台词。\n',
+        }],
+      },
+    })))
+    expect(stale.ok).toBe(true)
+    expect(stale.result.canApply).toBe(false)
+    expect(stale.result.writes).toEqual([])
+    expect(stale.result.blockedReasons[0]).toContain('ADV_STORY_PROPOSAL_REVISION_MISMATCH')
+
+    const forbidden = JSON.parse(await call('project.reviewStoryProposal', JSON.stringify({
+      files,
+      proposal: {
+        schemaVersion: 1,
+        projectRevision: revision,
+        patches: [{
+          kind: 'raw-text',
+          path: 'adv.config.json',
+          content: '{}',
+        }],
+      },
+    })))
+    expect(forbidden.ok).toBe(false)
+    expect(forbidden.error.code).toBe('ENGINE_CONTENT_INVALID')
+  })
+
+  it('supports native projects without adv.config.json in both story context and proposal review', async () => {
+    const files = {
+      'adv/settings/game.json': JSON.stringify({
+        title: 'Native Project',
+        entryChapterId: 'ch1',
+        chapters: [{ id: 'ch1', sources: ['chapters/ch1.adv.md'] }],
+      }),
+      'adv/chapters/ch1.adv.md': '# 开场 {#start}\n\n> 原生项目测试。\n',
+    }
+    const ctx = JSON.parse(await call('project.storyNodeContext', JSON.stringify({
+      files,
+      chapterId: 'ch1',
+      native: true,
+    })))
+    expect(ctx.ok).toBe(true)
+    expect(ctx.result.anchor.chapterId).toBe('ch1')
+
+    const review = JSON.parse(await call('project.reviewStoryProposal', JSON.stringify({
+      files,
+      native: true,
+      proposal: {
+        schemaVersion: 1,
+        projectRevision: ctx.result.projectRevision,
+        patches: [{
+          kind: 'raw-text',
+          path: 'adv/chapters/ch1.adv.md',
+          content: '# 开场 {#start}\n\n> 原生项目已更新。\n',
+        }],
+      },
+    })))
+    expect(review.ok).toBe(true)
+    expect(review.result.canApply).toBe(true)
+    expect(review.result.writes).toHaveLength(1)
   })
 })

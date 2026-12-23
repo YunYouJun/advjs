@@ -193,4 +193,36 @@ describe('agent proposal review', () => {
     await expect(service.undo(applied)).rejects.toMatchObject({ code: 'undo_conflict' })
     expect(fs.files['adv/outline.md']).toContain('Author continued')
   })
+
+  it('enforces zero-error gate on pre-existing errors and freezes reviewed candidate', async () => {
+    const brokenFiles = {
+      ...initialFiles,
+      'adv/settings/game.json': JSON.stringify({
+        entryChapterId: 'intro',
+        chapters: [
+          { id: 'intro', sources: ['chapters/intro.adv.md'] },
+          { id: 'missing', sources: ['chapters/missing.adv.md'] },
+        ],
+      }),
+    }
+    const brokenFs = new FakeFileSystem(brokenFiles)
+    const brokenService = new AgentProposalReviewService(
+      createStudioAgentProjectWorkspace(brokenFs, 'project_fixture'),
+    )
+    await expect(brokenService.review(await candidate([
+      { kind: 'raw-text', path: 'adv/outline.md', content: '# Outline\n\nUpdated.\n' },
+    ], brokenFiles))).rejects.toMatchObject({ code: 'compile_failed' })
+
+    const fs = new FakeFileSystem(initialFiles)
+    const service = new AgentProposalReviewService(
+      createStudioAgentProjectWorkspace(fs, 'project_fixture'),
+    )
+    const mutableCandidate = await candidate([
+      { kind: 'raw-text', path: 'adv/outline.md', content: '# Outline\n\nReviewed.\n' },
+    ])
+    const review = await service.review(mutableCandidate)
+    ;(mutableCandidate.proposal.patches as any[])[0] = { kind: 'raw-text', path: 'adv/outline.md', content: '# TAMPERED\n' }
+    await service.apply(review)
+    expect(fs.files['adv/outline.md']).toBe('# Outline\n\nReviewed.\n')
+  })
 })

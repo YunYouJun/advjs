@@ -27,6 +27,7 @@ export interface ProjectFlowNode {
   /** Markdown heading depth for presentation-only section grouping. */
   readonly headingDepth?: number
   readonly address?: RuntimeAddress
+  readonly choiceId?: string
   readonly source?: ProjectFlowSource
   readonly diagnostics: readonly AdvProjectDiagnostic[]
   /** Possible static routes, not recorded playthrough coverage. */
@@ -376,6 +377,7 @@ async function projectFlow(model: FlowInput, locations: Map<string, Map<string, 
           label: choice.label,
           chapterId,
           address,
+          choiceId: choice.id,
           source: choiceLocation?.source ?? location?.source,
           diagnostics: sourceDiagnostics(choiceLocation),
           isEntry: false,

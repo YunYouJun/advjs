@@ -6,6 +6,7 @@ import AGUIDialog from '@advjs/gui/components/dialog/AGUIDialog.vue'
 import AGUIInput from '@advjs/gui/components/input/AGUIInput.vue'
 import AGUISelect from '@advjs/gui/components/select/AGUISelect.vue'
 import { computed, ref } from 'vue'
+import { useEditorLocale } from '../../../composables/useEditorLocale'
 import { useNativeFlowAuthoring } from '../../../composables/useNativeFlowAuthoring'
 import { useNativeFlowPreview } from '../../../composables/useNativeFlowPreview'
 import { useProjectSourceNavigation } from '../../../composables/useProjectSourceNavigation'
@@ -18,6 +19,8 @@ import './styles'
 
 defineProps<{ visible?: boolean }>()
 const project = useProjectStore()
+const { locale } = useEditorLocale()
+const zh = computed(() => locale.value === 'zh-CN')
 const state = useNativeFlowAuthoring()
 const navigation = useProjectSourceNavigation()
 const layout = useEditorLayoutState()
@@ -46,6 +49,14 @@ async function createChapter() {
 
 <template>
   <section class="native-flow-editor" aria-label="原生 JSON Flow 编辑器" data-testid="native-flow-editor">
+    <p class="native-compat-notice" role="note" data-testid="native-flow-compat-notice">
+      <template v-if="zh">
+        兼容维护模式（<code>.chapter.json</code>）：继续保留现有编辑与保存，不再扩展新节点能力；新项目建议使用 Markdown 自动生成叙事分支图。
+      </template>
+      <template v-else>
+        Compatibility maintenance mode (<code>.chapter.json</code>): existing editing remains available without new node features; new projects should use Markdown auto-generated story maps.
+      </template>
+    </p>
     <div class="native-toolbar">
       <AGUISelect v-if="state.chapterPaths.value.length" :disabled="state.saving.value" label="JSON 章节" :model-value="state.path.value" :options="state.chapterPaths.value.map(path => ({ value: path, label: path.split('/').at(-1) }))" @update:model-value="state.open(String($event))" />
       <AGUIButton :disabled="!state.writable.value || state.saving.value || state.loading.value" @click="newChapter = !newChapter">
@@ -134,6 +145,15 @@ async function createChapter() {
   background: var(--agui-c-bg-soft);
   font-size: 12px;
   overflow: hidden;
+}
+.native-compat-notice {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--agui-c-text-2);
+  background: var(--agui-c-bg-panel);
+  border-bottom: 1px solid var(--agui-c-divider);
+  overflow-wrap: anywhere;
 }
 .native-reload-actions {
   display: flex;

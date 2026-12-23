@@ -306,4 +306,21 @@ describe('hierarchical flow presentation and caching', () => {
     expect(store.nodes.filter(node => !node.data.portal).every(node => !firstPageIds.has(node.id))).toBe(true)
     expect(store.nodes.length).toBeLessThanOrEqual(220)
   })
+  it('deduplicates concurrent and repeated ensureProjectLoaded calls for the same workspace and model', async () => {
+    const pending = deferred<ProjectFlowGraph>()
+    projectFlow.mockReturnValueOnce(pending.promise)
+    const store = useFlowStore()
+    const workspace = {}
+    const first = store.ensureProjectLoaded(model, workspace)
+    const second = store.ensureProjectLoaded(model, workspace)
+    expect(projectFlow).toHaveBeenCalledTimes(1)
+    pending.resolve(projection('a'))
+    await Promise.all([first, second])
+    await store.ensureProjectLoaded(model, workspace)
+    expect(projectFlow).toHaveBeenCalledTimes(1)
+
+    projectFlow.mockResolvedValueOnce(projection('b'))
+    await store.ensureProjectLoaded({ ...model }, workspace)
+    expect(projectFlow).toHaveBeenCalledTimes(2)
+  })
 })

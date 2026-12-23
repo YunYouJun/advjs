@@ -8,6 +8,7 @@ import {
   analyzeBranches,
   applyProjectPatches,
   AUTHORING_GAME_SETTINGS_PATH,
+  buildStoryNodeContext,
   compileAuthoringProgram,
   compileProject,
   createLegacyChapterProject,
@@ -26,6 +27,7 @@ import {
   quickStartProjectTemplate,
   readProjectCover,
   readProjectPackageManifest,
+  reviewMarkdownStoryProposal,
   toProjectSlug,
   validateProjectContent,
 } from '@advjs/core/project'
@@ -391,6 +393,52 @@ export const operations: Record<string, Operation> = {
     const source = requireString(input, 'content')
     const glossary = optionalString(input, 'glossary') ?? ''
     return contentAsync(async () => analyzeBranches(await parseAst(source, glossary)))
+  },
+
+  'project.storyNodeContext': (input) => {
+    const files = compilationFiles(input)
+    const chapterId = requireString(input, 'chapterId')
+    const nodeId = optionalString(input, 'nodeId')
+    const choiceId = optionalString(input, 'choiceId')
+    const sourcePath = optionalString(input, 'sourcePath')
+    const sourceLine = typeof input.sourceLine === 'number' && Number.isFinite(input.sourceLine) ? input.sourceLine : undefined
+    const contextLines = typeof input.contextLines === 'number' && Number.isFinite(input.contextLines) ? input.contextLines : undefined
+    const maxBytes = typeof input.maxBytes === 'number' && Number.isFinite(input.maxBytes) ? input.maxBytes : undefined
+    return contentAsync(async () => {
+      const result = await buildStoryNodeContext({
+        files,
+        chapterId,
+        nodeId,
+        choiceId,
+        sourcePath,
+        sourceLine,
+        contextLines,
+        maxBytes,
+        compileOptions: { plugins: officialPluginVersions() },
+      })
+      return {
+        ...result,
+        diagnostics: result.diagnostics.map(fromProjectDiagnostic),
+      }
+    })
+  },
+
+  'project.reviewStoryProposal': (input) => {
+    const files = compilationFiles(input)
+    if (input.proposal === undefined || input.proposal === null)
+      throw new EngineFailure('ENGINE_INVALID_INPUT', 'proposal is required', 'proposal')
+    return contentAsync(async () => {
+      const review = await reviewMarkdownStoryProposal({
+        files,
+        proposal: input.proposal,
+        compileOptions: { plugins: officialPluginVersions() },
+      })
+      return {
+        ...review,
+        beforeDiagnostics: review.beforeDiagnostics.map(fromProjectDiagnostic),
+        afterDiagnostics: review.afterDiagnostics.map(fromProjectDiagnostic),
+      }
+    })
   },
 
   'chapter.parseAst': (input) => {

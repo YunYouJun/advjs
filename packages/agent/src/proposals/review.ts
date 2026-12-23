@@ -68,38 +68,37 @@ export interface AppliedAgentProposal {
   undoFiles: Readonly<AdvProjectFileMap>
 }
 
-function diagnosticKey(diagnostic: AdvProjectDiagnostic): string {
-  return JSON.stringify([
-    diagnostic.code,
-    diagnostic.path ?? '',
-    diagnostic.line ?? 0,
-    diagnostic.column ?? 0,
-    diagnostic.message,
-  ])
+function deepFreeze<T>(value: T): T {
+  if (value === null || typeof value !== 'object')
+    return value
+  if (!Object.isFrozen(value))
+    Object.freeze(value)
+  if (Array.isArray(value)) {
+    for (const item of value)
+      deepFreeze(item)
+  }
+  else {
+    for (const key of Object.keys(value as Record<string, unknown>))
+      deepFreeze((value as Record<string, unknown>)[key])
+  }
+  return value
 }
 
-async function validateNoNewBlockingDiagnostics(
+function cloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+async function validateNoBlockingDiagnostics(
   projectId: string,
-  before: Readonly<AdvProjectFileMap>,
   after: Readonly<AdvProjectFileMap>,
 ): Promise<readonly AdvProjectDiagnostic[]> {
-  const [baseline, proposed] = await Promise.all([
-    compileProject({ id: projectId, files: before }),
-    compileProject({ id: projectId, files: after }),
-  ])
-  const existingErrors = new Set(
-    baseline.diagnostics
-      .filter(item => item.severity === 'error')
-      .map(diagnosticKey),
-  )
-  const newErrors = proposed.diagnostics.filter(item => (
-    item.severity === 'error' && !existingErrors.has(diagnosticKey(item))
-  ))
-  if (newErrors.length > 0) {
+  const proposed = await compileProject({ id: projectId, files: after })
+  const errors = proposed.diagnostics.filter(item => item.severity === 'error')
+  if (errors.length > 0) {
     throw new AgentProposalReviewError(
       'compile_failed',
-      'The proposal introduces blocking project diagnostics.',
-      { diagnostics: newErrors },
+      'The proposal fails the zero-error project compilation gate.',
+      { diagnostics: errors },
     )
   }
   return proposed.diagnostics
@@ -212,7 +211,7 @@ export function createStudioAgentProjectWorkspace(
         { cause },
       )
     }
-    await validateNoNewBlockingDiagnostics(projectId, before.files, applied.files)
+    await validateNoBlockingDiagnostics(projectId, applied.files)
     return writeChangedFiles(before, applied.files, applied.changedPaths, 'baseline_conflict')
   }
 
@@ -236,7 +235,7 @@ export function createStudioAgentProjectWorkspace(
       changedPaths.push(path)
     }
     changedPaths.sort((left, right) => left.localeCompare(right, 'en'))
-    await validateNoNewBlockingDiagnostics(projectId, before.files, nextFiles)
+    await validateNoBlockingDiagnostics(projectId, nextFiles)
     return writeChangedFiles(before, nextFiles, changedPaths, 'undo_conflict')
   }
 
@@ -251,14 +250,15 @@ export class AgentProposalReviewService {
   }
 
   async review(candidate: AgentProposalCandidate): Promise<AgentProposalReview> {
-    const baseline = await this.#workspace.snapshot()
-    if (candidate.projectId && candidate.projectId !== baseline.projectId) {
+    const frozenCandidate = deepFreeze(cloneJson(candidate))
+    const baseline = deepFreeze(cloneJson(await this.#workspace.snapshot()))
+    if (frozenCandidate.projectId && frozenCandidate.projectId !== baseline.projectId) {
       throw new AgentProposalReviewError(
         'baseline_conflict',
         'This proposal belongs to another project.',
       )
     }
-    if (candidate.proposal.projectRevision !== baseline.revision) {
+    if (frozenCandidate.proposal.projectRevision !== baseline.revision) {
       throw new AgentProposalReviewError(
         'baseline_conflict',
         'The project changed after this proposal was generated.',
@@ -266,7 +266,7 @@ export class AgentProposalReviewService {
     }
     let applied
     try {
-      applied = applyProjectPatches(baseline.files, candidate.proposal.patches)
+      applied = applyProjectPatches(baseline.files, frozenCandidate.proposal.patches)
     }
     catch (cause) {
       throw new AgentProposalReviewError(
@@ -275,24 +275,23 @@ export class AgentProposalReviewService {
         { cause },
       )
     }
-    const diagnostics = await validateNoNewBlockingDiagnostics(
+    const diagnostics = await validateNoBlockingDiagnostics(
       baseline.projectId,
-      baseline.files,
       applied.files,
     )
-    return {
-      candidate,
+    return deepFreeze({
+      candidate: frozenCandidate,
       baseline,
       files: applied.changedPaths.map(path => ({
         path,
         before: baseline.files[path],
         after: applied.files[path],
-        operations: candidate.proposal.patches
+        operations: frozenCandidate.proposal.patches
           .filter(patch => patch.path === path)
           .map(patch => patch.kind === 'raw-text' ? patch.kind : `${patch.kind}:${patch.key}`),
       })),
-      validationDiagnostics: diagnostics,
-    }
+      validationDiagnostics: cloneJson(diagnostics),
+    })
   }
 
   async apply(review: AgentProposalReview): Promise<AppliedAgentProposal> {

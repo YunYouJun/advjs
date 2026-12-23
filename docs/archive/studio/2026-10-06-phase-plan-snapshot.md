@@ -461,7 +461,7 @@ search: false
 >
 > 实施策略：**单 Template 端到端闭环** + **流式增量预览**（左进度树 / 右文件）+ **分发能力延后到 Phase M11**
 >
-> 详见 [`ai-contest-2026.md`](../../studio/ai-contest-2026.md)
+> 详见 [`ai-contest-2026.md`](./ai-contest-2026)
 
 #### 核心命题
 
@@ -541,12 +541,12 @@ Studio 项目（可玩 / 可编辑 / 可导出 .advpkg）
 
 #### M10.4 赛事交付物（必选 4 条）
 
-| 交付物                        | 位置                                            | 验收标准                                               |
-| ----------------------------- | ----------------------------------------------- | ------------------------------------------------------ |
-| ImportSourcePage 向导         | `apps/studio/src/views/workspace/`              | life-story × text/markdown/chat-log 跑通 + UX 7 条标准 |
-| Source-to-Project Pipeline    | `utils/sourceParser.ts` + `projectGenerator.ts` | 单项目 < 60s · Cache Hit >70% · AiBridge 测试覆盖      |
-| life-story 示范作品           | `examples/ai-contest/life-story/`               | 一段真实或合成口述 → 完整可玩 ADV，作为评审 Fallback   |
-| Demo 视频（90s） + 本参赛文档 | 赛事材料 + `docs/studio/ai-contest-2026.md`     | 贴素材 → 左进度右预览 → 进入 Play                      |
+| 交付物                        | 位置                                                | 验收标准                                               |
+| ----------------------------- | --------------------------------------------------- | ------------------------------------------------------ |
+| ImportSourcePage 向导         | `apps/studio/src/views/workspace/`                  | life-story × text/markdown/chat-log 跑通 + UX 7 条标准 |
+| Source-to-Project Pipeline    | `utils/sourceParser.ts` + `projectGenerator.ts`     | 单项目 < 60s · Cache Hit >70% · AiBridge 测试覆盖      |
+| life-story 示范作品           | `examples/ai-contest/life-story/`                   | 一段真实或合成口述 → 完整可玩 ADV，作为评审 Fallback   |
+| Demo 视频（90s） + 本参赛文档 | 赛事材料 + `docs/archive/studio/ai-contest-2026.md` | 贴素材 → 左进度右预览 → 进入 Play                      |
 
 **加分项**（做到就加，不阻塞交付）：history-talk Demo 演示 + murder-mystery 技术演示 · 无障碍 · TTS 音色自动分配 · Agent 平台 Skill · 学习数据看板 · 离线可用
 
