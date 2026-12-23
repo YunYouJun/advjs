@@ -90,6 +90,19 @@ describe('game extras unlock logic', () => {
       replays: [{ id: 'opening', title: 'Opening', chapterId: 'first', variables: { mode: 'replay' } }],
       musicRoom: {},
     })
+    expect(parseGameExtras({
+      musicRoom: {
+        allowDownload: false,
+        tracks: [{ id: 'bgm/day', allowDownload: true }],
+      },
+    })).toEqual({
+      musicRoom: {
+        allowDownload: false,
+        tracks: [{ id: 'bgm/day', allowDownload: true }],
+      },
+    })
+    expect(() => parseGameExtras({ musicRoom: { allowDownload: 'no' } })).toThrow('allowDownload must be a boolean')
+    expect(() => parseGameExtras({ musicRoom: { tracks: [{ id: 'bgm/day', allowDownload: 1 }] } })).toThrow('allowDownload must be a boolean')
     expect(() => parseGameExtras({ endings: { key: '__proto__', items: [] } })).toThrow('top-level variable')
     expect(() => parseGameExtras({ achievements: { items: [{ id: 'a', title: 'A' }, { id: 'a', title: 'B' }] } })).toThrow('duplicate id: a')
     expect(() => parseGameExtras({ replays: [{ id: 'r', title: '', chapterId: 'first' }] })).toThrow('title')
@@ -104,11 +117,36 @@ describe('game extras unlock logic', () => {
       },
     }
     expect(musicRoomTracks({ audio })).toEqual([
-      { id: 'bgm/day', title: 'Day' },
-      { id: 'bgm/night', title: 'bgm/night' },
+      { id: 'bgm/day', title: 'Day', allowDownload: true },
+      { id: 'bgm/night', title: 'bgm/night', allowDownload: true },
     ])
     expect(musicRoomTracks({ audio, musicRoom: { tracks: [{ id: 'bgm/night', title: 'Night', description: 'Calm' }, { id: 'sfx/door' }] } })).toEqual([
-      { id: 'bgm/night', title: 'Night', description: 'Calm' },
+      { id: 'bgm/night', title: 'Night', description: 'Calm', allowDownload: true },
+    ])
+    expect(musicRoomTracks({
+      audio,
+      musicRoom: {
+        allowDownload: false,
+        tracks: [
+          { id: 'bgm/day', allowDownload: true },
+          { id: 'bgm/night' },
+        ],
+      },
+    })).toEqual([
+      { id: 'bgm/day', title: 'Day', allowDownload: true },
+      { id: 'bgm/night', title: 'bgm/night', allowDownload: false },
+    ])
+    expect(musicRoomTracks({
+      audio,
+      musicRoom: {
+        tracks: [
+          { id: 'bgm/day', allowDownload: false },
+          { id: 'bgm/night' },
+        ],
+      },
+    })).toEqual([
+      { id: 'bgm/day', title: 'Day', allowDownload: false },
+      { id: 'bgm/night', title: 'bgm/night', allowDownload: true },
     ])
   })
 })

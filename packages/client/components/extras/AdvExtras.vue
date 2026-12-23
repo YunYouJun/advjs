@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, shallowRef, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, shallowRef, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { downloadAudioAsset, resolveDownloadAudioSource } from '../../audio'
 import { useAdvContext } from '../../composables/useAdvContext'
 import { useAdvExtras } from '../../composables/useAdvExtras'
 import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
@@ -61,6 +62,40 @@ function navigateTabs(event: KeyboardEvent) {
 }
 
 const playing = shallowRef<string>()
+const downloading = reactive(new Set<string>())
+const downloadErrors = reactive(new Set<string>())
+const downloadFallbacks = reactive(new Map<string, { url: string, filename: string }>())
+const downloadTokens = new Map<string, number>()
+
+function currentTrackSource(id: string) {
+  return resolveDownloadAudioSource($adv.gameConfig.value.audio?.assets[id])?.src
+}
+
+const trackDownloadSources = computed(() => tracks.value.map(track => (
+  [track.id, track.downloadable ? currentTrackSource(track.id) ?? '' : ''] as const
+)))
+
+watch(trackDownloadSources, (next, prev) => {
+  const nextMap = new Map(next)
+  const affected = new Set<string>()
+  for (const [id, src] of prev ?? []) {
+    if (nextMap.get(id) !== src)
+      affected.add(id)
+  }
+  for (const [id, src] of next) {
+    if (!src)
+      affected.add(id)
+  }
+  for (const id of affected) {
+    downloadFallbacks.delete(id)
+    downloadErrors.delete(id)
+    if (downloading.has(id)) {
+      downloading.delete(id)
+      downloadTokens.set(id, (downloadTokens.get(id) ?? 0) + 1)
+    }
+  }
+})
+
 async function toggleTrack(id: string) {
   const next = playing.value === id ? null : id
   playing.value = next ?? undefined
@@ -70,6 +105,40 @@ async function toggleTrack(id: string) {
   catch {
     if (playing.value === next)
       playing.value = undefined
+  }
+}
+
+async function downloadTrack(track: { id: string, title: string }) {
+  if (downloading.has(track.id))
+    return
+  if (!tracks.value.some(item => item.id === track.id && item.downloadable))
+    return
+  const asset = $adv.gameConfig.value.audio?.assets[track.id]
+  const source = resolveDownloadAudioSource(asset)
+  if (!asset || !source)
+    return
+  const token = (downloadTokens.get(track.id) ?? 0) + 1
+  downloadTokens.set(track.id, token)
+  downloadErrors.delete(track.id)
+  downloadFallbacks.delete(track.id)
+  downloading.add(track.id)
+  const isCurrent = () => (
+    downloadTokens.get(track.id) === token
+    && tracks.value.some(item => item.id === track.id && item.downloadable)
+    && currentTrackSource(track.id) === source.src
+  )
+  try {
+    const result = await downloadAudioAsset({ id: track.id, title: track.title, asset })
+    if (result.mode === 'fallback' && isCurrent())
+      downloadFallbacks.set(track.id, { url: result.url, filename: result.filename })
+  }
+  catch {
+    if (isCurrent())
+      downloadErrors.add(track.id)
+  }
+  finally {
+    if (downloadTokens.get(track.id) === token)
+      downloading.delete(track.id)
   }
 }
 onBeforeUnmount(() => {
@@ -169,10 +238,34 @@ function replay(id: string) {
             <p v-if="track.heard">
               {{ playing === track.id ? t('extras.nowPlaying') : track.description }}
             </p>
+            <p v-if="track.heard && track.downloadable && downloadErrors.has(track.id)" class="adv-extras__error" role="status">
+              {{ t('extras.downloadFailed') }}
+            </p>
+            <p v-else-if="track.heard && track.downloadable && downloadFallbacks.has(track.id)" class="adv-extras__error" role="status">
+              {{ t('extras.downloadFallback') }}
+              <a
+                :href="downloadFallbacks.get(track.id)?.url"
+                :download="downloadFallbacks.get(track.id)?.filename"
+                target="_blank"
+                rel="noopener noreferrer"
+              >{{ t('extras.downloadOpenLink') }}</a>
+            </p>
           </div>
-          <button v-if="track.heard" type="button" :aria-pressed="playing === track.id" @click="toggleTrack(track.id)">
-            {{ playing === track.id ? t('extras.stop') : t('extras.play') }}
-          </button>
+          <div v-if="track.heard" class="adv-extras__actions">
+            <button type="button" :aria-pressed="playing === track.id" @click="toggleTrack(track.id)">
+              {{ playing === track.id ? t('extras.stop') : t('extras.play') }}
+            </button>
+            <button
+              v-if="track.downloadable"
+              type="button"
+              :aria-disabled="downloading.has(track.id) || undefined"
+              :aria-busy="downloading.has(track.id) || undefined"
+              :aria-label="downloading.has(track.id) ? undefined : t('extras.downloadTrack', { title: track.title })"
+              @click="downloadTrack(track)"
+            >
+              {{ downloading.has(track.id) ? t('extras.downloading') : t('extras.download') }}
+            </button>
+          </div>
         </li>
       </ul>
     </div>
@@ -315,6 +408,10 @@ function replay(id: string) {
   grid-template-columns: 2.2rem minmax(0, 1fr) auto;
 }
 
+.adv-extras__entry > div {
+  min-width: 0;
+}
+
 .adv-extras__entry h2 {
   margin: 0;
   font-family: var(--adv-font-serif, serif);
@@ -322,6 +419,7 @@ function replay(id: string) {
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
 }
 
 .adv-extras__entry p {
@@ -329,6 +427,7 @@ function replay(id: string) {
   color: var(--extras-muted);
   font-size: 0.82rem;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .adv-extras__mark {
@@ -349,6 +448,24 @@ function replay(id: string) {
   border-color: var(--extras-accent);
 }
 
+.adv-extras__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.adv-extras__error {
+  color: var(--extras-accent);
+}
+
+.adv-extras__error a {
+  margin-left: 0.4rem;
+  color: inherit;
+  text-decoration: underline;
+}
+
 .adv-extras__entry button {
   border: 1px solid color-mix(in srgb, var(--extras-accent), transparent 55%);
   border-radius: var(--extras-radius);
@@ -362,9 +479,14 @@ function replay(id: string) {
     color var(--adv-motion-duration, 120ms) ease;
 }
 
-.adv-extras__entry button:hover {
+.adv-extras__entry button:not([aria-disabled='true']):hover {
   border-color: var(--extras-accent);
   color: var(--extras-accent);
+}
+
+.adv-extras__entry button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: wait;
 }
 
 .adv-extras__entry button:focus-visible {
@@ -389,6 +511,11 @@ function replay(id: string) {
   .adv-extras__entry button {
     grid-column: 2;
     justify-self: start;
+  }
+  .adv-extras__actions {
+    grid-column: 2;
+    justify-self: start;
+    justify-content: flex-start;
   }
 }
 
