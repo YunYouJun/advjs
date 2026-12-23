@@ -11,6 +11,7 @@ import {
   buildStoryNodeContext,
   compileAuthoringProgram,
   compileProject,
+  computeCanonicalProjectRevision,
   createLegacyChapterProject,
   createProjectGameConfig,
   createProjectTemplateFiles,
@@ -393,6 +394,13 @@ export const operations: Record<string, Operation> = {
     const source = requireString(input, 'content')
     const glossary = optionalString(input, 'glossary') ?? ''
     return contentAsync(async () => analyzeBranches(await parseAst(source, glossary)))
+  },
+
+  'project.canonicalRevision': (input) => {
+    const files = compilationFiles(input)
+    return contentAsync(async () => ({
+      projectRevision: await computeCanonicalProjectRevision(files),
+    }))
   },
 
   'project.storyNodeContext': (input) => {

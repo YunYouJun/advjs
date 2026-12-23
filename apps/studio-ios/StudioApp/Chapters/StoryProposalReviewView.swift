@@ -15,6 +15,8 @@ struct StoryProposalReviewView: View {
     @State private var rawJSON = ""
     @State private var reviewedJSON = ""
     @State private var reviewGeneration = 0
+    @State private var activeReviewID = 0
+    @State private var reviewTask: Task<Void, Never>?
     @State private var review: EngineStoryProposalReview?
     @State private var errorMessage: String?
     @State private var isReviewing = false
@@ -30,12 +32,7 @@ struct StoryProposalReviewView: View {
                     .accessibilityLabel("Proposal JSON")
                     .accessibilityIdentifier("story-proposal-json-input")
                     .onChange(of: rawJSON) { _, _ in
-                        reviewGeneration += 1
-                        if review != nil {
-                            review = nil
-                        }
-                        reviewedJSON = ""
-                        errorMessage = nil
+                        cancelAndInvalidateReview()
                     }
                 HStack {
                     Button("Paste from Clipboard", systemImage: "doc.on.clipboard") {
@@ -49,7 +46,8 @@ struct StoryProposalReviewView: View {
                     .accessibilityIdentifier("story-proposal-paste")
                     Spacer()
                     Button("Review & Validate") {
-                        Task { await runReview() }
+                        reviewTask?.cancel()
+                        reviewTask = Task { await runReview() }
                     }
                     .buttonStyle(.borderless)
                     .disabled(rawJSON.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isReviewing || isApplying)
@@ -171,7 +169,7 @@ struct StoryProposalReviewView: View {
         .navigationTitle("Review Story Proposal")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear {
-            reviewGeneration += 1
+            cancelAndInvalidateReview()
         }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -195,25 +193,41 @@ struct StoryProposalReviewView: View {
         }
     }
 
+    private func cancelAndInvalidateReview() {
+        reviewGeneration += 1
+        activeReviewID += 1
+        reviewTask?.cancel()
+        reviewTask = nil
+        isReviewing = false
+        if review != nil {
+            review = nil
+        }
+        reviewedJSON = ""
+        errorMessage = nil
+    }
+
     private func runReview() async {
         reviewGeneration += 1
+        activeReviewID += 1
         let generation = reviewGeneration
+        let requestID = activeReviewID
         let inputJSON = rawJSON
         isReviewing = true
         errorMessage = nil
         defer {
-            if generation == reviewGeneration {
+            if requestID == activeReviewID {
                 isReviewing = false
+                reviewTask = nil
             }
         }
         do {
             let result = try await session.reviewStoryProposal(proposalJSON: inputJSON)
-            guard generation == reviewGeneration, rawJSON == inputJSON else { return }
+            guard generation == reviewGeneration, !Task.isCancelled, rawJSON == inputJSON else { return }
             review = result
             reviewedJSON = inputJSON
         }
         catch {
-            guard generation == reviewGeneration else { return }
+            guard generation == reviewGeneration, !Task.isCancelled else { return }
             review = nil
             reviewedJSON = ""
             errorMessage = StudioAlert.describe(error)

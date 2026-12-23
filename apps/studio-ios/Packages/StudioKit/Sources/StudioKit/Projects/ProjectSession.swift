@@ -434,16 +434,95 @@ public final class ProjectSession: Identifiable {
     }
 
     /// Undo the last applied AI proposal across every changed file.
+    /// When `appliedSHA256` is recorded, refuses to overwrite files changed since apply.
     public func undoLastProposal() async throws {
         guard let record = lastProposalUndo else { return }
+        if !record.appliedSHA256.isEmpty {
+            guard drafts.isEmpty else {
+                throw StoryProposalApplyError.unsavedDrafts
+            }
+            guard conflicts.isEmpty else {
+                throw StoryProposalApplyError.unresolvedConflicts
+            }
+        }
+
+        // Preflight every file with recorded appliedSHA256 before mutating disk.
+        var appliedBytesByPath: [String: Data] = [:]
         for path in record.changedPaths {
+            guard let expectedAppliedSHA = record.appliedSHA256[path] else { continue }
             let url = try fileURL(path)
-            if let previous = record.previousContents[path] ?? nil {
-                try CoordinatedFiles.write(Data(previous.utf8), to: url, filePresenter: watcher)
+            guard let existing = try? Data(contentsOf: url),
+                  DraftStore.sha256(existing) == expectedAppliedSHA else {
+                throw StoryProposalApplyError.undoBlocked(path)
             }
-            else {
-                try CoordinatedFiles.delete(url, filePresenter: watcher)
+            appliedBytesByPath[path] = existing
+        }
+
+        var restored: [(path: String, url: URL, previousSHA: String?, appliedData: Data)] = []
+        var failedPath = ""
+        do {
+            for path in record.changedPaths {
+                failedPath = path
+                let url = try fileURL(path)
+                let previous = record.previousContents[path] ?? nil
+                if let expectedAppliedSHA = record.appliedSHA256[path],
+                   let appliedData = appliedBytesByPath[path] {
+                    do {
+                        if let previous {
+                            let prevData = Data(previous.utf8)
+                            try CoordinatedFiles.write(
+                                prevData,
+                                to: url,
+                                matching: expectedAppliedSHA,
+                                strict: true,
+                                filePresenter: watcher
+                            )
+                            restored.append((path, url, DraftStore.sha256(prevData), appliedData))
+                        }
+                        else {
+                            try CoordinatedFiles.delete(url, matching: expectedAppliedSHA, filePresenter: watcher)
+                            restored.append((path, url, nil, appliedData))
+                        }
+                    }
+                    catch CoordinatedFiles.WriteError.sourceChanged {
+                        throw StoryProposalApplyError.undoBlocked(path)
+                    }
+                }
+                else {
+                    if let previous {
+                        try CoordinatedFiles.write(Data(previous.utf8), to: url, filePresenter: watcher)
+                    }
+                    else {
+                        try CoordinatedFiles.delete(url, filePresenter: watcher)
+                    }
+                }
             }
+        }
+        catch {
+            var rollbackFailed: [String] = []
+            for entry in restored.reversed() {
+                do {
+                    try CoordinatedFiles.write(
+                        entry.appliedData,
+                        to: entry.url,
+                        matching: entry.previousSHA,
+                        strict: true,
+                        filePresenter: watcher
+                    )
+                }
+                catch {
+                    rollbackFailed.append(entry.path)
+                }
+            }
+            if !rollbackFailed.isEmpty {
+                throw StoryProposalApplyError.rollbackIncomplete(
+                    failedPath: failedPath,
+                    rollbackFailedPaths: rollbackFailed
+                )
+            }
+            throw error
+        }
+        for path in record.changedPaths where record.appliedSHA256[path] == nil {
             discardDraft(path)
         }
         lastProposalUndo = nil
@@ -456,6 +535,8 @@ public final class ProjectSession: Identifiable {
         case unresolvedConflicts
         case revisionMismatch
         case sourceChanged(String)
+        case rollbackIncomplete(failedPath: String, rollbackFailedPaths: [String])
+        case undoBlocked(String)
 
         public var errorDescription: String? {
             switch self {
@@ -469,6 +550,10 @@ public final class ProjectSession: Identifiable {
                 String(localized: "The project changed after this proposal was reviewed. Re-review before applying.")
             case .sourceChanged(let path):
                 String(localized: "File changed externally before writing: \(path)")
+            case .rollbackIncomplete(let failedPath, let rollbackFailedPaths):
+                String(localized: "Applying failed at \(failedPath) and rollback could not restore: \(rollbackFailedPaths.joined(separator: ", "))")
+            case .undoBlocked(let path):
+                String(localized: "Undo refused because the file changed after apply: \(path)")
             }
         }
     }
@@ -491,10 +576,7 @@ public final class ProjectSession: Identifiable {
         }
 
         let freshSnapshot = try await readSnapshot(root, watcher)
-        let currentRevision = try await engine.storyNodeContext(
-            files: freshSnapshot.files,
-            chapterId: review.chapters.first?.chapterId ?? ""
-        ).projectRevision
+        let currentRevision = try await engine.canonicalProjectRevision(files: freshSnapshot.files)
         guard currentRevision == review.projectRevision else {
             throw StoryProposalApplyError.revisionMismatch
         }
@@ -507,29 +589,36 @@ public final class ProjectSession: Identifiable {
 
         var targets: [(path: String, url: URL, expected: String, content: String, expectedSHA: String, contentSHA: String)] = []
         var previousContents: [String: String?] = [:]
+        var appliedSHA256: [String: String] = [:]
         for write in review.writes {
             let url = try fileURL(write.path)
             let expectedData = Data(write.expected.utf8)
             let contentData = Data(write.content.utf8)
+            let expectedSHA = DraftStore.sha256(expectedData)
+            let contentSHA = DraftStore.sha256(contentData)
             targets.append((
                 write.path,
                 url,
                 write.expected,
                 write.content,
-                DraftStore.sha256(expectedData),
-                DraftStore.sha256(contentData)
+                expectedSHA,
+                contentSHA
             ))
             previousContents[write.path] = write.expected
+            appliedSHA256[write.path] = contentSHA
         }
 
         var written: [(path: String, url: URL, expectedData: Data, contentSHA: String)] = []
+        var failedPath = ""
         do {
             for target in targets {
+                failedPath = target.path
                 do {
                     try CoordinatedFiles.write(
                         Data(target.content.utf8),
                         to: target.url,
                         matching: target.expectedSHA,
+                        strict: true,
                         filePresenter: watcher
                     )
                     written.append((target.path, target.url, Data(target.expected.utf8), target.contentSHA))
@@ -540,13 +629,26 @@ public final class ProjectSession: Identifiable {
             }
         }
         catch {
-            // Conditional rollback: never overwrite an intervening external edit.
+            // Conditional rollback: never overwrite an intervening external edit, and never swallow failures.
+            var rollbackFailed: [String] = []
             for entry in written.reversed() {
-                try? CoordinatedFiles.write(
-                    entry.expectedData,
-                    to: entry.url,
-                    matching: entry.contentSHA,
-                    filePresenter: watcher
+                do {
+                    try CoordinatedFiles.write(
+                        entry.expectedData,
+                        to: entry.url,
+                        matching: entry.contentSHA,
+                        strict: true,
+                        filePresenter: watcher
+                    )
+                }
+                catch {
+                    rollbackFailed.append(entry.path)
+                }
+            }
+            if !rollbackFailed.isEmpty {
+                throw StoryProposalApplyError.rollbackIncomplete(
+                    failedPath: failedPath,
+                    rollbackFailedPaths: rollbackFailed
                 )
             }
             throw error
@@ -557,6 +659,7 @@ public final class ProjectSession: Identifiable {
             summary: review.summary?.isEmpty == false ? review.summary! : String(localized: "Story Proposal"),
             changedPaths: changedPaths,
             previousContents: previousContents,
+            appliedSHA256: appliedSHA256,
             appliedAt: .now
         )
         try await load()

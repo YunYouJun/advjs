@@ -48,7 +48,8 @@ const zh = computed(() => locale.value === 'zh-CN')
 const refreshError = shallowRef('')
 const selectedRoutes = shallowRef<ProjectFlowViewEdge>()
 const selectedAudio = shallowRef<ProjectFlowSource>()
-const selectedQuickEdit = shallowRef<ProjectFlowSource>()
+const selectedQuickEdit = shallowRef<ProjectFlowViewNode>()
+const quickEditSaving = shallowRef(false)
 const proposalReview = shallowRef<MarkdownStoryProposalReview>()
 const proposalWorkspace = shallowRef<ProjectWorkspace>()
 const proposalModel = shallowRef<EditorProjectModel>()
@@ -87,7 +88,7 @@ watch(() => props.visible, () => {
 watch(() => [project.workspace, project.project] as const, ([workspace, model]) => {
   if (!model?.files[selectedAudio.value?.path ?? ''])
     selectedAudio.value = undefined
-  if (!model?.files[selectedQuickEdit.value?.path ?? ''])
+  if (!model?.files[selectedQuickEdit.value?.source?.path ?? ''])
     selectedQuickEdit.value = undefined
   if (proposalReview.value && (workspace !== proposalWorkspace.value || model !== proposalModel.value)) {
     proposalReviewGen++
@@ -447,7 +448,7 @@ function clearProposalReview() {
 async function applyProposalReview() {
   const review = proposalReview.value
   const targetWorkspace = proposalWorkspace.value
-  if (!review || !review.canApply || !project.project || !project.workspace || !targetWorkspace)
+  if (!review || !review.canApply || proposalApplying.value || quickEditSaving.value || !project.project || !project.workspace || !targetWorkspace)
     return
   const gen = proposalReviewGen
   proposalError.value = ''
@@ -545,7 +546,7 @@ function locateDiffEntry(entry: StoryNodeDiffEntry) {
 
 const sourcePosition = computed(() => flowStore.direction === 'LR' ? Position.Right : Position.Bottom)
 const targetPosition = computed(() => flowStore.direction === 'LR' ? Position.Left : Position.Top)
-const busy = computed(() => navigation.busy.value || flowStore.loading || storyPreview.pending.value || proposalApplying.value)
+const busy = computed(() => navigation.busy.value || flowStore.loading || storyPreview.pending.value || proposalApplying.value || quickEditSaving.value)
 const displayEdges = computed(() => flowStore.visibleEdges.map((edge) => {
   const data = edge.data as ProjectFlowViewEdge | undefined
   if (zh.value || !data || data.routes.length <= 1)
@@ -613,11 +614,11 @@ const displayEdges = computed(() => flowStore.visibleEdges.map((edge) => {
         </template>
       </Controls>
       <template #node-project-story="{ data }">
-        <ProjectFlowNode :data="data" :source-position="sourcePosition" :target-position="targetPosition" :zh="zh" :busy="busy" :active="isNodeActive(data)" :diff-status="nodeDiffStatus(data)" :can-playtest="storyPreview.available.value" :playtest-reason="storyPreview.unavailableReason.value" @open="openSource(data.source)" @expand="flowStore.expandNode(data)" @inspect="inspectNode(data)" @audio="selectedQuickEdit = undefined; selectedAudio = data.source" @quick-edit="selectedAudio = undefined; selectedQuickEdit = data.source" @playtest="playtestNode(data)" @copy-context="copyNodeContext(data)" />
+        <ProjectFlowNode :data="data" :source-position="sourcePosition" :target-position="targetPosition" :zh="zh" :busy="busy" :active="isNodeActive(data)" :diff-status="nodeDiffStatus(data)" :can-playtest="storyPreview.available.value" :playtest-reason="storyPreview.unavailableReason.value" @open="openSource(data.source)" @expand="flowStore.expandNode(data)" @inspect="inspectNode(data)" @audio="selectedQuickEdit = undefined; selectedAudio = data.source" @quick-edit="selectedAudio = undefined; selectedQuickEdit = data" @playtest="playtestNode(data)" @copy-context="copyNodeContext(data)" />
       </template>
     </VueFlow>
     <ProjectFlowAudioInspector :source="selectedAudio" :zh="zh" :busy="busy" @close="selectedAudio = undefined; fitResizedCanvas()" />
-    <ProjectFlowQuickEdit :source="selectedQuickEdit" :zh="zh" :busy="busy" @close="selectedQuickEdit = undefined; fitResizedCanvas()" />
+    <ProjectFlowQuickEdit :node="selectedQuickEdit" :zh="zh" :write-blocked="proposalApplying || flowStore.loading" @saving-change="quickEditSaving = $event" @close="selectedQuickEdit = undefined; fitResizedCanvas()" />
     <ProjectFlowRoutes :edge="selectedRoutes" :zh="zh" :busy="busy" @open="openSource" @navigate="navigateTo" @close="selectedRoutes = undefined; fitResizedCanvas()" @toggle="fitResizedCanvas" />
     <ProjectFlowDiagnostics :diagnostics="flowStore.graph?.diagnostics ?? []" :zh="zh" :busy="busy" @open="openDiagnostic" @toggle="fitResizedCanvas" />
     <ProjectFlowProposalDrawer :zh="zh" :busy="busy" :available="!!project.project" :review="proposalReview" :applying="proposalApplying" :error="proposalError" @copy-template="copyProposalTemplate" @review="runProposalReview" @apply="applyProposalReview" @clear="clearProposalReview" @input-change="invalidateProposalReview" @locate="locateDiffEntry" @toggle="fitResizedCanvas" />

@@ -132,6 +132,8 @@ struct ChapterAnalysisView: View {
             }
         }
         .task(id: input) {
+            copyGeneration += 1
+            contextNotice = nil
             compilation = nil
             failed = false
             guard let input else { return }
@@ -156,16 +158,17 @@ struct ChapterAnalysisView: View {
     private func copyNodeContext(chapterId: String, nodeId: String) async {
         copyGeneration += 1
         let generation = copyGeneration
+        let expectedInput = input
         do {
             let ctx = try await session.storyNodeContext(chapterId: chapterId, nodeId: nodeId)
-            guard generation == copyGeneration else { return }
+            guard generation == copyGeneration, self.input == expectedInput else { return }
             #if canImport(UIKit)
             UIPasteboard.general.string = ctx.markdown
             #endif
             contextNotice = (String(localized: "Copied AI context (\(ctx.projectRevision.prefix(19)))"), false)
         }
         catch {
-            guard generation == copyGeneration else { return }
+            guard generation == copyGeneration, self.input == expectedInput else { return }
             contextNotice = (StudioAlert.describe(error), true)
         }
     }

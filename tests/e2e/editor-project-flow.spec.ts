@@ -432,7 +432,9 @@ test('playtests from a Story Map node with unique live radar badge and locate-pl
   page.on('pageerror', error => errors.push(error.message))
   const { main, flow } = await openFlow(page)
   const storyNode = flow.locator('[data-flow-kind="story"]').filter({ hasText: '原稿' }).first()
+  await expect(storyNode).toHaveAttribute('data-flow-runtime-kind', 'dialog')
   await storyNode.locator('[data-testid="flow-node-actions"]').click()
+  await expect(page.getByRole('menuitem', { name: '快速微调' })).toBeVisible()
   await page.getByRole('menuitem', { name: '从此处试玩' }).click()
 
   await expect(main.getByRole('tab', { name: '游戏', exact: true })).toHaveAttribute('data-state', 'active')
@@ -507,17 +509,38 @@ test('reviews a Markdown proposal, blocks stale revisions, applies valid changes
   await drawer.getByTestId('proposal-full-content').locator('summary').first().click()
   await expect(drawer.getByTestId('proposal-full-content')).toContainText(updatedText)
   await main.evaluate(element => Object.assign((element as HTMLElement).style, { width: '320px', flex: '0 0 320px' }))
+  await expect.poll(() => main.evaluate(element => element.clientWidth)).toBeLessThanOrEqual(320)
   await expect.poll(() => flow.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await expect.poll(() => drawer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await main.evaluate(element => Object.assign((element as HTMLElement).style, { width: '', flex: '' }))
 
   // 4. External edit between Review and Apply must block writing stale bytes
-  await writeFile(join(projectRoot, startPath), `${startContent}\n<!-- concurrent edit -->\n`)
-  await drawer.getByTestId('proposal-apply-btn').click()
-  await expect(drawer.getByTestId('proposal-error')).toBeVisible()
-  expect(await readFile(join(projectRoot, startPath), 'utf8')).toContain('concurrent edit')
+  const conflictContent = `${startContent}\n<!-- concurrent edit -->\n`
+  await writeFile(join(projectRoot, startPath), conflictContent)
+  if (await drawer.getByTestId('proposal-apply-btn').isEnabled()) {
+    await drawer.getByTestId('proposal-apply-btn').click()
+    await expect(drawer.getByTestId('proposal-error')).toContainText(/基线修订已漂移|revision|conflict|changed/i)
+  }
+  else {
+    await expect(drawer.getByTestId('proposal-gate')).toHaveCount(0)
+  }
+  expect(await readFile(join(projectRoot, startPath), 'utf8')).toBe(conflictContent)
 
-  // 5. Restore baseline, re-review, and apply cleanly
+  // 5. Restore baseline, clear stale review state, re-review, and apply cleanly
   await writeFile(join(projectRoot, startPath), startContent)
+  await expect.poll(() => page.evaluate((path) => {
+    const root = document.getElementById('__nuxt') as HTMLElement & {
+      __vue_app__: { config: { globalProperties: { $pinia: { _s: Map<string, unknown> } } } }
+    }
+    const project = root.__vue_app__.config.globalProperties.$pinia._s.get('@advjs/editor:project') as {
+      project?: { files: Record<string, string> }
+    }
+    return project.project?.files[path]
+  }, startPath)).toBe(startContent)
+  const clearBtn = drawer.getByTestId('proposal-clear-btn')
+  if (await clearBtn.isVisible())
+    await clearBtn.click()
+  await expect(drawer.getByTestId('proposal-gate')).toHaveCount(0)
   await drawer.getByTestId('proposal-json-input').fill(validProposal)
   await drawer.getByTestId('proposal-review-btn').click()
   await expect(drawer.getByTestId('proposal-gate')).toHaveAttribute('data-can-apply', 'true')

@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import type { ProjectFlowSource } from '../../../utils/project-flow'
+import type { RuntimeNode } from '@advjs/types'
+import type { ProjectFlowViewNode } from '../../../utils/project-flow-view'
 import type { StoryQuickEditTarget } from '../../../utils/story-quick-edit'
-import { compileProject } from '@advjs/core'
+import { compileProject, parseRuntimeTarget } from '@advjs/core'
 import AGUIInput from '@advjs/gui/client/components/input/AGUIInput.vue'
 import AGUIButton from '@advjs/gui/components/button/AGUIButton.vue'
 import AGUIToolbar from '@advjs/gui/components/toolbar/AGUIToolbar.vue'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { patchStoryQuickEditLine, readStoryQuickEditTarget } from '../../../utils/story-quick-edit'
 
-const props = defineProps<{ source?: ProjectFlowSource, zh: boolean, busy: boolean }>()
-const emit = defineEmits<{ close: [] }>()
+const props = defineProps<{ node?: ProjectFlowViewNode, zh: boolean, writeBlocked?: boolean }>()
+const emit = defineEmits<{ close: [], savingChange: [saving: boolean] }>()
 const project = useProjectStore()
 const file = useFileStore()
 const drafts = useProjectDrafts()
@@ -25,8 +26,9 @@ let loadGeneration = 0
 let activeSaveId = 0
 let unmounted = false
 
-const conflict = computed(() => Boolean(props.source && expected.value !== project.project?.files[props.source.path]))
-const unsaved = computed(() => Boolean(props.source && props.source.path === file.openedFilePath && file.isDirty))
+const source = computed(() => props.node?.source)
+const conflict = computed(() => Boolean(source.value && expected.value !== project.project?.files[source.value.path]))
+const unsaved = computed(() => Boolean(source.value && source.value.path === file.openedFilePath && file.isDirty))
 const dirty = computed(() => {
   if (!target.value)
     return false
@@ -42,23 +44,41 @@ const writable = computed(() => Boolean(
   && !drafts.dirty
   && !conflict.value
   && !saving.value
-  && !props.busy,
+  && !props.writeBlocked,
 ))
 
+function setSaving(next: boolean) {
+  if (saving.value !== next) {
+    saving.value = next
+    emit('savingChange', next)
+  }
+}
+
+function readNodeOptions(node?: RuntimeNode): Array<Record<string, any>> {
+  if (!node || node.kind !== 'choices')
+    return []
+  const raw = Array.isArray(node.data?.options)
+    ? node.data.options
+    : Array.isArray(node.data?.choices)
+      ? node.data.choices
+      : []
+  return raw.filter((item): item is Record<string, any> => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
+}
+
 function load() {
-  const source = props.source
+  const currentSource = source.value
   loadGeneration++
   target.value = undefined
   error.value = ''
   status.value = ''
-  if (!source)
+  if (!currentSource)
     return
-  const content = project.project?.files[source.path]
-  if (content === undefined || !source.path.endsWith('.adv.md')) {
+  const content = project.project?.files[currentSource.path]
+  if (content === undefined || !currentSource.path.endsWith('.adv.md')) {
     error.value = props.zh ? '仅支持微调原生 .adv.md 章节源码。' : 'Quick edit only supports native .adv.md chapter files.'
     return
   }
-  const parsed = readStoryQuickEditTarget(content, source.line)
+  const parsed = readStoryQuickEditTarget(content, currentSource.line)
   if (!parsed) {
     error.value = props.zh
       ? '该行不属于可直接微调的正文或选项，请点击节点标题打开源码编辑。'
@@ -76,27 +96,35 @@ function load() {
   }
 }
 
-watch(() => [props.source?.path, props.source?.line, project.workspace], load, { immediate: true })
+watch(() => [props.node?.id, props.node?.source?.path, props.node?.source?.line, project.workspace], load, { immediate: true })
 onBeforeUnmount(() => {
   unmounted = true
   loadGeneration++
+  setSaving(false)
 })
 
 async function save() {
-  if (!writable.value || !props.source || !target.value || !project.project || !project.workspace)
+  if (!writable.value || !props.node || !source.value || !target.value || !project.project || !project.workspace)
     return
   const saveId = ++activeSaveId
   const saveLoadGen = loadGeneration
   const targetWorkspace = project.workspace
   const targetModel = project.project
-  const path = props.source.path
+  const currentNode = props.node
+  const path = source.value.path
   const currentTarget = target.value
   const currentExpected = expected.value
   const submittedLabel = labelValue.value
   const submittedTarget = destinationValue.value
   const submittedText = textValue.value
+  const beforeProgramNode = currentNode.address
+    ? targetModel.compilation.project.program?.chapters[currentNode.address.chapterId]?.nodes[currentNode.address.nodeId]
+    : undefined
+  const beforeOptionIndex = currentTarget.kind === 'choice' && currentNode.choiceId
+    ? readNodeOptions(beforeProgramNode).findIndex(opt => opt.id === currentNode.choiceId)
+    : -1
 
-  saving.value = true
+  setSaving(true)
   error.value = ''
   status.value = ''
   try {
@@ -106,38 +134,71 @@ async function save() {
       currentTarget.kind === 'choice'
         ? { label: submittedLabel, target: submittedTarget }
         : { text: submittedText },
+      { chapterId: currentNode.chapterId },
     )
     const freshFiles = targetWorkspace.readDocuments
       ? (await targetWorkspace.readDocuments()).files
       : targetModel.files
     if (freshFiles[path] !== currentExpected)
       throw new Error('ADV_QUICK_EDIT_CONFLICT: Source file changed externally. Reload before saving.')
-    const check = await compileProject({ files: { ...freshFiles, [path]: nextContent } })
+    const check = await compileProject(
+      { files: { ...freshFiles, [path]: nextContent } },
+      { allowEmptyAssetManifest: true },
+    )
     const errors = check.diagnostics.filter(item => item.severity === 'error')
     if (errors.length > 0)
       throw new Error(`ADV_QUICK_EDIT_COMPILE_ERROR: ${errors[0]!.message}`)
     if (!check.project.program)
       throw new Error('ADV_QUICK_EDIT_COMPILE_ERROR: Candidate did not produce an executable program.')
-    if (currentTarget.kind === 'choice') {
-      const hasMatchingOption = Object.values(check.project.program.chapters).some(chapter =>
-        Object.values(chapter.nodes).some(node =>
-          node.kind === 'choices'
-          && Array.isArray(node.data?.options)
-          && node.data.options.some((opt: any) => opt?.label === submittedLabel && opt?.target),
-        ),
-      )
-      if (!hasMatchingOption)
-        throw new Error('ADV_QUICK_EDIT_INVALID_CHOICE: Resulting Markdown no longer compiles as a linked choice.')
+
+    const afterNode = currentNode.address
+      ? check.project.program.chapters[currentNode.address.chapterId]?.nodes[currentNode.address.nodeId]
+      : undefined
+    if (beforeProgramNode) {
+      if (!afterNode || afterNode.kind !== beforeProgramNode.kind)
+        throw new Error('ADV_QUICK_EDIT_IDENTITY_CHANGED: Resulting Markdown changed this node kind or removed it.')
+      const beforeLineId = beforeProgramNode.data?.lineId
+      const afterLineId = afterNode.data?.lineId
+      if (beforeLineId !== undefined && afterLineId !== beforeLineId)
+        throw new Error('ADV_QUICK_EDIT_IDENTITY_CHANGED: Resulting Markdown changed or dropped this line identity.')
     }
-    if (unmounted || saveLoadGen !== loadGeneration || project.workspace !== targetWorkspace || project.project !== targetModel)
+    if (currentTarget.kind === 'choice') {
+      const parsedTarget = parseRuntimeTarget(submittedTarget, currentNode.chapterId)
+      if (!parsedTarget.ok)
+        throw new Error(`ADV_QUICK_EDIT_INVALID_CHOICE: ${parsedTarget.message}`)
+      const options = readNodeOptions(afterNode)
+      const matched = currentNode.choiceId
+        ? (options.find(opt => opt.id === currentNode.choiceId) ?? (beforeOptionIndex >= 0 ? options[beforeOptionIndex] : undefined))
+        : options.find(opt => (opt.label ?? opt.text) === submittedLabel)
+      const resolved = matched?.target as { chapterId?: string, nodeId?: string } | undefined
+      const labelMatches = matched && (matched.label ?? matched.text) === submittedLabel
+      const targetMatches = resolved
+        && resolved.chapterId === parsedTarget.target.chapterId
+        && (parsedTarget.target.nodeId !== undefined
+          ? resolved.nodeId === parsedTarget.target.nodeId
+          : Boolean(resolved.nodeId))
+      if (!labelMatches || !targetMatches)
+        throw new Error('ADV_QUICK_EDIT_INVALID_CHOICE: Resulting Markdown no longer compiles this exact choice with its target.')
+    }
+
+    if (
+      unmounted
+      || saveLoadGen !== loadGeneration
+      || project.workspace !== targetWorkspace
+      || project.project !== targetModel
+      || props.writeBlocked
+    ) {
       return
+    }
     if (file.isDirty || drafts.dirty)
       throw new Error('ADV_QUICK_EDIT_DRAFT_DIRTY: Save or discard unsaved local drafts before saving.')
+
     const updated = await project.writeProjectFiles([{ path, expected: currentExpected, content: nextContent }], targetWorkspace)
+    // Always sync an open Monaco buffer for the written file even if the selected node changed mid-save.
+    if (updated && project.workspace === targetWorkspace && file.openedFilePath === path)
+      await file.handleExternalChange(path, updated.files[path] ?? nextContent)
     if (!updated || unmounted || saveLoadGen !== loadGeneration || project.workspace !== targetWorkspace)
       return
-    if (file.openedFilePath === path)
-      await file.handleExternalChange(path, updated.files[path] ?? nextContent)
     load()
     status.value = props.zh ? '已保存并重新投影。' : 'Saved and reprojected.'
   }
@@ -146,9 +207,8 @@ async function save() {
       error.value = cause instanceof Error ? cause.message : String(cause)
   }
   finally {
-    // Always release saving flag for the active save, even after load() refreshes the target.
     if (saveId === activeSaveId)
-      saving.value = false
+      setSaving(false)
   }
 }
 </script>

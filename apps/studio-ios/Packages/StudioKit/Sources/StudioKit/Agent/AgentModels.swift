@@ -787,12 +787,20 @@ public struct ProjectPatchUndoRecord: Equatable, Sendable {
     public let summary: String
     public let changedPaths: [String]
     public let previousContents: [String: String?]
+    public let appliedSHA256: [String: String]
     public let appliedAt: Date
 
-    public init(summary: String, changedPaths: [String], previousContents: [String: String?], appliedAt: Date) {
+    public init(
+        summary: String,
+        changedPaths: [String],
+        previousContents: [String: String?],
+        appliedSHA256: [String: String] = [:],
+        appliedAt: Date
+    ) {
         self.summary = summary
         self.changedPaths = changedPaths
         self.previousContents = previousContents
+        self.appliedSHA256 = appliedSHA256
         self.appliedAt = appliedAt
     }
 }

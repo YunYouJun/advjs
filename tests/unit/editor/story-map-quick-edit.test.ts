@@ -7,7 +7,7 @@ describe('story quick edit helpers', () => {
   it('parses and patches dialogue lines (advancing past @speaker) and choice lines while preserving mixed line endings', () => {
     const mixed = '# 标题 {#start}\r\n\r\n@小雨\n原台词。\n\n- [旧选项](ch2#next)\r\n'
     const speakerTarget = readStoryQuickEditTarget(mixed, 3)!
-    expect(speakerTarget).toMatchObject({ kind: 'line', line: 4, text: '原台词。' })
+    expect(speakerTarget).toMatchObject({ kind: 'line', line: 4, lineKind: 'plain', text: '原台词。' })
     const patchedLine = patchStoryQuickEditLine(mixed, speakerTarget, { text: '新台词。' })
     expect(patchedLine).toBe('# 标题 {#start}\r\n\r\n@小雨\n新台词。\n\n- [旧选项](ch2#next)\r\n')
 
@@ -17,35 +17,88 @@ describe('story quick edit helpers', () => {
     expect(patchedChoice).toBe('# 标题 {#start}\r\n\r\n@小雨\n原台词。\n\n- [新选项](ch3#end)\r\n')
   })
 
-  it('rejects frontmatter interiors, fenced interiors, headings, malformed choices, and conflicts', () => {
+  it('excludes BOM frontmatter, mismatched fences, Setext headings, thematic breaks, and blank lines after @speaker', () => {
     const md = [
-      '---',
-      'title: Test',
+      '\uFEFF---',
+      'title: BOM Frontmatter',
       '---',
       '',
-      '## 章节 {#start}',
+      'Setext 标题',
+      '===',
       '',
-      '```yaml',
-      'type: end',
+      '````md',
       '```',
+      'still inside 4-backtick fence',
+      '~~~',
+      '````',
       '',
-      '> 台词',
+      '---',
+      '',
+      '@小雨',
+      '',
+      '另一段正文。',
+      '',
+      '【教室，白天，内】',
       '',
     ].join('\n')
+
     expect(readStoryQuickEditTarget(md, 1)).toBeUndefined()
     expect(readStoryQuickEditTarget(md, 2)).toBeUndefined()
+    expect(readStoryQuickEditTarget(md, 3)).toBeUndefined()
     expect(readStoryQuickEditTarget(md, 5)).toBeUndefined()
-    expect(readStoryQuickEditTarget(md, 7)).toBeUndefined()
+    expect(readStoryQuickEditTarget(md, 6)).toBeUndefined()
     expect(readStoryQuickEditTarget(md, 8)).toBeUndefined()
     expect(readStoryQuickEditTarget(md, 9)).toBeUndefined()
+    expect(readStoryQuickEditTarget(md, 10)).toBeUndefined()
+    expect(readStoryQuickEditTarget(md, 11)).toBeUndefined()
+    expect(readStoryQuickEditTarget(md, 12)).toBeUndefined()
+    expect(readStoryQuickEditTarget(md, 14)).toBeUndefined()
+    // @speaker must not skip across a blank paragraph boundary.
+    expect(readStoryQuickEditTarget(md, 16)).toBeUndefined()
+    // Scene lines are excluded.
+    expect(readStoryQuickEditTarget(md, 20)).toBeUndefined()
+  })
 
-    const lineTarget = readStoryQuickEditTarget(md, 11)!
-    expect(() => patchStoryQuickEditLine(md, lineTarget, { text: 'line1\nline2' })).toThrow('ADV_QUICK_EDIT_MULTILINE')
-    expect(() => patchStoryQuickEditLine(md, lineTarget, { text: '   ' })).toThrow('ADV_QUICK_EDIT_EMPTY')
-    expect(() => patchStoryQuickEditLine(md, lineTarget, { text: '## 伪造标题' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
-    expect(() => patchStoryQuickEditLine(md, lineTarget, { text: '@别人' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
-    expect(() => patchStoryQuickEditLine(md.replace('> 台词', '> 外部修改'), lineTarget, { text: '> 我的修改' }))
+  it('preserves narration delimiters and {#line_...} identities while rejecting structural hijacking', () => {
+    const lineId = 'line_01937f5a-6b2c-7a80-8b01-123456789abc'
+    const blockquoteMd = `> 旧旁白 {#${lineId}}\n`
+    const bqTarget = readStoryQuickEditTarget(blockquoteMd, 1)!
+    expect(bqTarget).toMatchObject({ kind: 'line', lineKind: 'blockquote-narration', text: '旧旁白', lineId })
+    expect(patchStoryQuickEditLine(blockquoteMd, bqTarget, { text: '新旁白' }))
+      .toBe(`> 新旁白 {#${lineId}}\n`)
+    expect(() => patchStoryQuickEditLine(blockquoteMd, bqTarget, { text: '---' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
+    expect(() => patchStoryQuickEditLine(blockquoteMd, bqTarget, { text: '篡改 {#line_other}' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
+
+    const parenMd = `（旧内心独白） {#${lineId}}\n`
+    const parenTarget = readStoryQuickEditTarget(parenMd, 1)!
+    expect(parenTarget).toMatchObject({ kind: 'line', lineKind: 'paren-narration', text: '旧内心独白', lineId })
+    expect(patchStoryQuickEditLine(parenMd, parenTarget, { text: '新内心独白' }))
+      .toBe(`（新内心独白） {#${lineId}}\n`)
+    expect(() => patchStoryQuickEditLine(parenMd, parenTarget, { text: '含闭合）括号' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
+
+    const plainMd = `@小雨\n旧台词 {#${lineId}}\n`
+    const plainTarget = readStoryQuickEditTarget(plainMd, 1)!
+    expect(plainTarget).toMatchObject({ kind: 'line', lineKind: 'plain', text: '旧台词', lineId })
+    expect(patchStoryQuickEditLine(plainMd, plainTarget, { text: '新台词' }))
+      .toBe(`@小雨\n新台词 {#${lineId}}\n`)
+    expect(() => patchStoryQuickEditLine(plainMd, plainTarget, { text: '## 伪造标题' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
+    expect(() => patchStoryQuickEditLine(plainMd, plainTarget, { text: '@别人' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
+    expect(() => patchStoryQuickEditLine(plainMd, plainTarget, { text: '> 改成旁白' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
+    expect(() => patchStoryQuickEditLine(plainMd, plainTarget, { text: '---' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
+    expect(() => patchStoryQuickEditLine(plainMd, plainTarget, { text: '* [伪选项](#start)' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
+    expect(() => patchStoryQuickEditLine(plainMd, plainTarget, { text: '（改成旁白）' })).toThrow('ADV_QUICK_EDIT_INVALID_LINE')
+    expect(() => patchStoryQuickEditLine(plainMd.replace('旧台词', '外部修改'), plainTarget, { text: '我的修改' }))
       .toThrow('ADV_QUICK_EDIT_CONFLICT')
+  })
+
+  it('supports *, +, and ordered-list choices and shares compiler runtime target syntax', () => {
+    for (const marker of ['-', '*', '+', '1.', '2)']) {
+      const md = `${marker} [选项](#a.b)\n`
+      const target = readStoryQuickEditTarget(md, 1)!
+      expect(target).toMatchObject({ kind: 'choice', label: '选项', target: '#a.b' })
+      expect(patchStoryQuickEditLine(md, target, { label: '已改', target: 'start' }, { chapterId: 'ch1' }))
+        .toBe(`${marker} [已改](start)\n`)
+    }
 
     const choiceMd = '- [选项](#a)\n'
     const choiceTarget = readStoryQuickEditTarget(choiceMd, 1)!
