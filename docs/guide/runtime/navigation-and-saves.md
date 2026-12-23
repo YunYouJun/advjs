@@ -114,7 +114,18 @@ interface RuntimeSaveRecord {
   updatedAt: number
 }
 
+interface RuntimeSaveSummary extends Omit<RuntimeSaveRecord, 'snapshot'> {
+  cursor: RuntimeAddress
+}
+
+interface RuntimeSaveIndex {
+  get: (id: string) => Promise<RuntimeSaveSummary | undefined>
+  list: (idPrefix?: string) => Promise<RuntimeSaveSummary[]>
+  updateMetadata: (id: string, patch: JsonObject, expectedUpdatedAt: number) => Promise<RuntimeSaveSummary | undefined>
+}
+
 interface RuntimeStorage {
+  readonly index?: RuntimeSaveIndex
   list: () => Promise<RuntimeSaveRecord[]>
   get: (id: string) => Promise<RuntimeSaveRecord | undefined>
   set: (record: RuntimeSaveRecord) => Promise<void>
@@ -123,6 +134,8 @@ interface RuntimeStorage {
 ```
 
 截图、备注和槽位名放在 `metadata`，不进入执行快照。Core 提供 clone-safe 内存实现，浏览器使用本地存储适配器，CLI 使用原子写入的 JSON 文件适配器。
+
+`index` 是可选能力。它按槽位提供当前地址、时间与元数据，列表按更新时间降序排列，可用 ID 前缀限制范围。`updateMetadata` 在时间匹配时合并传入字段，保留原存档时间。找不到槽位或时间已变时返回 `undefined`。没有实现索引的适配器可以保留原来的四个方法，客户端会从完整记录提取摘要。
 
 ## 浏览器存档槽位
 
@@ -134,9 +147,13 @@ interface RuntimeStorage {
 | 快速存档 |        1 | 游戏界面的快速存档按钮覆盖该槽位             |
 | 自动存档 |        5 | 写满后覆盖最旧的自动槽位                     |
 
+浏览器将每个槽位的索引与快照正文分开保存。卡片从索引读取地址、时间、备注和缩略图，选中读档后才读取并校验正文。自动轮换只取自动槽位的摘要。旧版单条记录首次取摘要时需解析正文，后续读取复用缓存，原值改变时重新解析。读取旧档不会改写它，保存或修改备注时只迁移该槽位。旧客户端无法读取分离后的格式。
+
+覆盖存档时，先写入新正文，再替换索引，最后删除旧正文。写入失败会保留旧档，因此覆盖期间需要临时容纳两份正文。若索引缺失或解析失败，适配器仅在存在唯一可校验的同槽正文时重建索引。仅存在于损坏索引中的备注和缩略图无法恢复。遇到多个候选正文、未知索引版本或索引与正文不一致时会报错。
+
 浏览器存储会对序列化后至少 32768 个 UTF-16 码元的 v3、v4 快照（v2 为 131072 个）尝试无损压缩，只在压缩后更小时使用。读取时自动解压并校验，旧版普通 JSON 存档可继续使用。新压缩存档需要支持该格式的客户端。请通过 `RuntimeStorage` 读写存档，避免直接解析浏览器存储中的内部格式。
 
-自动存档只在适合恢复的稳定位置创建：开始或显式跳转、进入新章节、等待选择、等待或完成互动活动，以及剧情结束。`restore()`、`back()` 和 `forward()` 不会反向制造新自动存档。
+自动存档只在适合恢复的稳定位置创建：开始或显式跳转、进入新章节、等待选择、等待或完成互动活动，以及剧情结束。`restore()`、`rewind()`、`back()` 和 `forward()` 都不会创建新自动存档。
 
 ```ts
 import {
@@ -152,7 +169,22 @@ await saves.save(createManualSaveSlot(1), runtime.snapshot(), {
 })
 await saves.save(QUICK_SAVE_SLOT, runtime.snapshot())
 await saves.autoSave(runtime.snapshot())
+
+// 只展示槽位时使用摘要。保存备注时传入之前取得的时间，防止覆盖新档。
+const slot = createManualSaveSlot(1)
+const card = await saves.summary(slot)
+if (card)
+  await saves.updateSummary(slot, { memo: '回到第一个分支' }, card.updatedAt)
+
+const automatic = await saves.listSummaries('auto')
+if (automatic.length) {
+  const record = await saves.read(automatic[0].slot)
+  if (record)
+    runtime.restore(record.snapshot)
+}
 ```
+
+`summary()`、`listSummaries()` 和 `updateSummary()` 返回的摘要只包含 `slot`、`cursor`、`updatedAt` 和 `meta`。`read()`、`list()` 和 `updateMeta()` 仍返回含快照的完整记录。仅修改备注或缩略图时优先使用 `updateSummary()`，避免重新压缩正文和改变存档顺序。
 
 存储命名空间由宿主提供稳定游戏 ID；因此 `play` 加载不同的 `pominisId` 时会使用彼此隔离的槽位。未指定命名空间的普通项目继续使用默认槽位。槽位到具体 storage key 的编码属于客户端实现细节，不应由主题或游戏脚本自行拼接。
 

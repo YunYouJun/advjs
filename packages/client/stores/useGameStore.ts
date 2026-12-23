@@ -102,6 +102,10 @@ export const useGameStore = defineStore('@advjs/client:game', () => {
     setRecordNamespace,
     previewMode,
     setPreviewMode,
+    summary: (slot: AdvGameSaveSlot) => getController().summary(slot),
+    listSummaries: (kind?: AdvGameSaveKind) => getController().listSummaries(kind),
+    updateSummary: (slot: AdvGameSaveSlot, meta: Partial<AdvGameRecordMeta>, expectedUpdatedAt: number) =>
+      getController().updateSummary(slot, meta, expectedUpdatedAt),
     save,
     read,
     updateMeta,

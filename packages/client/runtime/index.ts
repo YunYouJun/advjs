@@ -59,6 +59,7 @@ export type {
   AdvGameSaveKind,
   AdvGameSaveRecord,
   AdvGameSaveSlot,
+  AdvGameSaveSummary,
   AutoSaveOptions,
   CreateGameSaveControllerOptions,
   GameSaveController,

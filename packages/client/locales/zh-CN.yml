@@ -34,6 +34,7 @@ menu:
   quit: 退出
 
 save:
+  unavailable: 存档操作失败，请重新打开后重试
   quick_save: 快速存档
   quick_load: 快速读档
   quick_slot: 快速存档

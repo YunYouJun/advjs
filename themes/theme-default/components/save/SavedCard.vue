@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { AdvGameSaveRecord, AdvGameSaveSlot } from '@advjs/client'
+import type { AdvGameSaveSlot, AdvGameSaveSummary } from '@advjs/client'
 import { createManualSaveSlot, injectionAdvPlayer, screenshotGameThumb, useAdvContext, useAppStore, useGameStore } from '@advjs/client'
 import dayjs from 'dayjs'
 import { computed, inject, onMounted, onScopeDispose, shallowRef } from 'vue'
@@ -25,20 +25,20 @@ const game = useGameStore()
 const inPlayer = inject(injectionAdvPlayer, false)
 const { t } = useI18n()
 
-const record = shallowRef<AdvGameSaveRecord>()
+const record = shallowRef<AdvGameSaveSummary>()
 const memo = shallowRef('')
 const isEditing = shallowRef(false)
 const busy = shallowRef(false)
+const failed = shallowRef(false)
 let disposed = false
 onScopeDispose(() => {
   disposed = true
 })
 
 const preview = computed(() => {
-  const snapshot = record.value?.snapshot
-  if (!snapshot)
+  if (!record.value)
     return undefined
-  const { chapterId, nodeId } = snapshot.state.cursor
+  const { chapterId, nodeId } = record.value.cursor
   const node = $adv.store.program?.chapters[chapterId]?.nodes[nodeId]
   return {
     character: typeof node?.data?.character === 'string' ? node.data.character : '',
@@ -83,18 +83,40 @@ const cardStateLabel = computed(() => {
   return emptyLabel.value
 })
 
-onMounted(async () => {
-  record.value = await game.read(props.recordSlot)
-  memo.value = record.value?.meta.memo || ''
-})
+async function refreshCard() {
+  try {
+    record.value = await game.summary(props.recordSlot)
+    memo.value = record.value?.meta.memo || ''
+    isEditing.value = false
+  }
+  catch {
+    failed.value = true
+  }
+}
+
+onMounted(refreshCard)
 
 async function saveCardMeta() {
   if (!record.value || busy.value)
     return
-  record.value = await game.updateMeta(props.recordSlot, {
-    memo: memo.value,
-  })
-  isEditing.value = false
+  busy.value = true
+  failed.value = false
+  try {
+    const updated = await game.updateSummary(props.recordSlot, { memo: memo.value }, record.value.updatedAt)
+    if (updated) {
+      record.value = updated
+      isEditing.value = false
+    }
+    else {
+      failed.value = true
+    }
+  }
+  catch {
+    failed.value = true
+  }
+  finally {
+    busy.value = false
+  }
 }
 
 /**
@@ -102,23 +124,20 @@ async function saveCardMeta() {
  */
 async function saveToCard() {
   const preview = game.previewMode
-  const curRecord = $adv.runtime.snapshot()
-  try {
-    record.value = await game.save(props.recordSlot, curRecord)
-  }
-  catch (e) {
-    console.error(e)
-    return
-  }
+  const namespace = game.recordNamespace
+  const { snapshot, ...saved } = await game.save(props.recordSlot, $adv.runtime.snapshot())
+  record.value = { ...saved, cursor: snapshot.state.cursor }
 
   // A thumbnail is useful metadata, never a prerequisite for a valid save.
   // Cross-origin media or unsupported CSS can make DOM capture fail.
   try {
     const dataUrl = await screenshotGameThumb()
     // A replay thumbnail may finish after navigation switched back to real slots.
-    if (preview && (disposed || !game.previewMode))
+    if (preview !== game.previewMode || namespace !== game.recordNamespace || (preview && disposed))
       return
-    record.value = await game.updateMeta(props.recordSlot, { thumbnail: dataUrl })
+    const updated = await game.updateSummary(props.recordSlot, { thumbnail: dataUrl }, saved.updatedAt)
+    if (updated)
+      record.value = updated
   }
   catch (e) {
     console.warn('[advjs] Save created without a thumbnail', e)
@@ -131,7 +150,20 @@ const router = useRouter()
 async function loadFromCard() {
   if (!record.value)
     return
-  const snapshot = record.value.snapshot
+  let loaded
+  try {
+    loaded = await game.read(props.recordSlot)
+  }
+  catch {
+    failed.value = true
+    return
+  }
+  if (!loaded || loaded.updatedAt !== record.value.updatedAt) {
+    await refreshCard()
+    failed.value = true
+    return
+  }
+  const { snapshot } = loaded
   if (inPlayer || route.path === '/game') {
     const pending = game.pendingRestore
     $adv.runtime.restore(snapshot)
@@ -164,11 +196,18 @@ async function onCardClick() {
   if (busy.value)
     return
   busy.value = true
+  failed.value = false
   try {
     if (props.type === 'save')
       await saveToCard()
     else
       await loadFromCard()
+  }
+  catch (error) {
+    failed.value = true
+    // Navigation and runtime failures still belong to the host's error handler.
+    if (props.type === 'load')
+      throw error
   }
   finally {
     busy.value = false
@@ -241,6 +280,7 @@ async function onCardClick() {
       </span>
     </footer>
 
+    <span v-if="failed" class="saved-card__busy" role="alert">{{ t('save.unavailable') }}</span>
     <span v-if="busy" class="saved-card__busy" role="status">
       <span i-ri-loader-4-line class="animate-spin" aria-hidden="true" />
       {{ cardStateLabel }}
@@ -459,6 +499,7 @@ async function onCardClick() {
 }
 
 .saved-card__busy {
+  pointer-events: none;
   position: absolute;
   z-index: 2;
   inset: 0;

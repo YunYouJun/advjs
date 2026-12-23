@@ -79,6 +79,41 @@ describe('game save controller', () => {
     expect((await saves.read(createAutoSaveSlot(2)))?.snapshot.program.id).toBe('auto-2')
   })
 
+  it('keeps rotation and delayed metadata deterministic even within one clock tick', async () => {
+    const saves = createGameSaveController({ storage: createMemoryRuntimeStorage(), now: () => 10 })
+    const records = await Promise.all(Array.from({ length: 4 }, (_, i) =>
+      saves.autoSave(snapshot(String(i)), { slots: 2 })))
+    expect(records.map(item => item.slot)).toEqual([1, 2, 1, 2].map(createAutoSaveSlot))
+    expect(records.map(item => item.updatedAt)).toEqual([10, 11, 12, 13])
+    const manual = createManualSaveSlot(1)
+    const [first, next] = await Promise.all([
+      saves.save(manual, snapshot('initial')),
+      saves.save(manual, snapshot('new')),
+    ])
+    expect(await saves.updateSummary(manual, { thumbnail: 'old' }, first.updatedAt)).toBeUndefined()
+    const updated = await saves.updateSummary(manual, { memo: 'new' }, next.updatedAt)
+    expect(updated).toEqual(await saves.summary(manual))
+    expect(updated?.meta).toMatchObject({ memo: 'new', createdAt: 10 })
+    expect(updated?.meta.thumbnail).toBeUndefined()
+    expect(updated?.updatedAt).toBe(next.updatedAt)
+    expect(await saves.listSummaries('manual')).toEqual([updated])
+    expect((await saves.read(manual))?.snapshot.program.id).toBe('new')
+  })
+
+  it('continues queued writes after failure and serializes fallback metadata patches', async () => {
+    const saves = createGameSaveController({ storage: createMemoryRuntimeStorage(), now: () => 10 })
+    const slot = createManualSaveSlot(1)
+    const failed = saves.autoSave(snapshot('invalid'), { slots: 0 })
+    const saved = saves.save(slot, snapshot('valid'))
+    await expect(failed).rejects.toThrow(/INVALID_SLOT/)
+    const { updatedAt } = await saved
+    await Promise.all([
+      saves.updateSummary(slot, { memo: 'one' }, updatedAt),
+      saves.updateSummary(slot, { thumbnail: 'two' }, updatedAt),
+    ])
+    expect((await saves.read(slot))?.meta).toMatchObject({ memo: 'one', thumbnail: 'two' })
+  })
+
   it('autosaves only at stable recovery points', () => {
     expect(shouldCreateAutoSave(trace({ command: 'start' }))).toBe(true)
     expect(shouldCreateAutoSave(trace({ command: 'go' }))).toBe(true)

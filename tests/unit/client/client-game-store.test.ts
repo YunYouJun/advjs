@@ -48,7 +48,11 @@ describe('client game record store', () => {
 
     store.setRecordNamespace()
     expect((await store.read(slot))?.snapshot.program.id).toBe('default-game')
-    expect(Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).sort()).toEqual([
+    expect((await store.listSummaries()).map(summary => summary.slot)).toEqual([slot])
+    expect((await store.list()).map(record => record.snapshot.program.id)).toEqual(['default-game'])
+    const keys = Object.keys(localStorage)
+    expect(keys.filter(key => key.includes('::body:'))).toHaveLength(3)
+    expect(keys.filter(key => !key.includes('::body:')).sort()).toEqual([
       'advjs:records:1',
       'advjs:records:pominis%3Aalpha:1',
       'advjs:records:pominis%3Abeta:1',
