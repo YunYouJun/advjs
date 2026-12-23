@@ -17,7 +17,21 @@ export function downloadDataUrlAsImage(dataUrl: string, filename: string) {
  */
 export async function screenshot(el: HTMLElement, options: Partial<Options> = {}) {
   const { domToPng } = await import('modern-screenshot')
-  return domToPng(el, options)
+  // The default transparent replacement can turn an unreadable scene into a black PNG.
+  let missingImage = false
+  const png = await domToPng(el, {
+    ...options,
+    fetch: {
+      placeholderImage: () => {
+        missingImage = true
+        return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+      },
+      ...options.fetch,
+    },
+  })
+  if (missingImage)
+    throw new Error('Unable to capture all scene images')
+  return png
 }
 
 /**

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { mdParse, parseAst } from '../../../packages/parser/src'
 
 const root = resolve(import.meta.dirname, '../../..')
@@ -24,6 +24,9 @@ describe('documented dialogue parsing', () => {
     const raw = await mdParse(markdown)
     const adv = await parseAst(markdown)
 
+    const dialog = adv.children.find(node => node.type === 'dialog')
+    expectTypeOf(dialog?.children[0]?.value).toEqualTypeOf<string | undefined>()
+    expect(dialog?.children[0]?.value).toBe('Hello～')
     expect(raw.children[0]).toMatchObject({
       type: 'paragraph',
       children: [{ type: 'text', value: markdown }],

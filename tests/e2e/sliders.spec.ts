@@ -53,3 +53,30 @@ test('keeps game and editor slider semantics, pointer input and themes independe
     }
   }
 })
+
+test('drags fractional number and independent vector properties with configured limits', async ({ page }) => {
+  await page.goto('http://127.0.0.1:3346')
+  const fields = page.locator('.agui-number-field')
+  await expect(fields).toHaveCount(4)
+  async function drag(index: number, pixels: number) {
+    const handle = fields.nth(index).locator('.agui-numeric-drag')
+    const box = (await handle.boundingBox())!
+    expect(box.width).toBeGreaterThan(0)
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + pixels, y, { steps: 4 })
+    await page.mouse.up()
+  }
+  await drag(0, 12)
+  await expect(fields.nth(0).locator('input')).toHaveValue('0.62')
+  await drag(0, 70)
+  await expect(fields.nth(0).locator('input')).toHaveValue('1')
+  await page.setViewportSize({ width: 320, height: 600 })
+  await drag(1, -30)
+  await drag(2, 5)
+  await drag(3, 15)
+  for (const [index, value] of ['-1', '0.5', '1'].entries())
+    await expect(fields.nth(index + 1).locator('input')).toHaveValue(value)
+})

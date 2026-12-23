@@ -486,3 +486,59 @@ test('renders locked Extras on a narrow screen', async ({ page }, testInfo) => {
   await expect(page.getByRole('tab', { name: /音乐鉴赏/ })).toBeInViewport()
   await attachScreenshot(page, testInfo, 'extras-locked-mobile')
 })
+
+for (const cors of [false, true]) {
+  test(`manual save with a cross-origin background (CORS ${cors ? 'enabled' : 'blocked'})`, async ({ page }, info) => {
+    const url = 'https://background.example.test/scene.svg'
+    await page.route(url, route => route.fulfill({
+      contentType: 'image/svg+xml',
+      headers: { 'Access-Control-Allow-Origin': cors ? '*' : 'https://other.example.test' },
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="lime"/></svg>',
+    }))
+    await page.goto(demoUrl)
+    await page.getByRole('button', { name: /开始观测/ }).click()
+    await waitForRuntime(page)
+    await page.evaluate(async () => (window as any).$adv.runtime.next())
+    const layer = page.locator('.adv-background__layer--current')
+    await expect(layer).toHaveClass(/is-active/)
+    await expect(layer).toHaveCSS('opacity', '1')
+    await expect(page.locator('.adv-black')).toHaveCount(0)
+    await layer.evaluate(async (element, src) => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      element.style.backgroundImage = `url("${src}")`
+    }, url)
+    await page.getByRole('button', { name: '存档', exact: true }).click()
+    const card = page.locator('.saved-card[data-save-kind="manual"][data-save-index="1"]').first()
+    const failure = cors ? undefined : page.waitForEvent('console', message => message.text().includes('Save created without a thumbnail'))
+    await card.getByRole('button', { name: '保存到存档 #1', exact: true }).click()
+    await expect(card).toContainText('观测者')
+    if (failure) {
+      await failure
+      await expect(card.locator('.saved-card__empty-visual')).toBeVisible()
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('advjs:records:1')!).metadata.thumbnail)).toBeFalsy()
+    }
+    else {
+      const image = card.locator('img')
+      await expect(image).toHaveAttribute('src', /^data:image\/png/)
+      await expect.poll(() => image.evaluate((img) => {
+        const context = document.createElement('canvas').getContext('2d')!
+        context.drawImage(img, 0, 0)
+        // A scene transition or overlay may dim the solid green background.
+        const [red, green, blue] = context.getImageData(5, 5, 1, 1).data
+        return green - Math.max(red, blue)
+      })).toBeGreaterThan(100)
+    }
+    await attachScreenshot(page, info, cors ? 'cors-thumbnail' : 'blocked-thumbnail')
+    const cursor = () => page.evaluate(() => ({ ...(window as any).$adv.store.state.cursor }))
+    const saved = await cursor()
+    await page.keyboard.press('Escape')
+    await expect(card).toBeHidden()
+    await page.evaluate(async () => (window as any).$adv.runtime.next())
+    expect(await cursor()).not.toEqual(saved)
+    await page.getByRole('button', { name: '读档', exact: true }).click()
+    await page.getByRole('button', { name: '读取存档 #1', exact: true }).click()
+    await expect.poll(cursor).toEqual(saved)
+  })
+}
