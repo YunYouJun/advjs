@@ -34,6 +34,10 @@ const program: RuntimeProgram = {
               id: 'cross-chapter',
               label: '前往比对',
               target: { chapterId: 'chapter-2', nodeId: 'result' },
+            }, {
+              id: 'stay',
+              label: '结束',
+              target: { chapterId: 'chapter-1', nodeId: 'end' },
             }],
           },
           next: { chapterId: 'chapter-1', nodeId: 'end' },
@@ -78,7 +82,7 @@ describe('runtime snapshots', () => {
     const roundTripped = JSON.parse(JSON.stringify(snapshot)) as RuntimeSnapshot
 
     expect(roundTripped).toMatchObject({
-      schemaVersion: 2,
+      schemaVersion: 3,
       program: { id: program.id, hash: program.hash },
       state: {
         status: 'playing',
@@ -97,6 +101,56 @@ describe('runtime snapshots', () => {
     restored.restore(roundTripped)
     expect(restored.state).toEqual(runtime.state)
     expect(restored.snapshot().checkpoints).toEqual(roundTripped.checkpoints)
+  })
+
+  it('restores prefixes for rollback, redo and a different choice', async () => {
+    const runtime = await createProgressedRuntime()
+    const result = runtime.state
+    await runtime.next()
+    const snapshot = runtime.snapshot()
+    expect(snapshot.checkpoints.map(cp => cp.state.choices)).toEqual([0, 0, 1])
+    expect(snapshot.checkpoints.every(cp => typeof cp.state.visited === 'number')).toBe(true)
+
+    const restored = createAdvRuntime({ program })
+    restored.restore(snapshot)
+    snapshot.state.choices[0].node.nodeId = 'changed'
+    expect(restored.back().state).toEqual(result)
+    const beforeChoice = restored.back().state
+    expect(restored.forward().state).toEqual(result)
+    restored.back()
+    await restored.choose('stay')
+    expect(restored.state.choices.map(item => item.choiceId)).toEqual(['stay'])
+    expect(restored.state.visited).not.toContain('chapter-2#result')
+    expect(() => restored.forward()).toThrow(/ADV_RUNTIME_NO_FUTURE/)
+    expect(restored.back().state).toEqual(beforeChoice)
+  })
+
+  it('keeps divergent v2 histories intact when saving again', async () => {
+    const runtime = await createProgressedRuntime()
+    const snapshot = runtime.snapshot()
+    const state = runtime.back().state
+    state.visited = ['chapter-1#end']
+    state.choices = [{ node: state.cursor, choiceId: 'stay' }]
+    const legacy: RuntimeSnapshot = {
+      ...snapshot,
+      schemaVersion: 2,
+      checkpoints: [{ id: 'old', createdAt: 1, state }],
+    }
+    runtime.restore(legacy)
+    const upgraded = runtime.snapshot()
+    expect(upgraded.schemaVersion).toBe(3)
+    expect(upgraded.checkpoints[0].state).toEqual(state)
+    runtime.restore(JSON.parse(JSON.stringify(upgraded)))
+    expect(runtime.back().state).toEqual(state)
+  })
+
+  it.each([-1, 0.5, 999])('rejects invalid history length %s before mutation', async (length) => {
+    const runtime = await createProgressedRuntime()
+    const snapshot = runtime.snapshot()
+    snapshot.checkpoints[0].state.choices = length
+    const prior = runtime.back().state
+    expect(() => runtime.restore(snapshot)).toThrow(/history/)
+    expect(runtime.state).toEqual(prior)
   })
 
   it('rolls back choices and cross-chapter navigation from full checkpoints', async () => {
@@ -160,7 +214,7 @@ describe('runtime snapshots', () => {
   })
 
   it.each([
-    ['schema', (snapshot: RuntimeSnapshot) => { snapshot.schemaVersion = 3 as 2 }],
+    ['schema', (snapshot: RuntimeSnapshot) => { snapshot.schemaVersion = 4 as 2 }],
     ['program id', (snapshot: RuntimeSnapshot) => { snapshot.program.id = 'other' }],
     ['program hash', (snapshot: RuntimeSnapshot) => { snapshot.program.hash = 'other' }],
     ['cursor', (snapshot: RuntimeSnapshot) => { snapshot.state.cursor.nodeId = 'missing' }],

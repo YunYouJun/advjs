@@ -20,6 +20,7 @@ import { cloneJsonData } from '../utils/json'
 import { createRuntimeRegistry } from './registry'
 import {
   createRuntimeSnapshot,
+  restoreCheckpoints,
   runtimeStatesEqual,
   validateRuntimeSnapshot,
 } from './snapshot'
@@ -304,8 +305,8 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
       const previous = structuredClone(state)
       const restored = validateRuntimeSnapshot(snapshot, program)
       assertActivityRollbackSupported(restored.state)
+      checkpoints = restoreCheckpoints(restored)
       state = restored.state
-      checkpoints = restored.checkpoints
       futureStates = []
       checkpointSequence = checkpoints.length
       const effects = historyEffects('runtime.restore', state)

@@ -2,9 +2,11 @@ import type {
   RuntimeCheckpoint,
   RuntimeProgram,
   RuntimeSnapshot,
+  RuntimeSnapshotCheckpoint,
   RuntimeState,
 } from '@advjs/types'
 import { RUNTIME_SNAPSHOT_SCHEMA_VERSION } from '@advjs/types'
+import { isHistoryValue } from './history'
 import { getRuntimeNode } from './state'
 
 export class RuntimeSnapshotError extends Error {
@@ -58,7 +60,7 @@ function assertJsonData(value: unknown, path: string, ancestors: Set<object>): v
   ancestors.delete(value)
 }
 
-function assertRuntimeState(value: unknown, program: RuntimeProgram, path: string): asserts value is RuntimeState {
+function assertRuntimeState(value: unknown, program: RuntimeProgram, path: string, history?: RuntimeState): void {
   if (!isRecord(value))
     invalid(`${path} must be an object`)
 
@@ -112,8 +114,10 @@ function assertRuntimeState(value: unknown, program: RuntimeProgram, path: strin
       invalid(`${path}.stage.audio.ambience has an unknown slot: ${slot}`)
     track(entry, `${path}.stage.audio.ambience.${slot}`)
   }
-  if (!Array.isArray(value.choices) || !Array.isArray(value.visited))
-    invalid(`${path} history is invalid`)
+  for (const key of ['visited', 'choices'] as const) {
+    if (!isHistoryValue(value[key], history?.[key]))
+      invalid(`${path}.${key} history is invalid`)
+  }
   if (value.pendingActivity !== undefined) {
     if (!isRecord(value.pendingActivity)
       || typeof value.pendingActivity.id !== 'string'
@@ -162,7 +166,7 @@ export function validateRuntimeSnapshot(snapshot: unknown, program: RuntimeProgr
   assertJsonData(snapshot, 'snapshot', new Set())
   if (!isRecord(snapshot))
     invalid('snapshot must be an object')
-  if (snapshot.schemaVersion !== RUNTIME_SNAPSHOT_SCHEMA_VERSION)
+  if (snapshot.schemaVersion !== 2 && snapshot.schemaVersion !== RUNTIME_SNAPSHOT_SCHEMA_VERSION)
     invalid(`unsupported schema version: ${String(snapshot.schemaVersion)}`)
   if (!isRecord(snapshot.program)
     || typeof snapshot.program.id !== 'string'
@@ -177,6 +181,7 @@ export function validateRuntimeSnapshot(snapshot: unknown, program: RuntimeProgr
     invalid('snapshot.createdAt must be finite')
 
   assertRuntimeState(snapshot.state, program, 'snapshot.state')
+  const history = snapshot.schemaVersion === 2 ? undefined : snapshot.state as RuntimeState
   if (!Array.isArray(snapshot.checkpoints))
     invalid('snapshot.checkpoints must be an array')
   snapshot.checkpoints.forEach((checkpoint, index) => {
@@ -185,10 +190,45 @@ export function validateRuntimeSnapshot(snapshot: unknown, program: RuntimeProgr
       || !Number.isFinite(checkpoint.createdAt)) {
       invalid(`snapshot.checkpoints[${index}] is invalid`)
     }
-    assertRuntimeState(checkpoint.state, program, `snapshot.checkpoints[${index}].state`)
+    assertRuntimeState(checkpoint.state, program, `snapshot.checkpoints[${index}].state`, history)
   })
 
   return structuredClone(snapshot) as unknown as RuntimeSnapshot
+}
+
+// A restored or plugin-modified checkpoint need not be on the current branch.
+// Only replace exact prefixes. Divergent histories stay self-contained.
+function compactCheckpoint(checkpoint: RuntimeCheckpoint, current: RuntimeState): RuntimeSnapshotCheckpoint {
+  const { visited, choices } = checkpoint.state
+  const sharedVisits = visited.length <= current.visited.length
+    && visited.every((address, index) => address === current.visited[index])
+  const sharedChoices = choices.length <= current.choices.length
+    && choices.every((choice, index) => JSON.stringify(choice) === JSON.stringify(current.choices[index]))
+  return {
+    ...checkpoint,
+    state: {
+      ...checkpoint.state,
+      visited: sharedVisits ? visited.length : visited,
+      choices: sharedChoices ? choices.length : choices,
+    },
+  }
+}
+
+/** Called only after validation and cloning, before installing the restored timeline. */
+export function restoreCheckpoints(snapshot: RuntimeSnapshot): RuntimeCheckpoint[] {
+  if (snapshot.schemaVersion === 2)
+    return snapshot.checkpoints
+  return snapshot.checkpoints.map((checkpoint) => {
+    const { visited, choices } = checkpoint.state
+    return {
+      ...checkpoint,
+      state: {
+        ...checkpoint.state,
+        visited: typeof visited === 'number' ? snapshot.state.visited.slice(0, visited) : visited,
+        choices: typeof choices === 'number' ? snapshot.state.choices.slice(0, choices) : choices,
+      },
+    }
+  })
 }
 
 export function createRuntimeSnapshot(
@@ -200,8 +240,8 @@ export function createRuntimeSnapshot(
   const snapshot: RuntimeSnapshot = {
     schemaVersion: RUNTIME_SNAPSHOT_SCHEMA_VERSION,
     program: { id: program.id, hash: program.hash },
-    state: structuredClone(state),
-    checkpoints: structuredClone(checkpoints),
+    state,
+    checkpoints: checkpoints.map(checkpoint => compactCheckpoint(checkpoint, state)),
     createdAt,
   }
   return validateRuntimeSnapshot(snapshot, program)

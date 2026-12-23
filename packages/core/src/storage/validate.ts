@@ -1,6 +1,8 @@
 import type { RuntimeSaveRecord } from './types'
 import { RUNTIME_SNAPSHOT_SCHEMA_VERSION } from '@advjs/types'
 
+import { isHistoryValue } from '../runtime/history'
+
 export class RuntimeSaveRecordError extends Error {
   readonly code = 'ADV_RUNTIME_INVALID_SAVE_RECORD'
 
@@ -61,7 +63,7 @@ export function validateRuntimeSaveRecord(value: unknown): RuntimeSaveRecord {
   const snapshot = value.snapshot
   if (!isRecord(snapshot))
     invalid('record.snapshot must be an object')
-  if (snapshot.schemaVersion !== RUNTIME_SNAPSHOT_SCHEMA_VERSION)
+  if (snapshot.schemaVersion !== 2 && snapshot.schemaVersion !== RUNTIME_SNAPSHOT_SCHEMA_VERSION)
     invalid(`unsupported snapshot schema: ${String(snapshot.schemaVersion)}`)
   if (!isRecord(snapshot.program)
     || typeof snapshot.program.id !== 'string'
@@ -70,6 +72,18 @@ export function validateRuntimeSaveRecord(value: unknown): RuntimeSaveRecord {
   }
   if (!isRecord(snapshot.state) || !Array.isArray(snapshot.checkpoints))
     invalid('record.snapshot runtime data is invalid')
+  if (snapshot.schemaVersion === RUNTIME_SNAPSHOT_SCHEMA_VERSION) {
+    const { visited, choices } = snapshot.state
+    if (!Array.isArray(visited) || !Array.isArray(choices))
+      invalid('record.snapshot history must be stored in full')
+    for (const checkpoint of snapshot.checkpoints) {
+      if (!isRecord(checkpoint) || !isRecord(checkpoint.state)
+        || !isHistoryValue(checkpoint.state.visited, visited)
+        || !isHistoryValue(checkpoint.state.choices, choices)) {
+        invalid('record.snapshot checkpoint history is invalid')
+      }
+    }
+  }
   if (!Number.isFinite(snapshot.createdAt))
     invalid('record.snapshot.createdAt must be finite')
 

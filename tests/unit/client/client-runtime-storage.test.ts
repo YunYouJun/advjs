@@ -72,6 +72,29 @@ describe('browser runtime storage', () => {
     expect(await storage.get('slot-b')).toBeUndefined()
   })
 
+  it('compresses compact long routes and rejects out-of-range checkpoints', async () => {
+    const webStorage = new MemoryWebStorage()
+    const storage = createBrowserRuntimeStorage({ storage: webStorage })
+    const input = record('compact', 1)
+    const { state } = input.snapshot
+    input.snapshot = {
+      ...input.snapshot,
+      schemaVersion: 3,
+      checkpoints: [{ id: 'previous', createdAt: 1, state: { ...state, visited: 0, choices: 0 } }],
+    }
+    const key = 'advjs:runtime-save:compact'
+    await storage.set(input)
+    expect(JSON.parse(webStorage.getItem(key)!)).toEqual(input)
+    state.variables.story = '剧情'.repeat(20000)
+    await storage.set(input)
+    expect(JSON.parse(webStorage.getItem(key)!).snapshot).toMatch(/^zlib-v1:/)
+    const reopened = createBrowserRuntimeStorage({ storage: webStorage })
+    expect(await reopened.get('compact')).toEqual(input)
+    input.snapshot.checkpoints[0].state.visited = 1
+    await expect(storage.set(input)).rejects.toThrow(/history/)
+    expect((await reopened.get('compact'))?.snapshot.checkpoints[0].state.visited).toBe(0)
+  })
+
   it('round trips large snapshots alongside plain saves after reopening storage', async () => {
     const webStorage = new MemoryWebStorage()
     const storage = createBrowserRuntimeStorage({ storage: webStorage })

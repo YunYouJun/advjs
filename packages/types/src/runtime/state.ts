@@ -3,7 +3,7 @@ import type { RuntimeAudioState } from '../audio/runtime'
 import type { JsonObject } from './json'
 import type { RuntimeAddress, RuntimeEffect } from './program'
 
-export const RUNTIME_SNAPSHOT_SCHEMA_VERSION = 2 as const
+export const RUNTIME_SNAPSHOT_SCHEMA_VERSION = 3 as const
 
 export type RuntimeStatus
   = | 'idle'
@@ -66,13 +66,24 @@ export interface RuntimeCheckpoint {
   createdAt: number
 }
 
-export interface RuntimeSnapshot {
-  schemaVersion: typeof RUNTIME_SNAPSHOT_SCHEMA_VERSION
+/** In a v3 snapshot a number denotes the length of a prefix of the current state's array. */
+export interface RuntimeSnapshotCheckpoint extends Omit<RuntimeCheckpoint, 'state'> {
+  state: Omit<RuntimeState, 'visited' | 'choices'> & {
+    visited: string[] | number
+    choices: RuntimeChoiceRecord[] | number
+  }
+}
+
+interface RuntimeSnapshotBase {
   program: {
     id: string
     hash: string
   }
   state: RuntimeState
-  checkpoints: RuntimeCheckpoint[]
   createdAt: number
 }
+
+export type RuntimeSnapshot = RuntimeSnapshotBase & (
+  | { schemaVersion: 2, checkpoints: RuntimeCheckpoint[] }
+  | { schemaVersion: typeof RUNTIME_SNAPSHOT_SCHEMA_VERSION, checkpoints: RuntimeSnapshotCheckpoint[] }
+)

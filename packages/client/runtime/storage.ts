@@ -8,7 +8,9 @@ const compressedPrefix = 'zlib-v1:'
 
 function encodeRecord(record: RuntimeSaveRecord) {
   const snapshot = JSON.stringify(record.snapshot)
-  if (snapshot.length >= 128 * 1024) {
+  // Long routes with shared checkpoint histories can fall below the legacy cutoff.
+  const threshold = record.snapshot.schemaVersion === 2 ? 128 * 1024 : 32 * 1024
+  if (snapshot.length >= threshold) {
     const bytes = zlibSync(strToU8(snapshot), { level: 1 })
     const encoded = compressedPrefix + btoa(strFromU8(bytes, true))
     if (encoded.length < snapshot.length)
