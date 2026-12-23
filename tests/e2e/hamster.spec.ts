@@ -401,6 +401,34 @@ test.describe('Hamster flagship demo', () => {
     await page.getByRole('button', { name: '读取记录' }).click()
     await page.locator(`.saved-card[data-save-kind="auto"][data-save-index="${latest!.split(':')[1]}"] .saved-card__content`).click()
     await expect(page.getByRole('heading', { name: '观测归档完成' })).toBeVisible()
+
+    const history = page.getByRole('dialog', { name: '历史记录' })
+    const stops = await page.evaluate(() => {
+      const runtime = (window as any).$adv.runtime
+      const snapshot = runtime.snapshot()
+      runtime.back()
+      return { count: runtime.timeline().length, length: JSON.stringify(snapshot).length }
+    })
+    expect(stops.count).toBeGreaterThan(200)
+    expect(stops.length).toBeLessThan(128 * 1024)
+    await page.keyboard.press('l')
+    await expect(history).toBeVisible()
+    await history.getByRole('button', { name: '流程图' }).click()
+    await history.locator('[data-route-address="hamster-cage#summer-afternoon"]').click()
+    await expect(history).toBeHidden()
+    await expect(page.locator('.adv-black')).toContainText('冷气把盛夏挡在玻璃幕墙之外')
+    const first = await page.evaluate(() => {
+      const runtime = (window as any).$adv.runtime
+      const state = runtime.snapshot().state
+      runtime.forward()
+      return state
+    })
+    expect(first.choices).toEqual([])
+    expect(first.variables.starMatched).toBe(false)
+    await page.keyboard.press('l')
+    await history.locator('button.adv-history-entry').first().click()
+    await expect(history).toBeHidden()
+    expect(await page.evaluate(() => (window as any).$adv.runtime.snapshot().state)).toEqual(first)
   })
 })
 

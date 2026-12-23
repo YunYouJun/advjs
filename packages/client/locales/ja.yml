@@ -90,6 +90,11 @@ settings:
   audio_ui: 操作音
   audio_level: '{bus} の音量'
   history:
+    timeline: タイムライン
+    rewind: 戻る
+    choice: 選び直す
+    activity: イベントに戻る
+    unavailable: この履歴には戻れません。履歴を開き直してください。
     empty: 履歴はありません
 play_speed:
   slow: 遅い

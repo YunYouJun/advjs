@@ -95,6 +95,11 @@ settings:
   audio_level: '{bus} Volume'
 
   history:
+    timeline: Timeline
+    rewind: Rewind
+    choice: Choose again
+    activity: Return to activity
+    unavailable: This point is no longer available. Reopen History to refresh.
     empty: No history yet
 
 play_speed:

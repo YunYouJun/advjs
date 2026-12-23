@@ -13,6 +13,7 @@ export type RuntimeCommandName
     | 'complete-activity'
 
 export interface RuntimeTraceInput {
+  checkpointId?: string
   choiceId?: string
   target?: RuntimeAddress
   activityType?: string

@@ -2,12 +2,12 @@ import type {
   JsonObject,
   JsonValue,
   RuntimeAddress,
-  RuntimeCheckpoint,
   RuntimeEffect,
   RuntimeNode,
   RuntimeProgram,
   RuntimeSnapshot,
   RuntimeState,
+  RuntimeTimelineEntry,
   RuntimeTraceEntry,
   RuntimeTraceInput,
   RuntimeUpdate,
@@ -18,19 +18,16 @@ import { RUNTIME_SCHEMA_VERSION } from '@advjs/types'
 import { isRuntimeIdentifier, parseRuntimeTarget } from '../compiler/address'
 import { cloneJsonData } from '../utils/json'
 import { createRuntimeRegistry } from './registry'
-import {
-  createRuntimeSnapshot,
-  restoreCheckpoints,
-  runtimeStatesEqual,
-  validateRuntimeSnapshot,
-} from './snapshot'
+import { validateRuntimeSnapshot } from './snapshot'
 import { createInitialRuntimeState, getRuntimeNode } from './state'
+import { createTimeline } from './timeline'
 import { diffRuntimeVariables } from './trace'
 import { projectRuntimeNode, transitionRuntime } from './transition'
 
 export interface AdvRuntimeOptions {
   program: RuntimeProgram
   initialVariables?: JsonObject
+  /** Keep the whole active route by default. Set 0 to disable history. */
   maxCheckpoints?: number
   maxTraceEntries?: number
   now?: () => number
@@ -51,6 +48,10 @@ export interface AdvRuntime {
   next: () => Promise<RuntimeUpdate>
   choose: (choiceId: string) => Promise<RuntimeUpdate>
   go: (target: RuntimeAddress | string) => Promise<RuntimeUpdate>
+  /** Past stops in chronological order. Does not expose saved states or redo. */
+  timeline: () => RuntimeTimelineEntry[]
+  /** Restore a past occurrence atomically without executing intervening nodes. */
+  rewind: (checkpointId: string) => RuntimeUpdate
   back: () => RuntimeUpdate
   forward: () => RuntimeUpdate
   snapshot: () => RuntimeSnapshot
@@ -69,19 +70,17 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
   const program = cloneJsonData(options.program)
   if (program.schemaVersion !== RUNTIME_SCHEMA_VERSION)
     throw runtimeApiError('ADV_RUNTIME_UNSUPPORTED_PROGRAM', `RuntimeProgram schema ${String(program.schemaVersion)} requires explicit migration to ${RUNTIME_SCHEMA_VERSION}`)
-  const maxCheckpoints = options.maxCheckpoints ?? 100
+  const maxCheckpoints = options.maxCheckpoints
   const maxTraceEntries = options.maxTraceEntries ?? 200
   const now = options.now ?? Date.now
   const registry = createRuntimeRegistry(options.plugins, program.requiredPlugins)
-  if (!Number.isInteger(maxCheckpoints) || maxCheckpoints < 0)
+  if (maxCheckpoints !== undefined && (!Number.isInteger(maxCheckpoints) || maxCheckpoints < 0))
     throw new TypeError('maxCheckpoints must be a non-negative integer')
   if (!Number.isInteger(maxTraceEntries) || maxTraceEntries < 0)
     throw new TypeError('maxTraceEntries must be a non-negative integer')
 
   let state = createInitialRuntimeState(program, options.initialVariables)
-  let checkpoints: RuntimeCheckpoint[] = []
-  let futureStates: RuntimeState[] = []
-  let checkpointSequence = 0
+  const timeline = createTimeline(state, maxCheckpoints, now, registry.activitySupportsRollback)
   let traceSequence = 0
   const traceEntries: RuntimeTraceEntry[] = []
   const subscribers = new Set<RuntimeSubscriber>()
@@ -140,25 +139,6 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
     return published
   }
 
-  const addCheckpoint = (checkpointState: RuntimeState): void => {
-    if (maxCheckpoints === 0)
-      return
-    const previous = checkpoints.at(-1)
-    if (previous && runtimeStatesEqual(previous.state, checkpointState))
-      return
-
-    const createdAt = now()
-    if (!Number.isFinite(createdAt))
-      throw new TypeError('now() must return a finite number')
-    checkpoints.push({
-      id: `checkpoint-${createdAt}-${++checkpointSequence}`,
-      state: structuredClone(checkpointState),
-      createdAt,
-    })
-    if (checkpoints.length > maxCheckpoints)
-      checkpoints.splice(0, checkpoints.length - maxCheckpoints)
-  }
-
   const shouldCheckpoint = (command: RuntimeCommand): boolean => {
     if (state.status === 'idle' || state.status === 'ended' || state.status === 'error')
       return false
@@ -172,12 +152,10 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
 
   const dispatch = async (command: RuntimeCommand): Promise<RuntimeUpdate> => {
     const previous = structuredClone(state)
-    const checkpoint = shouldCheckpoint(command) ? structuredClone(state) : undefined
-    const update = transitionRuntime(program, state, command, registry)
-    if (checkpoint)
-      addCheckpoint(checkpoint)
+    const routes: string[] = []
+    const update = transitionRuntime(program, state, command, registry, routes)
+    timeline.record(previous, update.state, routes, shouldCheckpoint(command))
     state = update.state
-    futureStates = []
     recordTrace(commandMetadata(command, previous), previous, update)
     return publish(update)
   }
@@ -209,25 +187,14 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
     return effects
   }
 
-  const moveForward = (): RuntimeUpdate => {
-    const previous = structuredClone(state)
-    const next = futureStates.at(-1)
-    if (!next) {
-      throw runtimeApiError(
-        'ADV_RUNTIME_NO_FUTURE',
-        'No runtime future state is available',
-      )
-    }
-    assertActivityRollbackSupported(previous)
-    assertActivityRollbackSupported(next)
-    addCheckpoint(previous)
-    futureStates.pop()
-    state = structuredClone(next)
+  const navigate = (command: 'back' | 'forward', checkpointId?: string): RuntimeUpdate => {
+    const previous = state
+    state = timeline.move(command, checkpointId)
     const update = {
       state,
-      effects: historyEffects('runtime.forward', state),
-    } satisfies RuntimeUpdate
-    recordTrace({ command: 'forward' }, previous, update)
+      effects: historyEffects(command === 'back' ? 'runtime.back' : 'runtime.forward', state),
+    }
+    recordTrace({ command, ...(checkpointId ? { input: { checkpointId } } : {}) }, previous, update)
     return publish(update)
   }
 
@@ -272,43 +239,23 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
       return projectRuntimeNode(node, state)
     },
     start: () => dispatch({ type: 'start' }),
-    next: async () => futureStates.length > 0
-      ? moveForward()
+    next: async () => timeline.hasFuture()
+      ? navigate('forward')
       : dispatch({ type: 'next' }),
     choose: choiceId => dispatch({ type: 'choose', choiceId }),
     completeActivity: result => dispatch({ type: 'complete-activity', result: structuredClone(result) }),
     go: async target => dispatch({ type: 'go', target: resolveTarget(target) }),
-    back() {
-      const previous = structuredClone(state)
-      const checkpoint = checkpoints.at(-1)
-      if (!checkpoint) {
-        throw runtimeApiError(
-          'ADV_RUNTIME_NO_CHECKPOINT',
-          'No runtime checkpoint is available',
-        )
-      }
-      assertActivityRollbackSupported(previous)
-      assertActivityRollbackSupported(checkpoint.state)
-      checkpoints.pop()
-      futureStates.push(previous)
-      state = structuredClone(checkpoint.state)
-      const update = {
-        state,
-        effects: historyEffects('runtime.back', state),
-      } satisfies RuntimeUpdate
-      recordTrace({ command: 'back' }, previous, update)
-      return publish(update)
-    },
-    forward: moveForward,
-    snapshot: () => createRuntimeSnapshot(program, state, checkpoints, now()),
+    timeline: timeline.entries,
+    rewind: id => navigate('back', id),
+    back: () => navigate('back'),
+    forward: () => navigate('forward'),
+    snapshot: () => timeline.snapshot(program, state),
     restore(snapshot) {
       const previous = structuredClone(state)
       const restored = validateRuntimeSnapshot(snapshot, program)
       assertActivityRollbackSupported(restored.state)
-      checkpoints = restoreCheckpoints(restored)
+      timeline.restore(restored)
       state = restored.state
-      futureStates = []
-      checkpointSequence = checkpoints.length
       const effects = historyEffects('runtime.restore', state)
       const update = {
         state,

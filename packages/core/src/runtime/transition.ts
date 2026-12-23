@@ -115,6 +115,7 @@ function enterUntilPause(
   program: RuntimeProgram,
   state: RuntimeState,
   registry: RuntimeRegistry,
+  routes?: string[],
 ): RuntimeUpdate {
   const effects: RuntimeEffect[] = []
   let silentSteps = 0
@@ -139,6 +140,8 @@ function enterUntilPause(
     }
 
     const address = runtimeAddressKey(state.cursor)
+    if (node.kind === 'anchor' || node.id === program.chapters[state.cursor.chapterId].entry)
+      routes?.push(address)
     if (!state.visited.includes(address))
       state.visited.push(address)
 
@@ -266,15 +269,16 @@ export function transitionRuntime(
   previous: RuntimeState,
   command: RuntimeCommand,
   registry: RuntimeRegistry = createRuntimeRegistry(),
+  routes?: string[],
 ): RuntimeUpdate {
   const state = structuredClone(previous)
 
   if (command.type === 'start')
-    return enterUntilPause(program, state, registry)
+    return enterUntilPause(program, state, registry, routes)
 
   if (command.type === 'go') {
     state.cursor = structuredClone(command.target)
-    return enterUntilPause(program, state, registry)
+    return enterUntilPause(program, state, registry, routes)
   }
 
   if (command.type === 'complete-activity') {
@@ -296,13 +300,13 @@ export function transitionRuntime(
     moveToNext(state, activityNode?.next)
     if (!activityNode?.next)
       return { state, effects }
-    const next = enterUntilPause(program, state, registry)
+    const next = enterUntilPause(program, state, registry, routes)
     return { state: next.state, effects: [...effects, ...next.effects] }
   }
 
   const current = getRuntimeNode(program, state.cursor)
   if (!current)
-    return enterUntilPause(program, state, registry)
+    return enterUntilPause(program, state, registry, routes)
 
   if (command.type === 'next') {
     if (state.status === 'waiting-choice')
@@ -310,7 +314,7 @@ export function transitionRuntime(
     if (state.status === 'waiting-activity')
       throw new Error('ADV_RUNTIME_ACTIVITY_PENDING: The activity must be completed before advancing')
     moveToNext(state, current.next)
-    return state.status === 'ended' ? { state, effects: [] } : enterUntilPause(program, state, registry)
+    return state.status === 'ended' ? { state, effects: [] } : enterUntilPause(program, state, registry, routes)
   }
 
   if (current.kind !== 'choices')
@@ -327,7 +331,7 @@ export function transitionRuntime(
   if (choice.actions?.length)
     registry.runActions(state, choice.actions)
   moveToNext(state, choice.target ?? current.next)
-  return state.status === 'ended' ? { state, effects: [] } : enterUntilPause(program, state, registry)
+  return state.status === 'ended' ? { state, effects: [] } : enterUntilPause(program, state, registry, routes)
 }
 
 export { createInitialRuntimeState } from './state'

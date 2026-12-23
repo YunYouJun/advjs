@@ -3,7 +3,7 @@ import type { RuntimeAudioState } from '../audio/runtime'
 import type { JsonObject } from './json'
 import type { RuntimeAddress, RuntimeEffect } from './program'
 
-export const RUNTIME_SNAPSHOT_SCHEMA_VERSION = 3 as const
+export const RUNTIME_SNAPSHOT_SCHEMA_VERSION = 4 as const
 
 export type RuntimeStatus
   = | 'idle'
@@ -66,12 +66,28 @@ export interface RuntimeCheckpoint {
   createdAt: number
 }
 
-/** In a v3 snapshot a number denotes the length of a prefix of the current state's array. */
+/** In a compact snapshot a number denotes the length of a prefix of the current state's array. */
 export interface RuntimeSnapshotCheckpoint extends Omit<RuntimeCheckpoint, 'state'> {
   state: Omit<RuntimeState, 'visited' | 'choices'> & {
     visited: string[] | number
     choices: RuntimeChoiceRecord[] | number
   }
+}
+
+/** A recorded stop before the current position. IDs distinguish visits to the same address. */
+export interface RuntimeTimelineEntry {
+  id: string
+  cursor: RuntimeAddress
+  status: RuntimeStatus
+  /** Chapter entries and anchors crossed on the way into this stop. */
+  routes: string[]
+  canRewind: boolean
+}
+
+/** Omitted variables and stage inherit the corresponding block from the preceding stop. */
+export interface RuntimeTimelineCheckpoint extends Omit<RuntimeCheckpoint, 'state'> {
+  routes?: string[]
+  state: Omit<RuntimeSnapshotCheckpoint['state'], 'variables' | 'stage'> & Partial<Pick<RuntimeState, 'variables' | 'stage'>>
 }
 
 interface RuntimeSnapshotBase {
@@ -85,5 +101,6 @@ interface RuntimeSnapshotBase {
 
 export type RuntimeSnapshot = RuntimeSnapshotBase & (
   | { schemaVersion: 2, checkpoints: RuntimeCheckpoint[] }
-  | { schemaVersion: typeof RUNTIME_SNAPSHOT_SCHEMA_VERSION, checkpoints: RuntimeSnapshotCheckpoint[] }
+  | { schemaVersion: 3, checkpoints: RuntimeSnapshotCheckpoint[] }
+  | { schemaVersion: typeof RUNTIME_SNAPSHOT_SCHEMA_VERSION, checkpoints: RuntimeTimelineCheckpoint[], routes?: string[] }
 )
