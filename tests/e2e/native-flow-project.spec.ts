@@ -166,6 +166,14 @@ for (const branch of ['phone', 'school']) {
     const choice = page.getByRole('button', { name: branch === 'phone' ? 'Check your phone for clues' : 'Go to school and see if anything feels off', exact: true })
     await expect(choice).toBeVisible()
     await page.screenshot({ path: join(directory, `flow-choices-normal-${branch}-${info.project.name}.png`), animations: 'disabled', scale: 'css' })
+    // Landscape phones exceed the narrow width breakpoint but still shrink the fixed stage.
+    await page.setViewportSize({ width: 667, height: 375 })
+    await expect.poll(() => choice.evaluate((button) => {
+      const bounds = button.getBoundingClientRect()
+      const scale = bounds.width / button.offsetWidth
+      return bounds.height >= 43.9 && Number.parseFloat(getComputedStyle(button).fontSize) * scale >= 13.9
+        && button.scrollWidth <= button.clientWidth && bounds.right <= window.innerWidth
+    })).toBe(true)
     await page.setViewportSize({ width: 320, height: 900 })
     await expect.poll(() => page.locator('body').evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
     await choice.scrollIntoViewIfNeeded()
