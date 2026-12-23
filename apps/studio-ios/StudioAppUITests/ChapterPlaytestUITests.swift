@@ -6,9 +6,12 @@ final class ChapterPlaytestUITests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            originalOrientation = XCUIDevice.shared.orientation
-            XCUIDevice.shared.orientation = .landscapeLeft
+        // A simulator keeps its orientation across test-runner launches.
+        let device = XCUIDevice.shared
+        let target: UIDeviceOrientation = UIDevice.current.userInterfaceIdiom == .pad ? .landscapeLeft : .portrait
+        if device.orientation != target {
+            originalOrientation = device.orientation
+            device.orientation = target
         }
     }
 
@@ -479,13 +482,6 @@ final class ChapterPlaytestUITests: XCTestCase {
         try openOfflineFixture(app)
         let web = app.webViews.firstMatch
         waitForPlayerDialogue("断网也能试玩吗", in: app)
-        // Keep a stable landscape viewport for the language round trip.
-        // tearDown restores the original device orientation.
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            originalOrientation = XCUIDevice.shared.orientation
-            XCUIDevice.shared.orientation = .landscapeLeft
-            XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        }
         let close = app.buttons["close-player"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 10))
         let closeFrame = close.frame
@@ -500,9 +496,18 @@ final class ChapterPlaytestUITests: XCTestCase {
         settingsLocation.tap()
         let font = app.buttons["player-setting-font"].firstMatch
         XCTAssertTrue(font.waitForExistence(timeout: 10))
-        let more = app.buttons["player-settings-more"].firstMatch
-        for _ in 0..<4 where !more.isHittable { app.swipeUp() }
-        more.tap()
+        func showWebSettings() {
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                let resize = app.buttons["player-settings-resize"].firstMatch
+                XCTAssertTrue(resize.waitForExistence(timeout: 8))
+                resize.tap()
+            }
+            let more = app.buttons["player-settings-more"].firstMatch
+            for _ in 0..<5 where !more.exists || !more.isHittable { app.swipeUp() }
+            XCTAssertTrue(more.waitForExistence(timeout: 5), "Missing More Game Settings")
+            more.tap()
+        }
+        showWebSettings()
         let textSettings = web.buttons["Text"].firstMatch
         XCTAssertTrue(textSettings.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(textSettings.frame.intersects(optionsFrame))
@@ -530,8 +535,8 @@ final class ChapterPlaytestUITests: XCTestCase {
             XCTAssertEqual(finish.label, done)
             XCTAssertTrue(font.label.contains(size), font.debugDescription)
             if reopenWeb {
-                for _ in 0..<4 where !more.isHittable { app.swipeUp() }
-                more.tap()
+                showWebSettings()
+                XCTAssertTrue(web.buttons["会話"].firstMatch.waitForExistence(timeout: 10))
             } else {
                 finish.tap()
                 XCTAssertTrue(localizedGear.waitForExistence(timeout: 8))
