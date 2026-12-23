@@ -22,7 +22,7 @@ export function toPlayerCharacter(character: AdvCharacter): AdvCharacter {
             src,
             class: className,
             style,
-            sprite: sprite ? { frameWidth: sprite.frameWidth, frameHeight: sprite.frameHeight, frames: sprite.frames, fps: sprite.fps, loop: sprite.loop } : undefined,
+            sprite: sprite ? { frameWidth: sprite.frameWidth, frameHeight: sprite.frameHeight, frames: sprite.frames, fps: sprite.fps, loop: sprite.loop, playOn: sprite.playOn } : undefined,
           }]
         }))
       : undefined,

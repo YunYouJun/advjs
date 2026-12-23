@@ -167,3 +167,38 @@ it('stops safely when runtime advancement rejects', async () => {
   expect(warning).toHaveBeenCalledOnce()
   warning.mockRestore()
 })
+
+it('tracks unvoiced dialogue until reveal and suspends speech during pause or skip', () => {
+  const { auto, current, state } = createPlayback()
+  expect(auto.speaking.value).toBe(false)
+  current.value = { id: 'first', kind: 'dialog' } as RuntimeNode
+  expect(auto.speaking.value).toBe(true)
+  auto.paused.value = true
+  expect(auto.speaking.value).toBe(false)
+  auto.paused.value = false
+  expect(auto.speaking.value).toBe(true)
+  auto.notifyPrintDone()
+  expect(auto.speaking.value).toBe(false)
+  current.value = { id: 'second', kind: 'dialog' } as RuntimeNode
+  expect(auto.speaking.value).toBe(true)
+  auto.toggleSkip()
+  expect(auto.speaking.value).toBe(false)
+  auto.toggleSkip()
+  state.value = { status: 'ended' }
+  expect(auto.speaking.value).toBe(false)
+})
+
+it('uses voice duration even when the typewriter finishes earlier or later', () => {
+  const { auto, current, voicePlaying } = createPlayback()
+  current.value = { id: 'long', kind: 'dialog' } as RuntimeNode
+  voicePlaying.value = true
+  auto.notifyPrintDone()
+  expect(auto.speaking.value).toBe(true)
+  voicePlaying.value = false
+  expect(auto.speaking.value).toBe(false)
+  current.value = { id: 'short', kind: 'dialog' } as RuntimeNode
+  voicePlaying.value = true
+  expect(auto.speaking.value).toBe(true)
+  voicePlaying.value = false
+  expect(auto.speaking.value).toBe(false)
+})

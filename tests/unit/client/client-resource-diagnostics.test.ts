@@ -1,13 +1,14 @@
 // @vitest-environment node
 
-import type { AdvGameConfig } from '@advjs/types'
+import type { AdvGameConfig, AdvTachie } from '@advjs/types'
 import { describe, expect, it } from 'vitest'
 import {
   validateSpritesheetDeclarations,
   validateSpritesheetImages,
 } from '../../../packages/client/runtime/resource-diagnostics'
+import { toPlayerCharacter } from '../../../packages/core/src/project/runtime-config'
 
-function config(sprite: { frameWidth: number, frameHeight: number, frames: number, fps: number }): AdvGameConfig {
+function config(sprite: NonNullable<AdvTachie['sprite']>): AdvGameConfig {
   return {
     title: 'fixture',
     description: '',
@@ -25,6 +26,14 @@ function config(sprite: { frameWidth: number, frameHeight: number, frames: numbe
 }
 
 describe('client presentation resource diagnostics', () => {
+  it('preserves speaking triggers in player config and requires a closed and an open frame', () => {
+    const sprite = { frameWidth: 32, frameHeight: 32, frames: 2, fps: 6, playOn: 'speaking' } as const
+    const game = config(sprite)
+    expect(validateSpritesheetDeclarations(game)).toEqual([])
+    expect(toPlayerCharacter(game.characters![0]!).tachies?.running?.sprite?.playOn).toBe('speaking')
+    expect(validateSpritesheetDeclarations(config({ ...sprite, frames: 1 }))).toHaveLength(1)
+  })
+
   it('rejects invalid declarations', () => {
     const diagnostics = validateSpritesheetDeclarations(config({
       frameWidth: 0,
