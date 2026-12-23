@@ -69,7 +69,7 @@ const actionMenu = computed<ToolbarDropdown>(() => ({
           onClick: () => emit('playtest'),
         }]
       : []),
-    ...((props.data.kind === 'story' || props.data.kind === 'choice') && props.data.source?.path.endsWith('.adv.md')
+    ...((props.data.kind === 'choice' || (props.data.kind === 'story' && (props.data.runtimeKind === 'dialogue' || props.data.runtimeKind === 'narration'))) && props.data.source?.path.endsWith('.adv.md')
       ? [{
           type: 'item' as const,
           icon: 'i-ri-edit-line',

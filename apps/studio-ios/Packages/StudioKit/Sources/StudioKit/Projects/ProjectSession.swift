@@ -450,6 +450,119 @@ public final class ProjectSession: Identifiable {
         try await load()
     }
 
+    public enum StoryProposalApplyError: LocalizedError, Sendable, Equatable {
+        case cannotApply
+        case unsavedDrafts
+        case unresolvedConflicts
+        case revisionMismatch
+        case sourceChanged(String)
+
+        public var errorDescription: String? {
+            switch self {
+            case .cannotApply:
+                String(localized: "This proposal did not pass the zero-error gate and cannot be applied.")
+            case .unsavedDrafts:
+                String(localized: "Save or discard local drafts before applying this proposal.")
+            case .unresolvedConflicts:
+                String(localized: "Resolve external file conflicts before applying this proposal.")
+            case .revisionMismatch:
+                String(localized: "The project changed after this proposal was reviewed. Re-review before applying.")
+            case .sourceChanged(let path):
+                String(localized: "File changed externally before writing: \(path)")
+            }
+        }
+    }
+
+    /// Apply a reviewed `EngineStoryProposalReview` using conditional coordinated writes.
+    /// Revalidates drafts, conflicts, canonical revision, and per-file SHA-256 baseline before writing.
+    @discardableResult
+    public func applyStoryProposalReview(_ review: EngineStoryProposalReview) async throws -> [String] {
+        guard review.canApply, !review.writes.isEmpty else {
+            throw StoryProposalApplyError.cannotApply
+        }
+        guard drafts.isEmpty else {
+            throw StoryProposalApplyError.unsavedDrafts
+        }
+        guard conflicts.isEmpty else {
+            throw StoryProposalApplyError.unresolvedConflicts
+        }
+        guard let root else {
+            throw ProjectLibraryError.unavailable
+        }
+
+        let freshSnapshot = try await readSnapshot(root, watcher)
+        let currentRevision = try await engine.storyNodeContext(
+            files: freshSnapshot.files,
+            chapterId: review.chapters.first?.chapterId ?? ""
+        ).projectRevision
+        guard currentRevision == review.projectRevision else {
+            throw StoryProposalApplyError.revisionMismatch
+        }
+        guard drafts.isEmpty else {
+            throw StoryProposalApplyError.unsavedDrafts
+        }
+        guard conflicts.isEmpty else {
+            throw StoryProposalApplyError.unresolvedConflicts
+        }
+
+        var targets: [(path: String, url: URL, expected: String, content: String, expectedSHA: String, contentSHA: String)] = []
+        var previousContents: [String: String?] = [:]
+        for write in review.writes {
+            let url = try fileURL(write.path)
+            let expectedData = Data(write.expected.utf8)
+            let contentData = Data(write.content.utf8)
+            targets.append((
+                write.path,
+                url,
+                write.expected,
+                write.content,
+                DraftStore.sha256(expectedData),
+                DraftStore.sha256(contentData)
+            ))
+            previousContents[write.path] = write.expected
+        }
+
+        var written: [(path: String, url: URL, expectedData: Data, contentSHA: String)] = []
+        do {
+            for target in targets {
+                do {
+                    try CoordinatedFiles.write(
+                        Data(target.content.utf8),
+                        to: target.url,
+                        matching: target.expectedSHA,
+                        filePresenter: watcher
+                    )
+                    written.append((target.path, target.url, Data(target.expected.utf8), target.contentSHA))
+                }
+                catch CoordinatedFiles.WriteError.sourceChanged {
+                    throw StoryProposalApplyError.sourceChanged(target.path)
+                }
+            }
+        }
+        catch {
+            // Conditional rollback: never overwrite an intervening external edit.
+            for entry in written.reversed() {
+                try? CoordinatedFiles.write(
+                    entry.expectedData,
+                    to: entry.url,
+                    matching: entry.contentSHA,
+                    filePresenter: watcher
+                )
+            }
+            throw error
+        }
+
+        let changedPaths = targets.map(\.path)
+        lastProposalUndo = ProjectPatchUndoRecord(
+            summary: review.summary?.isEmpty == false ? review.summary! : String(localized: "Story Proposal"),
+            changedPaths: changedPaths,
+            previousContents: previousContents,
+            appliedAt: .now
+        )
+        try await load()
+        return changedPaths
+    }
+
     /// The URL of a project-relative path, refusing paths that leave the project.
     public func fileURL(_ path: String) throws -> URL {
         guard let root else { throw ProjectLibraryError.unavailable }

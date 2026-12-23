@@ -64,6 +64,10 @@ Interactive ADV narrative player with context awareness, multi-chapter navigatio
 - **Save / Load** (v0.3): `adv play save|load|saves|delete-save --slot <name>` — named bookmarks before risky branches
 - **Stage state** (v0.3): every output node carries `stage.tachieRich` (with `appearance`) and `stage.bgmHint` (mood tag)
 
+### adv-story-edit
+
+Safely edit existing `.adv.md` chapters through MCP context anchors and zero-error-gated `schemaVersion: 1` Markdown proposals (`adv_story_node_context` → full baseline read → `adv_story_proposal_plan` → Editor / iOS Studio review).
+
 ### adv-create (v0.3.0)
 
 Create a complete ADV.JS visual novel project from a concept description, using MCP bulk-creation tools.

@@ -38,8 +38,9 @@ Build a JSON object strictly matching the proposal schema:
 
 Guidelines:
 
+- Read the complete baseline `.adv.md` chapter file before emitting a `raw-text` patch; never construct a whole-file replacement from only the bounded `sourceWindow` snippet.
+- Preserve every unrelated line, branch, explicit heading anchor (`{#id}`), `lineId`, and byte outside the intended edit.
 - Only use allowlisted patch kinds: `raw-text` or `frontmatter-set` (`title`, `id`, `plotSummary`, `summary`, `description`, `tags`).
-- Preserve existing explicit heading anchors (`{#id}`) and `lineId` metadata unless intentionally renaming a target and updating every incoming link.
 - Keep line endings consistent with the baseline file and never emit unpaired UTF-16 surrogates.
 - Never silently alter `variables/set` actions or unrelated branches.
 

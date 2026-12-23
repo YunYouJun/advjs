@@ -7320,9 +7320,14 @@
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "可采纳写入" } }
       }
     },
-    "Blocked": {
+    "Status": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已阻止" } }
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "状态" } }
+      }
+    },
+    "Compact diff preview truncated; expand Full Resulting Content below.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "紧凑差异预览已截断，请展开下方「查看完整写入后文本」核对。" } }
       }
     },
     "Baseline Revision": {

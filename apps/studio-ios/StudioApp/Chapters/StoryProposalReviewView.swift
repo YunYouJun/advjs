@@ -13,6 +13,8 @@ struct StoryProposalReviewView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var rawJSON = ""
+    @State private var reviewedJSON = ""
+    @State private var reviewGeneration = 0
     @State private var review: EngineStoryProposalReview?
     @State private var errorMessage: String?
     @State private var isReviewing = false
@@ -28,9 +30,11 @@ struct StoryProposalReviewView: View {
                     .accessibilityLabel("Proposal JSON")
                     .accessibilityIdentifier("story-proposal-json-input")
                     .onChange(of: rawJSON) { _, _ in
+                        reviewGeneration += 1
                         if review != nil {
                             review = nil
                         }
+                        reviewedJSON = ""
                         errorMessage = nil
                     }
                 HStack {
@@ -41,11 +45,13 @@ struct StoryProposalReviewView: View {
                         }
                         #endif
                     }
+                    .buttonStyle(.borderless)
                     .accessibilityIdentifier("story-proposal-paste")
                     Spacer()
                     Button("Review & Validate") {
                         Task { await runReview() }
                     }
+                    .buttonStyle(.borderless)
                     .disabled(rawJSON.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isReviewing || isApplying)
                     .accessibilityIdentifier("story-proposal-review-button")
                 }
@@ -79,7 +85,10 @@ struct StoryProposalReviewView: View {
                     .accessibilityIdentifier("story-proposal-gate-status")
                     LabeledContent("Baseline Revision", value: String(review.currentRevision.prefix(19)))
                     LabeledContent("After Revision", value: String(review.afterRevision.prefix(19)))
-                    LabeledContent("Compilation Errors", value: "\(review.beforeErrorCount) → \(review.afterErrorCount)")
+                    LabeledContent(
+                        "Compilation Errors",
+                        value: "\(review.beforeErrorCount.formatted()) → \(review.afterErrorCount.formatted())"
+                    )
                     if !review.blockedReasons.isEmpty {
                         ForEach(review.blockedReasons, id: \.self) { reason in
                             Label(reason, systemImage: "xmark.circle")
@@ -130,6 +139,11 @@ struct StoryProposalReviewView: View {
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
+                                if fileDiff.truncated {
+                                    Label("Compact diff preview truncated; expand Full Resulting Content below.", systemImage: "exclamationmark.triangle")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
                                 ForEach(Array(fileDiff.lines.enumerated()), id: \.offset) { _, line in
                                     let prefix = line.type == "added" ? "+" : (line.type == "removed" ? "−" : " ")
                                     Text("\(prefix) \(line.text)")
@@ -143,8 +157,11 @@ struct StoryProposalReviewView: View {
                                         .textSelection(.enabled)
                                 }
                             } label: {
-                                LabeledContent(fileDiff.path, value: "+\(fileDiff.addedLines) / −\(fileDiff.removedLines)")
-                                    .font(.caption.monospaced())
+                                LabeledContent(
+                                    fileDiff.path,
+                                    value: "+\(fileDiff.addedLines.formatted()) / −\(fileDiff.removedLines.formatted())"
+                                )
+                                .font(.caption.monospaced())
                             }
                         }
                     }
@@ -153,12 +170,15 @@ struct StoryProposalReviewView: View {
         }
         .navigationTitle("Review Story Proposal")
         .navigationBarTitleDisplayMode(.inline)
+        .onDisappear {
+            reviewGeneration += 1
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Apply") {
                     Task { await applyReview() }
                 }
-                .disabled(review?.canApply != true || isApplying || isReviewing)
+                .disabled(review?.canApply != true || rawJSON != reviewedJSON || isApplying || isReviewing)
                 .accessibilityIdentifier("story-proposal-apply-button")
             }
         }
@@ -176,33 +196,44 @@ struct StoryProposalReviewView: View {
     }
 
     private func runReview() async {
+        reviewGeneration += 1
+        let generation = reviewGeneration
+        let inputJSON = rawJSON
         isReviewing = true
         errorMessage = nil
-        defer { isReviewing = false }
+        defer {
+            if generation == reviewGeneration {
+                isReviewing = false
+            }
+        }
         do {
-            review = try await session.reviewStoryProposal(proposalJSON: rawJSON)
+            let result = try await session.reviewStoryProposal(proposalJSON: inputJSON)
+            guard generation == reviewGeneration, rawJSON == inputJSON else { return }
+            review = result
+            reviewedJSON = inputJSON
         }
         catch {
+            guard generation == reviewGeneration else { return }
             review = nil
+            reviewedJSON = ""
             errorMessage = StudioAlert.describe(error)
         }
     }
 
     private func applyReview() async {
-        guard let review, review.canApply else { return }
+        guard let review, review.canApply, rawJSON == reviewedJSON else { return }
+        let generation = reviewGeneration
         isApplying = true
         errorMessage = nil
         defer { isApplying = false }
         do {
-            let patches = review.writes.map { AgentPatch.rawText(path: $0.path, content: $0.content) }
-            try await session.applyProposal(
-                summary: review.summary?.isEmpty == false ? review.summary! : String(localized: "Story Proposal"),
-                patches: patches
-            )
+            try await session.applyStoryProposalReview(review)
+            guard generation == reviewGeneration else { return }
             appliedFeedback += 1
             dismiss()
         }
         catch {
+            guard generation == reviewGeneration else { return }
             errorMessage = StudioAlert.describe(error)
             model.report(error)
         }

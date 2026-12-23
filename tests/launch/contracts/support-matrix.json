@@ -90,6 +90,7 @@
     ],
     "optional": [
       "adv-story",
+      "adv-story-edit",
       "adv-adapt",
       "adv-theme"
     ],

@@ -441,11 +441,14 @@ test('playtests from a Story Map node with unique live radar badge and locate-pl
   await expect(banner).toContainText('节点跳测中')
 
   await banner.getByRole('button', { name: '返回流程图' }).click()
-  await expect(flow.locator('[data-testid="flow-node-playing"]')).toHaveCount(1)
+  const playingBadges = flow.locator('[data-testid="flow-node-playing"]')
+  await expect(playingBadges).toHaveCount(1)
+  await expect(flow.locator('[data-flow-playing="true"]')).toContainText('原稿')
   const locateBtn = flow.getByTestId('flow-locate-playing')
   await expect(locateBtn).toBeEnabled()
   await locateBtn.click()
-  await expect(flow.locator('[data-testid="flow-node-playing"]')).toHaveCount(1)
+  await expect(playingBadges).toHaveCount(1)
+  await expect(flow.locator('[data-flow-playing="true"]')).toContainText('原稿')
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -499,13 +502,25 @@ test('reviews a Markdown proposal, blocks stale revisions, applies valid changes
   await expect(drawer.getByTestId('proposal-node-changes')).toBeVisible()
   await expect(drawer.getByTestId('proposal-apply-btn')).toBeEnabled()
 
-  // 3. Narrow 320px check while proposal drawer is open
-  const pane = main
-  await pane.evaluate(element => Object.assign((element as HTMLElement).style, { width: '320px', flex: '0 0 320px' }))
+  // 3. Narrow check while proposal drawer is open (real layout overflow check)
+  await drawer.locator('.proposal-file-diff').first().locator('summary').first().click()
+  await drawer.getByTestId('proposal-full-content').locator('summary').first().click()
+  await expect(drawer.getByTestId('proposal-full-content')).toContainText(updatedText)
+  await main.evaluate(element => Object.assign((element as HTMLElement).style, { width: '320px', flex: '0 0 320px' }))
   await expect.poll(() => flow.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
-  await pane.evaluate(element => Object.assign((element as HTMLElement).style, { width: '', flex: '' }))
+  await main.evaluate(element => Object.assign((element as HTMLElement).style, { width: '', flex: '' }))
 
-  // 4. Apply writes to disk and reprojects Story Map
+  // 4. External edit between Review and Apply must block writing stale bytes
+  await writeFile(join(projectRoot, startPath), `${startContent}\n<!-- concurrent edit -->\n`)
+  await drawer.getByTestId('proposal-apply-btn').click()
+  await expect(drawer.getByTestId('proposal-error')).toBeVisible()
+  expect(await readFile(join(projectRoot, startPath), 'utf8')).toContain('concurrent edit')
+
+  // 5. Restore baseline, re-review, and apply cleanly
+  await writeFile(join(projectRoot, startPath), startContent)
+  await drawer.getByTestId('proposal-json-input').fill(validProposal)
+  await drawer.getByTestId('proposal-review-btn').click()
+  await expect(drawer.getByTestId('proposal-gate')).toHaveAttribute('data-can-apply', 'true')
   await drawer.getByTestId('proposal-apply-btn').click()
   await expect.poll(async () => readFile(join(projectRoot, startPath), 'utf8')).toContain(updatedText)
   await flow.getByRole('button', { name: '全部剧情详情', exact: true }).click()

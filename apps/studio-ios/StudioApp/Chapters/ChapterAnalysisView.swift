@@ -1,4 +1,5 @@
 import StudioKit
+import StudioUI
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -9,7 +10,8 @@ struct ChapterAnalysisView: View {
     @Environment(PlaytestCoordinator.self) private var playtest
     @State private var compilation: EngineCompilation?
     @State private var failed = false
-    @State private var contextNotice: String?
+    @State private var contextNotice: (text: String, isError: Bool)?
+    @State private var copyGeneration = 0
 
     private var input: EngineProjectInput? { try? session.sourceInput(.draft) }
 
@@ -76,9 +78,12 @@ struct ChapterAnalysisView: View {
                 }
                 if let contextNotice {
                     Section {
-                        Label(contextNotice, systemImage: "checkmark.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Label(
+                            contextNotice.text,
+                            systemImage: contextNotice.isError ? "exclamationmark.triangle" : "checkmark.circle"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(contextNotice.isError ? StudioTheme.danger : .secondary)
                     }
                 }
                 Section("Diagnostics") {
@@ -137,6 +142,9 @@ struct ChapterAnalysisView: View {
             }
             catch { if !Task.isCancelled { failed = true } }
         }
+        .onDisappear {
+            copyGeneration += 1
+        }
         .navigationTitle("Diagnostics and Program")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -146,15 +154,19 @@ struct ChapterAnalysisView: View {
     }
 
     private func copyNodeContext(chapterId: String, nodeId: String) async {
+        copyGeneration += 1
+        let generation = copyGeneration
         do {
             let ctx = try await session.storyNodeContext(chapterId: chapterId, nodeId: nodeId)
+            guard generation == copyGeneration else { return }
             #if canImport(UIKit)
             UIPasteboard.general.string = ctx.markdown
             #endif
-            contextNotice = String(localized: "Copied AI context (\(ctx.projectRevision.prefix(19)))")
+            contextNotice = (String(localized: "Copied AI context (\(ctx.projectRevision.prefix(19)))"), false)
         }
         catch {
-            contextNotice = StudioAlert.describe(error)
+            guard generation == copyGeneration else { return }
+            contextNotice = (StudioAlert.describe(error), true)
         }
     }
 }

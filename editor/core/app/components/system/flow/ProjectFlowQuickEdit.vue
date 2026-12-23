@@ -2,6 +2,7 @@
 import type { ProjectFlowSource } from '../../../utils/project-flow'
 import type { StoryQuickEditTarget } from '../../../utils/story-quick-edit'
 import { compileProject } from '@advjs/core'
+import AGUIInput from '@advjs/gui/client/components/input/AGUIInput.vue'
 import AGUIButton from '@advjs/gui/components/button/AGUIButton.vue'
 import AGUIToolbar from '@advjs/gui/components/toolbar/AGUIToolbar.vue'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -11,6 +12,7 @@ const props = defineProps<{ source?: ProjectFlowSource, zh: boolean, busy: boole
 const emit = defineEmits<{ close: [] }>()
 const project = useProjectStore()
 const file = useFileStore()
+const drafts = useProjectDrafts()
 const target = shallowRef<StoryQuickEditTarget>()
 const expected = shallowRef('')
 const textValue = ref('')
@@ -19,7 +21,9 @@ const destinationValue = ref('')
 const error = shallowRef('')
 const status = shallowRef('')
 const saving = shallowRef(false)
-let generation = 0
+let loadGeneration = 0
+let activeSaveId = 0
+let unmounted = false
 
 const conflict = computed(() => Boolean(props.source && expected.value !== project.project?.files[props.source.path]))
 const unsaved = computed(() => Boolean(props.source && props.source.path === file.openedFilePath && file.isDirty))
@@ -35,6 +39,7 @@ const writable = computed(() => Boolean(
   && target.value
   && dirty.value
   && !unsaved.value
+  && !drafts.dirty
   && !conflict.value
   && !saving.value
   && !props.busy,
@@ -42,7 +47,7 @@ const writable = computed(() => Boolean(
 
 function load() {
   const source = props.source
-  generation++
+  loadGeneration++
   target.value = undefined
   error.value = ''
   status.value = ''
@@ -56,7 +61,7 @@ function load() {
   const parsed = readStoryQuickEditTarget(content, source.line)
   if (!parsed) {
     error.value = props.zh
-      ? '该行不属于可直接微调的单行文本或选项，请点击节点标题打开源码编辑。'
+      ? '该行不属于可直接微调的正文或选项，请点击节点标题打开源码编辑。'
       : 'This line cannot be quick-edited; open the source file to edit it.'
     return
   }
@@ -73,35 +78,63 @@ function load() {
 
 watch(() => [props.source?.path, props.source?.line, project.workspace], load, { immediate: true })
 onBeforeUnmount(() => {
-  generation++
+  unmounted = true
+  loadGeneration++
 })
 
 async function save() {
   if (!writable.value || !props.source || !target.value || !project.project || !project.workspace)
     return
-  const currentGen = generation
+  const saveId = ++activeSaveId
+  const saveLoadGen = loadGeneration
   const targetWorkspace = project.workspace
+  const targetModel = project.project
   const path = props.source.path
+  const currentTarget = target.value
+  const currentExpected = expected.value
+  const submittedLabel = labelValue.value
+  const submittedTarget = destinationValue.value
+  const submittedText = textValue.value
+
   saving.value = true
   error.value = ''
   status.value = ''
   try {
     const nextContent = patchStoryQuickEditLine(
-      expected.value,
-      target.value,
-      target.value.kind === 'choice'
-        ? { label: labelValue.value, target: destinationValue.value }
-        : { text: textValue.value },
+      currentExpected,
+      currentTarget,
+      currentTarget.kind === 'choice'
+        ? { label: submittedLabel, target: submittedTarget }
+        : { text: submittedText },
     )
-    const nextFiles = { ...project.project.files, [path]: nextContent }
-    const check = await compileProject({ files: nextFiles })
+    const freshFiles = targetWorkspace.readDocuments
+      ? (await targetWorkspace.readDocuments()).files
+      : targetModel.files
+    if (freshFiles[path] !== currentExpected)
+      throw new Error('ADV_QUICK_EDIT_CONFLICT: Source file changed externally. Reload before saving.')
+    const check = await compileProject({ files: { ...freshFiles, [path]: nextContent } })
     const errors = check.diagnostics.filter(item => item.severity === 'error')
     if (errors.length > 0)
       throw new Error(`ADV_QUICK_EDIT_COMPILE_ERROR: ${errors[0]!.message}`)
-    if (currentGen !== generation || project.workspace !== targetWorkspace)
+    if (!check.project.program)
+      throw new Error('ADV_QUICK_EDIT_COMPILE_ERROR: Candidate did not produce an executable program.')
+    if (currentTarget.kind === 'choice') {
+      const hasMatchingOption = Object.values(check.project.program.chapters).some(chapter =>
+        Object.values(chapter.nodes).some(node =>
+          node.kind === 'choices'
+          && Array.isArray(node.data?.options)
+          && node.data.options.some((opt: any) => opt?.label === submittedLabel && opt?.target),
+        ),
+      )
+      if (!hasMatchingOption)
+        throw new Error('ADV_QUICK_EDIT_INVALID_CHOICE: Resulting Markdown no longer compiles as a linked choice.')
+    }
+    if (unmounted || saveLoadGen !== loadGeneration || project.workspace !== targetWorkspace || project.project !== targetModel)
       return
-    const updated = await project.writeProjectFiles([{ path, expected: expected.value, content: nextContent }], targetWorkspace)
-    if (!updated || currentGen !== generation || project.workspace !== targetWorkspace)
+    if (file.isDirty || drafts.dirty)
+      throw new Error('ADV_QUICK_EDIT_DRAFT_DIRTY: Save or discard unsaved local drafts before saving.')
+    const updated = await project.writeProjectFiles([{ path, expected: currentExpected, content: nextContent }], targetWorkspace)
+    if (!updated || unmounted || saveLoadGen !== loadGeneration || project.workspace !== targetWorkspace)
       return
     if (file.openedFilePath === path)
       await file.handleExternalChange(path, updated.files[path] ?? nextContent)
@@ -109,11 +142,12 @@ async function save() {
     status.value = props.zh ? '已保存并重新投影。' : 'Saved and reprojected.'
   }
   catch (cause) {
-    if (currentGen === generation)
+    if (!unmounted && saveLoadGen === loadGeneration)
       error.value = cause instanceof Error ? cause.message : String(cause)
   }
   finally {
-    if (currentGen === generation)
+    // Always release saving flag for the active save, even after load() refreshes the target.
+    if (saveId === activeSaveId)
       saving.value = false
   }
 }
@@ -150,16 +184,16 @@ async function save() {
       <template v-if="target?.kind === 'choice'">
         <label class="quick-edit-field">
           <span>{{ zh ? '选项文案' : 'Choice label' }}</span>
-          <input v-model="labelValue" class="quick-edit-input" type="text" :disabled="saving" data-testid="flow-quick-edit-label">
+          <AGUIInput v-model="labelValue" :disabled="saving" data-testid="flow-quick-edit-label" />
         </label>
         <label class="quick-edit-field">
           <span>{{ zh ? '跳转目标' : 'Target address' }}</span>
-          <input v-model="destinationValue" class="quick-edit-input" type="text" :disabled="saving" data-testid="flow-quick-edit-target">
+          <AGUIInput v-model="destinationValue" :disabled="saving" data-testid="flow-quick-edit-target" />
         </label>
       </template>
       <label v-else-if="target?.kind === 'line'" class="quick-edit-field">
         <span>{{ zh ? '单行文本' : 'Line text' }}</span>
-        <input v-model="textValue" class="quick-edit-input" type="text" :disabled="saving" data-testid="flow-quick-edit-text">
+        <AGUIInput v-model="textValue" :disabled="saving" data-testid="flow-quick-edit-text" />
       </label>
       <p v-if="status" role="status" data-testid="flow-quick-edit-status">
         {{ status }}
@@ -196,20 +230,6 @@ async function save() {
   flex-direction: column;
   gap: 2px;
   color: var(--agui-c-text-2);
-}
-.quick-edit-input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 4px 6px;
-  border: 1px solid var(--agui-c-border);
-  border-radius: 2px;
-  background: var(--agui-c-bg-soft);
-  color: var(--agui-c-text-1);
-  font-size: 12px;
-}
-.quick-edit-input:focus-visible {
-  outline: 2px solid var(--agui-c-focus);
-  outline-offset: -1px;
 }
 .quick-edit-body p {
   margin: 0;
