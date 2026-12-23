@@ -27,12 +27,13 @@ async function attachScreenshot(page: Page, testInfo: TestInfo, name: string) {
   })
 }
 
-async function advanceUntil(page: Page, target: 'activity' | 'cg' | 'ended'): Promise<RuntimePause> {
+async function advanceUntil(page: Page, target: 'activity' | 'cg' | 'ended' | 'next-chapter'): Promise<RuntimePause> {
   return page.evaluate(async (pauseAt) => {
     const adv = (window as any).$adv
     if (!adv?.runtime)
       throw new Error('ADV runtime is unavailable')
 
+    const startingChapter = adv.store.state.cursor.chapterId
     for (let step = 0; step < 900; step++) {
       const state = adv.store.state
       const current = adv.store.current
@@ -44,6 +45,8 @@ async function advanceUntil(page: Page, target: 'activity' | 'cg' | 'ended'): Pr
         cg: state.stage.cg || undefined,
       }
 
+      if (pauseAt === 'next-chapter' && state.cursor.chapterId !== startingChapter)
+        return result
       if (pauseAt === 'activity' && state.status === 'waiting-activity')
         return result
       if (pauseAt === 'cg' && state.stage.cg)
@@ -114,6 +117,15 @@ test.describe('Hamster flagship demo', () => {
   test('plays the seamless 16-chapter route, unlocks eight CGs, then starts the echo simulation', async ({ page }, testInfo) => {
     test.setTimeout(60_000)
     const failedResponses: string[] = []
+    const backgrounds = new Set<string>()
+    const soundtracks = new Set<string>()
+    page.on('request', (request) => {
+      const url = new URL(request.url())
+      if (url.pathname.includes('/games/hamster/v1/backgrounds/'))
+        backgrounds.add(url.pathname.split('/').pop()!)
+      if (url.pathname.includes('/games/hamster/v1/audio/bgm/'))
+        soundtracks.add(url.href)
+    })
     page.on('response', (response) => {
       if (response.status() >= 400)
         failedResponses.push(`${response.status()} ${response.url()}`)
@@ -128,12 +140,23 @@ test.describe('Hamster flagship demo', () => {
     await expect(page.locator('.adv-background')).toHaveAttribute('data-transition', 'crossfade')
     await expect(page.locator('.tachie-character')).toHaveCount(2)
     await expect(page.locator('.adv-black')).toContainText('冷气把盛夏挡在玻璃幕墙之外')
-    await expect(page.locator('.tachie-sprite')).toBeVisible()
+    const stage = page.locator('.hamster-stage')
+    await expect(stage).toHaveAttribute('data-shot', 'feeding')
+    await expect(stage.locator('.cutaway.active img')).toHaveAttribute('src', /summer-feeding\./)
+    await expect(stage.locator('.adv-tachie-box')).toHaveCSS('opacity', '0')
+    expect([...backgrounds]).toEqual([expect.stringMatching(/^summer-room\./)])
+    const openingMusic = await page.evaluate(() => {
+      const track = (window as any).$adv.config.value.gameConfig.audio.assets['bgm/summer-day']
+      return new URL(track.src, location.href).href
+    })
+    await expect.poll(() => soundtracks.has(openingMusic)).toBe(true)
     await attachScreenshot(page, testInfo, 'opening-narration-desktop')
 
     await page.evaluate(async () => (window as any).$adv.runtime.next())
     await expect(page.locator('.adv-dialog-box')).toBeVisible()
     await expect(page.locator('.tachie-character')).toHaveCount(3)
+    await expect(stage).toHaveAttribute('data-shot', 'observatory')
+    await expect(stage.locator('.adv-tachie-box')).toHaveCSS('opacity', '0')
     const spriteBounds = await page.locator('.tachie-sprite').boundingBox()
     const dialogBounds = await page.locator('.adv-dialog-box').boundingBox()
     expect(spriteBounds).not.toBeNull()
@@ -147,8 +170,16 @@ test.describe('Hamster flagship demo', () => {
     await page.evaluate(async () => (window as any).$adv.runtime.next())
     const quickAdvancedCursor = await page.evaluate(() => ({ ...(window as any).$adv.store.state.cursor }))
     expect(quickAdvancedCursor).not.toEqual(savedCursor)
+    await page.evaluate(async () => (window as any).$adv.runtime.next())
+    await expect(stage).toHaveAttribute('data-shot', 'wheel')
+    await expect(stage.locator('.adv-tachie-box')).toHaveCSS('opacity', '1')
+    await expect(stage.locator('.tachie-slot.has-sprite')).toHaveCSS('opacity', '1')
+    await expect(stage.locator('.tachie-slot:not(.has-sprite)').first()).toHaveCSS('opacity', '0')
+    await expect(page.locator('.adv-black')).toContainText('转轮')
+    await attachScreenshot(page, testInfo, 'hamster-wheel')
     await page.getByRole('button', { name: '快速读档', exact: true }).click()
     await expect(page.getByRole('status')).toHaveText('已加载快速存档')
+    await expect(stage).toHaveAttribute('data-shot', 'observatory')
     await expect.poll(() => page.evaluate(() => ({ ...(window as any).$adv.store.state.cursor }))).toEqual(savedCursor)
 
     await page.getByRole('button', { name: '存档', exact: true }).click()
@@ -212,6 +243,7 @@ test.describe('Hamster flagship demo', () => {
     expect(firstActivity.activity).toBe('star-map/compare')
     await expect(page.getByRole('heading', { name: '星图比对' })).toBeVisible()
     const starMap = page.getByRole('application', { name: '可旋转和缩放的星图' })
+    await expect(page.getByRole('button', { name: '保留偏差' })).toBeEnabled()
     await starMap.focus()
     await starMap.press('ArrowRight')
     await page.getByTestId('rotation').fill('0')
@@ -238,7 +270,9 @@ test.describe('Hamster flagship demo', () => {
     const ending = await advanceUntil(page, 'ended')
     expect(ending.status).toBe('ended')
     expect(ending.chapterId).toBe('dim-stars')
-    await expect(page.getByRole('heading', { name: '观测归档完成' })).toBeVisible()
+    const title = page.getByRole('heading', { name: '观测归档完成' })
+    await expect(title).toBeVisible()
+    await expect.poll(() => title.evaluate(el => el.clientHeight <= Number.parseFloat(getComputedStyle(el).lineHeight) + 1)).toBe(true)
     await page.waitForTimeout(500)
     await attachScreenshot(page, testInfo, 'finale-desktop')
     const completedState = await page.evaluate(() => {
@@ -276,6 +310,16 @@ test.describe('Hamster flagship demo', () => {
     expect(echoActivity.chapterId).toBe('hamster-cage')
     const echoState = await page.evaluate(() => (window as any).$adv.store.state.variables)
     expect(echoState).toMatchObject({ canonicalCompleted: true, storyMode: 'echo' })
+    await page.getByRole('button', { name: '保留偏差' }).click()
+    await expect(page.locator('.adv-black')).toContainText('星点仍有误差')
+    await page.evaluate(async () => (window as any).$adv.runtime.next())
+    await page.getByRole('button', { name: '只记住那只普通仓鼠' }).click()
+    expect((await advanceUntil(page, 'ended')).chapterId).toBe('hamster-cage')
+    const echoResult = await page.evaluate(() => (window as any).$adv.store.state.variables)
+    expect(echoResult).toMatchObject({ ending: 'common-hamster', starMatched: false })
+    await expect(page.getByRole('heading', { name: '普通仓鼠' })).toBeVisible()
+    await expect(page.locator('.hamster-end')).toContainText('所有星海故事')
+    expect(echoResult.unlockedEndings).toEqual(expect.arrayContaining(['starlight-echo', 'common-hamster']))
 
     expect(failedResponses).toEqual([])
   })
@@ -313,7 +357,9 @@ test.describe('Hamster flagship demo', () => {
     await page.evaluate(async () => (window as any).$adv.runtime.next())
     await expect(page.locator('.adv-dialog-box')).toBeVisible()
     await expect(page.locator('.dialog-name')).toHaveText('观测者')
-    await expect(page.locator('.tachie-sprite')).toBeVisible()
+    const illustration = page.locator('.hamster-stage .cutaway.active img')
+    await expect.poll(() => illustration.evaluate((image: HTMLImageElement) => image.naturalHeight > image.naturalWidth)).toBe(true)
+    await expect(page.locator('.hamster-stage .adv-tachie-box')).toHaveCSS('opacity', '0')
     const mobileSprite = await page.locator('.tachie-sprite').boundingBox()
     expect(mobileSprite).not.toBeNull()
     expect(Math.abs(mobileSprite!.width / mobileSprite!.height - 1)).toBeLessThan(0.05)
@@ -324,6 +370,11 @@ test.describe('Hamster flagship demo', () => {
     await expect(launcher).toBeVisible()
     for (const [width, height] of [[320, 568], [667, 375], [390, 844]] as const) {
       await page.setViewportSize({ width, height })
+      await expect.poll(() => illustration.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth ? image.naturalHeight > image.naturalWidth : null)).toBe(height > width)
+      await expect.poll(() => page.locator('.game-toolbar-actions button').evaluateAll((buttons) => {
+        const bounds = buttons.map(button => button.getBoundingClientRect())
+        return bounds.length > 0 && bounds.every(b => b.top === bounds[0].top && b.width >= 44 && b.height >= 44)
+      })).toBe(true)
       await expect(launcher).toHaveCSS('width', '24px')
       await expect(launcher).toBeInViewport({ ratio: 1 })
       await expect.poll(() => launcher.evaluate((button) => {
@@ -574,6 +625,25 @@ test('keeps Extras progress across older saves and isolates scene replay', async
   expect(pageErrors).toEqual([])
 })
 
+test('retains the title and original cast if opening illustrations are unavailable', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/illustrations/*.webp', route => route.abort())
+  await page.goto(demoUrl)
+  await expect(page.locator('.hamster-start .key-art')).toHaveAttribute('src', /backgrounds\/starfield-room\./)
+  await page.getByRole('button', { name: /开始观测/ }).click()
+  await waitForRuntime(page)
+  await expect(page.locator('.adv-black')).toContainText('冷气把盛夏挡在玻璃幕墙之外')
+  await page.evaluate(async () => (window as any).$adv.runtime.next())
+  await expect(page.locator('.adv-dialog-box')).toBeVisible()
+  await expect(page.locator('.hamster-stage .cutaway.active')).toHaveCount(0)
+  await expect(page.locator('.hamster-stage .adv-tachie-box')).toHaveCSS('opacity', '1')
+  await expect(page.locator('.tachie-character')).toHaveCount(3)
+  await expect.poll(() => page.locator('img.tachie-character').evaluateAll(images =>
+    images.filter(image => (image as HTMLImageElement).naturalWidth > 0).length)).toBeGreaterThanOrEqual(2)
+  expect(errors).toEqual([])
+})
+
 test('renders locked Extras on a narrow screen', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(demoUrl)
@@ -594,8 +664,13 @@ for (const cors of [false, true]) {
     await page.goto(demoUrl)
     await page.getByRole('button', { name: /开始观测/ }).click()
     await waitForRuntime(page)
+    // Chapter one has a full-screen illustration above its background. Use
+    // the first uncovered scene to verify the thumbnail's actual pixels.
+    expect((await advanceUntil(page, 'next-chapter')).chapterId).toBe('world-destruction')
+    await expect(page.locator('.hamster-stage .cutaway')).toHaveCount(0)
     await page.evaluate(async () => (window as any).$adv.runtime.next())
     const layer = page.locator('.adv-background__layer--current')
+    await expect(layer).toHaveCSS('background-image', /starfield-room\./)
     await expect(layer).toHaveClass(/is-active/)
     await expect(layer).toHaveCSS('opacity', '1')
     await expect(page.locator('.adv-black')).toHaveCount(0)
@@ -609,7 +684,7 @@ for (const cors of [false, true]) {
     const card = page.locator('.saved-card[data-save-kind="manual"][data-save-index="1"]').first()
     const failure = cors ? undefined : page.waitForEvent('console', message => message.text().includes('Save created without a thumbnail'))
     await card.getByRole('button', { name: '保存到存档 #1', exact: true }).click()
-    await expect(card).toContainText('观测者')
+    await expect(card).toContainText('读书人')
     if (failure) {
       await failure
       await expect(card.locator('.saved-card__empty-visual')).toBeVisible()

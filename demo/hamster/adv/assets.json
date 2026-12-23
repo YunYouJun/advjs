@@ -21,6 +21,9 @@
       "preload": true
     },
     {
+      "id": "illustrations"
+    },
+    {
       "id": "cg"
     },
     {
@@ -96,17 +99,17 @@
       "bundle": "characters",
       "characterId": "observer",
       "expression": "default",
-      "objectKey": "games/hamster/v1/characters/observer/standing/default.87d271cf3e9a.webp",
-      "sha256": "87d271cf3e9add81c3766cd086f66ff38e8933c9d6e7703e09ff06452ecad5fb",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 190662,
+      "objectKey": "games/hamster/v1/characters/observer/standing/default.5c5bddfa0dce.webp",
+      "sha256": "5c5bddfa0dceeaad5310c2540881791ed5ade61ef304ab02349eb26271a98eb0",
+      "width": 720,
+      "height": 1080,
+      "bytes": 137298,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -116,17 +119,17 @@
       "bundle": "characters",
       "characterId": "observer",
       "expression": "smile",
-      "objectKey": "games/hamster/v1/characters/observer/standing/smile.f5249a5b4950.webp",
-      "sha256": "f5249a5b4950afe7482e592eb6fcbb899d6a7d7ff7658ba6c8ef5e127642a52e",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 190748,
+      "objectKey": "games/hamster/v1/characters/observer/standing/smile.0dfacfa7c673.webp",
+      "sha256": "0dfacfa7c6736ddde18c0216aebaab51fdd3c5fe2cda4e805a554444edd9a81b",
+      "width": 720,
+      "height": 1080,
+      "bytes": 145590,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -136,17 +139,17 @@
       "bundle": "characters",
       "characterId": "observer",
       "expression": "curious",
-      "objectKey": "games/hamster/v1/characters/observer/standing/curious.1c7f169d122f.webp",
-      "sha256": "1c7f169d122f2de3d21857007825bfe5b8be5fcfc3f15eafe85f0e108438649c",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 186810,
+      "objectKey": "games/hamster/v1/characters/observer/standing/curious.fbfb4bd1cc31.webp",
+      "sha256": "fbfb4bd1cc3130649bc1df1fe6491526e60ab34a8a887de69684eabd72fbb717",
+      "width": 720,
+      "height": 1080,
+      "bytes": 136444,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -156,17 +159,17 @@
       "bundle": "characters",
       "characterId": "observer",
       "expression": "worried",
-      "objectKey": "games/hamster/v1/characters/observer/standing/worried.5bfda55da69b.webp",
-      "sha256": "5bfda55da69be31b4ebc52d20b1f7af33289ec16ed813c3ad0cf9dc439d0cf03",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 184458,
+      "objectKey": "games/hamster/v1/characters/observer/standing/worried.4b422de013d8.webp",
+      "sha256": "4b422de013d8d3e966fe62eb0efc8159f6b881abf3b2c5c04e2b8565d0727a0d",
+      "width": 720,
+      "height": 1080,
+      "bytes": 131414,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -176,17 +179,17 @@
       "bundle": "characters",
       "characterId": "observer",
       "expression": "sad",
-      "objectKey": "games/hamster/v1/characters/observer/standing/sad.6c93bebca9d6.webp",
-      "sha256": "6c93bebca9d625c10cc9bb75850fde8aa889dd344176b6973226e850422337ff",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 184020,
+      "objectKey": "games/hamster/v1/characters/observer/standing/sad.93a78ff84226.webp",
+      "sha256": "93a78ff84226dd4acd73a94753b28cc28703f2b258fbd0033e57a36861801ad2",
+      "width": 720,
+      "height": 1080,
+      "bytes": 131938,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -196,17 +199,17 @@
       "bundle": "characters",
       "characterId": "observer",
       "expression": "determined",
-      "objectKey": "games/hamster/v1/characters/observer/standing/determined.85f855c68be4.webp",
-      "sha256": "85f855c68be4c5fd0fdeb1d9f5e9818b6a9a631ac6db766e018ee8837a75142d",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 190888,
+      "objectKey": "games/hamster/v1/characters/observer/standing/determined.5e82924cd400.webp",
+      "sha256": "5e82924cd400b76ea124d6ccdd21f63e493d2f59ade0a6d37453bec9da550828",
+      "width": 720,
+      "height": 1080,
+      "bytes": 128956,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -216,17 +219,17 @@
       "bundle": "characters",
       "characterId": "reader",
       "expression": "default",
-      "objectKey": "games/hamster/v1/characters/reader/standing/default.52a52351c9f5.webp",
-      "sha256": "52a52351c9f58d8181e89a3ef8ae94300392e13d9ade2926cae238c32afbd713",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 80278,
+      "objectKey": "games/hamster/v1/characters/reader/standing/default.73a135ca1519.webp",
+      "sha256": "73a135ca15196b11b604e8989b8da826845318334740c94f36708d7549d00a74",
+      "width": 720,
+      "height": 1080,
+      "bytes": 99180,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -236,17 +239,17 @@
       "bundle": "characters",
       "characterId": "reader",
       "expression": "smile",
-      "objectKey": "games/hamster/v1/characters/reader/standing/smile.d5c428069146.webp",
-      "sha256": "d5c4280691468600f00eab284ae6484fe757f289abf4a7b20df7a6cc179b852a",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 81902,
+      "objectKey": "games/hamster/v1/characters/reader/standing/smile.9706b8f39bd2.webp",
+      "sha256": "9706b8f39bd2c91bf044ccaa71c4895363f024c6aa42ab68cd03df43ee044e5a",
+      "width": 720,
+      "height": 1080,
+      "bytes": 98132,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -256,17 +259,17 @@
       "bundle": "characters",
       "characterId": "reader",
       "expression": "curious",
-      "objectKey": "games/hamster/v1/characters/reader/standing/curious.956a29a8500c.webp",
-      "sha256": "956a29a8500cf37a66abb7a7bb5b276bebe69c942a9b8b91e72be1fd717750f9",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 82766,
+      "objectKey": "games/hamster/v1/characters/reader/standing/curious.e6d5017c5389.webp",
+      "sha256": "e6d5017c5389561f8b724f7d29baa21d2aa04fea1b737fe970e1353b347868d1",
+      "width": 720,
+      "height": 1080,
+      "bytes": 94758,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -276,17 +279,17 @@
       "bundle": "characters",
       "characterId": "reader",
       "expression": "worried",
-      "objectKey": "games/hamster/v1/characters/reader/standing/worried.1702b9f4c557.webp",
-      "sha256": "1702b9f4c55710b3db950e2193cca09b7033d8e1a74ed277a90c1099d531f4a9",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 77774,
+      "objectKey": "games/hamster/v1/characters/reader/standing/worried.76668091d794.webp",
+      "sha256": "76668091d79402ad2d43cb583ba6c31effaf41100e40085126570b6d68ca6878",
+      "width": 720,
+      "height": 1080,
+      "bytes": 84860,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -296,17 +299,17 @@
       "bundle": "characters",
       "characterId": "reader",
       "expression": "sad",
-      "objectKey": "games/hamster/v1/characters/reader/standing/sad.103762de78aa.webp",
-      "sha256": "103762de78aa694a36e57b33bca61944aa83c854691bf0dae2a224678be311d0",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 77240,
+      "objectKey": "games/hamster/v1/characters/reader/standing/sad.1cdbc49685a8.webp",
+      "sha256": "1cdbc49685a813b84700ced9dafd5ed5b2bc55ea9d3cd6be31d1db198d87a8eb",
+      "width": 720,
+      "height": 1080,
+      "bytes": 87184,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -316,17 +319,17 @@
       "bundle": "characters",
       "characterId": "reader",
       "expression": "determined",
-      "objectKey": "games/hamster/v1/characters/reader/standing/determined.4e7f2172db67.webp",
-      "sha256": "4e7f2172db670dfdf60fe17bbe0ff60251a0d8cc22f75ddc7ce85bae692a7fc3",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 82330,
+      "objectKey": "games/hamster/v1/characters/reader/standing/determined.aa15bed4afba.webp",
+      "sha256": "aa15bed4afba341a64a358305035cdcc1e9bd5d87e8c7838012ff548bc850892",
+      "width": 720,
+      "height": 1080,
+      "bytes": 84722,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -336,17 +339,17 @@
       "bundle": "characters",
       "characterId": "pet-hamster",
       "expression": "default",
-      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/default.4c2aaea60aec.webp",
-      "sha256": "4c2aaea60aec9d8a12ef25e7c0e7b9f716dbceb9e3f3c05a602037701d3ca5cb",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 199760,
+      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/default.66d0dfd42e23.webp",
+      "sha256": "66d0dfd42e23ab58ef5a99c0cd2b1ad2e8f0acffe158b2238d648999085f7181",
+      "width": 640,
+      "height": 640,
+      "bytes": 84600,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -356,17 +359,17 @@
       "bundle": "characters",
       "characterId": "pet-hamster",
       "expression": "sleepy",
-      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/sleepy.9ae8f8fc2c88.webp",
-      "sha256": "9ae8f8fc2c888ace6296e63996f4fc3afce432cea178a567d88512537ad0a1bc",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 174246,
+      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/sleepy.81bdb3d59c9c.webp",
+      "sha256": "81bdb3d59c9ca765ef99a5deb723ef2c04a8b847d1231621ae832cc99b299629",
+      "width": 640,
+      "height": 640,
+      "bytes": 82178,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -376,17 +379,17 @@
       "bundle": "characters",
       "characterId": "pet-hamster",
       "expression": "startled",
-      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/startled.b4cf9a57e3cb.webp",
-      "sha256": "b4cf9a57e3cb1028355c3d7b50e5df4c292b33f0e5faf767afe670d02f227aad",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 211950,
+      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/startled.8b41bc0e6986.webp",
+      "sha256": "8b41bc0e698639f1034388def162924752f6af5321778a9b29bf364555f661b0",
+      "width": 640,
+      "height": 640,
+      "bytes": 88108,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -396,17 +399,17 @@
       "bundle": "characters",
       "characterId": "pet-hamster",
       "expression": "running",
-      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/running.2bd21bd43764.webp",
-      "sha256": "2bd21bd437646a427adf228d821378dbf678c274b0df967d5154c27c315898c7",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 135352,
+      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/running.ee613f36d396.webp",
+      "sha256": "ee613f36d3961db7e6c4fcca3586e5fe1b0f2872cca9d5fd807f9f7b1dc554e8",
+      "width": 640,
+      "height": 640,
+      "bytes": 85264,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -416,17 +419,17 @@
       "bundle": "characters",
       "characterId": "ba",
       "expression": "default",
-      "objectKey": "games/hamster/v1/characters/ba/standing/default.12876c5d83a3.webp",
-      "sha256": "12876c5d83a3cad3ceb7292ebfa8ed83283627fd2e45a617b9a4985e64115918",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 209022,
+      "objectKey": "games/hamster/v1/characters/ba/standing/default.f65168d777b2.webp",
+      "sha256": "f65168d777b2acb2f79bbd93770f3b4d03f465bdfe03d2b1fb94d7ccf00c1a4b",
+      "width": 420,
+      "height": 630,
+      "bytes": 100858,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -436,17 +439,17 @@
       "bundle": "characters",
       "characterId": "ba",
       "expression": "afraid",
-      "objectKey": "games/hamster/v1/characters/ba/standing/afraid.272e3f41f451.webp",
-      "sha256": "272e3f41f4514d6d0bd57bba6ae35b9751778ac9e2ec02bdab822cf59f442813",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 195358,
+      "objectKey": "games/hamster/v1/characters/ba/standing/afraid.6fa3eea22c56.webp",
+      "sha256": "6fa3eea22c5671f6f1898c1dbd0fc4aa7ee7a0a65d2d3fdbd3a13ac85fee0a16",
+      "width": 420,
+      "height": 630,
+      "bytes": 99700,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -456,17 +459,17 @@
       "bundle": "characters",
       "characterId": "ba",
       "expression": "hopeful",
-      "objectKey": "games/hamster/v1/characters/ba/standing/hopeful.19b730ccead9.webp",
-      "sha256": "19b730ccead990e4c4aff28f906b5f80a4f723cb75a4b615a7c5620ef6054f64",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 194730,
+      "objectKey": "games/hamster/v1/characters/ba/standing/hopeful.34e8096b8d92.webp",
+      "sha256": "34e8096b8d92666c64af57f0336973485c6998b245d1cf285d484cc94d6bfb10",
+      "width": 420,
+      "height": 630,
+      "bytes": 100826,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -476,17 +479,17 @@
       "bundle": "characters",
       "characterId": "ba",
       "expression": "proud",
-      "objectKey": "games/hamster/v1/characters/ba/standing/proud.607421404823.webp",
-      "sha256": "607421404823e757a7299d9911d82f5cbeb3142dc1d340977f19b9a39cab4e05",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 195480,
+      "objectKey": "games/hamster/v1/characters/ba/standing/proud.6377319fff00.webp",
+      "sha256": "6377319fff008827298bd5797fe802d8fb2b52f9502717dc7d6ba8ea76f46c25",
+      "width": 420,
+      "height": 630,
+      "bytes": 99556,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -496,17 +499,17 @@
       "bundle": "characters",
       "characterId": "explorer-king",
       "expression": "default",
-      "objectKey": "games/hamster/v1/characters/explorer-king/standing/default.110a1e5f4d47.webp",
-      "sha256": "110a1e5f4d470e71e495a6a00d979a3c93c56747f054982b5acc7c6e47ca3a54",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 182796,
+      "objectKey": "games/hamster/v1/characters/explorer-king/standing/default.e82c617d95ea.webp",
+      "sha256": "e82c617d95ea017520f688761b4c3c10b02e8f5d28a6aa49d88e43945df003fa",
+      "width": 420,
+      "height": 630,
+      "bytes": 74042,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -516,17 +519,17 @@
       "bundle": "characters",
       "characterId": "explorer-king",
       "expression": "resolute",
-      "objectKey": "games/hamster/v1/characters/explorer-king/standing/resolute.6e9d055a2f9c.webp",
-      "sha256": "6e9d055a2f9c327bca7bcbe295be7806259fb37e711d3f4b7a8eb7d1901142da",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 175714,
+      "objectKey": "games/hamster/v1/characters/explorer-king/standing/resolute.e5523f4e6ba9.webp",
+      "sha256": "e5523f4e6ba9cd8a37db864e902799eacd34e1695e5f34b91580c67a2aa10d08",
+      "width": 420,
+      "height": 630,
+      "bytes": 76306,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -536,17 +539,17 @@
       "bundle": "characters",
       "characterId": "explorer-king",
       "expression": "awakened",
-      "objectKey": "games/hamster/v1/characters/explorer-king/standing/awakened.a5fde4797fd2.webp",
-      "sha256": "a5fde4797fd2ec1f5cce7c74adf5f94b28eb3900788e59d81a86864e11b708a0",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 174944,
+      "objectKey": "games/hamster/v1/characters/explorer-king/standing/awakened.05889c49adbe.webp",
+      "sha256": "05889c49adbe2d580ab8bbef274802f6e254132985834ab4ea91008831f2f972",
+      "width": 420,
+      "height": 630,
+      "bytes": 76198,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -556,17 +559,17 @@
       "bundle": "characters",
       "characterId": "explorer-king",
       "expression": "reverent",
-      "objectKey": "games/hamster/v1/characters/explorer-king/standing/reverent.a722a1097ec1.webp",
-      "sha256": "a722a1097ec1c69ac563475a95c56748eb1e655915333cf8aab92736a1951c2b",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 176102,
+      "objectKey": "games/hamster/v1/characters/explorer-king/standing/reverent.e9f6ba4a5f79.webp",
+      "sha256": "e9f6ba4a5f796f919f460830049911ac167a3a4be92973c904c92cb03d50723b",
+      "width": 420,
+      "height": 630,
+      "bytes": 79282,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -576,17 +579,17 @@
       "bundle": "characters",
       "characterId": "hamster-commander",
       "expression": "default",
-      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/default.5035ce17d27f.webp",
-      "sha256": "5035ce17d27fedd88aefa9d76888afcb7ad11c676f02668fea6f59dd0a20c15e",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 122232,
+      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/default.1d137b6a43c4.webp",
+      "sha256": "1d137b6a43c430d4bde7203f1b634f4c532d429610ec5fca6e550de48813512a",
+      "width": 420,
+      "height": 630,
+      "bytes": 68006,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -596,17 +599,17 @@
       "bundle": "characters",
       "characterId": "hamster-commander",
       "expression": "calculating",
-      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/calculating.6eae160024dd.webp",
-      "sha256": "6eae160024dd4907db73195e8a46671f67b781a31d55e259a70769a1db37560a",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 119954,
+      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/calculating.7f3600ce7535.webp",
+      "sha256": "7f3600ce753526757b351874bf374981f17d15b30d10550df87642850ef76fab",
+      "width": 420,
+      "height": 630,
+      "bytes": 66560,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -616,17 +619,17 @@
       "bundle": "characters",
       "characterId": "hamster-commander",
       "expression": "pleading",
-      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/pleading.1cc2224dcfd2.webp",
-      "sha256": "1cc2224dcfd2d9319da9a63ec8600b9a32b701a003b970a956b0bfc45916182e",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 117948,
+      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/pleading.0fb7f67dae9b.webp",
+      "sha256": "0fb7f67dae9be2b5ababb1037a6f667929a06c3c077ebfbac020f85f09a44b6d",
+      "width": 420,
+      "height": 630,
+      "bytes": 71826,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -636,17 +639,17 @@
       "bundle": "characters",
       "characterId": "hamster-commander",
       "expression": "defiant",
-      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/defiant.4f15eed84ecc.webp",
-      "sha256": "4f15eed84ecc8f9aa2c438affa51ec72fe64700d5674f3d1589a95278fafcaf4",
-      "width": 1024,
-      "height": 1536,
-      "bytes": 116130,
+      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/defiant.acc6a5fc4064.webp",
+      "sha256": "acc6a5fc406488ec8488f41a95ea809c73f655d437ac7724da43bfc05b461a4c",
+      "width": 420,
+      "height": 630,
+      "bytes": 69984,
       "license": "CC BY-NC-SA 4.0",
       "source": {
         "type": "generated",
         "model": "imagegen-built-in",
-        "promptVersion": "hamster-art-bible-v1",
-        "createdAt": "2026-07-18"
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {
@@ -932,6 +935,96 @@
         "model": "imagegen-built-in",
         "promptVersion": "hamster-art-bible-v1",
         "createdAt": "2026-07-18"
+      }
+    },
+    {
+      "id": "illustration/cover",
+      "kind": "illustration",
+      "type": "image",
+      "bundle": "illustrations",
+      "objectKey": "games/hamster/v1/illustrations/cover.bb26fcb48193.webp",
+      "sha256": "bb26fcb481937d453d4532a534fce9fd59c72d1e7b8d8eea38f5ac7f1f09095f",
+      "width": 1672,
+      "height": 941,
+      "bytes": 277842,
+      "license": "CC BY-NC-SA 4.0",
+      "source": {
+        "type": "generated",
+        "model": "imagegen-built-in",
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
+      }
+    },
+    {
+      "id": "illustration/summer-feeding",
+      "kind": "illustration",
+      "type": "image",
+      "bundle": "illustrations",
+      "objectKey": "games/hamster/v1/illustrations/summer-feeding.970df875e095.webp",
+      "sha256": "970df875e09536451df51338aa6197e62f84b8c361edcb0c3efc805029fc148e",
+      "width": 1672,
+      "height": 941,
+      "bytes": 233622,
+      "license": "CC BY-NC-SA 4.0",
+      "source": {
+        "type": "generated",
+        "model": "imagegen-built-in",
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
+      }
+    },
+    {
+      "id": "illustration/summer-observatory",
+      "kind": "illustration",
+      "type": "image",
+      "bundle": "illustrations",
+      "objectKey": "games/hamster/v1/illustrations/summer-observatory.16faa5bcfe6c.webp",
+      "sha256": "16faa5bcfe6cfcbce013201b17c2c89f5643d0c56e90d6e946ae975f2fe619aa",
+      "width": 1672,
+      "height": 941,
+      "bytes": 372360,
+      "license": "CC BY-NC-SA 4.0",
+      "source": {
+        "type": "generated",
+        "model": "imagegen-built-in",
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
+      }
+    },
+    {
+      "id": "illustration/summer-observatory-portrait",
+      "kind": "illustration",
+      "type": "image",
+      "bundle": "illustrations",
+      "objectKey": "games/hamster/v1/illustrations/summer-observatory-portrait.589fa3d9dee2.webp",
+      "sha256": "589fa3d9dee2c22206eacbce746ed522a5d88715c96c216e7d8dd019fee89787",
+      "width": 941,
+      "height": 1672,
+      "bytes": 338256,
+      "license": "CC BY-NC-SA 4.0",
+      "source": {
+        "type": "generated",
+        "model": "imagegen-built-in",
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
+      }
+    },
+    {
+      "id": "illustration/summer-wheel",
+      "kind": "illustration",
+      "type": "image",
+      "bundle": "illustrations",
+      "objectKey": "games/hamster/v1/illustrations/summer-wheel.752db78a0c00.webp",
+      "sha256": "752db78a0c006fd4f9baa46d3230bd88feb3c076d8e5dc9170922760673fe9aa",
+      "width": 1672,
+      "height": 941,
+      "bytes": 255594,
+      "license": "CC BY-NC-SA 4.0",
+      "source": {
+        "type": "generated",
+        "model": "imagegen-built-in",
+        "promptVersion": "hamster-observation-1",
+        "createdAt": "2026-12-23"
       }
     },
     {

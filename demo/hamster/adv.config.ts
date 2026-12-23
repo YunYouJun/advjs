@@ -23,7 +23,7 @@ function objectUrl(objectKey: string) {
 
 function assetUrl(id: string) {
   const asset = assetCatalog.get(id)
-  if (!asset)
+  if (!asset?.objectKey)
     throw new Error(`[hamster] Missing art manifest entry: ${id}`)
 
   return objectUrl(asset.objectKey)
@@ -36,7 +36,7 @@ const characterSpecs = [
   { id: 'ba', name: '巴', aliases: ['巴先生'] },
   { id: 'explorer-king', name: '探索王', aliases: [] },
   { id: 'hamster-commander', name: '仓鼠军官', aliases: ['舰队指挥官'] },
-] as const
+]
 
 const characters = characterSpecs.map((character) => {
   const assets = assetCatalog.list({ kind: 'character' }).filter(asset => (
@@ -67,7 +67,7 @@ const characters = characterSpecs.map((character) => {
                 loop: animation.loop,
               },
             }
-          : { src: assetUrl(asset.id) },
+          : { src: assetUrl(asset.id), class: `hamster-cast--${character.id}` },
       ]
     })),
   }
@@ -80,15 +80,22 @@ const scenes = assetCatalog.list({ kind: 'background' })
     src: assetUrl(asset.id),
   }))
 
+const cover = assetUrl('illustration/cover')
+// These are optional DOM illustrations. Keep them out of the Pixi scene
+// bundle so a missing cutaway cannot interrupt scene preloading.
+const cutaways = Object.fromEntries(assetCatalog.list({ kind: 'illustration' })
+  .filter(asset => asset.id.startsWith('illustration/summer-'))
+  .map(asset => [asset.id.slice('illustration/summer-'.length), assetUrl(asset.id)]))
+
 const gallery = assetCatalog.list({ kind: 'cg' })
   .map(asset => ({
     id: asset.id.replace('cg/', ''),
-    title: asset.title,
+    title: asset.title ?? asset.id,
     src: assetUrl(asset.id),
     thumbnail: asset.variants?.thumbnail?.objectKey
       ? objectUrl(asset.variants.thumbnail.objectKey)
       : assetUrl(asset.id),
-    alt: asset.alt,
+    alt: asset.alt ?? asset.title ?? asset.id,
     chapterId: asset.chapterId,
   }))
 
@@ -104,31 +111,46 @@ const audioAssets = Object.fromEntries(assetCatalog.list({ kind: 'bgm' })
     },
   ]))
 
-const hamsterChapters = [
-  { id: 'hamster-cage', title: '仓鼠的笼子', entry: 'summer-afternoon', src: '/md/chapters/01-hamster-cage.adv.md' },
-  { id: 'world-destruction', title: '关于世界毁灭的二三事', entry: 'starry-room', src: '/md/chapters/02-world-destruction.adv.md' },
-  { id: 'starry-fantasy', title: '星空的狂想', entry: 'proof', src: '/md/chapters/03-starry-fantasy.adv.md' },
-  { id: 'world-ending', title: '世界的终焉', entry: 'fourth-day', src: '/md/chapters/04-world-ending.adv.md' },
-  { id: 'endless-symphony', title: '无尽的交响乐章', entry: 'academy-report', src: '/md/chapters/05-endless-symphony.adv.md' },
-  { id: 'daylight', title: '白昼之光，岂知夜色之深', entry: 'forty-second', src: '/md/chapters/06-daylight.adv.md' },
-  { id: 'cocoon', title: '作茧自缚', entry: 'only-god', src: '/md/chapters/07-cocoon.adv.md' },
-  { id: 'survival-or-destruction', title: '生存还是毁灭', entry: 'empty-world', src: '/md/chapters/08-survival-or-destruction.adv.md' },
-  { id: 'duelist-romance', title: '决斗者的浪漫', entry: 'new-earth', src: '/md/chapters/09-duelist-romance.adv.md' },
-  { id: 'lizard-king', title: '残暴的蜥蜴王', entry: 'rex', src: '/md/chapters/10-lizard-king.adv.md' },
-  { id: 'third-kind', title: '第三类接触', entry: 'hamster-society', src: '/md/chapters/11-third-kind.adv.md' },
-  { id: 'evolution', title: '仓鼠们今天也在努力进化着', entry: 'return-to-space', src: '/md/chapters/12-evolution.adv.md' },
-  { id: 'stars-sea', title: '我们的征途是星辰大海', entry: 'after-seed-rain', src: '/md/chapters/13-stars-sea.adv.md' },
-  { id: 'encounter', title: '相遇', entry: 'awakening', src: '/md/chapters/14-encounter.adv.md' },
-  { id: 'they-are-gods', title: '它们才是神明', entry: 'forbidden', src: '/md/chapters/15-they-are-gods.adv.md' },
-  { id: 'dim-stars', title: '黯淡的星空', entry: 'final-answer', src: '/md/chapters/16-dim-stars.adv.md' },
-] as const
-
 export default defineAdvConfig({
   theme: 'default',
   viewportFit: 'responsive',
+  // AdvBg decodes each scene before its transition. Avoid fetching all 15
+  // backgrounds in the Pixi bundle when starting the first chapter.
+  preload: false,
+  themeConfig: {
+    cutaways,
+    ui: {
+      colorScheme: 'dark',
+      tokens: {
+        '--adv-c-primary': '#ffda8d',
+        '--adv-c-bg-alt': '#0d1832',
+        '--adv-c-text': '#fff9ed',
+        '--adv-c-text-2': '#cad5e6',
+        '--adv-c-focus': '#ffe1a1',
+        '--adv-theme-night': '#090f24',
+        '--adv-theme-paper': '#fff9ed',
+        '--adv-theme-star': '#ffda8d',
+        '--adv-theme-starlight': '#ace4f4',
+        '--adv-font-serif': '"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif',
+        '--adv-dialog-bg': 'linear-gradient(transparent, rgb(8 13 33 / 82%) 31%, #090f24 100%) no-repeat bottom',
+        '--adv-dialog-color': '#fff9ed',
+        '--adv-dialog-name-color': '#ffda8d',
+        '--adv-dialog-text-shadow': '0 1px 5px #05081b',
+        '--adv-control-color': '#fff9ed',
+        '--adv-control-hover-bg': 'rgb(10 19 42 / 70%)',
+        '--adv-control-active-bg': '#ffe1a1',
+        '--adv-control-active-color': '#11162e',
+        '--adv-choice-bg': '#101933',
+        '--adv-choice-hover-bg': '#202f51',
+        '--adv-choice-color': '#fff9ed',
+        '--adv-choice-border': '#949fc0',
+        '--adv-choice-radius': '4px',
+      },
+    },
+  },
   pages: {
     start: {
-      bg: assetUrl('background/starfield-room'),
+      bg: cover,
     },
   },
   plugins: [
@@ -140,7 +162,7 @@ export default defineAdvConfig({
   },
   gameConfig: {
     ...gameSettings,
-    cover: assetUrl('background/starfield-room'),
+    cover,
     gallery: {
       id: 'hamster',
       version: 1,
@@ -148,29 +170,10 @@ export default defineAdvConfig({
       items: gallery,
     },
     audio: { assets: audioAssets },
-    chapters: hamsterChapters.map((chapter, index) => {
-      const next = hamsterChapters[index + 1]
-      return {
-        id: chapter.id,
-        title: chapter.title,
-        nodes: [
-          {
-            id: chapter.entry,
-            type: 'fountain' as const,
-            src: chapter.src,
-            order: 0,
-            ...(next
-              ? {
-                  target: {
-                    chapterId: next.id,
-                    nodeId: next.entry,
-                  },
-                }
-              : {}),
-          },
-        ],
-      }
-    }),
+    chapters: gameSettings.chapters.map(chapter => ({
+      ...chapter,
+      nodes: chapter.nodes.map(node => ({ ...node, type: 'fountain' as const })),
+    })),
     characters,
     scenes,
   },
