@@ -50,6 +50,14 @@ function readWorkflow(name: string) {
   return parse(readFileSync(resolve(root, `.github/workflows/${name}.yml`), 'utf8')) as Workflow
 }
 
+// Only accept the two literal JSON arrays selected by the dispatch condition.
+function platforms(matrix: unknown, manual: boolean): string[] {
+  const match = String(matrix).match(/^\$\{\{ fromJSON\(github\.event_name == 'workflow_dispatch' && '([^']+)' \|\| '([^']+)'\) \}\}$/u)
+  if (!match)
+    throw new Error('Unexpected platform matrix expression')
+  return JSON.parse(match[manual ? 1 : 2]!)
+}
+
 function runCommands(job: WorkflowJob) {
   return job.steps.flatMap(step => step.run ? [step.run] : [])
 }
@@ -121,9 +129,14 @@ describe('github Actions launch baseline', () => {
     expectCommandBefore(quality, installAudio, 'pnpm vitest run --project advjs --reporter=default')
   })
 
-  it('checks Editor sources and all installed-package flows on macOS and Windows', async () => {
-    const platform = readWorkflow('ci').jobs['platform-smoke']
-    expect(platform.strategy?.matrix?.os).toEqual(['macos-latest', 'windows-latest'])
+  it('runs Windows package checks by default and adds macOS on manual dispatch', async () => {
+    const ci = readWorkflow('ci')
+    expect(ci.on).toHaveProperty('workflow_dispatch')
+    const platform = ci.jobs['platform-smoke']
+    expect(platform['runs-on']).toBe(`\${{ matrix.os }}`)
+    const matrix = platform.strategy?.matrix?.os
+    expect(platforms(matrix, false)).toEqual(['windows-latest'])
+    expect(platforms(matrix, true)).toEqual(['windows-latest', 'macos-latest'])
     expect(platform['continue-on-error']).toBeUndefined()
     expectCommandBefore(platform, 'pnpm prepare:workspace editor', 'pnpm --filter @advjs/editor typecheck')
     const packedBuild = 'pnpm vitest run tests/launch/packed-build.test.ts --no-file-parallelism --reporter=default'
@@ -330,10 +343,15 @@ describe('github Actions launch baseline', () => {
       expect(ci.jobs[name].needs).toBe('studio-changes')
       expect(ci.jobs[name].if).toBe('needs.studio-changes.outputs.studio == \'true\'')
     }
-    const expandedJobs = Object.values(ci.jobs).reduce(
-      (count, job) => count + Object.values(job.strategy?.matrix ?? {}).reduce((product, values) => product * values.length, 1),
-      0,
-    )
-    expect(expandedJobs).toBeLessThanOrEqual(10)
+    for (const manual of [false, true]) {
+      const expandedJobs = Object.values(ci.jobs).reduce(
+        (count, job) => count + Object.values(job.strategy?.matrix ?? {}).reduce((product, values) => {
+          const entries = Array.isArray(values) ? values : platforms(values, manual)
+          return product * entries.length
+        }, 1),
+        0,
+      )
+      expect(expandedJobs).toBeLessThanOrEqual(manual ? 10 : 9)
+    }
   })
 })

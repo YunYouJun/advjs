@@ -27,17 +27,17 @@ gh api repos/YunYouJun/advjs/rulesets --method POST --input /tmp/advjs-required-
 
 ## 主工作流与构建复用
 
-`.github/workflows/ci.yml` 定义 9 个作业（含 macOS、Windows `platform-smoke` 矩阵共 10 个运行实例），按验证目标复用安装与构建：
+`.github/workflows/ci.yml` 定义 9 个作业。日常 PR 和主线推送在 Windows 上运行安装包测试。手动运行 **ADV.JS CI** 时会额外运行 macOS，适合发布前或修改路径、进程管理和平台依赖后使用。两种模式下，所有已选平台均须通过 `launch-required`。
 
-| 作业                                     | 覆盖内容与复用方式                                                                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `quality`                                | 构建全部 packages 并准备 Nuxt 类型，随后执行根目录类型检查、lint、游戏主题类型契约和全部单元测试；音频测试使用真实 FFmpeg/FFprobe     |
-| `browser`                                | 构建一次 Editor 并验证 Pages 输出，安装一次 Chromium，运行全部根目录 Playwright 用例及完整 launch journey；保留迁移与发布证据         |
-| `platform-smoke`                         | macOS、Windows 各安装一次依赖，检查 Editor 类型；从源码构建 Editor 后复用产物打包，验证 CLI 构建、Editor 安装生命周期和脚手架生成项目 |
-| `studio-changes`                         | 比较完整提交范围，决定 Web Studio 与原生输入构建是否需要运行                                                                          |
-| `studio-pages-build`、`studio-unit`      | 按 Studio 改动范围运行；分别验证生产输出及 Web/Node 引擎单元测试（含模拟器脚本单测与条件原生构建输入生成）                            |
-| `vrm-pages-build`、`agent-install-smoke` | 保留独立的 VRM 生产输出及 Agent 安装验收                                                                                              |
-| `launch-required`                        | 始终执行，核对完整作业清单及 Studio 跳过条件，缺失、失败、取消和意外跳过均阻止合并                                                    |
+| 作业                                     | 覆盖内容与复用方式                                                                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality`                                | 构建全部 packages 并准备 Nuxt 类型，随后执行根目录类型检查、lint、游戏主题类型契约和全部单元测试；音频测试使用真实 FFmpeg/FFprobe        |
+| `browser`                                | 构建一次 Editor 并验证 Pages 输出，安装一次 Chromium，运行全部根目录 Playwright 用例及完整 launch journey；保留迁移与发布证据            |
+| `platform-smoke`                         | Windows 常规运行，macOS 手动追加，检查 Editor 类型；从源码构建 Editor 后复用产物打包，验证 CLI 构建、Editor 安装生命周期和脚手架生成项目 |
+| `studio-changes`                         | 比较完整提交范围，决定 Web Studio 与原生输入构建是否需要运行                                                                             |
+| `studio-pages-build`、`studio-unit`      | 按 Studio 改动范围运行；分别验证生产输出及 Web/Node 引擎单元测试（含模拟器脚本单测与条件原生构建输入生成）                               |
+| `vrm-pages-build`、`agent-install-smoke` | 保留独立的 VRM 生产输出及 Agent 安装验收                                                                                                 |
+| `launch-required`                        | 始终执行，核对完整作业清单及 Studio 跳过条件，缺失、失败、取消和意外跳过均阻止合并                                                       |
 
 原生的 Apple 构建与测试已拆分为独立工作流 `.github/workflows/studio-ios.yml`（`ADV.JS Studio iOS`）：
 
