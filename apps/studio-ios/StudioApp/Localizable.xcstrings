@@ -7274,6 +7274,136 @@
           }
         }
       }
+    },
+    "Review Story Proposal": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "审阅剧情提案" } }
+      }
+    },
+    "Copy AI Context": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "复制 AI 上下文" } }
+      }
+    },
+    "Markdown Proposal JSON": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "Markdown 提案 JSON" } }
+      }
+    },
+    "Proposal JSON": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "提案 JSON" } }
+      }
+    },
+    "Paste from Clipboard": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "从剪贴板粘贴" } }
+      }
+    },
+    "Review & Validate": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "比较与校验" } }
+      }
+    },
+    "Reviewing proposal…": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在校验提案…" } }
+      }
+    },
+    "Gate Status": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "门禁状态" } }
+      }
+    },
+    "Ready to Apply": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "可采纳写入" } }
+      }
+    },
+    "Blocked": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已阻止" } }
+      }
+    },
+    "Baseline Revision": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "基线修订" } }
+      }
+    },
+    "After Revision": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "变更后修订" } }
+      }
+    },
+    "Compilation Errors": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "编译错误" } }
+      }
+    },
+    "Semantic & Structural Changes": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "语义与结构变更" } }
+      }
+    },
+    "No semantic or structural node changes detected.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未检测到剧情节点语义或结构变化。" } }
+      }
+    },
+    "File Diffs": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "文本差异" } }
+      }
+    },
+    "Full Resulting Content": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "查看完整写入后文本" } }
+      }
+    },
+    "Story Proposal": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "剧情提案" } }
+      }
+    },
+    "+ Added": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "+ 新增" } }
+      }
+    },
+    "~ Modified": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "~ 修改" } }
+      }
+    },
+    "− Removed": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "− 删除" } }
+      }
+    },
+    "? Ambiguous": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "? 歧义" } }
+      }
+    },
+    "Writes replace files atomically one by one through coordinated storage with rollback on mid-batch errors.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "写入通过协调存储逐文件原子替换，中途失败时会尝试回滚。" } }
+      }
+    },
+    "Paste a schemaVersion 1 proposal generated from adv_story_node_context / adv_story_proposal_plan or the desktop editor.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "粘贴由 adv_story_node_context / adv_story_proposal_plan 或桌面编辑器生成的 schemaVersion 1 提案。" } }
+      }
+    },
+    "Line ending changed: %@ → %@": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "换行符变更：%@ → %@" } }
+      }
+    },
+    "Copied AI context (%@)": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已复制 AI 上下文（%@）" } }
+      }
     }
   },
   "version": "1.0"
