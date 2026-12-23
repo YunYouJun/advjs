@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { StartMenuItem } from '@advjs/theme-default'
-import { focusTrigger } from '@advjs/client/utils/focus-trigger'
+import { focusTrigger } from '@advjs/client/utils/focus-trigger.ts'
 
 withDefaults(defineProps<{ menuItems: StartMenuItem[], inline?: boolean }>(), { inline: false })
 </script>
