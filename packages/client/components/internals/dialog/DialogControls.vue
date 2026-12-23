@@ -193,7 +193,7 @@ function onFocusOut(event: FocusEvent) {
   color: var(--adv-control-color, inherit);
 }
 
-@container adv-viewport (max-width: 480px) {
+.is-narrow-stage {
   .dialog-controls {
     display: grid;
     grid-template-areas: 'playback utility' 'saves saves';
@@ -210,6 +210,23 @@ function onFocusOut(event: FocusEvent) {
   }
   .dialog-controls-utility {
     grid-area: utility;
+  }
+}
+
+.is-portrait-phone .dialog-controls {
+  .dialog-controls-playback,
+  .dialog-controls-saves {
+    justify-content: space-evenly;
+  }
+
+  .dialog-control {
+    padding-inline: 4px;
+  }
+}
+
+@container adv-game (max-width: 359px) {
+  .is-portrait-phone .dialog-controls-saves :deep(button > [aria-hidden='true']) {
+    display: none;
   }
 }
 

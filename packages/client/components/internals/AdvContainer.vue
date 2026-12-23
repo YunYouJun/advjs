@@ -73,10 +73,22 @@ const contentStyle = computed(() => ({
   '--adv-screen-width': `${contentWidth.value}px`,
   '--adv-screen-height': `${contentHeight.value}px`,
   '--adv-screen-scale': scale.value,
+  // The unscaled toolbar can sit partly or entirely in the letterbox above a fixed stage.
+  '--adv-stage-offset': `${Math.max(0, ((app.isHorizontal ? height.value : width.value) - contentHeight.value * scale.value) / 2)}px`,
   'transform': `translate(-50%, -50%) scale(${scale.value}) rotate(${app.rotation}deg)`,
 }))
 
+// System controls rotate with the game but keep their unscaled hit targets.
+const viewportStyle = computed(() => ({
+  '--adv-viewport-width': `${app.isHorizontal ? width.value : height.value}px`,
+  '--adv-viewport-height': `${app.isHorizontal ? height.value : width.value}px`,
+  '--adv-viewport-turn': `${app.rotation}deg`,
+}))
+
 const className = computed(() => ({
+  'is-narrow-stage': contentWidth.value * scale.value <= 480,
+  'is-short-stage': contentHeight.value * scale.value <= 500 && contentWidth.value * scale.value <= 1024,
+  'is-portrait-phone': responsive.value && contentWidth.value <= 600 && contentHeight.value > contentWidth.value,
   'select-none': !props.config?.selectable,
 }))
 
@@ -91,7 +103,7 @@ provideLocal(injectionAdvContent, advContentRef)
     data-adv-ui="game"
     :data-adv-color-scheme="colorScheme"
     :class="className"
-    :style="[themeStyle, containerStyle]"
+    :style="[themeStyle, containerStyle, viewportStyle]"
   >
     <div
       id="adv-content"
