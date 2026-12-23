@@ -5,14 +5,17 @@ ADV.JS 的 AI 接入包括 Agent 辅助创作、工具校验，以及由宿主�
 - 已有 Web 游戏的轻量对白接入与实时模型活动：[Web 游戏 AI 接入](./web-game-integration)。
 - 世界观、角色卡、场景与章节文件：[创作格式](./formats)。
 - Agent 使用 CLI / MCP：[Skills](./skills/)与 [MCP](./mcp)。
+- Editor 叙事地图与 AI 协作边界：[AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map)。
 
-> 📖 **推荐阅读**：[AI 优先战略](/ai/ai-first-strategy) — ADV.JS 从「编辑器优先」转向「AI 优先」的完整战略文档，包含 Markdown 世界观体系、AI 创作工作流、工具规划和实施路线图。
+> 📖 **推荐阅读**：[AI 优先战略](/ai/ai-first-strategy) — ADV.JS 从「编辑器优先」转向「AI 优先」的战略文档，包含 Markdown 世界观体系、AI 创作工作流、工具规划和路线图。
 
 更多的推进正在 [Pominis](https://www.pominis.com/) 中进行。
 
 ## 历史 JSON 适配格式
 
 以下内容保留旧 JSON / Pominis 适配约定。新项目遵循[项目结构](/guide/project-structure)与当前 Markdown 编译协议，不把旧 `index.adv.json` 格式作为轻量 Runtime 的输入，也不将生成 JSON 视为绕过编译验证的途径。
+
+::: details 展开旧 JSON / Pominis 适配约定（已弃用）
 
 > 一个 Demo 示例：<https://editor.advjs.org/play?gameId=the-lord-of-the-rings&adapter=pominis>
 
@@ -113,6 +116,8 @@ export interface PominisBgmLibrary {
   }
 }
 ```
+
+:::
 
 ## `@advjs/ai`
 

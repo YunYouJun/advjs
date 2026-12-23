@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import type { StoryNodeDiffStatus } from '@advjs/core'
+import type { ToolbarDropdown } from '@advjs/gui/components/toolbar/types'
 import type { Position } from '@vue-flow/core'
 import type { ProjectFlowViewNode } from '../../../utils/project-flow-view'
+import AGUITag from '@advjs/gui/client/components/tag/AGUITag.vue'
 import AGUIButton from '@advjs/gui/components/button/AGUIButton.vue'
 import AGUIIconButton from '@advjs/gui/components/button/AGUIIconButton.vue'
+import AGUIDropdownMenu from '@advjs/gui/components/dropdown-menu/AGUIDropdownMenu.vue'
 import { Handle } from '@vue-flow/core'
 import { computed } from 'vue'
+import { STORY_NODE_META, storyNodeIcon } from '../../../utils/story-node-icons'
 
 const props = defineProps<{
   data: ProjectFlowViewNode
@@ -12,36 +17,36 @@ const props = defineProps<{
   targetPosition: Position
   zh: boolean
   busy: boolean
+  active?: boolean
+  diffStatus?: StoryNodeDiffStatus
+  canPlaytest?: boolean
+  playtestReason?: string
 }>()
-const emit = defineEmits<{ open: [], expand: [], inspect: [], audio: [] }>()
-const nodeTypes: Record<string, { labels: [string, string], icon: string }> = {
-  chapter: { labels: ['章节', 'Chapter'], icon: 'i-ri-book-open-line' },
-  section: { labels: ['段落', 'Section'], icon: 'i-ri-paragraph' },
-  destinations: { labels: ['目标汇总', 'Destinations'], icon: 'i-ri-git-branch-line' },
-  connections: { labels: ['连接汇总', 'Connections'], icon: 'i-ri-git-branch-line' },
-  choice: { labels: ['选项', 'Choice'], icon: 'i-ri-checkbox-circle-line' },
-  dialog: { labels: ['对白', 'Dialogue'], icon: 'i-ri-chat-1-line' },
-  narration: { labels: ['旁白', 'Narration'], icon: 'i-ri-file-text-line' },
-  choices: { labels: ['选择', 'Selection'], icon: 'i-ri-git-branch-line' },
-  jump: { labels: ['跳转', 'Jump'], icon: 'i-ri-corner-up-right-line' },
-  end: { labels: ['结局', 'End'], icon: 'i-ri-flag-line' },
-  scene: { labels: ['场景', 'Scene'], icon: 'i-ri-landscape-line' },
-  anchor: { labels: ['锚点', 'Anchor'], icon: 'i-ri-anchor-line' },
-  effects: { labels: ['演出', 'Effects'], icon: 'i-ri-sparkling-line' },
-  actions: { labels: ['动作', 'Actions'], icon: 'i-ri-play-circle-line' },
-}
+const emit = defineEmits<{ open: [], expand: [], inspect: [], audio: [], playtest: [], copyContext: [] }>()
+const diffLabels = computed<Record<StoryNodeDiffStatus, string>>(() => ({
+  added: props.zh ? '+ 新增' : '+ Added',
+  modified: props.zh ? '~ 修改' : '~ Modified',
+  removed: props.zh ? '− 删除' : '− Removed',
+  ambiguous: props.zh ? '? 歧义' : '? Ambiguous',
+}))
 const nodeType = computed(() => {
   if (props.data.overflow)
-    return nodeTypes[props.data.overflowKind ?? 'destinations']!
+    return STORY_NODE_META[props.data.overflowKind ?? 'destinations']!
   if (props.data.kind === 'chapter' || props.data.kind === 'section')
-    return nodeTypes[props.data.kind]!
+    return STORY_NODE_META[props.data.kind]!
   if (props.data.kind === 'choice')
-    return nodeTypes.choice!
+    return STORY_NODE_META.choice!
   const runtimeKind = props.data.runtimeKind ?? ''
-  return Object.hasOwn(nodeTypes, runtimeKind) ? nodeTypes[runtimeKind] : undefined
+  return Object.hasOwn(STORY_NODE_META, runtimeKind) ? STORY_NODE_META[runtimeKind] : undefined
 })
 const kind = computed(() => nodeType.value?.labels[props.zh ? 0 : 1] ?? props.data.runtimeKind ?? (props.zh ? '剧情' : 'Story'))
-const kindIcon = computed(() => nodeType.value?.icon ?? (props.data.runtimeKind ? 'i-ri-puzzle-line' : 'i-ri-file-text-line'))
+const kindIcon = computed(() => {
+  if (props.data.overflow)
+    return storyNodeIcon(props.data.overflowKind ?? 'destinations')
+  if (props.data.kind === 'chapter' || props.data.kind === 'section' || props.data.kind === 'choice')
+    return storyNodeIcon(props.data.kind)
+  return storyNodeIcon('story', props.data.runtimeKind)
+})
 const nodeLabel = computed(() => props.zh || !props.data.overflow ? props.data.label : props.data.overflowKind === 'connections' ? 'Other connections' : 'Other destinations')
 const reachability = computed(() => ({
   reachable: props.zh ? '静态可达' : 'Statically reachable',
@@ -49,16 +54,46 @@ const reachability = computed(() => ({
   unknown: props.zh ? '可达性未知' : 'Reachability unknown',
 })[props.data.reachability])
 const sourceLabel = computed(() => props.data.source ? `${props.data.source.path}:${props.data.source.line}` : '')
+const actionMenu = computed<ToolbarDropdown>(() => ({
+  type: 'dropdown',
+  name: '',
+  title: props.zh ? `更多操作：${nodeLabel.value}` : `More actions: ${nodeLabel.value}`,
+  icon: 'i-ri-more-2-line',
+  children: [
+    ...(props.data.kind === 'story' && props.data.address
+      ? [{
+          type: 'item' as const,
+          icon: 'i-ri-play-line',
+          label: props.zh ? '从此处试玩' : 'Playtest from here',
+          disabled: props.busy || !props.canPlaytest,
+          onClick: () => emit('playtest'),
+        }]
+      : []),
+    {
+      type: 'item' as const,
+      icon: 'i-ri-clipboard-line',
+      label: props.zh ? '复制 AI 上下文' : 'Copy AI context',
+      disabled: props.busy,
+      onClick: () => emit('copyContext'),
+    },
+  ],
+}))
 </script>
 
 <template>
-  <div class="project-flow-node" :data-flow-node-id="data.id" :data-flow-kind="data.kind" :data-flow-runtime-kind="data.runtimeKind" :data-flow-reachability="data.reachability" :data-flow-portal="data.portal || undefined">
+  <div class="project-flow-node" :class="{ 'is-playing': active }" :data-flow-node-id="data.id" :data-flow-kind="data.kind" :data-flow-runtime-kind="data.runtimeKind" :data-flow-reachability="data.reachability" :data-flow-portal="data.portal || undefined" :data-flow-playing="active || undefined">
     <Handle type="target" :position="targetPosition" :connectable="false" />
     <div class="node-meta">
       <span class="node-kind">
         <span class="node-kind-icon" :class="kindIcon" :data-flow-icon="kindIcon" aria-hidden="true" data-testid="flow-node-kind-icon" />
         {{ kind }}{{ data.isEntry ? (zh ? ' · 入口' : ' · Entry') : '' }}
       </span>
+      <AGUITag v-if="active" tone="info" class="node-playing" data-testid="flow-node-playing">
+        {{ zh ? '当前播放' : 'Playing' }}
+      </AGUITag>
+      <AGUITag v-if="diffStatus" tone="neutral" class="node-diff-badge" :data-diff-status="diffStatus" data-testid="flow-node-diff">
+        {{ diffLabels[diffStatus] }}
+      </AGUITag>
       <span v-if="data.diagnostics.length" class="node-diagnostics">{{ data.diagnostics.length }} {{ zh ? '诊断' : 'issues' }}</span>
     </div>
     <AGUIButton
@@ -79,6 +114,11 @@ const sourceLabel = computed(() => props.data.source ? `${props.data.source.path
       <span v-if="data.overflow">{{ zh ? '展开明细选择准确目标' : 'Open details to choose a destination' }}</span>
       <span v-else-if="data.portal">{{ zh ? '其他区块' : 'Other block' }}</span>
       <AGUIIconButton v-if="data.kind === 'story' && data.source?.path.endsWith('.adv.md')" class="node-expand nodrag nopan" icon="i-ri-volume-up-line" :title="`${zh ? '音频属性：' : 'Audio properties: '}${nodeLabel}`" :disabled="busy" @click="emit('audio')" />
+      <AGUIDropdownMenu v-if="!data.overflow && (data.kind === 'chapter' || data.kind === 'story' || data.kind === 'choice')" :data="actionMenu">
+        <template #trigger>
+          <AGUIIconButton class="node-action-menu nodrag nopan" icon="i-ri-more-2-line" :title="playtestReason || (zh ? `更多操作：${nodeLabel}` : `More actions: ${nodeLabel}`)" :disabled="busy" data-testid="flow-node-actions" />
+        </template>
+      </AGUIDropdownMenu>
       <AGUIIconButton v-if="data.expandTo" class="node-expand nodrag nopan" icon="i-ri-arrow-right-up-line" :title="`${zh ? '展开：' : 'Expand: '}${nodeLabel}`" :disabled="busy" @click="emit('expand')" />
       <AGUIIconButton v-else-if="data.overflow" class="node-expand nodrag nopan" icon="i-ri-git-branch-line" :title="`${zh ? '查看跳转：' : 'View transitions: '}${nodeLabel}`" :disabled="busy" @click="emit('inspect')" />
     </div>
@@ -102,6 +142,38 @@ const sourceLabel = computed(() => props.data.source ? `${props.data.source.path
 }
 .project-flow-node[data-flow-portal] {
   border-style: dashed;
+}
+.project-flow-node.is-playing {
+  border-color: var(--agui-c-primary);
+  box-shadow: inset 2px 0 0 var(--agui-c-primary);
+}
+.node-playing {
+  padding: 0 4px;
+  border-radius: var(--agui-radius-sm, 5px);
+  background: var(--agui-c-selection);
+  color: var(--agui-c-selection-text);
+  font-size: 11px;
+  line-height: 16px;
+}
+/* Neutral AGUI diff badge: never use green for added diffs. */
+.node-diff-badge {
+  padding: 0 4px;
+  border: 1px solid var(--agui-c-border);
+  border-radius: 2px;
+  background: var(--agui-c-bg-soft);
+  color: var(--agui-c-text-1);
+  font-size: 11px;
+  line-height: 16px;
+}
+.node-diff-badge[data-diff-status='ambiguous'] {
+  border-style: dashed;
+  color: var(--agui-c-warning-text);
+}
+.node-diff-badge[data-diff-status='removed'] {
+  color: var(--agui-c-text-2);
+}
+.node-action-menu {
+  pointer-events: auto;
 }
 .node-aggregate {
   color: var(--agui-c-text-2);

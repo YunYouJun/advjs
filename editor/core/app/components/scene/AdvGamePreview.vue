@@ -82,9 +82,10 @@ async function refreshPreview() {
   <template v-else>
     <div class="flex flex-col h-full w-full">
       <div v-if="gameStore.flowDraftPreview" class="preview-draft-toolbar" data-testid="flow-draft-preview-banner">
-        <span>{{ zh ? 'Flow 草稿试玩 · 未写入源文件 · 试玩存档仅当前会话有效' : 'Flow draft preview · source unchanged · saves are session-only' }}</span>
+        <span v-if="gameStore.flowDraftPreview.kind === 'story-map'">{{ zh ? '节点跳测中 · 使用初始变量，不重放前序分支动作 · 试玩存档仅当前会话有效' : 'Node playtest · uses initial variables without replaying prior branch actions · saves are session-only' }}<template v-if="gameStore.flowDraftPreview.warnings?.length"> · {{ gameStore.flowDraftPreview.warnings[0] }}</template></span>
+        <span v-else>{{ zh ? 'Flow 草稿试玩 · 未写入源文件 · 试玩存档仅当前会话有效' : 'Flow draft preview · source unchanged · saves are session-only' }}</span>
         <AGUIButton icon="i-ri-node-tree" @click="layout.select('main', 'advjs.core/flow-editor')">
-          {{ zh ? '返回 Flow 编辑' : 'Return to Flow' }}
+          {{ gameStore.flowDraftPreview.kind === 'story-map' ? (zh ? '返回流程图' : 'Return to Story Map') : (zh ? '返回 Flow 编辑' : 'Return to Flow') }}
         </AGUIButton>
       </div>
       <div class="flex flex-1 min-h-0 w-full items-center justify-center relative">

@@ -50,6 +50,7 @@ export const useFlowStore = defineStore('flow', () => {
   const visibleEdges = computed(() => edges.value)
   const breadcrumbs = computed(() => currentView.value?.breadcrumbs ?? [])
   let workspace: unknown
+  let loadedModel: EditorProjectModel | undefined
   let generation = 0
   let signature = ''
   let laidOut = false
@@ -74,6 +75,7 @@ export const useFlowStore = defineStore('flow', () => {
 
   function clear() {
     graph.value = undefined
+    loadedModel = undefined
     currentView.value = undefined
     selection.value = { level: 'chapters' }
     nodes.value = []
@@ -164,6 +166,7 @@ export const useFlowStore = defineStore('flow', () => {
       workspace = identity
       clear()
     }
+    loadedModel = model
     if (!model) {
       clear()
       loading.value = false
@@ -190,6 +193,12 @@ export const useFlowStore = defineStore('flow', () => {
       if (request === generation)
         loading.value = false
     }
+  }
+
+  function ensureProjectLoaded(model: EditorProjectModel | undefined, identity: unknown) {
+    if (workspace === identity && loadedModel === model && (graph.value || loading.value))
+      return
+    return loadProject(model, identity)
   }
 
   function navigateTo(next: ProjectFlowViewSelection) {
@@ -265,6 +274,7 @@ export const useFlowStore = defineStore('flow', () => {
     requiresFit,
     cacheStats,
     loadProject,
+    ensureProjectLoaded,
     layoutGraph,
     navigateTo,
     showOverview,

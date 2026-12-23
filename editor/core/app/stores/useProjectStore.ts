@@ -418,8 +418,10 @@ export const useProjectStore = defineStore('@advjs/editor:project', () => {
     return await activateProject(snapshot)
   }
 
-  async function writeProjectFiles(changes: ProjectFileChange[]) {
+  async function writeProjectFiles(changes: ProjectFileChange[], expectedWorkspace?: ProjectWorkspace) {
     const source = workspace.value
+    if (expectedWorkspace && source !== expectedWorkspace)
+      throw new Error('The active workspace changed before writing files.')
     if (!source?.writeFiles)
       throw new Error('Workspace does not support file changes')
     const snapshot = await source.writeFiles(changes)

@@ -13,6 +13,16 @@ search: false
 - [原开发路线](./studio/2026-10-06-roadmap-snapshot)：Phase、M、N 系列里程碑、延期方向和当时的实现说明。
 - [移动端阶段计划](./studio/2026-10-06-phase-plan-snapshot)：逐阶段任务、文件清单与验证方法。
 - [赛事 TODO](./studio/2026-10-06-todo-snapshot)：2026-05-07 的 Sprint 待办、测试快照和人工验收项。
+- [2026 AI 应用大赛参赛记录](./studio/ai-contest-2026)：Source-to-Project Pipeline 赛事文档与交付清单。
+- [90 秒 Demo 视频分镜脚本](./studio/demo-script)：赛事演示分镜、双语解说与 Dogfood 模板。
+
+## 早期设计与策略记录
+
+以下文档保留早期构想和探索过程，已被当前规范或指南取代：
+
+- [生成策略（JSON vs Markdown）](./ai/generation-strategy)：早期关于 JSON、Markdown 与混合 Fountain 方案的讨论；当前权威结论见 [AI 优先战略](/ai/ai-first-strategy)与[创作文件格式规范](/ai/formats)。
+- [节点编辑器（早期 WIP 构想）](./guide/editor-flow-wip)：早期拖拽式节点编程设想；当前说明见[叙事分支图](/guide/editor/flow)与 [AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map)。
+- [早期开发待办](./dev-todo-legacy)：早期零散备忘；当前任务与验收统一见[实施计划](/plans/)。
 
 ## Studio 托管 AI
 

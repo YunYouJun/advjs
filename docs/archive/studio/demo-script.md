@@ -1,3 +1,9 @@
+---
+search: false
+---
+
+> 历史资料，归档于 2026-12-23。本页保留 2026 AI 应用大赛的 90 秒 Demo 分镜脚本；当前 Studio 方向请查阅 [Studio 开发路线](/guide/studio/roadmap)。
+
 # 90 秒 Demo 视频分镜脚本
 
 > 📅 Phase M10 · Week 4 · Sprint 交付物

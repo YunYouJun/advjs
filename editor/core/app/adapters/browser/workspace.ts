@@ -93,6 +93,8 @@ export function createBrowserProjectWorkspace(root: BrowserProjectDirectory): Pr
   }
 
   async function writeFiles(changes: ProjectFileChange[]) {
+    if (disposed)
+      throw new Error('Project workspace has been disposed')
     const current = await readBrowserProjectFiles(root)
     for (const change of changes) {
       if (!change.path || change.path.startsWith('/') || change.path.includes('\\') || change.path.split('/').some(part => ['..', '.git', 'node_modules'].includes(part)))
@@ -101,6 +103,20 @@ export function createBrowserProjectWorkspace(root: BrowserProjectDirectory): Pr
         throw new Error(`External changes conflict with the draft: ${change.path}`)
     }
     const written: ProjectFileChange[] = []
+    const rolledBack: string[] = []
+    const rollbackFailed: string[] = []
+    let failedPath = ''
+    async function readCurrentFile(path: string): Promise<string | null> {
+      try {
+        const handle = await getFileHandle(writableRoot, path)
+        return await (await handle.getFile()).text()
+      }
+      catch (err) {
+        if (err instanceof DOMException && err.name === 'NotFoundError')
+          return null
+        throw err
+      }
+    }
     async function write(path: string, content: string | null) {
       if (content === null) {
         const parts = path.split('/')
@@ -119,19 +135,59 @@ export function createBrowserProjectWorkspace(root: BrowserProjectDirectory): Pr
       for (const change of changes) {
         if (change.content === change.expected)
           continue
+        failedPath = change.path
+        if (disposed)
+          throw new Error('Project workspace has been disposed')
+        // Re-check the target immediately before each write to narrow multi-file races.
+        const latestBefore = await readCurrentFile(change.path)
+        if (disposed)
+          throw new Error('Project workspace has been disposed')
+        if (latestBefore !== change.expected)
+          throw new Error(`External changes conflict with the draft: ${change.path}`)
         await write(change.path, change.content)
         written.push(change)
+        failedPath = ''
       }
     }
     catch (error) {
-      for (const change of written.reverse()) {
-        const latest = await readBrowserProjectFiles(root)
-        if ((latest[change.path] ?? null) === change.content)
-          await write(change.path, change.expected)
+      for (const change of [...written].reverse()) {
+        try {
+          const latest = await readCurrentFile(change.path)
+          if (latest === change.content) {
+            await write(change.path, change.expected)
+            rolledBack.push(change.path)
+          }
+          else {
+            rollbackFailed.push(change.path)
+          }
+        }
+        catch {
+          rollbackFailed.push(change.path)
+        }
       }
-      throw error
+      const unattempted = changes
+        .filter(change => change.content !== change.expected && change.path !== failedPath && !written.some(w => w.path === change.path))
+        .map(change => change.path)
+      const detail = error instanceof Error ? error.message : String(error)
+      const summary = [
+        `Write failed at ${failedPath || 'unknown file'}: ${detail}`,
+        `completed=[${written.map(w => w.path).join(', ')}]`,
+        `rolledBack=[${rolledBack.join(', ')}]`,
+        `rollbackFailed=[${rollbackFailed.join(', ')}]`,
+        `unattempted=[${unattempted.join(', ')}]`,
+      ].join('; ')
+      throw new Error(summary, { cause: error })
     }
-    return await snapshot()
+    try {
+      return await snapshot()
+    }
+    catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      throw new Error(
+        `Written to disk ([${written.map(w => w.path).join(', ')}]), but project reload failed: ${detail}`,
+        { cause: error },
+      )
+    }
   }
 
   return {

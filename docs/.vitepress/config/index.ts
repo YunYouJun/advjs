@@ -56,6 +56,28 @@ const nav: DefaultTheme.Config['nav'] = [
       },
 
       {
+        text: '工程记录',
+        items: [
+          {
+            text: '技术规格 Specs',
+            link: '/specs/',
+          },
+          {
+            text: '实施计划 Plans',
+            link: '/plans/',
+          },
+          {
+            text: '验收报告 Reports',
+            link: '/reports/',
+          },
+          {
+            text: '历史资料 Archive',
+            link: '/archive/',
+          },
+        ],
+      },
+
+      {
         text: '贡献',
         items: [
           {
@@ -165,6 +187,28 @@ const enNav: DefaultTheme.Config['nav'] = [
       },
 
       {
+        text: 'Engineering',
+        items: [
+          {
+            text: 'Specs',
+            link: '/specs/',
+          },
+          {
+            text: 'Plans',
+            link: '/plans/',
+          },
+          {
+            text: 'Reports',
+            link: '/reports/',
+          },
+          {
+            text: 'Archive',
+            link: '/archive/',
+          },
+        ],
+      },
+
+      {
         text: 'Contributing',
         items: [
           {
@@ -243,7 +287,6 @@ function sidebarAI(): DefaultTheme.SidebarItem[] {
         { text: 'AI 优先战略', link: '/ai/ai-first-strategy' },
         { text: '创作文件格式规范', link: '/ai/formats' },
         { text: 'Web 游戏 AI 接入', link: '/ai/web-game-integration' },
-        { text: '生成策略', link: '/ai/strategy' },
         { text: 'MCP', link: '/ai/mcp' },
         { text: '参考', link: '/ai/ref' },
         { text: 'FAQ', link: '/ai/faq' },
@@ -534,7 +577,7 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
               link: '/guide/editor/character',
             },
             {
-              text: '节点编辑器',
+              text: '叙事分支图',
               link: '/guide/editor/flow',
             },
             {
@@ -716,6 +759,17 @@ function sidebarAbout(): DefaultTheme.SidebarItem[] {
       ],
     },
 
+    {
+      text: '工程记录',
+      collapsed: false,
+      items: [
+        { text: '技术规格 Specs', link: '/specs/' },
+        { text: '实施计划 Plans', link: '/plans/' },
+        { text: '验收报告 Reports', link: '/reports/' },
+        { text: '历史资料 Archive', link: '/archive/' },
+      ],
+    },
+
     ...ContributingSidebar,
   ]
 }
@@ -727,6 +781,10 @@ const sidebar: DefaultTheme.Config['sidebar'] = {
 
   '/contributing/': sidebarAbout(),
   '/about/': sidebarAbout(),
+  '/specs/': sidebarAbout(),
+  '/plans/': sidebarAbout(),
+  '/reports/': sidebarAbout(),
+  '/archive/': sidebarAbout(),
 
   '/agui/': sidebarAGUI(),
   '/resources/': [

@@ -82,4 +82,69 @@ struct EngineBridgeTests {
             try await bridge.start()
         }
     }
+
+    @Test("Builds story node AI context with canonical projectRevision")
+    func storyNodeContext() async throws {
+        let bridge = EngineBridge()
+        try await bridge.start()
+        let files: [String: String] = [
+            "adv.config.json": #"{"id":"swift-ctx","root":"adv"}"#,
+            "adv/settings/game.json": #"{"title":"Swift Context","entryChapterId":"ch1","chapters":[{"id":"ch1","sources":["chapters/ch1.adv.md"]}]}"#,
+            "adv/chapters/ch1.adv.md": "---\ntitle: 第一章\nplotSummary: 桥接测试摘要\n---\n\n# 开场 {#start}\n\n> Hello Swift.\n",
+        ]
+        let ctx = try await bridge.storyNodeContext(files: files, chapterId: "ch1")
+        #expect(ctx.schemaVersion == 1)
+        #expect(ctx.projectRevision.hasPrefix("sha256:"))
+        #expect(ctx.anchor.chapterId == "ch1")
+        #expect(ctx.plotSummary == "桥接测试摘要")
+        #expect(ctx.markdown.contains("# ADV.JS Story Context"))
+        #expect(ctx.byteLength > 0)
+    }
+
+    @Test("Reviews Markdown story proposal and enforces revision gate")
+    func reviewStoryProposal() async throws {
+        let bridge = EngineBridge()
+        try await bridge.start()
+        let files: [String: String] = [
+            "adv.config.json": #"{"id":"swift-prop","root":"adv"}"#,
+            "adv/settings/game.json": #"{"title":"Swift Proposal","entryChapterId":"ch1","chapters":[{"id":"ch1","sources":["chapters/ch1.adv.md"]}]}"#,
+            "adv/chapters/ch1.adv.md": "# 开场 {#start}\n\n> Old line.\n",
+        ]
+        let ctx = try await bridge.storyNodeContext(files: files, chapterId: "ch1")
+        let proposal = EngineMarkdownStoryProposal(
+            projectRevision: ctx.projectRevision,
+            summary: "Update dialogue",
+            patches: [.rawText(path: "adv/chapters/ch1.adv.md", content: "# 开场 {#start}\n\n> New line.\n")]
+        )
+        let review = try await bridge.reviewStoryProposal(files: files, proposal: proposal)
+        #expect(review.schemaVersion == 1)
+        #expect(review.canApply == true)
+        #expect(review.writes.count == 1)
+        #expect(!review.nodeChanges.isEmpty)
+
+        let stale = EngineMarkdownStoryProposal(
+            projectRevision: "sha256:\(String(repeating: "0", count: 64))",
+            patches: [.rawText(path: "adv/chapters/ch1.adv.md", content: "# 开场 {#start}\n\n> New line.\n")]
+        )
+        let blocked = try await bridge.reviewStoryProposal(files: files, proposal: stale)
+        #expect(blocked.canApply == false)
+        #expect(blocked.writes.isEmpty)
+        #expect(blocked.blockedReasons.first?.contains("ADV_STORY_PROPOSAL_REVISION_MISMATCH") == true)
+
+        // Native project without adv.config.json must succeed via default native: true.
+        let nativeFiles: [String: String] = [
+            "adv/settings/game.json": #"{"title":"Native Swift","entryChapterId":"ch1","chapters":[{"id":"ch1","sources":["chapters/ch1.adv.md"]}]}"#,
+            "adv/chapters/ch1.adv.md": "# 开场 {#start}\n\n> Native line.\n",
+        ]
+        let nativeCtx = try await bridge.storyNodeContext(files: nativeFiles, chapterId: "ch1")
+        let nativeReview = try await bridge.reviewStoryProposal(
+            files: nativeFiles,
+            proposal: EngineMarkdownStoryProposal(
+                projectRevision: nativeCtx.projectRevision,
+                patches: [.rawText(path: "adv/chapters/ch1.adv.md", content: "# 开场 {#start}\n\n> Native updated.\n")]
+            )
+        )
+        #expect(nativeReview.canApply == true)
+        #expect(nativeReview.writes.count == 1)
+    }
 }

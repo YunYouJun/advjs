@@ -8,7 +8,10 @@ export * from './chapter'
 export {
   type ContentStringifyOptions,
   dumpYamlFrontmatter,
+  loadFrontmatterObject,
   parseFrontmatterAndBody,
+  readFrontmatterSource,
+  writeFrontmatterSource,
 } from './frontmatter'
 export * from './location'
 export * from './scene'

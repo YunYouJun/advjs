@@ -11,7 +11,7 @@ search: false
 > 本文件只跟踪 **当前 Sprint 内仍未完成** 的任务。
 >
 > - 历史完成的阶段计划见 [`next-phase-plan.md`](./2026-10-06-phase-plan-snapshot.md)
-> - 2026 AI 应用大赛产品/活动计划见 [`ai-contest-2026.md`](../../studio/ai-contest-2026.md)
+> - 2026 AI 应用大赛产品/活动计划见 [`ai-contest-2026.md`](./ai-contest-2026)
 
 ---
 
@@ -58,10 +58,10 @@ search: false
 
 ## 🔜 W4 残留
 
-- [ ] **90 秒 Demo 视频录制**：按 [`demo-script.md`](../../studio/demo-script.md) 分镜执行（OBS / Kap）
-- [ ] **内部 Dogfood + bug fix**：找 3 位非技术同事按 [`demo-script.md`](../../studio/demo-script.md) §"Dogfood 脚本模板" 8 分钟任务清单走完整流程，记录卡点
+- [ ] **90 秒 Demo 视频录制**：按 [`demo-script.md`](./demo-script) 分镜执行（OBS / Kap）
+- [ ] **内部 Dogfood + bug fix**：找 3 位非技术同事按 [`demo-script.md`](./demo-script) §"Dogfood 脚本模板" 8 分钟任务清单走完整流程，记录卡点
 
-**验收条件**：内部 Dogfood 无阻塞；[`ai-contest-2026.md`](../../studio/ai-contest-2026.md) §9 Critical Success Criteria 全部打勾。
+**验收条件**：内部 Dogfood 无阻塞；[`ai-contest-2026.md`](./ai-contest-2026) §9 Critical Success Criteria 全部打勾。
 
 ---
 

@@ -1,7 +1,7 @@
 /**
  * Per-step prompt builders for Phase M10 Source-to-Project pipeline.
  *
- * Cache-prefix-friendly layout (see `docs/studio/ai-contest-2026.md` §3.2):
+ * Cache-prefix-friendly layout (see `docs/archive/studio/ai-contest-2026.md` §3.2):
  *   ┌─ system   ── template.systemPrompt + JSON-only reminder    (run-static)
  *   ├─ user     ── template JSON + source metadata + segments    (run-static)
  *   └─ user     ── step-specific instruction + prior-step outputs (step-variant)

@@ -1,3 +1,9 @@
+---
+search: false
+---
+
+> 历史资料，归档于 2026-12-23。本页保留 2026 AI 应用大赛参赛记录；当前 Studio 方向请查阅 [Studio 开发路线](/guide/studio/roadmap)。
+
 # ADV.JS Studio · 2026 AI 应用大赛
 
 > 📅 2026-04-23 立项 · 2026-04-27 代码完工 · 2026-05-07 W4 审查与文档整合
@@ -281,7 +287,7 @@ knowledgeExtraction: true
 | [`murder-mystery/`](https://github.com/YunYouJun/advjs/tree/dev/examples/ai-contest/murder-mystery) | **技术深度**  | 19     | `source.md`（~1900 字 1924 雪夜庄园案件笔记，无真相） + characters×6 / chapters×3 / scenes×3 / knowledge×1（真相 outline 仅创作者可见） |
 | [`README.md`](https://github.com/YunYouJun/advjs/blob/dev/examples/ai-contest/README.md)            | **顶层索引**  | 1      | 3 demo 对照表 + 评审现场使用方式（首选现场生成 / 兜底直接打开 `adv/`）                                                                  |
 
-配套集成测试 [`lifeStoryExample.test.ts`](../../apps/studio/src/__tests__/lifeStoryExample.test.ts)（6 cases）防止 schema 漂移。
+配套集成测试 [`lifeStoryExample.test.ts`](../../../apps/studio/src/__tests__/lifeStoryExample.test.ts)（6 cases）防止 schema 漂移。
 
 ---
 
@@ -349,13 +355,13 @@ knowledgeExtraction: true
 | 1   | **ImportSourcePage.vue** 导入向导   | `views/workspace/ImportSourcePage.vue`                          | ✅ 5 种素材格式全部跑通，UX 7 条规格全部达标                                                                                              |
 | 2   | **Source-to-Project Pipeline**      | `sourceParser.ts` + `projectGenerator.ts`                       | ✅ 单项目 < 60s，Cache Hit >70%，AiBridge 测试覆盖                                                                                        |
 | 3   | **3 个赛事 Demo 骨架**              | `examples/ai-contest/{life-story,history-talk,murder-mystery}/` | ✅ 各自 README + source.{txt,md} + generation-log + assets/ + 完整 `adv/`（17/16/19 文件）                                                |
-| 4   | **Demo 分镜 + Dogfood 脚本**        | `docs/studio/demo-script.md`                                    | ✅ 90s 分镜 + 中英双语解说 + 录制清单 + Dogfood 脚本                                                                                      |
+| 4   | **Demo 分镜 + Dogfood 脚本**        | `docs/archive/studio/demo-script.md`                            | ✅ 90s 分镜 + 中英双语解说 + 录制清单 + Dogfood 脚本                                                                                      |
 | 5   | **用户文档**                        | `docs/guide/studio/index.md`                                    | ✅ 3 Step 操作说明 + Provider 配置说明                                                                                                    |
 | 6   | **5 个 Template YAML**              | `apps/studio/src/templates/`                                    | ✅ life-story + training-drill + touch-book + anti-fraud + medical-comm                                                                   |
 | 7   | **QR 卡片图分享**                   | `ProjectShareCard.vue` + `shareUtils.shareProjectAsImage`       | ✅ 完成页一键 PNG（modern-screenshot + qrcode），Web Share API / 降级下载                                                                 |
 | 8   | **i18n 全面审查**                   | `src/i18n/locales/{en,zh-CN}.json`                              | ✅ 0/0 parity；fix 9 broken refs；清理 143 dead keys（1250 → 1107）                                                                       |
 | 9   | **无障碍审查**                      | 19 个 `.vue` 文件                                               | ✅ 77 button 补 `type="button"`；W2 import 组件 drop-zone → button + aria-label                                                           |
-| 10  | **本参赛文档**                      | `docs/studio/ai-contest-2026.md`                                | ✅ 架构设计 + 赛道叙事 + Demo 方案                                                                                                        |
+| 10  | **本参赛文档**                      | `docs/archive/studio/ai-contest-2026.md`                        | ✅ 架构设计 + 赛道叙事 + Demo 方案                                                                                                        |
 | 11  | **赛事 Demo Preset**（A+ 兜底方案） | `utils/contestDemos.ts` + `composables/useContestDemos.ts`      | ✅ build-time `import.meta.glob` 烤入 3 demo · WorkspacePage 一键加载 · 零 picker / 零权限 / 零网络 · 6 sanity tests                      |
 | 12  | **云同步冲突 UX**                   | `utils/cloudSync.ts` + `components/SyncConflictModal.vue`       | ✅ `classifySyncCandidates` baseline 比对（消除"后写覆盖前写"）· per-file 选边（保留本地/使用云端/跳过）· FileDiffPreview 复用 · 10 tests |
 
@@ -375,7 +381,7 @@ knowledgeExtraction: true
 | ------------------------------ | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | 接真实 Provider 复盘 cache hit | API Key + 控制台 | DeepSeek / Qwen / Anthropic OpenAI 兼容端点跑一轮，目标 cache hit ≥70%，否则按字节调整 `prompts.ts` 前缀                            |
 | 真实跑出 3 个 demo 产物        | 浏览器 + AI Key  | 用 ImportSourcePage 跑过 `source.{txt,md}` → 回填每个 `generation-log.md` token/耗时；完成页"保存二维码图"产出 `assets/qr-card.png` |
-| 录制 90 秒 Demo 视频           | OBS / Kap        | 按 [`demo-script.md`](./demo-script.md) 分镜                                                                                        |
+| 录制 90 秒 Demo 视频           | OBS / Kap        | 按 [`demo-script.md`](./demo-script) 分镜                                                                                           |
 | 执行 3 场 Dogfood              | 非技术同事       | 8 分钟任务 + 访谈，记录卡点回写到 `todo.md`                                                                                         |
 | 比赛彩排兜底脚本               | —                | 把 3 个 demo 的 `adv/` 批量打包为 `.advpkg.zip` 放到 `dist/contest/`，断网时一键拖入 Studio                                         |
 | 静态托管位置决策               | —                | GitHub Pages / Cloudflare Pages / Vercel 三选一，定下后部署 workflow                                                                |
@@ -481,23 +487,23 @@ knowledgeExtraction: true
 
 | 文件                                                                                                                                                       | 说明                           | 行数 |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ---- |
-| [`apps/studio/src/utils/sourceParser.ts`](../../apps/studio/src/utils/sourceParser.ts)                                                                     | 素材解析 + 归一化              | 657  |
-| [`apps/studio/src/utils/sourceChunk.ts`](../../apps/studio/src/utils/sourceChunk.ts)                                                                       | 分段算法                       | 206  |
-| [`apps/studio/src/utils/projectGenerator.ts`](../../apps/studio/src/utils/projectGenerator.ts)                                                             | LLM 4 步 Pipeline              | 657  |
-| [`apps/studio/src/utils/templates/loadTemplate.ts`](../../apps/studio/src/utils/templates/loadTemplate.ts)                                                 | YAML 模板加载器                | 161  |
-| [`apps/studio/src/composables/useProjectImport.ts`](../../apps/studio/src/composables/useProjectImport.ts)                                                 | 响应式状态机                   | 530  |
+| [`apps/studio/src/utils/sourceParser.ts`](../../../apps/studio/src/utils/sourceParser.ts)                                                                  | 素材解析 + 归一化              | 657  |
+| [`apps/studio/src/utils/sourceChunk.ts`](../../../apps/studio/src/utils/sourceChunk.ts)                                                                    | 分段算法                       | 206  |
+| [`apps/studio/src/utils/projectGenerator.ts`](../../../apps/studio/src/utils/projectGenerator.ts)                                                          | LLM 4 步 Pipeline              | 657  |
+| [`apps/studio/src/utils/templates/loadTemplate.ts`](../../../apps/studio/src/utils/templates/loadTemplate.ts)                                              | YAML 模板加载器                | 161  |
+| [`apps/studio/src/composables/useProjectImport.ts`](../../../apps/studio/src/composables/useProjectImport.ts)                                              | 响应式状态机                   | 530  |
 | [`apps/studio/src/views/workspace/ImportSourcePage.vue`](https://github.com/YunYouJun/advjs/blob/dev/apps/studio/src/views/workspace/ImportSourcePage.vue) | 3 步向导 UI                    | 993  |
 | [`apps/studio/src/components/import/*.vue`](https://github.com/YunYouJun/advjs/tree/dev/apps/studio/src/components/import)                                 | 6 个原子组件                   | —    |
 | [`apps/studio/src/components/ProjectShareCard.vue`](https://github.com/YunYouJun/advjs/blob/dev/apps/studio/src/components/ProjectShareCard.vue)           | QR 卡片图（被截图）            | —    |
-| [`apps/studio/src/utils/shareUtils.ts`](../../apps/studio/src/utils/shareUtils.ts)                                                                         | `shareProjectAsImage` helper   | —    |
-| [`apps/studio/src/utils/contestDemos.ts`](../../apps/studio/src/utils/contestDemos.ts)                                                                     | 赛事 Demo build-time bundle    | —    |
-| [`apps/studio/src/composables/useContestDemos.ts`](../../apps/studio/src/composables/useContestDemos.ts)                                                   | Demo Preset 安装器（MemoryFs） | —    |
+| [`apps/studio/src/utils/shareUtils.ts`](../../../apps/studio/src/utils/shareUtils.ts)                                                                      | `shareProjectAsImage` helper   | —    |
+| [`apps/studio/src/utils/contestDemos.ts`](../../../apps/studio/src/utils/contestDemos.ts)                                                                  | 赛事 Demo build-time bundle    | —    |
+| [`apps/studio/src/composables/useContestDemos.ts`](../../../apps/studio/src/composables/useContestDemos.ts)                                                | Demo Preset 安装器（MemoryFs） | —    |
 | [`apps/studio/src/components/SyncConflictModal.vue`](https://github.com/YunYouJun/advjs/blob/dev/apps/studio/src/components/SyncConflictModal.vue)         | 云同步冲突 per-file 选边 UI    | —    |
 | [`apps/studio/src/templates/*.yaml`](https://github.com/YunYouJun/advjs/tree/dev/apps/studio/src/templates)                                                | 5 个 Template 定义             | —    |
 | [`examples/ai-contest/`](https://github.com/YunYouJun/advjs/tree/dev/examples/ai-contest)                                                                  | 3 个赛事 demo + 顶层索引       | —    |
-| [`docs/studio/demo-script.md`](./demo-script.md)                                                                                                           | Demo 分镜 + Dogfood 脚本       | —    |
+| [`docs/archive/studio/demo-script.md`](./demo-script)                                                                                                      | Demo 分镜 + Dogfood 脚本       | —    |
 | [`docs/studio/todo.md`](/archive/studio/2026-10-06-todo-snapshot)                                                                                          | 赛事 Sprint 历史待办           | —    |
-| [`docs/guide/studio/index.md`](../guide/studio/index.md)                                                                                                   | 用户文档                       | —    |
+| [`docs/guide/studio/index.md`](/guide/studio/)                                                                                                             | 用户文档                       | —    |
 
 ## 附录 C：参考
 

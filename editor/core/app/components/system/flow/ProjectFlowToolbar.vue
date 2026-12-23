@@ -14,6 +14,7 @@ const props = defineProps<{
   zh: boolean
   busy: boolean
   available: boolean
+  canLocatePlaying?: boolean
 }>()
 const emit = defineEmits<{
   navigate: [selection: ProjectFlowViewSelection]
@@ -22,6 +23,7 @@ const emit = defineEmits<{
   layout: [direction: 'LR' | 'TB', force: boolean]
   details: [chapterId?: string]
   page: [page: number]
+  locatePlaying: []
 }>()
 const options = computed(() => [
   { value: 'all', label: props.zh ? '项目概览' : 'Project overview' },
@@ -54,6 +56,7 @@ const breadcrumbs = computed(() => props.view?.breadcrumbs.map(item => ({
       </div>
     </template>
     <template #after-toolbar>
+      <AGUIIconButton icon="i-ri-crosshair-2-line" :title="zh ? '定位当前播放' : 'Locate playing node'" :disabled="!canLocatePlaying || busy" data-testid="flow-locate-playing" @click="emit('locatePlaying')" />
       <AGUIIconButton icon="i-ri-node-tree" :title="view?.selection.chapterId ? (zh ? '本章剧情详情' : 'Chapter story details') : (zh ? '全部剧情详情' : 'All story details')" :disabled="!view?.nodes.length || busy" @click="emit('details', view?.selection.chapterId)" />
       <AGUIIconButton icon="i-ri-refresh-line" :title="zh ? '刷新' : 'Refresh'" :disabled="!available || busy" @click="emit('refresh')" />
       <AGUIIconButton icon="i-ri-layout-masonry-line" :title="zh ? '自动排版' : 'Auto layout'" :disabled="!view?.nodes.length || busy" @click="emit('layout', direction, true)" />
