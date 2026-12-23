@@ -6,6 +6,7 @@ import { useElementSize } from '@vueuse/core'
 import { computed, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue'
 import { useAdvDialogBox } from '../../../composables/useAdvDialogBox'
 import { useAdvAdvanceHandler } from '../../../composables/useAdvKeys'
+import { nextReadingPage } from '../../../utils/reading-page'
 import AdvAvatarImage from '../../adv/AdvAvatarImage.vue'
 
 const props = defineProps<{
@@ -46,15 +47,7 @@ const { height } = useElementSize(box, undefined, { box: 'border-box' })
 watch(height, value => emit('resize', value))
 
 function nextPage() {
-  const el = content.value
-  if (!el?.clientHeight || el.scrollTop + el.clientHeight >= el.scrollHeight - 1 || getComputedStyle(el).overflowY !== 'auto')
-    return false
-
-  // Keep a partial last line on the next page, even after a manual swipe.
-  const line = Number.parseFloat(getComputedStyle(el).lineHeight)
-  const boundary = Math.floor((el.scrollTop + el.clientHeight) / line) * line
-  el.scrollTop = boundary > el.scrollTop ? boundary : el.scrollTop + el.clientHeight
-  return true
+  return nextReadingPage(content.value)
 }
 
 function advance() {
@@ -307,6 +300,49 @@ const curWords = computed(() => {
   .typed-cursor {
     right: 14px;
     font-size: 14px;
+  }
+}
+
+// Limit dialogue to the visible space between the system toolbar and the controls.
+// Keep the speaker beside the text even on short letterboxed phone stages.
+.is-short-stage:not(.is-portrait-phone) .adv-dialog-box {
+  --adv-dialog-min-height: 0px;
+  --adv-dialog-padding-block: 12px var(--adv-dialog-footer-space);
+  --adv-dialog-padding-inline: 4%;
+  --adv-reading-height: calc(var(--adv-screen-height) - var(--adv-stage-top) - var(--adv-dialog-footer-space) - 12px);
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 3%;
+  align-items: start;
+  background: var(--adv-dialog-bg, linear-gradient(transparent, rgb(0 0 0 / 80%) 24px, black) no-repeat bottom);
+
+  &:has(.dialog-name-wrap) {
+    grid-template-columns: minmax(0, 22%) minmax(0, 1fr);
+  }
+
+  .dialog-avatar-wrap {
+    flex-direction: column;
+    gap: 0.25em;
+  }
+
+  .dialog-avatar {
+    width: min(2em, 100%);
+    height: auto;
+    max-height: max(0px, var(--adv-reading-height) - 1.75em);
+    object-fit: contain;
+  }
+
+  .dialog-content,
+  .dialog-name-wrap {
+    max-height: var(--adv-reading-height);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+  }
+
+  .dialog-content {
+    max-height: max(1lh, round(down, var(--adv-reading-height), 1lh));
+    padding-right: 0.6em;
   }
 }
 </style>

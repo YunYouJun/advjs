@@ -193,7 +193,7 @@ function onFocusOut(event: FocusEvent) {
   color: var(--adv-control-color, inherit);
 }
 
-@container adv-viewport (max-width: 480px) {
+.is-narrow-stage {
   .dialog-controls {
     display: grid;
     grid-template-areas: 'playback utility' 'saves saves';

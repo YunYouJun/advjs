@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { StartMenuItem } from '@advjs/theme-default'
+import { focusTrigger } from '@advjs/client/utils/focus-trigger'
 
 withDefaults(defineProps<{ menuItems: StartMenuItem[], inline?: boolean }>(), { inline: false })
 </script>
@@ -7,7 +8,7 @@ withDefaults(defineProps<{ menuItems: StartMenuItem[], inline?: boolean }>(), { 
 <template>
   <ul class="start-menu" :class="{ 'start-menu-inline': inline }">
     <li v-for="item in menuItems" :key="item.id">
-      <button type="button" class="start-menu-item" :data-action="item.id" @click="item.do">
+      <button type="button" class="start-menu-item" :data-action="item.id" @click="item.do" @click.capture="focusTrigger">
         <span v-if="item.icon" class="start-menu-icon" :class="item.icon" aria-hidden="true" />
         <span class="start-menu-label">{{ item.title }}</span>
       </button>

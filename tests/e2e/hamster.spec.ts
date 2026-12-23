@@ -311,8 +311,9 @@ test.describe('Hamster flagship demo', () => {
     const devtools = page.locator('#__advjs-devtools-container__')
     const launcher = devtools.getByRole('button', { name: 'ADV.JS DevTools', exact: true })
     await expect(launcher).toBeVisible()
-    for (const width of [320, 390]) {
-      await page.setViewportSize({ width, height: 844 })
+    for (const [width, height] of [[320, 568], [667, 375], [390, 844]] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(launcher).toHaveCSS('width', '24px')
       await expect(launcher).toBeInViewport({ ratio: 1 })
       await expect.poll(() => launcher.evaluate((button) => {
         const launcher = button.getBoundingClientRect()

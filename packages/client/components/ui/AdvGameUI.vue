@@ -50,7 +50,7 @@ async function toggleFullscreen() {
         <span v-else i-ri-user-unfollow-line />
       </GameIconButton>
       <GameIconButton v-if="showHelper" :label="t('controls.rotate')" :description="t('hints.rotate')" @click="app.rotate()">
-        <span i-ri-clockwise-line :style="{ transform: `rotate(${app.rotation}deg)` }" />
+        <span i-ri-clockwise-line />
       </GameIconButton>
       <GameIconButton v-if="$adv.gameConfig.value.gallery" :label="t('controls.gallery')" :description="t('hints.gallery')" @click="router.push('/gallery')">
         <span i-ri-gallery-line />
@@ -82,7 +82,12 @@ async function toggleFullscreen() {
   --adv-toolbar-right: max(12px, env(safe-area-inset-right, 0px));
   --adv-toolbar-left: max(12px, env(safe-area-inset-left, 0px));
   position: absolute;
-  inset: 0;
+  box-sizing: border-box;
+  top: 50%;
+  left: 50%;
+  width: var(--adv-viewport-width, 100%);
+  height: var(--adv-viewport-height, 100%);
+  transform: translate(-50%, -50%) rotate(var(--adv-viewport-turn, 0deg));
   z-index: 5;
   display: flex;
   align-items: flex-start;

@@ -130,6 +130,14 @@ const showToolbar = computed(() => (
   outline: none;
 }
 
+.adv-game,
+.adv-ui {
+  --adv-stage-top: max(
+    0px,
+    (var(--adv-toolbar-height, 0px) - var(--adv-stage-offset, 0px)) / var(--adv-screen-scale, 1)
+  );
+}
+
 .adv-ui {
   --adv-control-target: calc(36px / var(--adv-screen-scale, 1));
   --adv-control-bottom: calc(8px / var(--adv-screen-scale, 1));

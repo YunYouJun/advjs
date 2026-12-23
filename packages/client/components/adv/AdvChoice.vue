@@ -179,8 +179,12 @@ function choose(choice: RuntimeChoice) {
   }
 }
 
+.is-short-stage .adv-choice,
 .is-portrait-phone .adv-choice {
-  padding-top: var(--adv-toolbar-height, 0px);
+  padding-top: var(--adv-stage-top);
+}
+
+.is-portrait-phone .adv-choice {
   background: linear-gradient(
     to top,
     rgb(0 0 0 / 85%),

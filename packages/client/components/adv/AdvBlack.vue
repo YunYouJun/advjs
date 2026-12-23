@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { RuntimeNode } from '@advjs/types'
 import { useAdvContext, useSettingsStore } from '@advjs/client'
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useAdvAdvanceHandler } from '../../composables/useAdvKeys'
+import { nextReadingPage } from '../../utils/reading-page'
 
 const props = defineProps<{
   node: RuntimeNode
@@ -23,6 +24,11 @@ const displaySentences = shallowRef<Sentence[]>([])
 const revealAll = shallowRef(false)
 const completed = new Set<number>()
 let run = 0
+const words = useTemplateRef<HTMLElement>('words')
+function nextPage() {
+  return nextReadingPage(words.value)
+}
+
 const printed = shallowRef(false)
 const typeInterval = 50
 const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -57,12 +63,14 @@ function finishSentence(index: number, sentenceRun: number) {
   completed.add(index)
   if (completed.size === displaySentences.value.length) {
     printed.value = true
-    $adv.$auto.notifyPrintDone()
+    $adv.$auto.notifyPrintDone(nextPage)
   }
 }
 
 function playSentencesAnimation() {
   clearTimers()
+  if (words.value)
+    words.value.scrollTop = 0
   run++
   completed.clear()
   printed.value = false
@@ -76,7 +84,7 @@ function playSentencesAnimation() {
   })
   if (!values.length) {
     printed.value = true
-    $adv.$auto.notifyPrintDone()
+    $adv.$auto.notifyPrintDone(nextPage)
     return
   }
   let beforeLength = 0
@@ -98,7 +106,7 @@ function next() {
     revealAll.value = true
     displaySentences.value = displaySentences.value.map(sentence => ({ ...sentence, started: true }))
   }
-  else {
+  else if (!nextPage()) {
     return $adv.runtime.next()
   }
 }
@@ -122,7 +130,7 @@ watch(() => props.node, playSentencesAnimation)
     h="full"
     @click="next"
   >
-    <div class="words-wrapper relative" text="left">
+    <div ref="words" class="words-wrapper relative" text="left">
       <template v-for="(item, index) in displaySentences" :key="`${item.run}:${index}`">
         <PrintWords
           v-if="item.started"
@@ -158,10 +166,21 @@ watch(() => props.node, playSentencesAnimation)
 
   .words-wrapper {
     width: min(100%, 72rem);
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
   }
 
   :deep(p) {
     margin: 0.75rem 0;
   }
+}
+
+.is-portrait-phone .adv-black,
+.is-short-stage .adv-black {
+  padding-top: max(1rem, var(--adv-stage-top));
+  padding-inline: 5%;
 }
 </style>
