@@ -1,5 +1,5 @@
-import type { RuntimeSaveRecord, RuntimeStorage } from '@advjs/core'
-import type { JsonObject, RuntimeSnapshot, RuntimeTraceEntry } from '@advjs/types'
+import type { RuntimeSaveRecord, RuntimeSaveSummary, RuntimeStorage } from '@advjs/core'
+import type { JsonObject, RuntimeAddress, RuntimeSnapshot, RuntimeTraceEntry } from '@advjs/types'
 
 export const AUTO_SAVE_SLOT_COUNT = 5
 export const MANUAL_SAVE_SLOT_COUNT = 60
@@ -25,6 +25,10 @@ export interface AdvGameSaveRecord {
   updatedAt: number
 }
 
+export interface AdvGameSaveSummary extends Omit<AdvGameSaveRecord, 'snapshot'> {
+  cursor: RuntimeAddress
+}
+
 export interface AutoSaveOptions {
   slots?: number
   meta?: Partial<AdvGameRecordMeta>
@@ -36,6 +40,13 @@ export interface CreateGameSaveControllerOptions {
 }
 
 export interface GameSaveController {
+  summary: (slot: AdvGameSaveSlot) => Promise<AdvGameSaveSummary | undefined>
+  listSummaries: (kind?: AdvGameSaveKind) => Promise<AdvGameSaveSummary[]>
+  updateSummary: (
+    slot: AdvGameSaveSlot,
+    meta: Partial<AdvGameRecordMeta>,
+    expectedUpdatedAt: number,
+  ) => Promise<AdvGameSaveSummary | undefined>
   save: (
     slot: AdvGameSaveSlot,
     snapshot: RuntimeSnapshot,
@@ -111,10 +122,12 @@ function mergeMetadata(
   return metadata
 }
 
-function validateTimestamp(timestamp: number): number {
+// Two fast commands may finish in the same millisecond. Keep rotation and
+// thumbnail comparisons deterministic even with a coarse browser clock.
+function nextTimestamp(timestamp: number, after?: number): number {
   if (!Number.isFinite(timestamp))
     throw new TypeError('ADV_GAME_SAVE_INVALID_TIME: now() must return a finite number')
-  return timestamp
+  return after !== undefined && timestamp <= after ? after + 1 : timestamp
 }
 
 export function shouldCreateAutoSave(entry: Readonly<RuntimeTraceEntry>): boolean {
@@ -133,7 +146,7 @@ export function createGameSaveController(
   options: CreateGameSaveControllerOptions,
 ): GameSaveController {
   const now = options.now ?? Date.now
-  let autoSaveQueue: Promise<void> = Promise.resolve()
+  let writes: Promise<void> = Promise.resolve()
 
   const toGameRecord = (
     record: RuntimeSaveRecord,
@@ -145,8 +158,59 @@ export function createGameSaveController(
     updatedAt: record.updatedAt,
   })
 
+  const { storage } = options
+
+  function toSummary(record: RuntimeSaveRecord | RuntimeSaveSummary, slot: AdvGameSaveSlot): AdvGameSaveSummary {
+    return {
+      slot,
+      cursor: 'snapshot' in record ? record.snapshot.state.cursor : record.cursor,
+      meta: readMetadata(record.metadata, record.updatedAt),
+      updatedAt: record.updatedAt,
+    }
+  }
+
+  function getHeader(id: string) {
+    return storage.index ? storage.index.get(id) : storage.get(id)
+  }
+
+  async function summary(slot: AdvGameSaveSlot) {
+    const record = await getHeader(slotId(slot))
+    return record && toSummary(record, slot)
+  }
+
+  async function listSummaries(kind?: AdvGameSaveKind) {
+    const records = storage.index
+      ? await storage.index.list(kind === 'auto' ? 'auto:' : undefined)
+      : await storage.list()
+    return records.flatMap((record) => {
+      const slot = parseSlotId(record.id)
+      return slot && (!kind || slot.kind === kind) ? [toSummary(record, slot)] : []
+    })
+  }
+
+  async function updateSummary(slot: AdvGameSaveSlot, meta: Partial<AdvGameRecordMeta>, expectedUpdatedAt: number) {
+    const id = slotId(slot)
+    if (storage.index) {
+      const patch: JsonObject = {}
+      if (meta.createdAt !== undefined)
+        patch.createdAt = meta.createdAt
+      if (meta.thumbnail !== undefined)
+        patch.thumbnail = meta.thumbnail
+      if (meta.memo !== undefined)
+        patch.memo = meta.memo
+      const updated = await storage.index.updateMetadata(id, patch, expectedUpdatedAt)
+      return updated && toSummary(updated, slot)
+    }
+    const previous = await storage.get(id)
+    if (!previous || previous.updatedAt !== expectedUpdatedAt)
+      return undefined
+    const record = { ...previous, metadata: mergeMetadata(previous.metadata, meta, previous.updatedAt) }
+    await storage.set(record)
+    return toSummary(record, slot)
+  }
+
   async function read(slot: AdvGameSaveSlot) {
-    const record = await options.storage.get(slotId(slot))
+    const record = await storage.get(slotId(slot))
     return record ? toGameRecord(record, slot) : undefined
   }
 
@@ -154,10 +218,11 @@ export function createGameSaveController(
     slot: AdvGameSaveSlot,
     snapshot: RuntimeSnapshot,
     meta: Partial<AdvGameRecordMeta> = {},
+    after?: number,
   ) {
     const id = slotId(slot)
-    const previous = await options.storage.get(id)
-    const updatedAt = validateTimestamp(now())
+    const previous = await getHeader(id)
+    const updatedAt = nextTimestamp(now(), after ?? previous?.updatedAt)
     const previousMetadata = previous?.metadata ? { ...previous.metadata } : undefined
     if (previousMetadata)
       delete previousMetadata.thumbnail
@@ -168,27 +233,27 @@ export function createGameSaveController(
       metadata,
       updatedAt,
     }
-    await options.storage.set(record)
+    await storage.set(record)
     return toGameRecord(record, slot)
   }
 
   async function updateMeta(slot: AdvGameSaveSlot, meta: Partial<AdvGameRecordMeta>) {
     const id = slotId(slot)
-    const previous = await options.storage.get(id)
+    const previous = await storage.get(id)
     if (!previous)
       return undefined
-    const updatedAt = validateTimestamp(now())
+    const updatedAt = nextTimestamp(now(), previous.updatedAt)
     const record = {
       ...previous,
       metadata: mergeMetadata(previous.metadata, meta, previous.updatedAt),
       updatedAt,
     }
-    await options.storage.set(record)
+    await storage.set(record)
     return toGameRecord(record, slot)
   }
 
   async function list(kind?: AdvGameSaveKind) {
-    const records = await options.storage.list()
+    const records = await storage.list()
     return records.flatMap((record) => {
       const slot = parseSlotId(record.id)
       if (!slot || (kind && slot.kind !== kind))
@@ -200,7 +265,7 @@ export function createGameSaveController(
   async function writeAutoSave(snapshot: RuntimeSnapshot, options: AutoSaveOptions) {
     const slots = options.slots ?? AUTO_SAVE_SLOT_COUNT
     assertSlotIndex(slots)
-    const records = await list('auto')
+    const records = await listSummaries('auto')
     const occupied = new Set(records.map(record => record.slot.kind === 'auto' ? record.slot.index : 0))
     let slot = Array.from({ length: slots }, (_, index) => index + 1)
       .find(index => !occupied.has(index))
@@ -210,21 +275,28 @@ export function createGameSaveController(
         .sort((left, right) => left.updatedAt - right.updatedAt)[0]
       slot = oldest?.slot.kind === 'auto' ? oldest.slot.index : 1
     }
-    return save(createAutoSaveSlot(slot), snapshot, options.meta)
+    const latest = records.reduce<number | undefined>((time, record) =>
+      time === undefined || time < record.updatedAt ? record.updatedAt : time, undefined)
+    return save(createAutoSaveSlot(slot), snapshot, options.meta, latest)
   }
 
-  function autoSave(snapshot: RuntimeSnapshot, options: AutoSaveOptions = {}) {
-    const operation = autoSaveQueue.then(() => writeAutoSave(snapshot, options))
-    autoSaveQueue = operation.then(() => undefined, () => undefined)
+  // Separate read/modify/write calls must not interleave on the same controller,
+  // including when an older adapter falls back to writing complete records.
+  function enqueue<T>(write: () => Promise<T>) {
+    const operation = writes.then(write)
+    writes = operation.then(() => undefined, () => undefined)
     return operation
   }
 
   return {
-    save,
+    summary,
+    listSummaries,
     read,
-    updateMeta,
-    remove: slot => options.storage.remove(slotId(slot)),
     list,
-    autoSave,
+    updateSummary: (slot, meta, expected) => enqueue(() => updateSummary(slot, meta, expected)),
+    save: (slot, snapshot, meta) => enqueue(() => save(slot, snapshot, meta)),
+    updateMeta: (slot, meta) => enqueue(() => updateMeta(slot, meta)),
+    remove: slot => enqueue(() => storage.remove(slotId(slot))),
+    autoSave: (snapshot, options = {}) => enqueue(() => writeAutoSave(snapshot, options)),
   }
 }

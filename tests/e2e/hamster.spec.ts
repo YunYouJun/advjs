@@ -162,6 +162,10 @@ test.describe('Hamster flagship demo', () => {
       const record = JSON.parse(localStorage.getItem('advjs:records:1') || 'null')
       return record?.metadata?.thumbnail?.startsWith('data:image/png') ?? false
     })).toBe(true)
+    const memo = firstSaveCard.getByRole('textbox', { name: '备注' })
+    await memo.fill('星图比对前')
+    await firstSaveCard.getByRole('button', { name: '保存', exact: true }).click()
+    await expect(firstSaveCard.getByRole('button', { name: '备注', exact: true })).toBeDisabled()
     await page.keyboard.press('Escape')
     await expect(saveModal).toBeHidden()
     await page.evaluate(async () => (window as any).$adv.runtime.next())
@@ -188,6 +192,8 @@ test.describe('Hamster flagship demo', () => {
     await expect.poll(() => swiperWrapper.evaluate(element => (element as HTMLElement).style.transitionDuration)).toBe('200ms')
     const firstLoadCard = loadModal.locator('.saved-card[data-save-kind="manual"][data-save-index="1"]')
     await expect(firstLoadCard).toContainText('观测者')
+    await expect(firstLoadCard.getByRole('textbox', { name: '备注' })).toHaveValue('星图比对前')
+    await expect(firstLoadCard.locator('img')).toHaveAttribute('src', /^data:image\/png/)
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(loadModal).toHaveAttribute('data-motion', 'none')
@@ -429,6 +435,48 @@ test.describe('Hamster flagship demo', () => {
     await history.locator('button.adv-history-entry').first().click()
     await expect(history).toBeHidden()
     expect(await page.evaluate(() => (window as any).$adv.runtime.snapshot().state)).toEqual(first)
+  })
+})
+
+test.describe('Touch save slots', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('saves on tap and retries an unavailable body without leaving the load menu', async ({ page }) => {
+    await page.goto(demoUrl)
+    await page.getByRole('button', { name: /开始观测/ }).tap()
+    await waitForRuntime(page)
+    const saved = await page.evaluate(() => (window as any).$adv.store.state.cursor)
+    await page.getByRole('button', { name: '存档', exact: true }).tap()
+    const save = page.getByRole('dialog', { name: '存储存档', exact: true })
+    const card = save.locator('.saved-card[data-save-kind="manual"][data-save-index="1"]')
+    await expect(save).toBeVisible()
+    await expect(page.locator('.adv-achievement-toast')).toHaveCount(0)
+    await card.getByRole('button', { name: '保存到存档 #1', exact: true }).tap()
+    await expect(card).toHaveAttribute('data-save-filled', 'true')
+    await expect(card).toHaveAttribute('data-busy', 'false')
+    await page.keyboard.press('Escape')
+    await expect(save).toBeHidden()
+    await expect(page.locator('.adv-achievement-toast')).toHaveCount(1)
+    await page.evaluate(async () => (window as any).$adv.runtime.next())
+    const body = await page.evaluate(() => {
+      const key = Object.keys(localStorage).find(key => key.startsWith('advjs:records::body:1:'))!
+      const value = localStorage.getItem(key)!
+      localStorage.removeItem(key)
+      return { key, value }
+    })
+    await page.getByRole('button', { name: '读档', exact: true }).tap()
+    const load = page.getByRole('dialog', { name: '加载存档', exact: true })
+    await load.locator('[data-save-page="1"]').tap()
+    const read = load.getByRole('button', { name: '读取存档 #1', exact: true })
+    await expect(read).toBeEnabled()
+    await expect(load.getByRole('alert')).toHaveCount(0)
+    await read.tap()
+    await expect(load.getByRole('alert')).toBeVisible()
+    expect(await page.evaluate(() => (window as any).$adv.store.state.cursor)).not.toEqual(saved)
+    await page.evaluate(({ key, value }) => localStorage.setItem(key, value), body)
+    await read.tap()
+    await expect(load).toBeHidden()
+    expect(await page.evaluate(() => (window as any).$adv.store.state.cursor)).toEqual(saved)
   })
 })
 

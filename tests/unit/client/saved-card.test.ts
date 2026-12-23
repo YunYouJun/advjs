@@ -7,7 +7,7 @@ import SavedCard from '../../../themes/theme-default/components/save/SavedCard.v
 
 const { app, game, route, router, snapshot, restore, init, start, screenshot } = vi.hoisted(() => ({
   app: { showLoadMenu: true, toggleShowLoadMenu() { this.showLoadMenu = !this.showLoadMenu } },
-  game: { read: vi.fn(), save: vi.fn(), updateMeta: vi.fn(), previewMode: false, pendingRestore: undefined as unknown },
+  game: { summary: vi.fn(), read: vi.fn(), save: vi.fn(), updateSummary: vi.fn(), previewMode: false, pendingRestore: undefined as unknown },
   route: { path: '/play', query: {} },
   router: { push: vi.fn() },
   snapshot: { state: { cursor: { chapterId: 'chapter-1', nodeId: 'line-1' } } },
@@ -36,6 +36,7 @@ beforeEach(() => {
   game.previewMode = false
   game.pendingRestore = undefined
   route.path = '/play'
+  game.summary.mockResolvedValue({ cursor: snapshot.state.cursor, meta: {}, updatedAt: 1 })
   game.read.mockResolvedValue({ snapshot, meta: {}, updatedAt: 1 })
 })
 
@@ -56,7 +57,7 @@ it('discards a replay thumbnail completed after returning to real saves', async 
   game.previewMode = false
   finishThumbnail('data:image/png;base64,')
   await flushPromises()
-  expect(game.updateMeta).not.toHaveBeenCalled()
+  expect(game.updateSummary).not.toHaveBeenCalled()
 })
 
 it.each(['/play', '/'])('loads in the embedded player at %s without leaving its host', async (path) => {
@@ -87,8 +88,47 @@ it.each(['/load', '/start'])('queues standalone restores at %s until the game ha
   wrapper.unmount()
 })
 
+it('loads only a summary until a player selects a slot and refuses a stale preview', async () => {
+  route.path = '/game'
+  const wrapper = mount(SavedCard, { props: { type: 'load' } })
+  await flushPromises()
+  expect(game.summary).toHaveBeenCalledOnce()
+  expect(game.read).not.toHaveBeenCalled()
+  game.summary.mockResolvedValue({ cursor: snapshot.state.cursor, meta: { memo: 'new' }, updatedAt: 2 })
+  game.read.mockResolvedValue({ snapshot, meta: { memo: 'new' }, updatedAt: 2 })
+  const load = wrapper.get('button[aria-label="save.load_from_slot"]')
+  await load.trigger('click')
+  await flushPromises()
+  expect(game.read).toHaveBeenCalledOnce()
+  expect(restore).not.toHaveBeenCalled()
+  expect(wrapper.get('[role="alert"]').text()).toBe('save.unavailable')
+  expect(wrapper.get('input').element.value).toBe('new')
+  await load.trigger('click')
+  await flushPromises()
+  expect(restore).toHaveBeenCalledWith(snapshot)
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+it('keeps the menu usable after a missing snapshot body', async () => {
+  route.path = '/game'
+  game.read.mockRejectedValueOnce(new Error('missing body'))
+  const wrapper = mount(SavedCard, { props: { type: 'load' } })
+  await flushPromises()
+  const load = wrapper.get('button[aria-label="save.load_from_slot"]')
+  await load.trigger('click')
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe('save.unavailable')
+  expect(app.showLoadMenu).toBe(true)
+  expect(restore).not.toHaveBeenCalled()
+  await load.trigger('click')
+  await flushPromises()
+  expect(restore).toHaveBeenCalledWith(snapshot)
+  wrapper.unmount()
+})
+
 it('keeps empty load slots disabled', async () => {
-  game.read.mockResolvedValue(undefined)
+  game.summary.mockResolvedValue(undefined)
   const wrapper = mount(SavedCard, { props: { type: 'load' } })
   await flushPromises()
   expect(wrapper.get('button[aria-label="save.load_from_slot"]').attributes('disabled')).toBeDefined()
@@ -147,6 +187,8 @@ it('does not erase a newer restore when an older navigation fails', async () => 
   const wrapper = mount(SavedCard, { props: { type: 'load' }, global: { config: { errorHandler: vi.fn() } } })
   await flushPromises()
   await wrapper.get('button[aria-label="save.load_from_slot"]').trigger('click')
+  await flushPromises()
+  expect(router.push).toHaveBeenCalledWith('/game')
   const newer = { saved: 'newer' }
   game.pendingRestore = newer
   reject(new Error('old navigation'))

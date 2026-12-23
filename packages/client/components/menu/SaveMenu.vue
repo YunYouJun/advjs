@@ -14,6 +14,7 @@ const { currentPage, goToPage, motion, onInit, onSlideChange, speed } = useSaveP
   <SaveMenuLayout :motion="motion">
     <Swiper
       :grab-cursor="true"
+      :touch-start-prevent-default="false"
       :speed="speed"
       class="save-menu__swiper"
       @init="onInit"

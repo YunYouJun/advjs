@@ -1,4 +1,4 @@
-import type { RuntimeSaveRecord } from './types'
+import type { RuntimeSaveRecord, RuntimeSaveSummary } from './types'
 import { RUNTIME_SNAPSHOT_SCHEMA_VERSION } from '@advjs/types'
 import { isHistoryValue, isRouteList, TIMELINE_INTERVAL } from '../runtime/history'
 
@@ -48,7 +48,7 @@ function assertJsonData(value: unknown, path: string, ancestors: Set<object>): v
   ancestors.delete(value)
 }
 
-export function validateRuntimeSaveRecord(value: unknown): RuntimeSaveRecord {
+function assertRecordHeader(value: unknown): asserts value is Record<string, unknown> {
   assertJsonData(value, 'record', new Set())
   if (!isRecord(value))
     invalid('record must be an object')
@@ -58,7 +58,17 @@ export function validateRuntimeSaveRecord(value: unknown): RuntimeSaveRecord {
     invalid('record.updatedAt must be finite')
   if (value.metadata !== undefined && !isRecord(value.metadata))
     invalid('record.metadata must be an object')
+}
 
+export function validateRuntimeSaveSummary(value: unknown): RuntimeSaveSummary {
+  assertRecordHeader(value)
+  if (!isRecord(value.cursor) || typeof value.cursor.chapterId !== 'string' || typeof value.cursor.nodeId !== 'string')
+    invalid('record.cursor must be a runtime address')
+  return structuredClone(value) as unknown as RuntimeSaveSummary
+}
+
+export function validateRuntimeSaveRecord(value: unknown): RuntimeSaveRecord {
+  assertRecordHeader(value)
   const snapshot = value.snapshot
   if (!isRecord(snapshot))
     invalid('record.snapshot must be an object')

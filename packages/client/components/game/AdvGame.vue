@@ -42,7 +42,8 @@ const quickSave = useAdvQuickSave($adv)
 const container = useTemplateRef<{ $el: HTMLElement }>('container')
 useAdvKeys($adv, { root: () => container.value?.$el, scope: () => props.keyControls })
 
-watch(() => app.menus.settings || app.showGlossary || app.showHistory || app.showSaveMenu || app.showLoadMenu, (paused) => {
+const menuOpen = computed(() => app.menus.settings || app.showGlossary || app.showHistory || app.showSaveMenu || app.showLoadMenu)
+watch(menuOpen, (paused) => {
   $adv.$auto.paused.value = paused
 }, { immediate: true, flush: 'sync' })
 onBeforeUnmount(() => {
@@ -59,7 +60,7 @@ const controlsHeight = shallowRef(0)
 const showToolbar = computed(() => (
   app.showUi
   && $adv.store.state.status !== 'waiting-activity'
-  && !app.menus.settings && !app.showGlossary && !app.showHistory && !app.showSaveMenu && !app.showLoadMenu
+  && !menuOpen.value
 ))
 </script>
 
@@ -120,7 +121,7 @@ const showToolbar = computed(() => (
     </div>
     <template #controls>
       <AdvGameUI v-show="showToolbar" @resize="toolbarHeight = $event" />
-      <AdvAchievementToast v-if="$adv.extras" />
+      <AdvAchievementToast v-if="$adv.extras && !menuOpen" />
     </template>
   </AdvContainer>
 </template>

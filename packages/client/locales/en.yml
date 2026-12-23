@@ -33,6 +33,7 @@ menu:
   quit: Quit
 
 save:
+  unavailable: Save slot unavailable. Reopen and retry.
   quick_save: Quick Save
   quick_load: Quick Load
   quick_slot: Quick Save

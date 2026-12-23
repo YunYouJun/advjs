@@ -30,6 +30,7 @@ menu:
   help: ヘルプ
   quit: 終了
 save:
+  unavailable: セーブ操作に失敗しました。開き直してください。
   quick_save: クイックセーブ
   quick_load: クイックロード
   quick_slot: クイックセーブ
