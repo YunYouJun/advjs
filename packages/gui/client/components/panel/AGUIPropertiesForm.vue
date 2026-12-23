@@ -9,7 +9,6 @@ import AGUIFileHandler from '../file/AGUIFileHandler.vue'
 import AGUIForm from '../form/AGUIForm.vue'
 import AGUIFormItem from '../form/AGUIFormItem.vue'
 import AGUIInput from '../input/AGUIInput.vue'
-import AGUIInputNumber from '../input/AGUIInputNumber.vue'
 
 import AGUIInputVector from '../input/AGUIInputVector.vue'
 
@@ -66,7 +65,7 @@ const uid = useId()
           :disabled="property.disabled"
         />
         <AGUINumberField
-          v-else-if="property.type === 'number-field'" :id="`${uid}-${index}`" v-model="property.object[property.key]"
+          v-else-if="property.type === 'number-field' || property.type === 'number'" :id="`${uid}-${index}`" v-model="property.object[property.key]"
           :label="property.name"
           class="w-full"
           :min="property.min"
@@ -89,12 +88,6 @@ const uid = useId()
           class="w-full"
           :disabled="property.disabled"
         />
-        <AGUIInputNumber
-          v-else-if="property.type === 'number'" :id="`${uid}-${index}`"
-          v-model="property.object[property.key]"
-          class="w-full"
-          :disabled="property.disabled"
-        />
         <AGUICheckbox
           v-else-if="property.type === 'checkbox'"
           :id="`${uid}-${index}`"
@@ -103,7 +96,10 @@ const uid = useId()
           :disabled="property.disabled"
         />
         <AGUIInputVector
-          v-else-if="property.type === 'vector'" v-model="property.object[property.key]"
+          v-else-if="property.type === 'vector'"
+          v-model="property.object[property.key]"
+          :min="property.min"
+          :max="property.max" :step="property.step"
           :label="property.name"
           :disabled="property.disabled"
         />

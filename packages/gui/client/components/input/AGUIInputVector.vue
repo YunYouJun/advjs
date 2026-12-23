@@ -3,7 +3,7 @@ import type { Vector, VectorKey } from '../../types'
 import { useId } from 'vue'
 import AGUINumberField from '../AGUINumberField.vue'
 
-const props = defineProps<{ modelValue?: Vector, disabled?: boolean, label?: string }>()
+const props = defineProps<{ modelValue?: Vector, min?: number, max?: number, step?: number, disabled?: boolean, label?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: Vector] }>()
 const uid = useId()
 function updateModelValue(value: number, key: VectorKey) {
@@ -16,7 +16,7 @@ function updateModelValue(value: number, key: VectorKey) {
   <div class="agui-input-vector" role="group" :aria-label="label">
     <div v-for="(value, key) in modelValue" :key="key" class="agui-vector-axis" :data-axis="key">
       <label :for="`${uid}-${key}`">{{ key }}</label>
-      <AGUINumberField :id="`${uid}-${key}`" :label="`${label || ''} ${key}`.trim()" :model-value="value" :disabled="disabled" @update:model-value="updateModelValue($event, key as VectorKey)" />
+      <AGUINumberField :id="`${uid}-${key}`" :label="`${label || ''} ${key}`.trim()" :model-value="value" :min="min" :max="max" :step="step" :disabled="disabled" @update:model-value="updateModelValue($event, key as VectorKey)" />
     </div>
   </div>
 </template>

@@ -25,6 +25,9 @@ export interface AGUIPropertyInputProps extends AGUIPropertyBaseProps {
 
 export interface AGUIPropertyNumberProps extends AGUIPropertyBaseProps {
   type: 'number'
+  min?: number
+  max?: number
+  step?: number
 }
 
 export interface AGUIPropertyCheckboxProps extends AGUIPropertyBaseProps {
@@ -77,6 +80,9 @@ export interface AGUIPropertyNumberSliderProps extends AGUIPropertyBaseProps {
 
 export interface AGUIPropertyVectorProps extends AGUIPropertyBaseProps {
   type: 'vector'
+  min?: number
+  max?: number
+  step?: number
   // value: Vector
   object: {
     [key: string]: Vector | any

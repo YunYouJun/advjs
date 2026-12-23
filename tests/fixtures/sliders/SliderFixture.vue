@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { reactive, shallowRef } from 'vue'
 import AdvThemeScope from '../../../packages/client/components/internals/AdvThemeScope.vue'
 import AGUIDetails from '../../../packages/gui/client/components/AGUIDetails.vue'
 import AGUIProperty from '../../../packages/gui/client/components/AGUIProperty.vue'
 import AGUISlider from '../../../packages/gui/client/components/AGUISlider.vue'
+import AGUIPropertiesForm from '../../../packages/gui/client/components/panel/AGUIPropertiesForm.vue'
 import AdvSlider from '../../../themes/theme-default/components/ui/AdvSlider.vue'
 import '../../../packages/gui/client/styles/css-vars.scss'
 import '../../../packages/client/styles/slider.scss'
 
+const transform = reactive({ scale: 0.5, position: { x: 0, y: 0.25, z: 0.5 } })
 const exposure = shallowRef(0.5)
 const volume = shallowRef(0.5)
 </script>
@@ -22,6 +24,12 @@ const volume = shallowRef(0.5)
         <AGUIProperty label="锁定曝光 / Locked exposure" for="locked-exposure">
           <AGUISlider id="locked-exposure" :model-value="0.4" label="Locked exposure" :min="0" :max="1" :step="0.05" show-input disabled />
         </AGUIProperty>
+        <AGUIPropertiesForm
+          :properties="[
+            { type: 'number', name: '缩放 / Scale', object: transform, key: 'scale', min: 0, max: 1, step: 0.01 },
+            { type: 'vector', name: '位置 / Position', object: transform, key: 'position', min: -1, max: 1, step: 0.05 },
+          ]"
+        />
       </AGUIDetails>
     </section>
     <AdvThemeScope
