@@ -213,6 +213,23 @@ function onFocusOut(event: FocusEvent) {
   }
 }
 
+.is-portrait-phone .dialog-controls {
+  .dialog-controls-playback,
+  .dialog-controls-saves {
+    justify-content: space-evenly;
+  }
+
+  .dialog-control {
+    padding-inline: 4px;
+  }
+}
+
+@container adv-game (max-width: 359px) {
+  .is-portrait-phone .dialog-controls-saves :deep(button > [aria-hidden='true']) {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dialog-controls,
   .dialog-controls.is-collapsed {

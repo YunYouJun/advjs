@@ -26,6 +26,7 @@ export function useAdvAuto($adv: AdvContext, options: { skipMode?: () => SkipMod
   const speaking = computed<boolean>(() => !paused.value && !skipEnabled.value
     && $adv.store.state.status === 'playing' && $adv.store.current?.kind === 'dialog'
     && ($adv.$audio.voicePlaying.value || (!voiced.value && !printDone.value)))
+  let nextPage: (() => boolean) | undefined
 
   function clearTimer() {
     if (timer !== null) {
@@ -79,6 +80,10 @@ export function useAdvAuto($adv: AdvContext, options: { skipMode?: () => SkipMod
       return
     }
     try {
+      if (!skipEnabled.value && nextPage?.()) {
+        scheduleAdvance()
+        return
+      }
       await $adv.runtime.next()
     }
     catch (error) {
@@ -94,7 +99,8 @@ export function useAdvAuto($adv: AdvContext, options: { skipMode?: () => SkipMod
   }
 
   /** Remember completion even when auto-play is enabled after the line finishes. */
-  function notifyPrintDone() {
+  function notifyPrintDone(page?: () => boolean) {
+    nextPage = page
     printDone.value = true
     scheduleAdvance()
   }
@@ -108,6 +114,7 @@ export function useAdvAuto($adv: AdvContext, options: { skipMode?: () => SkipMod
   // Skip mode keeps the flow running even if a node has no typewriter
   // (scene transitions, narration without PrintWords, etc.).
   watch(() => $adv.store.current, () => {
+    nextPage = undefined
     printDone.value = false
     voiced.value = false
     scheduleAdvance()

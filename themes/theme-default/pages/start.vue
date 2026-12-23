@@ -99,6 +99,16 @@ meta:
     align-self: center;
   }
 }
+.is-portrait-phone .adv-start-shell {
+  padding-top: max(20px, env(safe-area-inset-top, 0px));
+  bottom: calc(44px + max(12px, env(safe-area-inset-bottom, 0px)));
+  overscroll-behavior: contain;
+}
+.is-portrait-phone .adv-start-game-logo {
+  align-items: center;
+  text-align: center;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 65%);
+}
 .adv-start-page[data-motion='reduced'] .adv-start-panel {
   animation-duration: 80ms;
 }

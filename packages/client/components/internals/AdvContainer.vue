@@ -77,6 +77,7 @@ const contentStyle = computed(() => ({
 }))
 
 const className = computed(() => ({
+  'is-portrait-phone': responsive.value && app.rotation % 360 === 0 && width.value <= 600 && height.value > width.value,
   'select-none': !props.config?.selectable,
 }))
 

@@ -2,13 +2,19 @@
 import type { RuntimeChoice, RuntimeNode } from '@advjs/types'
 import { useAdvContext } from '@advjs/client'
 import { runtimeAddressKey } from '@advjs/core'
-import { computed } from 'vue'
+import { useElementSize } from '@vueuse/core'
+import { computed, useTemplateRef, watch } from 'vue'
 import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
 import { useGameControlsI18n } from '../../composables/useGameControlsI18n'
 
 const props = defineProps<{
   node: RuntimeNode
 }>()
+
+const emit = defineEmits<{ resize: [height: number] }>()
+const list = useTemplateRef<HTMLElement>('list')
+const { height } = useElementSize(list)
+watch(height, value => emit('resize', value))
 
 const { $adv } = useAdvContext()
 const motion = useAdvMotionPreference()
@@ -43,7 +49,7 @@ function choose(choice: RuntimeChoice) {
     h="full"
     font="bold"
   >
-    <ul class="adv-options-container">
+    <ul ref="list" class="adv-options-container">
       <li v-for="choice in choices" :key="choice.id" class="adv-option-item">
         <button
           class="adv-option" :class="{ 'adv-option-read': taken.has(choice.id) }" type="button"
@@ -170,6 +176,28 @@ function choose(choice: RuntimeChoice) {
     padding: calc(8px / var(--adv-screen-scale, 1));
     font-size: calc(14px / var(--adv-screen-scale, 1));
     line-height: 1.4;
+  }
+}
+
+.is-portrait-phone .adv-choice {
+  padding-top: var(--adv-toolbar-height, 0px);
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 85%),
+    transparent calc(var(--adv-dialog-controls-height, 0px) + var(--adv-control-bottom, 8px) + 64px)
+  );
+
+  .adv-options-container {
+    width: calc(100% - 32px);
+    margin-top: auto;
+    gap: 8px;
+    overscroll-behavior: contain;
+  }
+
+  .adv-option {
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 17px;
   }
 }
 </style>

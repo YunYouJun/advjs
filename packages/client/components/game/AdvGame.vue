@@ -52,6 +52,9 @@ onBeforeUnmount(() => {
 })
 
 const choiceMotion = useAdvMotionPreference()
+const choiceHeight = shallowRef(0)
+const dialogHeight = shallowRef(0)
+const toolbarHeight = shallowRef(0)
 const controlsHeight = shallowRef(0)
 const showToolbar = computed(() => (
   app.showUi
@@ -69,11 +72,16 @@ const showToolbar = computed(() => (
     text="white"
     :config="$adv.config?.value"
     :theme="$adv.themeConfig.value"
-    :content-style="{ '--adv-dialog-controls-height': `${controlsHeight}px` }"
+    :content-style="{
+      '--adv-dialog-controls-height': `${controlsHeight}px`,
+      '--adv-toolbar-height': `${showToolbar ? toolbarHeight : 0}px`,
+      '--adv-choice-height': `${choiceHeight}px`,
+      '--adv-dialog-height': `${showsDialog && app.showUi ? dialogHeight : 0}px`,
+    }"
     @pointerdown.capture="$adv.$audio.unlock()"
     @keydown.capture="$adv.$audio.unlock()"
   >
-    <div class="adv-game bg-black size-full absolute">
+    <div class="adv-game bg-black size-full absolute" :class="{ 'has-choices': curNode?.kind === 'choices' }">
       <AdvScene />
       <AdvPixiCanvas />
       <slot name="scene" />
@@ -85,15 +93,15 @@ const showToolbar = computed(() => (
       <slot />
     </div>
 
-    <div class="adv-ui absolute" w="full" h="full" :style="{ '--adv-dialog-controls-height': `${controlsHeight}px` }">
+    <div class="adv-ui absolute" w="full" h="full">
       <BaseLayer v-if="!app.showUi" />
 
       <Transition enter-active-class="animate-fade-in-up" leave-active-class="animate-fade-out-down">
-        <AdvDialogBox v-if="curNode && showsDialog" v-show="app.showUi" :node="curNode" class="z-2 animate-duration-200" />
+        <AdvDialogBox v-if="curNode && showsDialog" v-show="app.showUi" :node="curNode" class="z-2 animate-duration-200" @resize="dialogHeight = $event" />
       </Transition>
 
       <Transition name="adv-choice" :css="choiceMotion !== 'none'">
-        <AdvChoice v-if="curNode" v-show="curNode.kind === 'choices'" :node="curNode" class="z-3" />
+        <AdvChoice v-if="curNode" v-show="curNode.kind === 'choices'" :node="curNode" class="z-3" @resize="choiceHeight = $event" />
       </Transition>
 
       <Transition enter-active-class="animate-fade-in-up" leave-active-class="animate-fade-out-down">
@@ -111,7 +119,7 @@ const showToolbar = computed(() => (
       <AdvGameModals />
     </div>
     <template #controls>
-      <AdvGameUI v-show="showToolbar" />
+      <AdvGameUI v-show="showToolbar" @resize="toolbarHeight = $event" />
       <AdvAchievementToast v-if="$adv.extras" />
     </template>
   </AdvContainer>
@@ -137,5 +145,15 @@ const showToolbar = computed(() => (
   .adv-ui {
     --adv-control-target: calc(44px / var(--adv-screen-scale, 1));
   }
+}
+.is-portrait-phone .adv-game,
+.is-portrait-phone .adv-ui {
+  --adv-control-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+}
+.is-portrait-phone .adv-game.has-choices {
+  --adv-tachie-bottom: min(
+    60%,
+    calc(var(--adv-choice-height) + var(--adv-dialog-controls-height) + var(--adv-control-bottom) + 16px)
+  );
 }
 </style>

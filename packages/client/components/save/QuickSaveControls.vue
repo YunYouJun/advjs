@@ -84,4 +84,8 @@ watch([busy, feedback], () => emit('active', busy.value || !!feedback.value), { 
   white-space: normal;
   pointer-events: none;
 }
+
+.is-portrait-phone .inline .quick-save-button {
+  padding-inline: 4px;
+}
 </style>

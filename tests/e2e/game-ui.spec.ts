@@ -426,3 +426,94 @@ for (const surface of ['dialogue', 'narration']) {
     await writeFile(join(artifacts, `reading-proof-${surface}-${info.project.name}.json`), JSON.stringify(proof, null, 2))
   })
 }
+
+test('keeps portrait choices between the toolbars as the phone resizes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto(`${gameUrl}/#/start`)
+  await page.getByRole('button', { name: '开始游戏', exact: true }).click()
+  await expect(page.locator('.adv-black, .adv-dialog-box')).toBeVisible()
+  await page.evaluate(() => {
+    const app = (document.querySelector('#app') as unknown as { __vue_app__: { _context: { provides: Record<string, AdvContext> } } }).__vue_app__
+    const adv = app._context.provides['$advjs-context']
+    const options = Array.from({ length: 18 }, (_, i) => ({ id: String(i), label: `选项 ${i + 1} 去车站寻找丢失的信封` }))
+    adv.store.$syncRuntime(adv.store.state, { id: 'portrait', kind: 'choices', data: { options } }, adv.store.program!)
+  })
+
+  const choices = page.locator('.adv-option')
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    await expect(choices.first()).toHaveCSS('font-size', '17px')
+    for (const choice of [choices.first(), choices.last()]) {
+      await choice.scrollIntoViewIfNeeded()
+      await expect(choice).toBeInViewport({ ratio: 1 })
+      const rect = (await choice.boundingBox())!
+      const toolbar = (await page.locator('.game-toolbar-actions').boundingBox())!
+      const controls = (await page.locator('.dialog-controls-shell').boundingBox())!
+      expect(rect.height).toBeGreaterThanOrEqual(48)
+      expect(rect.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height)
+      expect(rect.y + rect.height).toBeLessThanOrEqual(controls.y)
+    }
+  }
+  await page.setViewportSize({ width: 568, height: 320 })
+  await expect(choices.first()).toHaveCSS('font-size', '14px')
+})
+
+test('pages long portrait dialogue below the character and keeps short choices within reach', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto(`${gameUrl}/#/start`)
+  await page.getByRole('button', { name: '开始游戏', exact: true }).click()
+  await expect(page.locator('.adv-black, .adv-dialog-box')).toBeVisible()
+  await page.evaluate(() => {
+    const app = (document.querySelector('#app') as unknown as { __vue_app__: { _context: { provides: Record<string, AdvContext> } } }).__vue_app__
+    const adv = app._context.provides['$advjs-context']
+    const guide = adv.resources.charactersMap.get('guide')!
+    adv.resources.charactersMap.set('guide', { ...guide, tachies: { default: { src: '/img/characters/xiaoyun.webp' } } })
+    adv.resources.tachiesMapRef.value = new Map([['guide', { status: 'default' }]])
+    adv.store.$syncRuntime(adv.store.state, {
+      id: 'portrait-long',
+      kind: 'dialog',
+      data: { character: 'guide', text: '风从车站的另一端吹来。我看见一封信，信封上写着你的名字。'.repeat(10) },
+    }, adv.store.program!)
+  })
+  const body = page.locator('.dialog-content')
+  const character = page.locator('.tachie-character')
+  await expect(character).toBeVisible()
+  await body.click()
+  await expect(body.locator('.invisible')).toHaveCount(0)
+  await expect.poll(async () => {
+    const art = (await character.boundingBox())!
+    const toolbar = (await page.locator('.game-toolbar-actions').boundingBox())!
+    const name = (await page.locator('.dialog-name').boundingBox())!
+    return art.height > 100 && art.y >= toolbar.y + toolbar.height && art.y + art.height <= name.y
+  }).toBe(true)
+  await body.click()
+  await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  const settingsButton = page.getByRole('button', { name: '设置', exact: true })
+  await settingsButton.click()
+  const settings = page.getByRole('dialog', { name: '设置', exact: true })
+  await settings.getByRole('tab', { name: '对白', exact: true }).click()
+  await settings.getByRole('button', { name: '超大', exact: true }).click()
+  await settings.getByRole('button', { name: '关闭', exact: true }).first().click()
+  await expect(body).toHaveCSS('font-size', '34px')
+  const text = (await body.boundingBox())!
+  const controls = (await page.locator('.dialog-controls-shell').boundingBox())!
+  expect(text.height).toBeGreaterThanOrEqual(102)
+  expect(text.y + text.height).toBeLessThan(controls.y)
+  await page.evaluate(() => {
+    const app = (document.querySelector('#app') as unknown as { __vue_app__: { _context: { provides: Record<string, AdvContext> } } }).__vue_app__
+    const adv = app._context.provides['$advjs-context']
+    adv.store.$syncRuntime(adv.store.state, {
+      id: 'portrait-short',
+      kind: 'choices',
+      data: { options: [{ id: 'one', label: '打开信封' }, { id: 'two', label: '离开车站' }] },
+    }, adv.store.program!)
+  })
+  const first = page.locator('.adv-option').first()
+  await expect(first).toBeVisible()
+  const firstTop = (await first.boundingBox())!.y
+  expect(firstTop).toBeGreaterThan(568 / 2)
+  await expect.poll(async () => {
+    const art = (await character.boundingBox())!
+    return art.y + art.height
+  }).toBeLessThanOrEqual(firstTop)
+})
