@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ExhibitView } from '../../composables/exhibit'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { EXHIBIT_MEMORY_KEY, useExhibitMemory } from '../../composables/exhibit-memory'
 import { useHomeCopy } from '../../composables/home'
 import LostAndFoundDemo from '../home/LostAndFoundDemo.vue'
 import DossierShowcase from './DossierShowcase.vue'
@@ -50,6 +51,21 @@ const active = shallowRef(works[0])
 const view = shallowRef<ExhibitView>()
 const ready = ref(false)
 const tab = ref(0)
+const { memory, yunleUnlocked, hasAnyMemory, clearExhibitMemory } = useExhibitMemory()
+const inspectorPayload = computed(() => {
+  if (!view.value)
+    return null
+  return {
+    cursor: view.value.state.cursor,
+    variables: view.value.state.variables,
+    shared: {
+      umbrellaReturned: memory.umbrellaReturned,
+      caseClosed: memory.caseClosed,
+      ...(yunleUnlocked.value ? { colophon: 'yunle.fun' } : {}),
+    },
+    trail: view.value.trail,
+  }
+})
 
 function syncHash() {
   const work = works.find(work => work.id === window.location.hash.slice(1)) ?? works[0]
@@ -113,7 +129,13 @@ function moveTab(event: KeyboardEvent) {
       </div>
       <div v-show="tab === 1" id="exhibit-panel-1" role="tabpanel" tabindex="0" aria-labelledby="exhibit-tab-1">
         <p>{{ active.note }}</p>
-        <pre v-if="view" class="inspector">{{ JSON.stringify({ cursor: view.state.cursor, variables: view.state.variables, trail: view.trail }, null, 2) }}</pre>
+        <pre v-if="inspectorPayload" class="inspector">{{ JSON.stringify(inspectorPayload, null, 2) }}</pre>
+        <div class="memory-bar">
+          <span>跨作品记忆：<code>{{ EXHIBIT_MEMORY_KEY }}</code></span>
+          <button v-if="hasAnyMemory" type="button" @click="clearExhibitMemory">
+            清除跨作品记忆
+          </button>
+        </div>
       </div>
       <div v-show="tab === 2" id="exhibit-panel-2" role="tabpanel" aria-labelledby="exhibit-tab-2">
         <ExhibitSource v-if="tab === 2 && view" :view="view" />
@@ -229,6 +251,27 @@ footer {
   font: 14px/1.6 var(--vp-font-family-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.memory-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+}
+
+.memory-bar button {
+  color: var(--vp-c-text-1);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.memory-bar button:hover {
+  color: var(--vp-c-brand-1);
 }
 
 .flagship {

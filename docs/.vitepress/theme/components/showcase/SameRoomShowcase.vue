@@ -2,10 +2,17 @@
 import type { Exhibit } from '../../composables/exhibit'
 import { computed } from 'vue'
 import { useExhibit } from '../../composables/exhibit'
+import { useExhibitMemory } from '../../composables/exhibit-memory'
 import script from './stories/compiled/same-room.json'
 
 defineProps<{ en: boolean }>()
-const { state, lineKey, trail, location, line, choices, choose, reset } = useExhibit(script as Exhibit)
+const { memory, yunleUnlocked } = useExhibitMemory()
+const { state, lineKey, trail, location, line, choices, choose, reset } = useExhibit(script as Exhibit, {
+  sharedVariables: () => ({
+    ...(memory.umbrellaReturned ? { umbrellaReturned: true } : {}),
+    ...(memory.caseClosed ? { caseClosed: true } : {}),
+  }),
+})
 defineExpose({ state, lineKey, trail, script })
 
 const time = computed(() => String(location.value.data?.time))
@@ -15,10 +22,37 @@ const places: Record<string, string> = {
   'balcony-1996': '352,103',
   'living-2008': '254,171',
   'crib-2008': '228,103',
-  'living-2026': '191,108',
-  'window-2026': '340,150',
+  'living-2026': '225,104',
+  'window-2026': '336,138',
 }
-const route = computed(() => trail.value.map(id => places[id]).join(' '))
+function parsePoint(point: string): [number, number] {
+  const [x, y] = point.split(',').map(Number)
+  return [x, y]
+}
+function crossesWallOutsideDoor(a: [number, number], b: [number, number]) {
+  const [ax, ay] = a
+  const [bx, by] = b
+  if ((ax < 305 && bx < 305) || (ax > 305 && bx > 305) || ax === bx)
+    return false
+  const ratio = (305 - ax) / (bx - ax)
+  if (ratio < 0 || ratio > 1)
+    return false
+  const y = ay + (by - ay) * ratio
+  return y < 80 || y > 126
+}
+const route = computed(() => {
+  const pts: string[] = []
+  for (const id of trail.value) {
+    const point = places[id]
+    if (!point)
+      continue
+    const prev = pts.at(-1)
+    if (prev && crossesWallOutsideDoor(parsePoint(prev), parsePoint(point)))
+      pts.push('305,112')
+    pts.push(point)
+  }
+  return pts.join(' ')
+})
 </script>
 
 <template>
@@ -76,6 +110,14 @@ const route = computed(() => trail.value.map(id => places[id]).join(' '))
           <path d="M254 52V72L243 77" />
           <circle cx="364" cy="67" r="13" />
           <path v-for="n in 7" :key="n" :transform="`rotate(${n * 51} 364 67)`" d="M364 67Q355 56 364 47Q371 57 364 67Z" />
+          <g v-if="memory.umbrellaReturned" class="returned-umbrella">
+            <path d="M55 218L81 196M59 218Q54 223 51 218Q49 214 54 212M62 212L77 199M64 215L79 202M78 198L83 194" />
+            <text x="50" y="205" class="micro-label">LN-07</text>
+          </g>
+          <g v-if="yunleUnlocked" class="yunle-seal">
+            <rect x="268" y="65" width="22" height="14" rx="1.5" />
+            <text x="279" y="74.5" text-anchor="middle" class="micro-label">{{ en ? 'YLF' : '云乐' }}</text>
+          </g>
         </g>
       </g>
       <polyline class="steps" :points="route" />
@@ -87,6 +129,12 @@ const route = computed(() => trail.value.map(id => places[id]).join(' '))
     <div class="memory" aria-live="polite">
       {{ line }}
     </div>
+    <p v-if="year === '2026' && memory.umbrellaReturned" class="echo">
+      {{ en ? 'A clear umbrella now leans by the entrance, handle engraved 1997-07.' : '玄关门后多了一把透明伞，伞柄刻着 1997-07。' }}
+    </p>
+    <p v-if="year === '2026' && yunleUnlocked" class="colophon">
+      {{ en ? 'In the corner of the record sleeve, a tiny blue imprint reads ' : '唱盘纸套右下角，印着一枚极小的蓝印：' }}<a href="https://www.yunle.fun" target="_blank" rel="noopener noreferrer">{{ en ? 'YunLeFun · 1997–2026' : '云乐坊 · 1997—2026' }}</a>
+    </p>
     <div class="walk">
       <button v-for="choice in choices" :key="choice.target.nodeId" type="button" @click="choose(choice)">
         {{ choice.label }}
@@ -152,10 +200,21 @@ svg {
   stroke: currentColor;
 }
 
-.dimensions text {
+.dimensions text,
+.micro-label {
   stroke: none;
   fill: currentColor;
   font: 8px var(--vp-font-family-mono);
+}
+
+.micro-label {
+  font-size: 6.5px;
+  letter-spacing: 0.04em;
+}
+
+.yunle-seal rect {
+  stroke-width: 0.75px;
+  fill: color-mix(in srgb, var(--blue) 10%, transparent);
 }
 
 .drawing :is(path, circle, rect) {
@@ -181,6 +240,23 @@ svg {
 
 .memory {
   font: 600 17px/1.8 var(--adv-font-story);
+}
+
+.echo,
+.colophon {
+  margin: 4px 0 0;
+  font: 15px/1.7 var(--adv-font-story);
+  opacity: 0.85;
+}
+
+.colophon {
+  font-size: 14px;
+  color: var(--blue);
+}
+
+.colophon a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .walk {

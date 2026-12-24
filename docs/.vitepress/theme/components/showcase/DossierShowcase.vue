@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import type { Exhibit } from '../../composables/exhibit'
+import { watch } from 'vue'
 import { useExhibit } from '../../composables/exhibit'
+import { useExhibitMemory } from '../../composables/exhibit-memory'
 import script from './stories/compiled/dossier.json'
 
 defineProps<{ en: boolean }>()
+const { markCaseClosed } = useExhibitMemory()
 const { state, lineKey, trail, line, choices, choose, reset, busy } = useExhibit(script as unknown as Exhibit)
 defineExpose({ state, lineKey, trail, script })
+
+watch(() => Boolean(state.value.variables.caseClosed), (closed) => {
+  if (closed)
+    markCaseClosed()
+})
 
 const evidence = [
   { key: 'hasTicketStub', zh: '票根', en: 'Ticket stub' },
@@ -56,6 +64,10 @@ const evidence = [
   min-height: 425px;
   padding: clamp(20px, 5%, 48px);
   background: linear-gradient(100deg, #926a2f0d, transparent 60%), var(--paper);
+  border: 1px solid color-mix(in srgb, var(--rule) 75%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 45%),
+    0 8px 20px -12px rgb(52 44 35 / 18%);
   color: var(--ink);
   font: 15px/1.6 var(--vp-font-family-mono);
 }
@@ -65,10 +77,16 @@ const evidence = [
   --signal: #ff987d;
   --paper: #362b20;
   --rule: rgb(248 223 184 / 35%);
+  border-color: rgb(248 223 184 / 16%);
   background: radial-gradient(ellipse at top left, #50402c, var(--paper) 80%);
   box-shadow:
     inset 0 1px 0 rgb(255 244 220 / 14%),
     0 12px 28px -10px rgb(0 0 0 / 45%);
+}
+
+.dark .desk .entries span::after {
+  background: #14110f;
+  box-shadow: inset 0 0 0 1px rgb(248 223 184 / 16%);
 }
 
 header,

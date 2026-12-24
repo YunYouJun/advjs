@@ -2,6 +2,7 @@
 import type { Exhibit } from '../../composables/exhibit'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useExhibit } from '../../composables/exhibit'
+import { useExhibitMemory } from '../../composables/exhibit-memory'
 import { prefersReducedMotion, useHomeCopy } from '../../composables/home'
 import script from './data/stories/compiled/lost-and-found.json'
 import TramSeat from './TramSeat.vue'
@@ -13,6 +14,7 @@ const props = withDefaults(defineProps<{
 
 const t = useHomeCopy()
 const en = computed(() => (props.locale ?? t.value.locale) === 'en')
+const { memory, hasAnyMemory, markUmbrellaReturned, clearExhibitMemory } = useExhibitMemory()
 const { state, lineKey, trail, line, choices, choose, reset, busy } = useExhibit(script as Exhibit)
 defineExpose({ state, lineKey, trail, script })
 
@@ -35,6 +37,23 @@ const ledger = ref(false)
 const returned = computed(() => state.value.variables.umbrellaStatus === 'returned')
 const stamp = computed(() => choices.value.find(choice => choice.target.nodeId === 'return'))
 const actions = computed(() => choices.value.filter(choice => choice !== stamp.value))
+const inspectorState = computed(() => ({
+  cursor: state.value.cursor,
+  variables: state.value.variables,
+  ...(hasAnyMemory.value
+    ? {
+        shared: {
+          umbrellaReturned: memory.umbrellaReturned,
+          caseClosed: memory.caseClosed,
+        },
+      }
+    : {}),
+}))
+
+watch(returned, (done) => {
+  if (done)
+    markUmbrellaReturned()
+})
 
 let observer: ResizeObserver | undefined
 onMounted(() => {
@@ -113,10 +132,20 @@ watch([returned, ledger, both], ([done, inLedger, comparing], [wasDone], onClean
             </button>
             <span v-else-if="returned" class="seal printed">{{ en ? 'Returned' : '已归还' }}</span>
           </div>
+          <template v-if="returned">
+            <div class="claim-cell" aria-hidden="true" />
+            <div class="claim-cell">
+              {{ en ? 'Claimant' : '认领人' }}
+            </div>
+            <div class="claim-cell code">
+              {{ state.variables.claimant }}
+            </div>
+            <div class="claim-cell" aria-hidden="true" />
+          </template>
         </div>
-        <div v-if="returned" class="claim">
-          {{ en ? 'Claimant' : '认领人' }} &nbsp; {{ state.variables.claimant }}
-        </div>
+        <p v-if="memory.caseClosed" class="marginalia">
+          {{ en ? 'Note · 23:42 platform file closed' : '旁注 · 23:42 站台档案已核销' }}
+        </p>
       </div>
     </div>
     <div class="line" aria-live="polite">
@@ -133,7 +162,10 @@ watch([returned, ledger, both], ([done, inLedger, comparing], [wasDone], onClean
     </div>
     <details v-if="mode === 'compact'">
       <summary>{{ en ? 'Runtime state' : '幕后状态' }}</summary>
-      <pre>{{ JSON.stringify({ cursor: state.cursor, variables: state.variables }, null, 2) }}</pre>
+      <pre>{{ JSON.stringify(inspectorState, null, 2) }}</pre>
+      <button v-if="hasAnyMemory" type="button" class="clear-memory" @click="clearExhibitMemory">
+        {{ en ? 'Clear shared memory' : '清除跨作品记忆' }}
+      </button>
     </details>
   </div>
 </template>
@@ -294,7 +326,7 @@ button {
 .rules {
   display: grid;
   grid-template-columns: 18% 27% 25% 30%;
-  grid-template-rows: 10cqi 13cqi;
+  grid-template-rows: 10cqi 13cqi 11cqi;
   height: 56cqi;
   line-height: 1.15;
   border-top: 1px solid var(--ink);
@@ -326,12 +358,20 @@ button {
   border-left: 1px solid var(--rule);
 }
 
-.rules > div:nth-child(n + 5)::before {
+.rules > div:nth-child(n + 5):nth-child(-n + 8)::before {
   height: 46cqi;
 }
 
-.rules .code,
-.claim {
+.rules > .claim-cell {
+  border-bottom: 0;
+  font-size: clamp(12px, 3.4cqi, 15px);
+}
+
+.rules > .claim-cell::before {
+  content: none;
+}
+
+.rules .code {
   font-family: var(--vp-font-family-mono);
 }
 
@@ -355,18 +395,29 @@ button.seal:hover {
   animation: stamp 260ms ease-out;
 }
 
-.claim {
+.marginalia {
   position: absolute;
-  left: 21%;
-  width: 48%;
-  bottom: 18cqi;
-  background: #f5e6cf;
-  line-height: 5cqi;
-  font-size: 3.5cqi;
+  inset: auto 4% 1.6cqi;
+  margin: 0;
+  color: var(--ink);
+  opacity: 0.72;
+  font: 500 clamp(10px, 2.5cqi, 12px) / 1.2 var(--story);
+  letter-spacing: 0.04em;
+  text-align: right;
+  pointer-events: none;
 }
 
-.dark .claim {
-  background: #3b3026;
+.clear-memory {
+  margin-top: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.clear-memory:hover {
+  color: var(--brass);
 }
 
 @keyframes stamp {

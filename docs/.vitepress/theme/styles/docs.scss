@@ -102,6 +102,16 @@ html[lang^='en'] .VPNavBar {
   }
 }
 
+.VPMenuGroup > .title {
+  padding: 0 12px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vp-c-text-3);
+}
+
 .adv-showcase-page .VPDoc .content-container {
   max-width: 960px;
 }
@@ -138,6 +148,25 @@ html[lang^='en'] .VPNavBar {
     left: -8px;
     width: 3px;
     background: var(--vp-c-brand-1);
+  }
+}
+
+// On /resources/showcases#<work>, keep only the active exhibit highlighted in the sidebar.
+.adv-showcase-page
+  .VPSidebar:has(.VPSidebarItem.is-active a[href*='#'])
+  .VPSidebarItem.is-active:has(> .item > :is(a[href$='/resources/showcases'], a[href$='/resources/showcases.html']))
+  > .item {
+  > .link {
+    background: transparent;
+
+    > .text {
+      font-weight: 500;
+      color: var(--vp-c-text-2);
+    }
+  }
+
+  > .indicator {
+    background: transparent;
   }
 }
 

@@ -11,11 +11,20 @@ export interface ExhibitView {
   trail: string[]
 }
 
+export interface UseExhibitOptions {
+  sharedVariables?: () => Record<string, boolean | number | string | null>
+}
+
 /** Each stop in these short scripts presents its line and the following choices together. */
-export function useExhibit(script: Exhibit) {
+export function useExhibit(script: Exhibit, options?: UseExhibitOptions) {
   const { program, variables } = script
-  const runtime = createAdvRuntime({ program, initialVariables: variables, maxCheckpoints: 0, maxTraceEntries: 0 })
-  const initial = runtime.snapshot()
+  const createRuntime = () => createAdvRuntime({
+    program,
+    initialVariables: { ...variables, ...options?.sharedVariables?.() },
+    maxCheckpoints: 0,
+    maxTraceEntries: 0,
+  })
+  let runtime = createRuntime()
   const state = shallowRef(runtime.state)
   const trail = ref<string[]>([])
   const line = ref('')
@@ -44,7 +53,7 @@ export function useExhibit(script: Exhibit) {
     busy.value = true
     try {
       if (!choice && state.value.status !== 'idle')
-        runtime.restore(initial)
+        runtime = createRuntime()
       const destination = choice?.target ?? program.entry
       const update = choice ? await runtime.choose(choice.id) : await runtime.start()
       const current = nodeAt(update.state.cursor)

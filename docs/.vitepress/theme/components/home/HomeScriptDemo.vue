@@ -372,10 +372,14 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 @media (min-width: 960px) {
   .source {
     order: 0;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
   }
 
   .player {
     order: 0;
+    align-self: start;
     position: sticky;
     top: calc(var(--vp-nav-height) + 24px);
   }
@@ -447,6 +451,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 
 .explorer {
   display: grid;
+  flex: 1;
 }
 
 @media (min-width: 640px) {
