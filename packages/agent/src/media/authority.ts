@@ -1,6 +1,16 @@
 import type { MediaJobAdmissionDecision, MediaJobAdmissionRequest, MediaJobAdmissionState } from './contracts'
-import { DEFAULT_VERIFIER_ROOT, isSafeVerifierReadPath, isSafeVerifierWritePath } from '../verifier/paths'
-import { deepFreezeMedia, MediaLifecycleError, readNonEmptyString, readNonNegativeInt } from './contracts'
+import { DEFAULT_VERIFIER_ROOT, isSafeVerifierReadPath, isSafeVerifierWritePath, resolveVerifierProjectRoot } from '../verifier/paths'
+import {
+  deepFreezeMedia,
+  MEDIA_ORIGIN_KINDS,
+  MediaLifecycleError,
+  readBoolean,
+  readMember,
+  readNonEmptyString,
+  readNonNegativeInt,
+  readPlainArray,
+  readPlainRecord,
+} from './contracts'
 
 export const JOINT_AUTHORITY_TOOLS = Object.freeze([
   'read-project',
@@ -45,7 +55,7 @@ export type JointHostCapability = typeof JOINT_HOST_CAPABILITIES[number]
 export interface JointAuthorityRequest {
   /** Registered server capability ID or `'manual-import'` for offline author imports. */
   readonly capability: string
-  /** Optional authoritative allowlist of capabilities enabled by the server. */
+  /** Authoritative allowlist of capabilities enabled by the server. Required for managed capabilities. */
   readonly allowedCapabilities?: readonly string[]
   readonly tool: JointAuthorityTool
   readonly artifactKind: JointAuthorityArtifactKind
@@ -74,8 +84,36 @@ const TOOL_ALLOWED_ARTIFACTS: Readonly<Record<JointAuthorityTool, readonly Joint
   'dispatch-media-job': Object.freeze(['media-image', 'media-voice-take'] as const),
 })
 
+/** Explicit capability → permitted tools mapping (S6). Prevents cross-capability authorization. */
+const CAPABILITY_ALLOWED_TOOLS: Readonly<Record<string, readonly JointAuthorityTool[]>> = Object.freeze({
+  'manual-import': Object.freeze(['stage-media', 'adopt-media', 'adopt-voice-take', 'edit-voice-settings', 'run-verifier', 'read-project'] as const),
+  'generate-outline': Object.freeze(['read-project', 'edit-project', 'edit-story', 'run-verifier'] as const),
+  'generate-chapter-draft': Object.freeze(['read-project', 'edit-story', 'run-verifier'] as const),
+  'suggest-plot': Object.freeze(['read-project', 'run-verifier'] as const),
+  'simulate-roleplay': Object.freeze(['read-project', 'run-verifier'] as const),
+  'check-consistency': Object.freeze(['read-project', 'run-verifier'] as const),
+  'edit-character': Object.freeze(['read-project', 'edit-character', 'run-verifier'] as const),
+  'edit-voice': Object.freeze(['read-project', 'edit-voice-settings', 'run-verifier'] as const),
+  'dispatch-media-job': Object.freeze(['read-project', 'stage-media', 'dispatch-media-job', 'adopt-media', 'adopt-voice-take', 'run-verifier'] as const),
+})
+
 const READ_ONLY_TOOLS = new Set<JointAuthorityTool>(['read-project', 'run-verifier'])
 const VOICE_SETTINGS_FILES = new Set(['audio/pronunciation.json', 'audio/voice-profiles.json'])
+const ADMISSION_OPERATIONS = Object.freeze(['dispatch', 'query', 'cancel', 'reconcile'] as const)
+const OPERATION_KINDS = Object.freeze(['create', 'modify', 'delete'] as const)
+
+function normalizeRootOnce(rawRoot: unknown): string {
+  if (rawRoot === undefined)
+    return DEFAULT_VERIFIER_ROOT
+  if (typeof rawRoot !== 'string' || !rawRoot.trim())
+    throw new MediaLifecycleError('invalid_authority', 'Invalid project root')
+  if (rawRoot.startsWith('/') || rawRoot.includes('\\') || /^[a-z]:/iu.test(rawRoot))
+    throw new MediaLifecycleError('invalid_authority', `Unsafe project root: ${rawRoot}`)
+  const segments = rawRoot.split('/')
+  if (segments.includes('..'))
+    throw new MediaLifecycleError('invalid_authority', `Unsafe project root: ${rawRoot}`)
+  return resolveVerifierProjectRoot({ 'adv.config.json': JSON.stringify({ root: rawRoot }) })
+}
 
 function relativeToRoot(path: string, root: string): string | undefined {
   const prefix = `${root}/`
@@ -86,9 +124,7 @@ function isCatalogPath(path: string, root: string): boolean {
   if (path === 'assets.json')
     return true
   const rel = relativeToRoot(path, root)
-  if (!rel)
-    return false
-  return rel === 'assets.json' || /^assets\/.+\.json$/.test(rel)
+  return Boolean(rel && (rel === 'assets.json' || /^assets\/.+\.json$/.test(rel)))
 }
 
 function isScenePath(path: string, root: string): boolean {
@@ -116,9 +152,24 @@ function isVoiceLedgerPath(path: string, root: string): boolean {
   return rel === 'audio/voice-ledger.json'
 }
 
+function isAudioPath(path: string, root: string): boolean {
+  const rel = relativeToRoot(path, root)
+  return Boolean(rel && rel.startsWith('audio/'))
+}
+
+function captureOperationsMap(raw: unknown): Record<string, 'create' | 'modify' | 'delete'> {
+  if (raw === undefined)
+    return Object.create(null)
+  const record = readPlainRecord(raw, 'operations')
+  const ops: Record<string, 'create' | 'modify' | 'delete'> = Object.create(null)
+  for (const key of Object.keys(record))
+    ops[key] = readMember(record[key], OPERATION_KINDS, `operations[${key}]`)
+  return ops
+}
+
 /**
  * Derive host capabilities required for a given tool, artifact kind, and path set.
- * Replaces legacy partner-name lookups with orthogonal capability × tool × path × artifact × host checks (S6).
+ * Uses normalized root consistently across path validation and capability derivation.
  */
 export function deriveRequiredHostCapabilities(input: {
   tool: JointAuthorityTool
@@ -127,49 +178,49 @@ export function deriveRequiredHostCapabilities(input: {
   root?: string
   operations?: Readonly<Record<string, 'create' | 'modify' | 'delete'>>
 }): readonly JointHostCapability[] {
-  const root = input.root ?? DEFAULT_VERIFIER_ROOT
-  const needed = new Set<JointHostCapability>()
+  const source = readPlainRecord(input, 'deriveRequiredHostCapabilities', ['tool', 'artifactKind', 'paths', 'root', 'operations'])
+  const tool = readMember(source.tool, JOINT_AUTHORITY_TOOLS, 'tool')
+  const artifactKind = readMember(source.artifactKind, JOINT_AUTHORITY_ARTIFACT_KINDS, 'artifactKind')
+  const paths = readPlainArray(source.paths, 'paths', 256).map((item, i) => readNonEmptyString(item, `paths[${i}]`, 512))
+  const root = normalizeRootOnce(source.root)
+  const operations = captureOperationsMap(source.operations)
 
-  if (READ_ONLY_TOOLS.has(input.tool)) {
+  const needed = new Set<JointHostCapability>()
+  if (READ_ONLY_TOOLS.has(tool)) {
     needed.add('read-source')
-    if (input.tool === 'run-verifier')
+    if (tool === 'run-verifier')
       needed.add('candidate-preview')
     return Object.freeze([...needed].sort())
   }
 
-  if (input.tool === 'stage-media')
+  if (tool === 'stage-media')
     needed.add('media-staging')
-  if (input.tool === 'dispatch-media-job') {
+  if (tool === 'dispatch-media-job') {
     needed.add('managed-media-dispatch')
     needed.add('media-staging')
   }
-
-  if (input.artifactKind === 'media-image')
+  if (artifactKind === 'media-image')
     needed.add('catalog-media')
-  if (input.artifactKind === 'media-voice-take') {
+  if (artifactKind === 'media-voice-take') {
     needed.add('catalog-media')
     needed.add('voice-take')
   }
-  if (input.artifactKind === 'voice-settings')
+  if (artifactKind === 'voice-settings')
     needed.add('voice-settings')
-  if (input.artifactKind === 'story')
+  if (artifactKind === 'story')
     needed.add('candidate-preview')
 
-  for (const path of input.paths) {
-    const op = input.operations?.[path] ?? 'modify'
-    if (op === 'create')
-      needed.add('create-source')
-    else if (op === 'delete')
-      needed.add('delete-source')
-    else
-      needed.add('modify-source')
-
+  for (const path of paths) {
+    const op = operations[path] ?? 'modify'
+    needed.add(op === 'create' ? 'create-source' : op === 'delete' ? 'delete-source' : 'modify-source')
     if (isCatalogPath(path, root))
       needed.add('catalog-media')
     if (isVoiceLedgerPath(path, root))
       needed.add('voice-take')
     if (isVoiceSettingsPath(path, root))
       needed.add('voice-settings')
+    else if (isAudioPath(path, root))
+      needed.add('voice-take')
   }
 
   return Object.freeze([...needed].sort())
@@ -190,15 +241,15 @@ function validateToolPathScope(
   if (!isSafeVerifierWritePath(path, root))
     return `Write path is not allowed for ${tool}: ${path}`
 
-  if (tool === 'edit-story') {
+  if (tool === 'edit-story' || (tool === 'edit-project' && artifactKind === 'story')) {
     return isChapterPath(path, root)
       ? undefined
-      : `edit-story may only modify chapter files: ${path}`
+      : `${tool} with story artifact may only modify chapter files: ${path}`
   }
-  if (tool === 'edit-character') {
+  if (tool === 'edit-character' || (tool === 'edit-project' && artifactKind === 'character')) {
     return isCharacterPath(path, root)
       ? undefined
-      : `edit-character may only modify character files: ${path}`
+      : `${tool} with character artifact may only modify character files: ${path}`
   }
   if (tool === 'edit-voice-settings') {
     return isVoiceSettingsPath(path, root)
@@ -224,101 +275,106 @@ function validateToolPathScope(
       ? undefined
       : `Path is outside media brief/staging scope: ${path}`
   }
-  // edit-project allows validated writable project paths, except smuggling voice-take / media through generic edits without matching artifactKind
-  if ((isCatalogPath(path, root) || isVoiceLedgerPath(path, root)) && artifactKind !== 'project')
-    return `Generic artifact ${artifactKind} cannot write catalog or voice ledger: ${path}`
-  if (isVoiceSettingsPath(path, root) && artifactKind !== 'project')
-    return `Generic artifact ${artifactKind} cannot write voice settings: ${path}`
+  // edit-project with artifactKind === 'project' still requires dedicated authority for catalog/audio/consent files.
+  if (isCatalogPath(path, root) || isAudioPath(path, root))
+    return `edit-project cannot directly modify catalog or audio records: ${path}`
   return undefined
+}
+
+function denied(
+  reason: string,
+  requiredHostCapabilities: readonly JointHostCapability[] = Object.freeze([]),
+  missingHostCapabilities: readonly JointHostCapability[] = Object.freeze([]),
+): JointAuthorityDecision {
+  return deepFreezeMedia({
+    allowed: false,
+    requiredHostCapabilities,
+    missingHostCapabilities,
+    deniedReason: reason,
+  })
 }
 
 /**
  * Evaluate S6 joint authority across capability × tool × paths × artifactKind × hostCapabilities.
+ * Captures all caller-owned inputs once via descriptor-safe readers before validating.
  */
 export function evaluateJointAuthority(
-  request: JointAuthorityRequest,
-  operations?: Readonly<Record<string, 'create' | 'modify' | 'delete'>>,
+  rawRequest: JointAuthorityRequest,
+  rawOperations?: Readonly<Record<string, 'create' | 'modify' | 'delete'>>,
 ): JointAuthorityDecision {
-  const root = request.root ?? DEFAULT_VERIFIER_ROOT
+  let capability: string
+  let allowedCapabilities: string[] | undefined
+  let tool: JointAuthorityTool
+  let artifactKind: JointAuthorityArtifactKind
+  let paths: string[]
+  let root: string
+  let hostCapabilities: JointHostCapability[]
+  let operations: Record<string, 'create' | 'modify' | 'delete'>
+  try {
+    const req = readPlainRecord(rawRequest, 'JointAuthorityRequest', [
+      'capability',
+      'allowedCapabilities',
+      'tool',
+      'artifactKind',
+      'paths',
+      'root',
+      'hostCapabilities',
+    ])
+    capability = readNonEmptyString(req.capability, 'capability')
+    allowedCapabilities = req.allowedCapabilities === undefined
+      ? undefined
+      : readPlainArray(req.allowedCapabilities, 'allowedCapabilities', 64).map((item, i) => readNonEmptyString(item, `allowedCapabilities[${i}]`))
+    tool = readMember(req.tool, JOINT_AUTHORITY_TOOLS, 'tool')
+    artifactKind = readMember(req.artifactKind, JOINT_AUTHORITY_ARTIFACT_KINDS, 'artifactKind')
+    paths = readPlainArray(req.paths, 'paths', 256).map((item, i) => readNonEmptyString(item, `paths[${i}]`, 512))
+    root = normalizeRootOnce(req.root)
+    hostCapabilities = readPlainArray(req.hostCapabilities, 'hostCapabilities', 32).map(
+      (item, i) => readMember(item, JOINT_HOST_CAPABILITIES, `hostCapabilities[${i}]`),
+    )
+    operations = captureOperationsMap(rawOperations)
+  }
+  catch (cause) {
+    return denied(cause instanceof Error ? cause.message : 'Invalid authority request')
+  }
+
   const requiredHostCapabilities = deriveRequiredHostCapabilities({
-    tool: request.tool,
-    artifactKind: request.artifactKind,
-    paths: request.paths,
+    tool,
+    artifactKind,
+    paths,
     root,
     operations,
   })
-  const hostSet = new Set(request.hostCapabilities)
+  const hostSet = new Set(hostCapabilities)
   const missingHostCapabilities = Object.freeze(
     requiredHostCapabilities.filter(cap => !hostSet.has(cap)),
   )
 
-  if (!JOINT_AUTHORITY_TOOLS.includes(request.tool)) {
-    return deepFreezeMedia({
-      allowed: false,
-      requiredHostCapabilities,
-      missingHostCapabilities,
-      deniedReason: `Unknown tool: ${String(request.tool)}`,
-    })
+  const permittedTools = CAPABILITY_ALLOWED_TOOLS[capability]
+  if (!permittedTools)
+    return denied(`Unknown or unregistered capability: ${capability}`, requiredHostCapabilities, missingHostCapabilities)
+
+  if (capability !== 'manual-import') {
+    if (!allowedCapabilities || !allowedCapabilities.includes(capability))
+      return denied(`Capability is not enabled by server allowlist: ${capability}`, requiredHostCapabilities, missingHostCapabilities)
   }
-  if (!JOINT_AUTHORITY_ARTIFACT_KINDS.includes(request.artifactKind)) {
-    return deepFreezeMedia({
-      allowed: false,
-      requiredHostCapabilities,
-      missingHostCapabilities,
-      deniedReason: `Unknown artifact kind: ${String(request.artifactKind)}`,
-    })
+
+  if (!permittedTools.includes(tool))
+    return denied(`Capability ${capability} does not authorize tool ${tool}`, requiredHostCapabilities, missingHostCapabilities)
+
+  if (!TOOL_ALLOWED_ARTIFACTS[tool].includes(artifactKind))
+    return denied(`Tool ${tool} cannot produce artifact kind ${artifactKind}`, requiredHostCapabilities, missingHostCapabilities)
+
+  if (!READ_ONLY_TOOLS.has(tool) && paths.length === 0)
+    return denied(`Mutating tool ${tool} requires at least one validated target path`, requiredHostCapabilities, missingHostCapabilities)
+
+  for (const path of paths) {
+    const scopeError = validateToolPathScope(tool, artifactKind, path, root)
+    if (scopeError)
+      return denied(scopeError, requiredHostCapabilities, missingHostCapabilities)
   }
-  if (typeof request.capability !== 'string' || !request.capability.trim()) {
-    return deepFreezeMedia({
-      allowed: false,
-      requiredHostCapabilities,
-      missingHostCapabilities,
-      deniedReason: 'Missing capability identifier',
-    })
-  }
-  if (request.allowedCapabilities && request.capability !== 'manual-import' && !request.allowedCapabilities.includes(request.capability)) {
-    return deepFreezeMedia({
-      allowed: false,
-      requiredHostCapabilities,
-      missingHostCapabilities,
-      deniedReason: `Capability is not enabled by server allowlist: ${request.capability}`,
-    })
-  }
-  if (!TOOL_ALLOWED_ARTIFACTS[request.tool].includes(request.artifactKind)) {
-    return deepFreezeMedia({
-      allowed: false,
-      requiredHostCapabilities,
-      missingHostCapabilities,
-      deniedReason: `Tool ${request.tool} cannot produce artifact kind ${request.artifactKind}`,
-    })
-  }
-  if (!READ_ONLY_TOOLS.has(request.tool) && request.paths.length === 0) {
-    return deepFreezeMedia({
-      allowed: false,
-      requiredHostCapabilities,
-      missingHostCapabilities,
-      deniedReason: `Mutating tool ${request.tool} requires at least one validated target path`,
-    })
-  }
-  for (const path of request.paths) {
-    const scopeError = validateToolPathScope(request.tool, request.artifactKind, path, root)
-    if (scopeError) {
-      return deepFreezeMedia({
-        allowed: false,
-        requiredHostCapabilities,
-        missingHostCapabilities,
-        deniedReason: scopeError,
-      })
-    }
-  }
-  if (missingHostCapabilities.length > 0) {
-    return deepFreezeMedia({
-      allowed: false,
-      requiredHostCapabilities,
-      missingHostCapabilities,
-      deniedReason: `Missing required host capabilities: ${missingHostCapabilities.join(', ')}`,
-    })
-  }
+  if (missingHostCapabilities.length > 0)
+    return denied(`Missing required host capabilities: ${missingHostCapabilities.join(', ')}`, requiredHostCapabilities, missingHostCapabilities)
+
   return deepFreezeMedia({
     allowed: true,
     requiredHostCapabilities,
@@ -337,25 +393,75 @@ export function assertJointAuthority(
 }
 
 /**
- * Enforce account-level concurrency, budget, reconciliation, and feature-gate admission
+ * Enforce account-level concurrency, budget, reservation, reconciliation, and feature-gate admission
  * for async media jobs. Manual imports and query/cancel/reconcile operations remain usable
  * even when new managed generation is disabled.
  */
 export function evaluateMediaJobAdmission(
-  state: MediaJobAdmissionState,
-  request: MediaJobAdmissionRequest,
+  rawState: MediaJobAdmissionState,
+  rawRequest: MediaJobAdmissionRequest,
 ): MediaJobAdmissionDecision {
+  let state: {
+    accountId: string
+    applicationId: string
+    projectId: string
+    activeJobCount: number
+    maxConcurrentJobs: number
+    availableMicroPoints: number
+    reservedMicroPoints: number
+    hasReconcileRequired: boolean
+    generationEnabled: boolean
+  }
+  let request: {
+    operation: 'dispatch' | 'query' | 'cancel' | 'reconcile'
+    origin: 'manual-import' | 'managed-job'
+    accountId: string
+    applicationId: string
+    projectId: string
+    estimatedMicroPoints?: number
+  }
   try {
-    readNonEmptyString(state.accountId, 'state.accountId')
-    readNonEmptyString(state.applicationId, 'state.applicationId')
-    readNonEmptyString(state.projectId, 'state.projectId')
-    readNonEmptyString(request.accountId, 'request.accountId')
-    readNonEmptyString(request.applicationId, 'request.applicationId')
-    readNonEmptyString(request.projectId, 'request.projectId')
-    readNonNegativeInt(state.activeJobCount, 'state.activeJobCount')
-    readNonNegativeInt(state.maxConcurrentJobs, 'state.maxConcurrentJobs')
-    readNonNegativeInt(state.availableMicroPoints, 'state.availableMicroPoints')
-    readNonNegativeInt(state.reservedMicroPoints, 'state.reservedMicroPoints')
+    const stateObj = readPlainRecord(rawState, 'state', [
+      'accountId',
+      'applicationId',
+      'projectId',
+      'activeJobCount',
+      'maxConcurrentJobs',
+      'availableMicroPoints',
+      'reservedMicroPoints',
+      'hasReconcileRequired',
+      'generationEnabled',
+    ])
+    const reqObj = readPlainRecord(rawRequest, 'request', [
+      'operation',
+      'origin',
+      'accountId',
+      'applicationId',
+      'projectId',
+      'estimatedMicroPoints',
+    ])
+    state = {
+      accountId: readNonEmptyString(stateObj.accountId, 'state.accountId'),
+      applicationId: readNonEmptyString(stateObj.applicationId, 'state.applicationId'),
+      projectId: readNonEmptyString(stateObj.projectId, 'state.projectId'),
+      activeJobCount: readNonNegativeInt(stateObj.activeJobCount, 'state.activeJobCount'),
+      maxConcurrentJobs: readNonNegativeInt(stateObj.maxConcurrentJobs, 'state.maxConcurrentJobs'),
+      availableMicroPoints: readNonNegativeInt(stateObj.availableMicroPoints, 'state.availableMicroPoints'),
+      reservedMicroPoints: readNonNegativeInt(stateObj.reservedMicroPoints, 'state.reservedMicroPoints'),
+      hasReconcileRequired: readBoolean(stateObj.hasReconcileRequired, 'state.hasReconcileRequired'),
+      generationEnabled: readBoolean(stateObj.generationEnabled, 'state.generationEnabled'),
+    }
+    const estimated = reqObj.estimatedMicroPoints === undefined
+      ? undefined
+      : readNonNegativeInt(reqObj.estimatedMicroPoints, 'request.estimatedMicroPoints')
+    request = {
+      operation: readMember(reqObj.operation, ADMISSION_OPERATIONS, 'request.operation'),
+      origin: readMember(reqObj.origin, MEDIA_ORIGIN_KINDS, 'request.origin'),
+      accountId: readNonEmptyString(reqObj.accountId, 'request.accountId'),
+      applicationId: readNonEmptyString(reqObj.applicationId, 'request.applicationId'),
+      projectId: readNonEmptyString(reqObj.projectId, 'request.projectId'),
+      ...(estimated !== undefined ? { estimatedMicroPoints: estimated } : {}),
+    }
   }
   catch {
     return Object.freeze({ allowed: false, reason: 'invalid_request' })
@@ -368,15 +474,12 @@ export function evaluateMediaJobAdmission(
   }
 
   // Query, cancel, and reconcile MUST remain reachable when generation is disabled.
-  if (request.operation !== 'dispatch')
+  if (request.operation === 'query' || request.operation === 'cancel' || request.operation === 'reconcile')
     return Object.freeze({ allowed: true, reason: 'allowed' })
 
   // Manual imports never require managed generation or account budget admission.
   if (request.origin === 'manual-import')
     return Object.freeze({ allowed: true, reason: 'allowed' })
-
-  if (request.origin !== 'managed-job')
-    return Object.freeze({ allowed: false, reason: 'invalid_request' })
 
   if (!state.generationEnabled)
     return Object.freeze({ allowed: false, reason: 'generation_disabled' })
@@ -387,10 +490,14 @@ export function evaluateMediaJobAdmission(
   if (state.maxConcurrentJobs <= 0 || state.activeJobCount >= state.maxConcurrentJobs)
     return Object.freeze({ allowed: false, reason: 'concurrency_limit' })
 
+  // Outstanding reservations block new managed dispatches until settled/reconciled.
+  if (state.reservedMicroPoints > 0)
+    return Object.freeze({ allowed: false, reason: 'reservation_pending' })
+
   const estimated = request.estimatedMicroPoints
   if (estimated !== undefined) {
-    if (!Number.isSafeInteger(estimated) || estimated < 0)
-      return Object.freeze({ allowed: false, reason: 'invalid_request' })
+    if (estimated <= 0 && state.availableMicroPoints <= 0)
+      return Object.freeze({ allowed: false, reason: 'balance_insufficient' })
     if (estimated > state.availableMicroPoints)
       return Object.freeze({ allowed: false, reason: 'balance_insufficient' })
   }

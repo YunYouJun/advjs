@@ -67,7 +67,9 @@ export const MEDIA_HARD_LIMITS = Object.freeze({
   maxIdLength: 200,
   maxLocaleLength: 40,
   maxCanonicalBudget: 16000,
+  maxCanonicalBytes: 512 * 1024,
   maxCanonicalDepth: 24,
+  maxYamlSourceBytes: 64 * 1024,
 } as const)
 
 export type MediaLifecycleErrorCode
@@ -100,13 +102,15 @@ export type MediaTarget
     readonly assetId: string
     readonly sceneId: string
     readonly locationId?: string
+    readonly allowReplace?: boolean
   }
   | {
     readonly kind: 'image'
     readonly role: 'character' | 'expression'
     readonly assetId: string
     readonly characterId: string
-    readonly expression: string
+    readonly expression?: string
+    readonly allowReplace?: boolean
   }
   | {
     readonly kind: 'voice'
@@ -189,15 +193,25 @@ export interface MediaJobAdmissionDecision {
     | 'generation_disabled'
     | 'reconcile_required'
     | 'concurrency_limit'
+    | 'reservation_pending'
     | 'balance_insufficient'
     | 'boundary_mismatch'
     | 'invalid_request'
+}
+
+export interface MediaAdoptionReceipt {
+  readonly candidateId: string
+  readonly candidateFingerprint: string
+  readonly projectId: string
+  readonly workspaceId?: string
+  readonly adoptedAt: string
 }
 
 export interface AuthoringMediaCandidate {
   readonly schemaVersion: typeof MEDIA_SCHEMA_VERSION
   readonly id: string
   readonly projectId: string
+  readonly workspaceId?: string
   readonly origin: {
     readonly kind: MediaOriginKind
     readonly jobId?: string
@@ -205,6 +219,7 @@ export interface AuthoringMediaCandidate {
   readonly baseline: {
     readonly revisionScheme: AgentRevisionScheme
     readonly projectRevision: string
+    readonly root: string
     readonly dependencies: Readonly<Record<string, string | null>>
   }
   readonly evidence: MediaCandidateEvidence
@@ -215,9 +230,13 @@ export interface AuthoringMediaCandidate {
   readonly reason: string
 }
 
-const SHA256_HEX_RE = /^[a-f0-9]{64}$/
-const UUID_ID_LINE_RE = /^line_[a-f0-9-]{36}$/
-const UUID_ID_TAKE_RE = /^take_[a-f0-9-]{36}$/
+export const SHA256_HEX_RE = /^[a-f0-9]{64}$/
+const UUID_V7_BODY = '[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+export const AUDIO_LINE_ID_RE = new RegExp(`^line_${UUID_V7_BODY}$`, 'u')
+export const AUDIO_TAKE_ID_RE = new RegExp(`^take_${UUID_V7_BODY}$`, 'u')
+export const AUDIO_ASSET_ID_RE = new RegExp(`^audio_${UUID_V7_BODY}$`, 'u')
+export const VOICE_SPEAKER_SLUG_RE = /^[a-z0-9][\w-]{0,63}$/i
+export const RESERVED_MEDIA_SEGMENTS = Object.freeze(['.', '..', '.git', 'node_modules'] as const)
 const UNSAFE_MEDIA_SEGMENT_RE = /[\p{Cc}\\/]/u
 const WINDOWS_DRIVE_RE = /^[a-z]:/iu
 
@@ -296,13 +315,23 @@ export function readNonEmptyString(value: unknown, label: string, maxLength: num
   return value
 }
 
+export function readBoolean(value: unknown, label: string): boolean {
+  if (typeof value !== 'boolean')
+    throw new MediaLifecycleError('invalid_input', `${label} must be a boolean`)
+  return value
+}
+
 export function readSafeMediaPath(value: unknown, label: string): string {
   const path = readNonEmptyString(value, label, 512)
   if (path.startsWith('/') || path.endsWith('/') || path.includes('\\') || WINDOWS_DRIVE_RE.test(path))
     throw new MediaLifecycleError('invalid_media', `Unsafe ${label}: ${path}`)
   const segments = path.split('/')
-  if (segments.some(segment => !segment || !segment.trim() || segment === '.' || segment === '..' || UNSAFE_MEDIA_SEGMENT_RE.test(segment)))
+  if (segments.some(segment => !segment
+    || !segment.trim()
+    || RESERVED_MEDIA_SEGMENTS.includes(segment.toLowerCase() as typeof RESERVED_MEDIA_SEGMENTS[number])
+    || UNSAFE_MEDIA_SEGMENT_RE.test(segment))) {
     throw new MediaLifecycleError('invalid_media', `Unsafe ${label}: ${path}`)
+  }
   return path
 }
 
@@ -324,20 +353,33 @@ export function readMember<const T extends string>(value: unknown, allowed: read
   return value as T
 }
 
+const textEncoder = new TextEncoder()
+
 export function boundedCanonicalJson(value: unknown): string {
   let budget = MEDIA_HARD_LIMITS.maxCanonicalBudget
+  let bytes = 0
+  function append(chunk: string): string {
+    bytes += textEncoder.encode(chunk).byteLength
+    if (bytes > MEDIA_HARD_LIMITS.maxCanonicalBytes)
+      throw new MediaLifecycleError('invalid_input', 'Canonical JSON exceeded byte budget')
+    return chunk
+  }
   function encode(input: unknown, depth: number): string {
     if (--budget < 0 || depth > MEDIA_HARD_LIMITS.maxCanonicalDepth)
       throw new MediaLifecycleError('invalid_input', 'Canonical JSON exceeded complexity budget')
     if (input === null || typeof input === 'string' || typeof input === 'boolean' || (typeof input === 'number' && Number.isFinite(input)))
-      return JSON.stringify(input)
+      return append(JSON.stringify(input))
     if (Array.isArray(input)) {
       const items = readPlainArray(input, 'canonical array', MEDIA_HARD_LIMITS.maxCatalogAssets)
-      return `[${items.map(item => encode(item, depth + 1)).join(',')}]`
+      const encoded = items.map(item => encode(item, depth + 1))
+      append('[]')
+      return `[${encoded.join(',')}]`
     }
     const record = readPlainRecord(input, 'canonical object')
     const keys = Object.keys(record).sort((left, right) => left < right ? -1 : left > right ? 1 : 0)
-    return `{${keys.map(key => `${JSON.stringify(key)}:${encode(record[key], depth + 1)}`).join(',')}}`
+    const entries = keys.map(key => `${append(JSON.stringify(key))}:${encode(record[key], depth + 1)}`)
+    append('{}')
+    return `{${entries.join(',')}}`
   }
   return encode(value, 0)
 }
@@ -411,8 +453,8 @@ export function parseMediaCandidateEvidence(value: unknown): MediaCandidateEvide
   const locale = readNonEmptyString(allowedTarget.locale, 'evidence.target.locale', MEDIA_HARD_LIMITS.maxLocaleLength)
   const takeId = readNonEmptyString(allowedTarget.takeId, 'evidence.target.takeId')
   const phase = readMember(allowedTarget.phase, ['registered', 'selected'] as const, 'evidence.target.phase')
-  if (!UUID_ID_LINE_RE.test(lineId) || !UUID_ID_TAKE_RE.test(takeId))
-    throw new MediaLifecycleError('invalid_voice', 'Invalid stable lineId or takeId format')
+  if (!AUDIO_LINE_ID_RE.test(lineId) || !AUDIO_TAKE_ID_RE.test(takeId) || !AUDIO_ASSET_ID_RE.test(assetId))
+    throw new MediaLifecycleError('invalid_voice', 'Voice assetId, lineId, and takeId must use prefixed UUIDv7 identifiers')
   const mimeType = readMember(source.mimeType, MEDIA_VOICE_MIME_TYPES, 'mimeType')
   const bytes = readPositiveInt(source.bytes, 'bytes', MEDIA_HARD_LIMITS.maxVoiceBytes)
   if (source.dimensions !== undefined)

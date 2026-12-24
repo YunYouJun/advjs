@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { describe, expect, it } from 'vitest'
@@ -55,5 +55,14 @@ describe('@advjs/agent package boundary', () => {
     expect(externalImports.filter(specifier => NODE_BUILTIN_RE.test(specifier))).toEqual([])
     expect(inputs.filter(file => /(?:^|\/)src\/(?:evaluation|byok-dev|creative-team)\/|^node:|byok/i.test(file))).toEqual([])
     expect(inputs.some(file => /(?:^|\/)src\/media\//.test(file))).toBe(true)
+
+    // Source-level check ensures erased TypeScript-only imports also cannot recouple media to legacy modules.
+    const mediaDir = resolve(packageRoot, 'src/media')
+    const mediaFiles = (await readdir(mediaDir)).filter(file => file.endsWith('.ts'))
+    for (const file of mediaFiles) {
+      const source = await readFile(resolve(mediaDir, file), 'utf8')
+      expect(source, `${file} must not import from creative-team, evaluation, or byok-dev`).not.toMatch(/from\s+['"][^'"]*(?:creative-team|evaluation|byok-dev)/)
+      expect(source, `${file} must not import Node built-ins`).not.toMatch(/from\s+['"]node:/)
+    }
   })
 })
