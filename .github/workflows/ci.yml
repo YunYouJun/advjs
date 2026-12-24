@@ -61,6 +61,14 @@ jobs:
         run: pnpm lint
       - name: Check game theme type contracts
         run: pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit
+      # The CFR export test starts a real headless browser in this job.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium for video export tests
+        run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: Run unit tests
         run: pnpm vitest run --project advjs --reporter=default
 
