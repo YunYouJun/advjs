@@ -1761,6 +1761,19 @@ importers:
         specifier: catalog:build
         version: 28.3.0(beasties@0.3.5)(prettier@3.9.6)(supports-color@10.2.2)(unhead@2.1.17)(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.1)(jiti@2.7.0)(sass@1.105.1)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0))(vue-router@5.4.0(@vue/compiler-sfc@3.5.43)(esbuild@0.28.1)(pinia@4.0.3(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.43(typescript@5.9.3)))(rolldown@1.2.13)(rollup@4.63.5)(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.1)(jiti@2.7.0)(sass@1.105.1)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0))(vue@3.5.43(typescript@5.9.3))(webpack@5.109.2(clean-css@5.3.3)(cssnano@9.6.0(postcss@8.5.25))(csso@5.0.5)(esbuild@0.28.1)(html-minifier-terser@7.2.0)(lightningcss@1.33.0)(postcss@8.5.25)(uglify-js@3.19.3)))(vue@3.5.43(typescript@5.9.3))
 
+  examples/2d-rpg:
+    dependencies:
+      '@advjs/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@advjs/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      vite:
+        specifier: 8.3.4
+        version: 8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.105.1)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0)
+
   examples/editor-plugin-diagnostics:
     dependencies:
       '@advjs/editor-sdk':
