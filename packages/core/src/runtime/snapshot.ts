@@ -62,6 +62,19 @@ function assertJsonData(value: unknown, path: string, ancestors: Set<object>): v
 }
 
 const statuses = new Set(['idle', 'playing', 'waiting-choice', 'waiting-activity', 'ended', 'error'])
+const stageFxPresets = new Set([
+  'none',
+  'grayscale',
+  'sepia',
+  'noir',
+  'sunset',
+  'night',
+  'dreamy',
+  'cold',
+  'warm',
+  'retro',
+  'blur',
+])
 
 function assertRuntimeState(value: unknown, program: RuntimeProgram, path: string, history?: RuntimeState, delta = false): void {
   if (!isRecord(value))
@@ -141,6 +154,32 @@ function assertStage(stage: unknown, path: string): void {
     if (!['bed', 'weather', 'crowd', 'detail'].includes(slot))
       invalid(`${path}.stage.audio.ambience has an unknown slot: ${slot}`)
     track(entry, `${path}.stage.audio.ambience.${slot}`)
+  }
+  if (stage.fx !== undefined) {
+    if (!isRecord(stage.fx)
+      || Object.keys(stage.fx).some(key => !['preset', 'intensity', 'vignette'].includes(key))
+      || typeof stage.fx.preset !== 'string'
+      || !stageFxPresets.has(stage.fx.preset)) {
+      invalid(`${path}.stage.fx is invalid`)
+    }
+    if (stage.fx.intensity !== undefined && (typeof stage.fx.intensity !== 'number' || !Number.isFinite(stage.fx.intensity) || stage.fx.intensity < 0 || stage.fx.intensity > 1))
+      invalid(`${path}.stage.fx.intensity must be between 0 and 1`)
+    if (stage.fx.vignette !== undefined && (typeof stage.fx.vignette !== 'number' || !Number.isFinite(stage.fx.vignette) || stage.fx.vignette < 0 || stage.fx.vignette > 1))
+      invalid(`${path}.stage.fx.vignette must be between 0 and 1`)
+  }
+  if (stage.camera !== undefined) {
+    if (!isRecord(stage.camera)
+      || Object.keys(stage.camera).some(key => !['zoom', 'panX', 'panY'].includes(key))
+      || typeof stage.camera.zoom !== 'number'
+      || !Number.isFinite(stage.camera.zoom)
+      || stage.camera.zoom < 0.5
+      || stage.camera.zoom > 3) {
+      invalid(`${path}.stage.camera is invalid`)
+    }
+    if (stage.camera.panX !== undefined && (typeof stage.camera.panX !== 'number' || !Number.isFinite(stage.camera.panX) || stage.camera.panX < -50 || stage.camera.panX > 50))
+      invalid(`${path}.stage.camera.panX must be between -50 and 50`)
+    if (stage.camera.panY !== undefined && (typeof stage.camera.panY !== 'number' || !Number.isFinite(stage.camera.panY) || stage.camera.panY < -50 || stage.camera.panY > 50))
+      invalid(`${path}.stage.camera.panY must be between -50 and 50`)
   }
 }
 

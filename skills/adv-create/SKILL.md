@@ -178,6 +178,45 @@ Dialog text.
 - Choice text 2
 ```
 
+### Stage Post-Processing & Camera (`yaml` code blocks)
+
+Place inside fenced ` ```yaml ` blocks (validated by `adv check`):
+
+```yaml
+# Durable stage filter (saved & restored on rewind; clears on action: clear or preset: none)
+# Presets: none, grayscale, sepia, noir, sunset, night, dreamy, cold, warm, retro, blur
+type: fx
+preset: sepia
+intensity: 0.8 # optional, 0..1 (default 1)
+vignette: 0.35 # optional, 0..1
+duration: 600 # optional, 0..60000 ms
+```
+
+```yaml
+# Durable 2D stage camera (zoom: 0.5..3, panX/panY: -50..50 %, reset/clear to restore)
+type: camera
+action: set # set | reset | clear | shake | flash
+zoom: 1.25
+panX: -10
+panY: 5
+duration: 800
+```
+
+```yaml
+# One-shot cues (not saved; skipped on rewind/load and when motion is none)
+type: camera
+action: shake
+intensity: medium # soft | medium | hard
+duration: 380
+```
+
+```yaml
+type: camera
+action: flash
+color: white # white | black | red
+duration: 360
+```
+
 ## Guidelines
 
 - **Use MCP bulk tools for resource creation** — single-item tools (`create_character`, `create_scene`, `create_chapter`) are fine for one-off additions; the `_s` variants are atomic and faster for project bootstrap.

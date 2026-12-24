@@ -64,5 +64,17 @@ export type {
   CreateGameSaveControllerOptions,
   GameSaveController,
 } from './saves'
+export {
+  resolveCameraShakeAmplitude,
+  resolveStageCameraStyle,
+  resolveStageFxStyle,
+  resolveTransitionDurationMs,
+} from './stage-fx'
+export type {
+  ResolvedStageCameraStyle,
+  ResolvedStageFxStyle,
+  StageCameraMotionOptions,
+  StageFxMotionOptions,
+} from './stage-fx'
 export { createBrowserRuntimeStorage } from './storage'
 export type { BrowserRuntimeStorageOptions } from './storage'

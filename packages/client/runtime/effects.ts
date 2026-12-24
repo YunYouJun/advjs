@@ -1,17 +1,23 @@
 import type {
   AdvCharacter,
   AdvGameConfig,
+  CameraAction,
+  CameraFlashColor,
+  CameraShakeIntensity,
   JsonObject,
   RuntimeEffect,
   RuntimeState,
   SceneTransition,
+  StageFxPreset,
   TachieMotion,
 } from '@advjs/types'
 import type { ref } from 'vue'
 import type {
   BackgroundPresentation,
+  CameraPresentation,
   CgPresentation,
   PresentationCue,
+  StageFxPresentation,
   TachiePresentation,
   TachieState,
   TransitionPresentation,
@@ -26,6 +32,8 @@ export interface AdvPresentationResources {
   cgCueRef: ReturnType<typeof ref<PresentationCue<CgPresentation> | undefined>>
   transitionCueRef: ReturnType<typeof ref<PresentationCue<TransitionPresentation> | undefined>>
   tachieCueRef: ReturnType<typeof ref<PresentationCue<TachiePresentation> | undefined>>
+  stageFxCueRef?: ReturnType<typeof ref<PresentationCue<StageFxPresentation> | undefined>>
+  cameraCueRef?: ReturnType<typeof ref<PresentationCue<CameraPresentation> | undefined>>
 }
 
 function record(value: unknown): JsonObject | undefined {
@@ -100,6 +108,23 @@ export function applyRuntimePresentationEffects(
       exit: [],
       instant: true,
     })
+    if (resources.stageFxCueRef) {
+      resources.stageFxCueRef.value = nextCue(resources.stageFxCueRef.value, {
+        preset: state.stage.fx?.preset ?? 'none',
+        ...(state.stage.fx?.intensity !== undefined ? { intensity: state.stage.fx.intensity } : {}),
+        ...(state.stage.fx?.vignette !== undefined ? { vignette: state.stage.fx.vignette } : {}),
+        duration: 0,
+        instant: true,
+      })
+    }
+    if (resources.cameraCueRef) {
+      resources.cameraCueRef.value = nextCue(resources.cameraCueRef.value, {
+        action: state.stage.camera ? 'set' : 'reset',
+        ...(state.stage.camera ? state.stage.camera : {}),
+        duration: 0,
+        instant: true,
+      })
+    }
     return
   }
 
@@ -164,6 +189,32 @@ export function applyRuntimePresentationEffects(
         }),
       }
       resources.tachieCueRef.value = nextCue(resources.tachieCueRef.value, cue)
+    }
+    else if (effect.type === 'stage.fx' && resources.stageFxCueRef) {
+      const clear = payload.action === 'clear' || payload.preset === 'none'
+      const cue: StageFxPresentation = {
+        preset: clear
+          ? 'none'
+          : (typeof payload.preset === 'string' ? payload.preset as StageFxPreset : 'none'),
+        ...(typeof payload.intensity === 'number' ? { intensity: payload.intensity } : {}),
+        ...(typeof payload.vignette === 'number' ? { vignette: payload.vignette } : {}),
+        ...(typeof payload.duration === 'number' ? { duration: payload.duration } : {}),
+      }
+      resources.stageFxCueRef.value = nextCue(resources.stageFxCueRef.value, cue)
+    }
+    else if (effect.type === 'stage.camera' && resources.cameraCueRef) {
+      const action = typeof payload.action === 'string' ? payload.action as CameraAction : 'set'
+      const cue: CameraPresentation = {
+        action,
+        ...(typeof payload.zoom === 'number' ? { zoom: payload.zoom } : {}),
+        ...(typeof payload.panX === 'number' ? { panX: payload.panX } : {}),
+        ...(typeof payload.panY === 'number' ? { panY: payload.panY } : {}),
+        ...(typeof payload.duration === 'number' ? { duration: payload.duration } : {}),
+        ...(typeof payload.easing === 'string' ? { easing: payload.easing } : {}),
+        ...(typeof payload.intensity === 'string' ? { intensity: payload.intensity as CameraShakeIntensity } : {}),
+        ...(typeof payload.color === 'string' ? { color: payload.color as CameraFlashColor } : {}),
+      }
+      resources.cameraCueRef.value = nextCue(resources.cameraCueRef.value, cue)
     }
   }
 }

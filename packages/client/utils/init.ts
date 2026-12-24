@@ -1,7 +1,11 @@
 import type {
   AdvCharacter,
+  CameraAction,
+  CameraFlashColor,
+  CameraShakeIntensity,
   RuntimeTachieState,
   SceneTransition,
+  StageFxPreset,
   TachieMotion,
 } from '@advjs/types'
 import type { Ref } from 'vue'
@@ -48,6 +52,28 @@ export interface TachiePresentation {
   instant?: boolean
 }
 
+export interface StageFxPresentation {
+  preset: StageFxPreset
+  intensity?: number
+  vignette?: number
+  duration?: number
+  /** Restore final state without animating transition. */
+  instant?: boolean
+}
+
+export interface CameraPresentation {
+  action: CameraAction
+  zoom?: number
+  panX?: number
+  panY?: number
+  duration?: number
+  easing?: string
+  intensity?: CameraShakeIntensity
+  color?: CameraFlashColor
+  /** Restore final state without replaying one-shot shake/flash. */
+  instant?: boolean
+}
+
 /**
  * 运行时变量
  */
@@ -66,6 +92,8 @@ export const ADV_RUNTIME: {
   cgCueRef: Ref<PresentationCue<CgPresentation> | undefined>
   transitionCueRef: Ref<PresentationCue<TransitionPresentation> | undefined>
   tachieCueRef: Ref<PresentationCue<TachiePresentation> | undefined>
+  stageFxCueRef: Ref<PresentationCue<StageFxPresentation> | undefined>
+  cameraCueRef: Ref<PresentationCue<CameraPresentation> | undefined>
 } = {
   charactersMap: new Map(),
   tachiesMapRef: ref(new Map()),
@@ -73,6 +101,8 @@ export const ADV_RUNTIME: {
   cgCueRef: ref(),
   transitionCueRef: ref(),
   tachieCueRef: ref(),
+  stageFxCueRef: ref(),
+  cameraCueRef: ref(),
 }
 
 /**
@@ -104,6 +134,8 @@ export async function initGameRuntime($adv: AdvContext) {
   ADV_RUNTIME.cgCueRef.value = undefined
   ADV_RUNTIME.transitionCueRef.value = undefined
   ADV_RUNTIME.tachieCueRef.value = undefined
+  ADV_RUNTIME.stageFxCueRef.value = undefined
+  ADV_RUNTIME.cameraCueRef.value = undefined
 
   consola.debug('Game presentation resources initialized')
   return ADV_RUNTIME

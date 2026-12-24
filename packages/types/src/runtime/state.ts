@@ -1,4 +1,4 @@
-import type { TachiePosition } from '../ast'
+import type { StageFxPreset, TachiePosition } from '../ast'
 import type { RuntimeAudioState } from '../audio/runtime'
 import type { JsonObject } from './json'
 import type { RuntimeAddress, RuntimeEffect } from './program'
@@ -20,11 +20,25 @@ export interface RuntimeTachieState {
   mirror?: boolean
 }
 
+export interface RuntimeStageFxState {
+  preset: StageFxPreset
+  intensity?: number
+  vignette?: number
+}
+
+export interface RuntimeStageCameraState {
+  zoom: number
+  panX?: number
+  panY?: number
+}
+
 export interface RuntimeStageState {
   background: string
   audio: RuntimeAudioState
   cg: string
   tachies: Record<string, RuntimeTachieState>
+  fx?: RuntimeStageFxState
+  camera?: RuntimeStageCameraState
 }
 
 export interface RuntimeErrorData {

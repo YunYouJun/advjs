@@ -6,6 +6,7 @@ import type {
   RuntimeAddress,
   RuntimeProgram,
   RuntimeStageState,
+  StageFxPreset,
 } from '@advjs/types'
 import { validateAudioOperation } from './audio-validation'
 import { runtimeConditionMatches } from './expression'
@@ -125,6 +126,57 @@ export function applyRuntimeStageOperation(
 
   if (operation.type === 'cg') {
     stage.cg = operation.action === 'hide' ? '' : String(operation.id ?? '')
+    return
+  }
+
+  if (operation.type === 'fx') {
+    if (operation.action === 'clear' || operation.preset === 'none') {
+      delete stage.fx
+      return
+    }
+    if (typeof operation.preset === 'string') {
+      stage.fx = {
+        preset: operation.preset as StageFxPreset,
+        ...(typeof operation.intensity === 'number' && Number.isFinite(operation.intensity) ? { intensity: operation.intensity } : {}),
+        ...(typeof operation.vignette === 'number' && Number.isFinite(operation.vignette) ? { vignette: operation.vignette } : {}),
+      }
+    }
+    return
+  }
+
+  if (operation.type === 'camera') {
+    const action = typeof operation.action === 'string' ? operation.action : 'set'
+    if (action === 'shake' || action === 'flash')
+      return
+    if (action === 'reset' || action === 'clear') {
+      delete stage.camera
+      return
+    }
+    const has2dTransform = typeof operation.zoom === 'number'
+      || typeof operation.panX === 'number'
+      || typeof operation.panY === 'number'
+    if (action === 'set' && has2dTransform) {
+      const previous = stage.camera
+      const zoom = typeof operation.zoom === 'number' && Number.isFinite(operation.zoom)
+        ? operation.zoom
+        : previous?.zoom ?? 1
+      const panX = typeof operation.panX === 'number' && Number.isFinite(operation.panX)
+        ? operation.panX
+        : previous?.panX
+      const panY = typeof operation.panY === 'number' && Number.isFinite(operation.panY)
+        ? operation.panY
+        : previous?.panY
+      if (zoom === 1 && !panX && !panY) {
+        delete stage.camera
+      }
+      else {
+        stage.camera = {
+          zoom,
+          ...(panX ? { panX } : {}),
+          ...(panY ? { panY } : {}),
+        }
+      }
+    }
   }
 }
 

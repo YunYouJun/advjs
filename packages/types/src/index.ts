@@ -7,7 +7,17 @@
 
 export * from './agent'
 export * as AdvAst from './ast'
-export type { SceneTransition, SceneTransitionOptions, SceneTransitionPreset, TachieMotion, TachiePosition } from './ast'
+export type {
+  CameraAction,
+  CameraFlashColor,
+  CameraShakeIntensity,
+  SceneTransition,
+  SceneTransitionOptions,
+  SceneTransitionPreset,
+  StageFxPreset,
+  TachieMotion,
+  TachiePosition,
+} from './ast'
 export * from './audio'
 export * from './config'
 export * from './flow'

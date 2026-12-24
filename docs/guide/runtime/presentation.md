@@ -27,6 +27,76 @@ duration: 420
 
 客户端使用双背景层，先预载新图再切换。加载失败会保留旧背景并报告诊断，不会先清空舞台。设置中的“减少动态效果”会把位移动画降级为短淡入；“关闭”会直接显示最终状态，同时仍遵循系统的 `prefers-reduced-motion`。
 
+## 舞台后处理滤镜与镜头演出
+
+面向 AI 创作与无头 CFR 导出，可以通过声明式 `yaml` 代码块（或 JSON Flow 的 `operations`）控制全舞台滤镜与 2D 镜头演出。效果仅作用于 `.adv-stage-viewport`（背景、CG、立绘等视觉舞台层），不会模糊或缩放对话框、选项按钮与工具栏。
+
+### 滤镜预设（`type: fx`）
+
+```yaml
+type: fx
+preset: sepia
+intensity: 0.8
+vignette: 0.35
+duration: 600
+```
+
+清除当前滤镜：
+
+```yaml
+type: fx
+action: clear
+```
+
+- 内置 `preset`：`none`、`grayscale`、`sepia`、`noir`、`sunset`、`night`、`dreamy`、`cold`、`warm`、`retro`、`blur`。
+- 参数范围：`intensity` 为 `0`–`1`（默认 `1`），`vignette` 为 `0`–`1`（可选，覆盖预设默认暗角），`duration` 为 `0`–`60000` ms。
+- 持久化行为：`fx` 写入 `stage.fx` 并随存档/回退即时恢复；`action: clear` 或 `preset: none` 会移除 `stage.fx`。
+- 编译期校验：未知预设返回 `ADV_RUNTIME_UNKNOWN_STAGE_FX`，非法动作或越界参数返回 `ADV_RUNTIME_INVALID_STAGE_FX`。
+
+### 镜头演出（`type: camera`）
+
+保留现有 3D 镜头字段（`target`、`alpha`、`beta`、`radius`）的向后兼容性，同时新增 2D 声明式镜头字段：
+
+```yaml
+type: camera
+action: set
+zoom: 1.25
+panX: -10
+panY: 5
+duration: 800
+easing: cubic-bezier(0.22, 1, 0.36, 1)
+```
+
+重置镜头：
+
+```yaml
+type: camera
+action: reset
+duration: 500
+```
+
+一次性震屏与闪光（不写入存档，回退/读档时不重播）：
+
+```yaml
+type: camera
+action: shake
+intensity: medium
+duration: 380
+```
+
+```yaml
+type: camera
+action: flash
+color: white
+duration: 360
+```
+
+- 支持的 `action`：`set`（默认）、`reset`、`clear`、`shake`、`flash`。
+- 参数范围：`zoom` 为 `0.5`–`3`、`panX`/`panY` 为 `-50`–`50`（百分比）、`duration` 为 `0`–`60000` ms。
+- `shake` 强度：`soft`、`medium`（默认）、`hard`；`flash` 颜色：`white`（默认）、`black`、`red`。
+- 编译期校验：非法动作、参数越界、非法强度/颜色返回 `ADV_RUNTIME_INVALID_CAMERA`。
+- 动态效果偏好：系统或设置设为“关闭”（`motion: 'none'`）时直接应用最终状态并跳过震屏/闪光；设为“减少动态效果”（`motion: 'reduced'`）时过渡时长上限为 `140` ms。
+
 ## 立绘调度与逐帧动画
 
 旧的字符串写法保持可用。对象写法可以指定表情、绝对槽位、缩放、镜像和一次性动作：

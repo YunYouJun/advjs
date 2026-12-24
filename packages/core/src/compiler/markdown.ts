@@ -92,6 +92,167 @@ const transitionPresets = new Set([
   'flash-white',
 ])
 
+const stageFxPresets = new Set([
+  'none',
+  'grayscale',
+  'sepia',
+  'noir',
+  'sunset',
+  'night',
+  'dreamy',
+  'cold',
+  'warm',
+  'retro',
+  'blur',
+])
+
+const cameraActions = new Set(['set', 'reset', 'clear', 'shake', 'flash'])
+const cameraShakeIntensities = new Set(['soft', 'medium', 'hard'])
+const cameraFlashColors = new Set(['white', 'black', 'red'])
+
+function isFiniteInRange(value: unknown, min: number, max: number): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+}
+
+function validateStageFx(
+  value: Record<string, unknown>,
+  diagnostics: CompileDiagnostic[],
+  source: CompileSourceLocation | undefined,
+): void {
+  const action = value.action ?? 'set'
+  if (action !== 'set' && action !== 'clear') {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_STAGE_FX',
+      severity: 'error',
+      message: 'Stage fx action must be set or clear',
+      source,
+    })
+    return
+  }
+  if (action !== 'clear') {
+    if (typeof value.preset !== 'string' || !stageFxPresets.has(value.preset)) {
+      diagnostics.push({
+        code: 'ADV_RUNTIME_UNKNOWN_STAGE_FX',
+        severity: 'error',
+        message: `Unknown stage fx preset: ${String(value.preset)}`,
+        source,
+      })
+    }
+  }
+  if (value.intensity !== undefined && !isFiniteInRange(value.intensity, 0, 1)) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_STAGE_FX',
+      severity: 'error',
+      message: 'Stage fx intensity must be a finite number between 0 and 1',
+      source,
+    })
+  }
+  if (value.vignette !== undefined && !isFiniteInRange(value.vignette, 0, 1)) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_STAGE_FX',
+      severity: 'error',
+      message: 'Stage fx vignette must be a finite number between 0 and 1',
+      source,
+    })
+  }
+  if (value.duration !== undefined && !isFiniteInRange(value.duration, 0, 60_000)) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_STAGE_FX',
+      severity: 'error',
+      message: 'Stage fx duration must be a finite number between 0 and 60000 milliseconds',
+      source,
+    })
+  }
+}
+
+function validateCamera(
+  value: Record<string, unknown>,
+  diagnostics: CompileDiagnostic[],
+  source: CompileSourceLocation | undefined,
+): void {
+  const has2dField = value.action !== undefined
+    || value.zoom !== undefined
+    || value.panX !== undefined
+    || value.panY !== undefined
+    || value.duration !== undefined
+    || value.easing !== undefined
+    || value.intensity !== undefined
+    || value.color !== undefined
+  const has3dField = value.target !== undefined
+    || value.alpha !== undefined
+    || value.beta !== undefined
+    || value.radius !== undefined
+  if (!has2dField && has3dField)
+    return
+
+  const action = value.action ?? 'set'
+  if (typeof action !== 'string' || !cameraActions.has(action)) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_CAMERA',
+      severity: 'error',
+      message: `Invalid camera action: ${String(action)}`,
+      source,
+    })
+    return
+  }
+  if (value.zoom !== undefined && !isFiniteInRange(value.zoom, 0.5, 3)) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_CAMERA',
+      severity: 'error',
+      message: 'Camera zoom must be a finite number between 0.5 and 3',
+      source,
+    })
+  }
+  if (value.panX !== undefined && !isFiniteInRange(value.panX, -50, 50)) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_CAMERA',
+      severity: 'error',
+      message: 'Camera panX must be a finite number between -50 and 50',
+      source,
+    })
+  }
+  if (value.panY !== undefined && !isFiniteInRange(value.panY, -50, 50)) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_CAMERA',
+      severity: 'error',
+      message: 'Camera panY must be a finite number between -50 and 50',
+      source,
+    })
+  }
+  if (value.duration !== undefined && !isFiniteInRange(value.duration, 0, 60_000)) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_CAMERA',
+      severity: 'error',
+      message: 'Camera duration must be a finite number between 0 and 60000 milliseconds',
+      source,
+    })
+  }
+  if (value.intensity !== undefined && (typeof value.intensity !== 'string' || !cameraShakeIntensities.has(value.intensity))) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_CAMERA',
+      severity: 'error',
+      message: `Invalid camera shake intensity: ${String(value.intensity)}`,
+      source,
+    })
+  }
+  if (value.color !== undefined && (typeof value.color !== 'string' || !cameraFlashColors.has(value.color))) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_CAMERA',
+      severity: 'error',
+      message: `Invalid camera flash color: ${String(value.color)}`,
+      source,
+    })
+  }
+  if (value.easing !== undefined && (typeof value.easing !== 'string' || !value.easing.trim())) {
+    diagnostics.push({
+      code: 'ADV_RUNTIME_INVALID_CAMERA',
+      severity: 'error',
+      message: 'Camera easing must be a non-empty string',
+      source,
+    })
+  }
+}
+
 function validateDuration(
   value: unknown,
   diagnostics: CompileDiagnostic[],
@@ -142,6 +303,14 @@ export function validateEffectOperation(
 
   if (value.type === 'transition') {
     validateTransition(value, diagnostics, source)
+    return
+  }
+  if (value.type === 'fx') {
+    validateStageFx(value, diagnostics, source)
+    return
+  }
+  if (value.type === 'camera') {
+    validateCamera(value, diagnostics, source)
     return
   }
   if (value.type === 'background') {

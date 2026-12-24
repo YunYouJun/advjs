@@ -78,6 +78,31 @@ export interface Transition extends Node, SceneTransitionOptions {
   type: 'transition'
 }
 
+export type StageFxPreset
+  = | 'none'
+    | 'grayscale'
+    | 'sepia'
+    | 'noir'
+    | 'sunset'
+    | 'night'
+    | 'dreamy'
+    | 'cold'
+    | 'warm'
+    | 'retro'
+    | 'blur'
+
+export interface StageFx extends Node {
+  type: 'fx'
+  preset?: StageFxPreset
+  action?: 'set' | 'clear'
+  /** Effect strength from 0 to 1. Defaults to 1. */
+  intensity?: number
+  /** Optional edge vignette strength from 0 to 1. */
+  vignette?: number
+  /** Transition duration in milliseconds (0 to 60000). */
+  duration?: number
+}
+
 export interface Bgm extends Node {
   type: 'bgm'
   action: 'set' | 'clear'
@@ -222,6 +247,10 @@ export interface CodeFunction extends Code {
   value: string
 }
 
+export type CameraAction = 'set' | 'reset' | 'clear' | 'shake' | 'flash'
+export type CameraShakeIntensity = 'soft' | 'medium' | 'hard'
+export type CameraFlashColor = 'white' | 'black' | 'red'
+
 export interface Camera extends Node {
   type: 'camera'
   target?: {
@@ -232,6 +261,20 @@ export interface Camera extends Node {
   alpha?: number
   beta?: number
   radius?: number
+  action?: CameraAction
+  /** 2D stage zoom factor (0.5 to 3). */
+  zoom?: number
+  /** Horizontal stage pan percentage (-50 to 50). */
+  panX?: number
+  /** Vertical stage pan percentage (-50 to 50). */
+  panY?: number
+  /** Animation duration in milliseconds (0 to 60000). */
+  duration?: number
+  easing?: string
+  /** One-shot shake intensity. */
+  intensity?: CameraShakeIntensity
+  /** One-shot flash color. */
+  color?: CameraFlashColor
 }
 
 export interface Tachie extends Node {
@@ -324,7 +367,7 @@ export interface PhrasingContentMap {
 
 export type PhrasingContent = PhrasingContentMap[keyof PhrasingContentMap]
 
-export type CodeOperation = Camera | Tachie | Background | Bgm | Ambience | Sfx | Cg | Transition | Go
+export type CodeOperation = Camera | StageFx | Tachie | Background | Bgm | Ambience | Sfx | Cg | Transition | Go
 export type Item = Unknown | Paragraph | Narration | Character | Words | Text | SceneInfo | Dialog | Choices | Code | Heading
 
 export type Child = Item

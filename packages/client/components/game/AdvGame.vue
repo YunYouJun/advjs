@@ -4,14 +4,21 @@ import type { AdvConfig } from '@advjs/types'
 import type { VNodeChild } from 'vue'
 
 import { useAppStore } from '@advjs/client'
-import { computed, onBeforeUnmount, provide, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useBeforeUnload } from '../../composables'
 import { useAdvContext } from '../../composables/useAdvContext'
 import { useAdvKeys } from '../../composables/useAdvKeys'
 import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
 import { useAdvQuickSave } from '../../composables/useAdvQuickSave'
 import { injectionAdvPlayer } from '../../constants'
+import {
+  resolveCameraShakeAmplitude,
+  resolveStageCameraStyle,
+  resolveStageFxStyle,
+  resolveTransitionDurationMs,
+} from '../../runtime/stage-fx'
 import AdvAchievementToast from '../extras/AdvAchievementToast.vue'
+import AdvStageEffects from '../scene/AdvStageEffects.vue'
 
 const props = withDefaults(defineProps<{
   frontmatter?: AdvConfig
@@ -62,6 +69,78 @@ const showToolbar = computed(() => (
   && $adv.store.state.status !== 'waiting-activity'
   && !menuOpen.value
 ))
+
+const shakeActive = ref(false)
+const shakeAmplitude = ref(9)
+const shakeDurationMs = ref(380)
+let shakeTimer: ReturnType<typeof setTimeout> | undefined
+
+function clearShakeTimer() {
+  if (shakeTimer) {
+    clearTimeout(shakeTimer)
+    shakeTimer = undefined
+  }
+}
+
+watch(() => $adv.resources.cameraCueRef?.value, (cue) => {
+  if (!cue)
+    return
+  if (cue.value.instant || choiceMotion.value === 'none') {
+    clearShakeTimer()
+    shakeActive.value = false
+    return
+  }
+  if (cue.value.action !== 'shake')
+    return
+
+  clearShakeTimer()
+  shakeAmplitude.value = resolveCameraShakeAmplitude(cue.value.intensity)
+  shakeDurationMs.value = resolveTransitionDurationMs(cue.value.duration, 380, choiceMotion.value)
+  shakeActive.value = false
+  if (shakeDurationMs.value <= 0)
+    return
+  requestAnimationFrame(() => {
+    shakeActive.value = true
+    shakeTimer = setTimeout(() => {
+      shakeActive.value = false
+      shakeTimer = undefined
+    }, shakeDurationMs.value)
+  })
+})
+
+onBeforeUnmount(clearShakeTimer)
+
+const stageFxStyle = computed(() => resolveStageFxStyle(
+  $adv.store.state.stage.fx,
+  {
+    durationMs: $adv.resources.stageFxCueRef?.value?.value.duration,
+    motion: choiceMotion.value,
+  },
+))
+
+const stageCameraStyle = computed(() => resolveStageCameraStyle(
+  $adv.store.state.stage.camera,
+  {
+    durationMs: $adv.resources.cameraCueRef?.value?.value.duration,
+    easing: $adv.resources.cameraCueRef?.value?.value.easing,
+    motion: choiceMotion.value,
+  },
+))
+
+const stageViewportStyle = computed(() => {
+  const transitions: string[] = []
+  if (stageCameraStyle.value.transition !== 'none')
+    transitions.push(stageCameraStyle.value.transition)
+  if (stageFxStyle.value.transitionDurationMs > 0)
+    transitions.push(`filter ${stageFxStyle.value.transitionDurationMs}ms ease`)
+  return {
+    'filter': stageFxStyle.value.filter ?? 'none',
+    'transform': stageCameraStyle.value.transform,
+    'transition': transitions.length ? transitions.join(', ') : 'none',
+    '--adv-camera-shake-amp': `${shakeAmplitude.value}px`,
+    '--adv-camera-shake-duration': `${shakeDurationMs.value}ms`,
+  }
+})
 </script>
 
 <template>
@@ -82,12 +161,20 @@ const showToolbar = computed(() => (
     @pointerdown.capture="$adv.$audio.unlock()"
     @keydown.capture="$adv.$audio.unlock()"
   >
-    <div class="adv-game bg-black size-full absolute" :class="{ 'has-choices': curNode?.kind === 'choices' }">
-      <AdvScene />
-      <AdvPixiCanvas />
-      <slot name="scene" />
-      <AdvCg />
-      <AdvTachieBox v-show="!$adv.store.state.stage.cg" class="z-1" :tachies-map="$adv.resources.tachiesMapRef.value" />
+    <div class="adv-game bg-black size-full absolute overflow-hidden" :class="{ 'has-choices': curNode?.kind === 'choices' }">
+      <div
+        class="adv-stage-viewport size-full inset-0 absolute"
+        :class="{ 'is-camera-shaking': shakeActive }"
+        :style="stageViewportStyle"
+      >
+        <AdvScene />
+        <AdvPixiCanvas />
+        <slot name="scene" />
+        <AdvCg />
+        <AdvTachieBox v-show="!$adv.store.state.stage.cg" class="z-1" :tachies-map="$adv.resources.tachiesMapRef.value" />
+      </div>
+
+      <AdvStageEffects />
 
       <AdvBlack v-if="curNode?.kind === 'narration'" class="z-9" :node="curNode" />
 
@@ -129,6 +216,36 @@ const showToolbar = computed(() => (
 <style scoped>
 .adv-game-root:focus:not(:focus-visible) {
   outline: none;
+}
+
+.adv-stage-viewport {
+  transform-origin: center center;
+}
+
+.adv-stage-viewport.is-camera-shaking {
+  animation: adv-camera-shake var(--adv-camera-shake-duration, 380ms) ease-out both;
+}
+
+@keyframes adv-camera-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  15% {
+    translate: calc(var(--adv-camera-shake-amp, 9px) * -1) calc(var(--adv-camera-shake-amp, 9px) * 0.45);
+  }
+  30% {
+    translate: var(--adv-camera-shake-amp, 9px) calc(var(--adv-camera-shake-amp, 9px) * -0.45);
+  }
+  45% {
+    translate: calc(var(--adv-camera-shake-amp, 9px) * -0.7) calc(var(--adv-camera-shake-amp, 9px) * -0.35);
+  }
+  60% {
+    translate: calc(var(--adv-camera-shake-amp, 9px) * 0.55) calc(var(--adv-camera-shake-amp, 9px) * 0.25);
+  }
+  80% {
+    translate: calc(var(--adv-camera-shake-amp, 9px) * -0.25) 0;
+  }
 }
 
 .adv-game,
