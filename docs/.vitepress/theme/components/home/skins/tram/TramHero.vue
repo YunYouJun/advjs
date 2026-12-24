@@ -51,19 +51,6 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
     :class="{ 'is-still': !inView }"
     :style="{ '--choices-delay': `${headDuration + 200}ms` }"
   >
-    <!-- The car: windows onto the moving city, hand straps above -->
-    <div class="scenery" aria-hidden="true">
-      <div class="windows">
-        <HomeCity />
-        <div class="glass" />
-        <i class="pillar" style="left: 34%" />
-        <i class="pillar" style="left: 68%" />
-      </div>
-      <div class="straps">
-        <span v-for="i in 9" :key="i" class="strap" :style="{ '--n': i }"><i /></span>
-      </div>
-    </div>
-
     <!-- Game UI -->
     <div class="ui">
       <div class="ui-top">
@@ -84,6 +71,19 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
           <button ref="logButton" type="button" class="h-chip" @click="openLog">
             {{ t.hero.log }}
           </button>
+        </div>
+      </div>
+
+      <!-- The car: windows onto the moving city, hand straps above -->
+      <div class="scenery" aria-hidden="true">
+        <div class="windows">
+          <HomeCity />
+          <div class="glass" />
+          <i class="pillar" style="left: 34%" />
+          <i class="pillar" style="left: 68%" />
+        </div>
+        <div class="straps">
+          <span v-for="i in 9" :key="i" class="strap" :style="{ '--n': i }"><i /></span>
         </div>
       </div>
 
@@ -175,16 +175,14 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
 <style scoped>
 .stage {
   --h-radius: 20px;
-  --windows-top: 156px;
-  --windows-bottom: 52%;
   display: flex;
-  min-height: max(660px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
 }
 
 @media (min-width: 640px) {
   .stage {
     --windows-top: 96px;
-    --windows-bottom: 46%;
+    --windows-bottom: 40%;
+    min-height: clamp(640px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px), 740px);
   }
 }
 
@@ -297,8 +295,24 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
   --drive: paused;
 }
 
-@media (max-width: 639px) {
-  .strap:nth-child(n + 6) {
+/* Keep the city in its own row when the destination board wraps below the route. */
+@media (width < 640px) {
+  .scenery {
+    position: relative;
+    flex: none;
+    height: 120px;
+    margin-top: 12px;
+  }
+
+  .windows {
+    inset: 0;
+  }
+
+  .windows :deep(.track) {
+    width: max(200%, 960px);
+  }
+
+  .straps {
     display: none;
   }
 }
@@ -400,16 +414,16 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
 .marquee {
   display: flex;
   width: max-content;
-  padding-top: 7px;
+  padding-top: 8px;
   animation: marquee 30s linear infinite;
   animation-play-state: var(--drive, running);
 }
 
 .marquee span {
   padding: 0 6em 0 2em;
-  font-family: var(--h-story);
+  font-family: var(--h-system);
   font-size: 30px;
-  font-weight: 900;
+  font-weight: 800;
   line-height: 38px;
   white-space: nowrap;
 }
@@ -431,6 +445,24 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
   width: min(100%, 320px);
   margin: 0 auto;
   padding: 36px 0 28px;
+}
+
+@media (width < 640px) {
+  .ui-mid {
+    flex: none;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 8px 0 32px;
+  }
+
+  .ui-mid .h-sign {
+    min-height: 50px;
+    padding-block: 6px;
+  }
+
+  .ui-mid .h-sign-sub {
+    line-height: 1.3;
+  }
 }
 
 @media (min-width: 960px) {
@@ -460,7 +492,7 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
 /* Dialogue: the LED board */
 
 .dialogue {
-  padding: 30px 20px 18px;
+  padding: 32px 20px 18px;
   cursor: pointer;
 }
 
@@ -473,7 +505,7 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
 
 @media (min-width: 640px) {
   .dialogue {
-    padding: 32px 30px 20px;
+    padding: 32px 32px 20px;
   }
 }
 
@@ -487,6 +519,13 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
   text-wrap: balance;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+
+@media (width < 640px) {
+  .headline {
+    font-size: clamp(20px, 6.25vw, 34px);
+    letter-spacing: 0.02em;
+  }
 }
 
 .adv-home[data-locale='en'] .headline {

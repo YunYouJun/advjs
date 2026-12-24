@@ -37,7 +37,7 @@ export default defineAdvConfig({
 
 ## 声明游戏设置
 
-在 `adv.config.ts` 顶层添加 `settings`。玩家可以在 Web 设置的「游戏」页签或 iOS 原生表单中修改同一组偏好。没有声明时，游戏保留原有布局。
+<FeatureStatus id="localized-settings" /> 在 `adv.config.ts` 顶层添加 `settings`。玩家可以在 Web 设置的「游戏」页签或 iOS 原生表单中修改同一组偏好。没有声明时，游戏保留原有布局。
 
 ```ts
 import { defineAdvConfig } from 'advjs'
@@ -177,7 +177,7 @@ Web 找不到注册名时使用原有控件。iOS 离线包只携带声明，原
 
 ### 切换原生设置语言
 
-iOS 播放器启动时跟随 App 的语言。游戏内打开齿轮，选择「更多游戏设置」，点击语言按钮可在英文、简体中文和日文间切换。关闭完整面板，再次打开齿轮，原生设置会使用当前游戏界面语言。切换只影响本次播放的界面，剧情原文和系统的 App 语言保持不变。
+<FeatureStatus id="localized-settings" /> iOS 播放器启动时跟随 App 的语言。游戏内打开齿轮，选择「更多游戏设置」，点击语言按钮可在英文、简体中文和日文间切换。关闭完整面板，再次打开齿轮，原生设置会使用当前游戏界面语言。切换只影响本次播放的界面，剧情原文和系统的 App 语言保持不变。
 
 ### 在 iOS Studio 打开
 

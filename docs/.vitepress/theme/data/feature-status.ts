@@ -10,7 +10,8 @@
  *
  * Statuses are checked against what is actually published (npm `latest`, GitHub releases, live
  * sites), not against the docs alone. Record the evidence in `note` and the date in `checked`.
- * Last full pass: 2026-12-14, against npm 0.1.6 (published 2026-12-13) and GitHub release v0.1.6.
+ * The last full review on 2026-12-14 covered npm 0.1.6 and GitHub release v0.1.6.
+ * A targeted audit on 2026-12-24 marked features merged after v0.1.6 as unreleased.
  */
 export type FeatureStatusKind = 'preview' | 'unreleased' | 'planned'
 
@@ -108,39 +109,91 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
     checked: '2026-10-22',
   },
 
+  // Merged after v0.1.6
+
+  'bgm-download': {
+    status: 'unreleased',
+    label: { zh: '音乐鉴赏下载', en: 'Music room downloads' },
+    note: {
+      zh: '5ff6f1b9 支持下载已听过的 BGM，作者可按曲目设置下载权限。',
+      en: '5ff6f1b9 lets players download BGM they have heard when the author allows it.',
+    },
+    docs: '/guide/runtime/extras',
+    checked: '2026-12-24',
+  },
+  'video-export': {
+    status: 'unreleased',
+    label: { zh: '自动播放路线录制', en: 'Autoplay video export' },
+    note: {
+      zh: '45baa556 新增 `adv export`，按指定路线自动播放并录制有声视频。',
+      en: '45baa556 adds `adv export` to play through a route and record video with audio.',
+    },
+    docs: '/guide/cli',
+    checked: '2026-12-24',
+  },
+  'timeline-rewind': {
+    status: 'unreleased',
+    label: { zh: '跨章节回溯', en: 'Cross-chapter rewind' },
+    note: {
+      zh: 'a1809a52 支持按访问 ID 回到剧情时间线上记录的停留点。',
+      en: 'a1809a52 lets players rewind to a recorded visit across chapter boundaries.',
+    },
+    docs: '/guide/runtime/navigation-and-saves',
+    checked: '2026-12-24',
+  },
+  'save-summaries': {
+    status: 'unreleased',
+    label: { zh: '存档槽摘要', en: 'Save slot summaries' },
+    note: {
+      zh: '64dc46fe 将槽位摘要与快照分开存储，浏览列表时只读取摘要。',
+      en: '64dc46fe stores slot summaries separately so the save list can load without reading full snapshots.',
+    },
+    docs: '/guide/runtime/navigation-and-saves',
+    checked: '2026-12-24',
+  },
+  'checkpoint-history': {
+    status: 'unreleased',
+    label: { zh: '检查点历史前缀共享', en: 'Shared checkpoint history prefixes' },
+    note: {
+      zh: '3c94c155 让检查点复用已读节点和选择记录的相同前缀，减小存档体积。',
+      en: '3c94c155 reduces save size by sharing matching prefixes of read and choice histories across checkpoints.',
+    },
+    docs: '/guide/runtime/navigation-and-saves',
+    checked: '2026-12-24',
+  },
+  'story-map': {
+    status: 'unreleased',
+    label: { zh: 'AI 优先的叙事分支图', en: 'AI-first Story Map' },
+    note: {
+      zh: '36028060 和 bcaf5ce7 为叙事分支图加入试玩雷达和 AI 提案审阅。',
+      en: '36028060 and bcaf5ce7 add playtest radar and AI proposal review to the Story Map.',
+    },
+    docs: '/guide/editor/flow',
+    checked: '2026-12-24',
+  },
+  'speaking-sprites': {
+    status: 'unreleased',
+    label: { zh: '说话时切换嘴型', en: 'Two-frame speaking sprites' },
+    note: {
+      zh: '4157d31a 支持角色说话时切换闭嘴与张嘴两帧立绘。',
+      en: '4157d31a alternates closed- and open-mouth sprite frames while a character speaks.',
+    },
+    docs: '/guide/runtime/presentation',
+    checked: '2026-12-24',
+  },
+  'localized-settings': {
+    status: 'unreleased',
+    label: { zh: '多语言玩家设置', en: 'Localized player settings' },
+    note: {
+      zh: '79437d6d 让 Web 与原生 iOS 客户端共用多语言游戏设置。',
+      en: '79437d6d brings shared, localized game settings to web and native iOS players.',
+    },
+    docs: '/guide/config/',
+    checked: '2026-12-24',
+  },
+
   // Planned: roadmap pages only
 
-  'skip-read': {
-    status: 'planned',
-    label: { zh: '只快进已读、标记已选选项', en: 'Skip read text only; mark taken choices' },
-    note: { zh: '运行时已记录已读节点，客户端的快进还不区分已读未读。', en: 'The runtime records read nodes; the client\'s skip ignores them.' },
-    docs: '/guide/runtime/navigation-and-saves',
-    checked: '2026-10-22',
-  },
-  'controls': {
-    status: 'planned',
-    label: { zh: '完整快捷键与手柄', en: 'Full keyboard and gamepad controls' },
-    note: { zh: '目前只绑定空格、A 与 Ctrl。', en: 'Only Space, A and Ctrl are bound today.' },
-    checked: '2026-10-22',
-  },
-  'endings': {
-    status: 'planned',
-    label: { zh: '结局列表与成就', en: 'Endings list and achievements' },
-    note: { zh: '跨周目进度能保存数据，还没有给玩家看的界面。', en: 'Progression can store the data; there is no player-facing screen.' },
-    docs: '/guide/runtime/meta-progression',
-    checked: '2026-10-22',
-  },
-  'replay': {
-    status: 'planned',
-    label: { zh: '场景回想与音乐鉴赏', en: 'Scene replay and music room' },
-    checked: '2026-10-22',
-  },
-  'route-map': {
-    status: 'planned',
-    label: { zh: '玩家路线图', en: 'Route map for players' },
-    note: { zh: '客户端的 AdvFlowChart 还是占位数据。', en: 'The client\'s AdvFlowChart still renders placeholder data.' },
-    checked: '2026-10-22',
-  },
   'ruby': {
     status: 'planned',
     label: { zh: '注音与行内文字效果', en: 'Ruby text and inline text effects' },
@@ -170,7 +223,11 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
   },
   'live2d': {
     status: 'planned',
-    label: { zh: 'Live2D / Spine 立绘与口型同步', en: 'Live2D / Spine sprites and lip sync' },
-    checked: '2026-10-22',
+    label: { zh: 'Live2D / Spine 骨骼动画与音素口型同步', en: 'Live2D / Spine skeletal animation and phoneme lip sync' },
+    note: {
+      zh: '主分支的说话立绘按帧切换嘴型，尚不支持骨骼动画或按音素同步。',
+      en: 'Speaking sprites on main switch frames. Skeletal animation and phoneme-based lip sync are still planned.',
+    },
+    checked: '2026-12-24',
   },
 }

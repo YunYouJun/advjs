@@ -2,16 +2,21 @@
 import { computed } from 'vue'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
+import HomeChoiceHint from '../../HomeChoiceHint.vue'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 import ScifiChart from './ScifiChart.vue'
 
 defineProps<{ still?: boolean }>()
 
 const t = useHomeCopy()
-const { current, currentId, choices, said, typed, instant, auto, variables, changes, when, next, choose } = usePlayer()
+const { current, currentId, choices, choiceClass, xrayActive, said, typed, instant, auto, variables, changes, next, choose } = usePlayer()
 
 /** Readouts with a scale get a segmented bar. */
 const SCALES: Record<string, number> = { civilizationLevel: 5 }
+
+const labels = computed<Record<string, string>>(() => t.value.locale === 'en'
+  ? { observationCount: 'Observations', civilizationLevel: 'Civilization' }
+  : { observationCount: '观测次数', civilizationLevel: '文明等级' })
 
 const readouts = computed(() => Object.entries(variables.value).map(([key, value]) => {
   const change = changes.value.find(c => c.key === key)
@@ -36,7 +41,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
     <div class="hud">
       <span class="tag">OBS-01</span>
-      <span class="node">#{{ currentId }}</span>
+
       <button type="button" class="sf-key" :aria-pressed="auto" @click="auto = !auto">
         {{ t.ui.auto }}
       </button>
@@ -45,7 +50,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
     <!-- The runtime's variables, read straight from runtime.state -->
     <dl class="tele" :aria-label="t.script.variables">
       <div v-for="r in readouts" :key="r.key" class="row" :class="{ 'is-changed': r.changed }">
-        <dt>{{ r.key }}</dt>
+        <dt>{{ xrayActive ? r.key : labels[r.key] ?? r.key }}</dt>
         <dd>
           <span :key="r.value" class="value">{{ r.value }}</span>
           <span v-if="r.delta" class="delta">{{ r.delta }}</span>
@@ -58,7 +63,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
     <Transition name="sf-scene">
       <div v-if="current?.kind === 'scene'" :key="currentId" class="scene-card">
-        <span class="scene-anchor">{#{{ currentId }}}</span>
         <p class="scene-title">
           <span>{{ current.data!.place }}</span>
           <span>{{ current.data!.time }}</span>
@@ -73,18 +77,15 @@ const pad = (n: number) => String(n).padStart(2, '0')
         :key="`${currentId}-${choice.id}`"
         type="button"
         class="cmd"
-        :class="{ 'is-locked': choice.locked }"
         :style="{ '--n': i }"
+        :class="choiceClass(choice)"
         :disabled="choice.locked"
         @click="choose(choice)"
       >
         <span class="cmd-no" aria-hidden="true">{{ pad(i + 1) }}</span>
         <span class="cmd-text">
           <span class="cmd-label">{{ choice.label }}</span>
-          <span v-if="choice.when" class="cmd-when">
-            when {{ choice.when }}<template v-if="choice.locked"> · {{ t.script.locked }}</template>
-          </span>
-          <span v-else class="cmd-when">{{ choice.target }}<template v-for="effect in choice.effects" :key="effect"> · {{ effect }}</template></span>
+          <HomeChoiceHint :choice="choice" />
         </span>
       </button>
     </div>
@@ -92,10 +93,10 @@ const pad = (n: number) => String(n).padStart(2, '0')
     <div v-if="said" class="log-box" @click="next">
       <p class="who">
         <b>{{ said.speaker ? `@${said.speaker}` : '>' }}</b>
-        <span v-if="when && !choices.length" class="when">when {{ when }} ✓</span>
       </p>
       <HomeTypewriter
         :key="said.key"
+        cadence="scifi"
         as="p"
         class="said"
         :text="said.text"
@@ -192,14 +193,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
   background: var(--sf-signal);
 }
 
-.node {
-  flex: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .sf-key {
+  margin-left: auto;
   height: 26px;
   padding: 0 10px;
   border: 1px solid var(--sf-rule);
@@ -317,13 +312,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
   transform: translateY(-60%);
 }
 
-.scene-anchor {
-  font-family: var(--h-mono);
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  color: var(--sf-signal);
-}
-
 .scene-title {
   display: flex;
   flex-wrap: wrap;
@@ -420,21 +408,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
   font-weight: 600;
 }
 
-.cmd-when {
-  overflow: hidden;
-  font-family: var(--h-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  opacity: 0.7;
-}
-
-.is-locked .cmd-when {
-  color: var(--sf-signal);
-  opacity: 1;
-}
-
 /* Dialogue */
 
 .log-box {
@@ -481,13 +454,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
 .who b {
   font-weight: 600;
   color: var(--sf-signal);
-}
-
-.when {
-  overflow: hidden;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .said {

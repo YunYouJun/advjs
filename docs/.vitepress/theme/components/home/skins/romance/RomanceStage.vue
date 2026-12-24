@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
+import HomeChoiceHint from '../../HomeChoiceHint.vue'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 import RomanceRoom from './RomanceRoom.vue'
 
 defineProps<{ still?: boolean }>()
 
 const t = useHomeCopy()
-const { current, currentId, choices, said, typed, instant, auto, variables, changes, when, next, choose } = usePlayer()
+const { current, currentId, choices, choiceClass, said, typed, instant, auto, variables, changes, next, choose } = usePlayer()
 
 const TILT = [-1.8, 1.4, -0.6]
 
@@ -27,7 +28,7 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
 
     <div class="top">
       <p class="meter" :aria-label="`affection ${affection}`">
-        <span class="meter-key">affection</span>
+        <span class="meter-key">{{ t.locale === 'en' ? 'Affection' : '好感度' }}</span>
         <span class="hearts" aria-hidden="true">
           <svg
             v-for="n in hearts"
@@ -45,7 +46,6 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
 
     <Transition name="rm-scene">
       <div v-if="current?.kind === 'scene'" :key="currentId" class="scene-card">
-        <span class="episode">{#{{ currentId }}}</span>
         <p class="scene-title">
           {{ current.data!.place }}
         </p>
@@ -63,25 +63,22 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
         :key="`${currentId}-${choice.id}`"
         type="button"
         class="note"
-        :class="{ 'is-locked': choice.locked }"
         :style="{ '--n': i, '--tilt': `${TILT[i % TILT.length]}deg` }"
+        :class="choiceClass(choice)"
         :disabled="choice.locked"
         @click="choose(choice)"
       >
         <span class="note-label">{{ choice.label }}</span>
-        <span class="note-sub">
-          <template v-if="choice.effects.length">{{ choice.effects.join(' · ') }}</template>
-          <template v-else-if="choice.when">when {{ choice.when }}</template>
-          <template v-else>{{ choice.target }}</template>
-        </span>
+        <HomeChoiceHint :choice="choice" />
       </button>
     </div>
 
     <div v-if="said" class="box" :class="{ 'is-narration': !said.speaker }" @click="next">
       <span v-if="said.speaker" class="name">{{ said.speaker }}</span>
-      <span v-if="when && !choices.length" class="when">when {{ when }}</span>
+
       <HomeTypewriter
         :key="said.key"
+        cadence="default"
         as="p"
         class="said"
         :text="said.text"
@@ -246,15 +243,6 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
   transform: translate(-50%, -50%);
 }
 
-.episode {
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-family: var(--h-mono);
-  font-size: 11px;
-  color: #fff;
-  background: var(--rm-rose);
-}
-
 .scene-title {
   margin: 4px 0 0;
   font-size: clamp(22px, 5cqi, 30px);
@@ -351,12 +339,6 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
   font-weight: 800;
 }
 
-.note-sub {
-  font-family: var(--h-mono);
-  font-size: 10.5px;
-  color: var(--rm-rose);
-}
-
 /* Dialogue */
 
 .box {
@@ -384,20 +366,6 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
   color: #fff;
   background: var(--rm-rose);
   box-shadow: 0 0 0 3px #fff;
-  transform: translateY(-50%);
-}
-
-.when {
-  position: absolute;
-  top: 0;
-  right: 18px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-family: var(--h-mono);
-  font-size: 10.5px;
-  color: var(--rm-rose);
-  background: #fff;
-  box-shadow: 0 0 0 1.5px var(--rm-rose);
   transform: translateY(-50%);
 }
 

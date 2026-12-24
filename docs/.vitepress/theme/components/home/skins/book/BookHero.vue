@@ -410,7 +410,7 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
   gap: 2px;
   padding: 12px 12px 10px;
   border-radius: 4px 14px 14px 4px;
-  color: var(--bk-ink);
+  color: #241a12;
   text-decoration: none;
   background: var(--tab);
   box-shadow: 0 3px 0 rgba(60, 47, 34, 0.18);
@@ -441,7 +441,7 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
   font-size: 11px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  opacity: 0.75;
+  font-weight: 500;
 }
 
 /* Backlog */

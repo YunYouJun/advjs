@@ -1,0 +1,10 @@
+{
+  "title": "卷宗",
+  "entryChapterId": "archive",
+  "variables": {
+    "hasTicketStub": false,
+    "hasPlatformLog": false,
+    "hasKeycard": false,
+    "caseClosed": false
+  }
+}

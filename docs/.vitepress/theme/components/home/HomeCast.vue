@@ -381,16 +381,7 @@ const cast = computed(() => {
   color: var(--scene);
 }
 
-.adv-home[data-locale='en'] .cue-status {
-  margin-left: 10px;
-  vertical-align: 0.5em;
-}
-
-.link-status {
-  margin-left: 6px;
-}
-
-.cue-where {
+.adv-home[data-locale='en'] .cue-where {
   font-style: italic;
   font-weight: 500;
   letter-spacing: 0;

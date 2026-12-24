@@ -1,7 +1,7 @@
 import type { Plugin } from 'vite'
 
 /**
- * Modules that belong to the home page's AI mode. They load on the first click of the AI toggle,
+ * Modules reserved for AI mode or the exhibition. These load on demand,
  * so none of them may sit in the app entry or the home page's chunks, or in anything those
  * import statically.
  */
@@ -10,6 +10,7 @@ const FORBIDDEN = [
   '/packages/parser/src/',
   '/packages/core/src/project/',
   '/components/home/ai/',
+  '/components/showcase/',
   '/node_modules/shiki/',
   '/node_modules/@shikijs/',
   '/node_modules/remark-',
@@ -18,7 +19,7 @@ const FORBIDDEN = [
 
 const HOME_PAGES = ['/docs/index.md', '/docs/en/index.md']
 
-/** Fails the client build when AI mode leaks into the home page's first load. */
+/** Fails the client build when AI mode or gallery code leaks into the home page's first load. */
 export function homeChunkGuard(): Plugin {
   return {
     name: 'advjs-docs:home-chunk-guard',
@@ -59,7 +60,7 @@ export function homeChunkGuard(): Plugin {
         queue.push(...chunk.imports)
       }
       if (violations.length)
-        this.error(`home-chunk-guard: AI mode modules are in the home page's first load:\n${violations.join('\n')}`)
+        this.error(`home-chunk-guard: AI or exhibition modules are in the home page's first load:\n${violations.join('\n')}`)
     },
   }
 }

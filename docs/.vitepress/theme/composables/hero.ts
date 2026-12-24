@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useHomeCopy, useInView, useReducedMotion, useTimer } from './home'
+import { computeTypewriterSchedule } from './typewriter'
 
 export interface HeroChoice {
   label: string
@@ -27,7 +28,7 @@ export function useHero() {
     { label: t.value.hero.editor, sub: 'editor.advjs.org', link: 'https://editor.advjs.org', external: true },
   ])
 
-  const headDuration = computed(() => Array.from(t.value.hero.headline).length * HEAD_SPEED)
+  const headDuration = computed(() => computeTypewriterSchedule(t.value.hero.headline, HEAD_SPEED).totalDuration)
 
   const stage = ref<HTMLElement>()
   const logButton = ref<HTMLButtonElement>()

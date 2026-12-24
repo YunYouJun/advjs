@@ -70,7 +70,7 @@ const character = {
 
 ### 说话时切换嘴型
 
-在上例的 `sprite` 中加入 `playOn: 'speaking'`，并保留 `loop: true`。横向排列至少两帧完整立绘，第一帧闭嘴，后续帧只改变嘴型。省略 `playOn` 或设为 `'always'` 时，立绘沿用原有的播放方式。
+<FeatureStatus id="speaking-sprites" /> 在上例的 `sprite` 中加入 `playOn: 'speaking'`，并保留 `loop: true`。横向排列至少两帧完整立绘，第一帧闭嘴，后续帧只改变嘴型。省略 `playOn` 或设为 `'always'` 时，立绘沿用原有的播放方式。
 
 只有当前发言角色播放嘴型动画。有配音时跟随语音播放状态，无配音时跟随逐字显示，提前显示全文也会结束无配音动画。暂停、快进或减少动态效果时显示闭嘴帧。嘴型按 `fps` 切换，不分析音量或音素。
 

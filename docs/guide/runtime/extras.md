@@ -75,7 +75,7 @@ actions:
 
 音乐鉴赏列出 `kind: bgm` 的音频资源，标题优先取 `musicRoom.tracks[].title`，其次取资源目录条目的 `title`。只有成为过当前主音乐的曲目才能播放，播放经过同一 AudioEngine 与 Mixer 的 music 总线，遵守玩家的音量与静音设置。离开页面或开始游戏时停止播放。
 
-已听过的 BGM 支持在音乐鉴赏中直接下载到本地。`musicRoom.allowDownload` 默认为 `true`，设为 `false` 可关闭整个音乐鉴赏的下载入口；也可以在 `musicRoom.tracks[].allowDownload` 中按曲目单独覆盖该设置。
+<FeatureStatus id="bgm-download" /> 已听过的 BGM 支持在音乐鉴赏中直接下载到本地。`musicRoom.allowDownload` 默认为 `true`，设为 `false` 可关闭整个音乐鉴赏的下载入口；也可以在 `musicRoom.tracks[].allowDownload` 中按曲目单独覆盖该设置。
 
 ## 路线图
 

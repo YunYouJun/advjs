@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
+import HomeChoiceHint from '../../HomeChoiceHint.vue'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 import BookArt from './BookArt.vue'
 
 defineProps<{ still?: boolean }>()
 
 const t = useHomeCopy()
-const { current, currentId, choices, said, typed, instant, auto, stage, history, next, choose } = usePlayer()
+const { current, currentId, choices, choiceClass, said, typed, instant, auto, stage, history, next, choose } = usePlayer()
 
 /** The plate is whatever the script's last `type: background` block set. */
 const plate = computed(() => stage.value.background || 'room')
@@ -19,7 +20,6 @@ const page = computed(() => history.value.length + 1)
   <div class="screen bk" :class="{ 'is-still': still }">
     <div class="page">
       <div class="top">
-        <span class="bg">stage.background = "{{ plate }}"</span>
         <button type="button" class="bk-btn" :aria-pressed="auto" @click="auto = !auto">
           {{ t.ui.auto }}
         </button>
@@ -42,6 +42,7 @@ const page = computed(() => history.value.length + 1)
 
         <div v-else-if="said" :key="said.key" class="words" @click="next">
           <HomeTypewriter
+            cadence="book"
             as="p"
             class="said"
             :class="{ 'is-dialog': said.speaker }"
@@ -59,10 +60,12 @@ const page = computed(() => history.value.length + 1)
           :key="`${currentId}-${choice.id}`"
           type="button"
           class="bk-btn option"
+          :class="choiceClass(choice)"
           :disabled="choice.locked"
           @click="choose(choice)"
         >
           {{ choice.label }}
+          <HomeChoiceHint :choice="choice" />
         </button>
       </div>
 
@@ -118,13 +121,7 @@ const page = computed(() => history.value.length + 1)
 .top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-.bg {
-  font-family: var(--h-mono);
-  font-size: 11px;
-  color: var(--bk-mute);
+  justify-content: flex-end;
 }
 
 .bk-btn {

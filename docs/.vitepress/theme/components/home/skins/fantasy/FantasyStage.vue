@@ -3,12 +3,13 @@ import type { RuntimeSnapshot } from '@advjs/types'
 import { computed, markRaw, nextTick, ref, shallowRef } from 'vue'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
+import HomeChoiceHint from '../../HomeChoiceHint.vue'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 
 defineProps<{ still?: boolean }>()
 
 const t = useHomeCopy()
-const { program, findNode, current, currentId, choices, said, typed, instant, auto, variables, history, trail, next, choose, save, load } = usePlayer()
+const { program, findNode, current, currentId, choices, choiceClass, said, typed, instant, auto, variables, history, trail, next, choose, save, load } = usePlayer()
 
 const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ']
 
@@ -148,16 +149,12 @@ function closeJournal() {
         :key="`${currentId}-${choice.id}`"
         type="button"
         class="post"
-        :class="{ 'is-locked': choice.locked }"
+        :class="choiceClass(choice)"
         :disabled="choice.locked"
         @click="choose(choice)"
       >
         <span class="post-label">{{ choice.label }}</span>
-        <span class="post-sub">
-          <template v-if="choice.locked">{{ t.script.locked }} · when {{ choice.when }}</template>
-          <template v-else-if="choice.effects.length">{{ choice.effects.join(' · ') }}</template>
-          <template v-else>{{ choice.target }}</template>
-        </span>
+        <HomeChoiceHint :choice="choice" />
       </button>
     </div>
 
@@ -165,6 +162,7 @@ function closeJournal() {
       <span v-if="said.speaker" class="speaker">{{ said.speaker }}</span>
       <HomeTypewriter
         :key="said.key"
+        cadence="default"
         as="p"
         class="said"
         :text="said.text"
@@ -517,12 +515,6 @@ function closeJournal() {
   font-weight: 700;
 }
 
-.post-sub {
-  font-family: var(--h-mono);
-  font-size: 10.5px;
-  color: var(--ft-mute);
-}
-
 .post:hover:not(:disabled) .post-label,
 .post:focus-visible .post-label {
   color: var(--ft-rubric);
@@ -536,7 +528,7 @@ function closeJournal() {
 }
 
 .post.is-locked .post-label {
-  color: #9b8b74;
+  color: #715941;
   text-decoration: line-through;
   text-decoration-color: var(--ft-rubric);
 }

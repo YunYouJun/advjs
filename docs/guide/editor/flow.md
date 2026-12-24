@@ -30,7 +30,7 @@ ADV.JS Editor 会根据标准 `.adv.md` 项目自动生成可视化的叙事分�
 
 ## AI 协作工作台能力
 
-叙事分支图现已内置 AI 协作闭环能力，完整架构原则与验收记录见 [AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map) 与 [叙事地图 AI 工作台闭环实施计划](/plans/2026-12-23-story-map-ai-workbench)：
+<FeatureStatus id="story-map" /> 主分支的叙事分支图支持以下 AI 协作功能。架构原则与验收记录见 [AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map) 与 [叙事地图 AI 工作台闭环实施计划](/plans/2026-12-23-story-map-ai-workbench)。
 
 - **试玩雷达**：实时播放高亮唯一可见节点，并支持从任意剧情节点直接启动隔离跳测；
 - **AI 上下文锚点**：图上选点一键复制带 `projectRevision` 与源码窗口的上下文，同步提供 MCP 只读工具 `adv_story_node_context`；
