@@ -47,4 +47,13 @@ describe('@advjs/agent package boundary', () => {
     expect(externalImports.filter(specifier => NODE_BUILTIN_RE.test(specifier))).toEqual([])
     expect(inputs.filter(file => /(?:^|\/)src\/(?:evaluation|byok-dev|creative-team)\/|^node:|byok/i.test(file))).toEqual([])
   })
+
+  it('bundles the public media entry without Node built-ins, evaluation, BYOK, or CreativeTeamRun runtime imports (P5)', async () => {
+    const { result, inputs, externalImports } = await bundleForBrowser(resolve(packageRoot, 'src/media/index.ts'))
+
+    expect(result.errors).toEqual([])
+    expect(externalImports.filter(specifier => NODE_BUILTIN_RE.test(specifier))).toEqual([])
+    expect(inputs.filter(file => /(?:^|\/)src\/(?:evaluation|byok-dev|creative-team)\/|^node:|byok/i.test(file))).toEqual([])
+    expect(inputs.some(file => /(?:^|\/)src\/media\//.test(file))).toBe(true)
+  })
 })
