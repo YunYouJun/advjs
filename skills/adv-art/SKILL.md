@@ -37,8 +37,8 @@ For scene backgrounds in a local Codex workflow, read [references/codex-authorin
 ### 4. Normalize release derivatives
 
 - Export tachie with alpha, consistent canvas dimensions, ground line, and framing.
-- For generated transparency, choose a flat chroma color with strong separation from the subject. Remove only color regions connected to canvas edges; never erase every similar pixel across the image, because faces, eyes, fabric highlights, or accessories may share the key hue. Apply spill removal and feathering only around the resulting alpha boundary.
-- Use `scripts/key-connected-chroma.mjs` for the repository hamster pipeline or implement the same edge-connected flood-fill contract. Generate checker, black, white, warm, and cool composites plus an alpha report. Reject face/body holes, opaque mats, colored halos, and disconnected floating pixels.
+- For generated transparency, choose a flat chroma color with strong separation from the subject. Remove chroma regions connected to canvas edges, plus enclosed pure backdrop-key pockets only for the backdrop hue(s) actually detected along the canvas edges; never erase non-backdrop hues or soft interior highlights. Apply spill removal and feathering only around the resulting alpha boundary.
+- Use `scripts/key-connected-chroma.mjs` for the repository hamster pipeline or implement the same backdrop-gated flood-fill contract. Generate checker, black, white, warm, and cool composites plus an alpha report derived from final pixel alpha. Reject face/body holes, opaque mats, colored halos, and disconnected floating pixels.
 - Export backgrounds and CG in the game's target aspect ratio.
 - Build one background contact sheet and one CG contact sheet. Review palette, line quality, camera height, light direction, saturation, and prohibited foreground characters across the full set rather than accepting images one at a time.
 - For spritesheets, normalize every frame to the same canvas, visual volume, bottom-center anchor, ground line, and shadow. Record frame width/height, count, FPS, loop policy, and total sheet dimensions; preview the actual runtime animation before release.

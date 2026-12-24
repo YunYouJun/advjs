@@ -30,11 +30,22 @@ async function collectSources(directory) {
   return files.sort()
 }
 
-function isConnectedChroma(r, g, b) {
+function isConnectedMagenta(r, g, b) {
   const magentaDominance = (r + b) / 2 - g
-  const isMagenta = r >= 172 && b >= 118 && g <= 126 && magentaDominance >= 82
-  const isGreen = g >= 145 && g - Math.max(r, b) >= 62
-  return isMagenta || isGreen
+  return r >= 172 && b >= 118 && g <= 126 && magentaDominance >= 82
+}
+
+function isConnectedGreen(r, g, b) {
+  return g >= 145 && g - Math.max(r, b) >= 62
+}
+
+function isPureMagentaCore(r, g, b) {
+  const magentaDominance = (r + b) / 2 - g
+  return r >= 195 && b >= 165 && g <= 95 && magentaDominance >= 120
+}
+
+function isPureGreenCore(r, g, b) {
+  return g >= 180 && r <= 110 && b <= 110 && (g - Math.max(r, b)) >= 95
 }
 
 export function keyedPixels(input, width, height) {
@@ -43,62 +54,114 @@ export function keyedPixels(input, width, height) {
   const queue = new Uint32Array(width * height)
   let head = 0
   let tail = 0
+  let outerMagenta = 0
+  let outerGreen = 0
 
-  function enqueue(index) {
+  function enqueue(index, predicate) {
     if (removed[index])
-      return
+      return false
     const offset = index * 4
-    if (!isConnectedChroma(pixels[offset], pixels[offset + 1], pixels[offset + 2]))
-      return
+    const r = pixels[offset]
+    const g = pixels[offset + 1]
+    const b = pixels[offset + 2]
+    if (!predicate(r, g, b))
+      return false
     removed[index] = 1
     queue[tail++] = index
+    return true
   }
 
+  function drainQueue(predicate) {
+    while (head < tail) {
+      const index = queue[head++]
+      const x = index % width
+      const y = Math.floor(index / width)
+      if (x > 0)
+        enqueue(index - 1, predicate)
+      if (x + 1 < width)
+        enqueue(index + 1, predicate)
+      if (y > 0)
+        enqueue(index - width, predicate)
+      if (y + 1 < height)
+        enqueue(index + width, predicate)
+    }
+  }
+
+  // Phase 1: classify backdrop hue(s) strictly from canvas border pixels,
+  // then flood-fill inward ONLY using the detected border backdrop hue(s).
   for (let x = 0; x < width; x++) {
-    enqueue(x)
-    enqueue((height - 1) * width + x)
+    for (const index of [x, (height - 1) * width + x]) {
+      const offset = index * 4
+      if (isConnectedMagenta(pixels[offset], pixels[offset + 1], pixels[offset + 2]))
+        outerMagenta++
+      else if (isConnectedGreen(pixels[offset], pixels[offset + 1], pixels[offset + 2]))
+        outerGreen++
+    }
   }
-  for (let y = 0; y < height; y++) {
-    enqueue(y * width)
-    enqueue(y * width + width - 1)
-  }
-
-  while (head < tail) {
-    const index = queue[head++]
-    const x = index % width
-    const y = Math.floor(index / width)
-    if (x > 0)
-      enqueue(index - 1)
-    if (x + 1 < width)
-      enqueue(index + 1)
-    if (y > 0)
-      enqueue(index - width)
-    if (y + 1 < height)
-      enqueue(index + width)
+  for (let y = 1; y < height - 1; y++) {
+    for (const index of [y * width, y * width + width - 1]) {
+      const offset = index * 4
+      if (isConnectedMagenta(pixels[offset], pixels[offset + 1], pixels[offset + 2]))
+        outerMagenta++
+      else if (isConnectedGreen(pixels[offset], pixels[offset + 1], pixels[offset + 2]))
+        outerGreen++
+    }
   }
 
-  let transparent = 0
-  let semiTransparent = 0
-  let minX = width
-  let minY = height
-  let maxX = 0
-  let maxY = 0
+  // Gate backdrop detection strictly on canvas edge pixels (avoid cross-hue spread from subject pixels).
+  const minEdgeKeyPixels = Math.max(8, Math.round((width + height) * 0.25))
+  const hasMagentaBackdrop = outerMagenta >= minEdgeKeyPixels
+  const hasGreenBackdrop = outerGreen >= minEdgeKeyPixels
+  const matchesBackdrop = (r, g, b) => (
+    (hasMagentaBackdrop && isConnectedMagenta(r, g, b))
+    || (hasGreenBackdrop && isConnectedGreen(r, g, b))
+  )
 
+  if (hasMagentaBackdrop || hasGreenBackdrop) {
+    for (let x = 0; x < width; x++) {
+      enqueue(x, matchesBackdrop)
+      enqueue((height - 1) * width + x, matchesBackdrop)
+    }
+    for (let y = 0; y < height; y++) {
+      enqueue(y * width, matchesBackdrop)
+      enqueue(y * width + width - 1, matchesBackdrop)
+    }
+    drainQueue(matchesBackdrop)
+  }
+  const outerTransparent = tail
+
+  // Phase 2: remove enclosed pure backdrop pockets only for detected backdrop hue(s).
+  if (hasMagentaBackdrop || hasGreenBackdrop) {
+    const matchesInteriorCore = (r, g, b) => (
+      (hasMagentaBackdrop && isPureMagentaCore(r, g, b))
+      || (hasGreenBackdrop && isPureGreenCore(r, g, b))
+    )
+    for (let index = 0; index < removed.length; index++) {
+      if (removed[index])
+        continue
+      const offset = index * 4
+      if (!matchesInteriorCore(pixels[offset], pixels[offset + 1], pixels[offset + 2]))
+        continue
+      removed[index] = 1
+      queue[tail++] = index
+      drainQueue(matchesBackdrop)
+    }
+  }
+  const interiorTransparent = tail - outerTransparent
+
+  // Phase 3: apply removed alpha, then feather and despill only detected backdrop hue(s).
   for (let index = 0; index < removed.length; index++) {
     const offset = index * 4
     if (removed[index]) {
       pixels[offset + 3] = 0
-      transparent++
       continue
     }
 
+    if (!hasMagentaBackdrop && !hasGreenBackdrop)
+      continue
+
     const x = index % width
     const y = Math.floor(index / width)
-    minX = Math.min(minX, x)
-    minY = Math.min(minY, y)
-    maxX = Math.max(maxX, x)
-    maxY = Math.max(maxY, y)
-
     let touchesMatte = false
     for (let dy = -2; dy <= 2 && !touchesMatte; dy++) {
       for (let dx = -2; dx <= 2; dx++) {
@@ -116,23 +179,48 @@ export function keyedPixels(input, width, height) {
     const r = pixels[offset]
     const g = pixels[offset + 1]
     const b = pixels[offset + 2]
-    const magentaSpill = ((r + b) / 2 - g - 42) / 105
-    const greenSpill = (g - Math.max(r, b) - 30) / 110
+    const magentaSpill = hasMagentaBackdrop ? ((r + b) / 2 - g - 42) / 105 : 0
+    const greenSpill = hasGreenBackdrop ? (g - Math.max(r, b) - 30) / 110 : 0
     const spill = Math.max(0, Math.min(1, Math.max(magentaSpill, greenSpill)))
     if (spill <= 0)
       continue
 
-    const alpha = Math.max(72, Math.round(255 * (1 - spill * 0.62)))
+    const alpha = spill >= 0.72 ? 0 : Math.max(0, Math.round(255 * (1 - spill * 1.15)))
     pixels[offset + 3] = Math.min(pixels[offset + 3], alpha)
     if (greenSpill > magentaSpill) {
       const neutral = (r + b) / 2
-      pixels[offset + 1] = Math.round(g * (1 - spill * 0.42) + neutral * spill * 0.42)
+      pixels[offset + 1] = Math.round(g * (1 - spill * 0.65) + neutral * spill * 0.65)
     }
     else {
-      pixels[offset] = Math.round(r * (1 - spill * 0.32) + g * spill * 0.32)
-      pixels[offset + 2] = Math.round(b * (1 - spill * 0.24) + g * spill * 0.24)
+      pixels[offset] = Math.round(r * (1 - spill * 0.78) + g * spill * 0.78)
+      pixels[offset + 2] = Math.round(b * (1 - spill * 0.68) + g * spill * 0.68)
     }
-    semiTransparent++
+  }
+
+  // Phase 4: compute stats and subject bounds strictly from final pixel alpha.
+  let transparent = 0
+  let semiTransparent = 0
+  let opaque = 0
+  let minX = width
+  let minY = height
+  let maxX = -1
+  let maxY = -1
+  for (let index = 0; index < removed.length; index++) {
+    const alpha = pixels[index * 4 + 3]
+    if (alpha === 0) {
+      transparent++
+      continue
+    }
+    if (alpha < 255)
+      semiTransparent++
+    else
+      opaque++
+    const x = index % width
+    const y = Math.floor(index / width)
+    minX = Math.min(minX, x)
+    minY = Math.min(minY, y)
+    maxX = Math.max(maxX, x)
+    maxY = Math.max(maxY, y)
   }
 
   return {
@@ -141,9 +229,10 @@ export function keyedPixels(input, width, height) {
       width,
       height,
       transparentPixels: transparent,
+      interiorTransparentPixels: interiorTransparent,
       semiTransparentPixels: semiTransparent,
-      opaquePixels: width * height - transparent - semiTransparent,
-      subjectBounds: { minX, minY, maxX, maxY },
+      opaquePixels: opaque,
+      subjectBounds: maxX >= 0 ? { minX, minY, maxX, maxY } : { minX: 0, minY: 0, maxX: 0, maxY: 0 },
     },
   }
 }

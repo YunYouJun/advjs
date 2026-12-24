@@ -39,7 +39,10 @@ async function compileHamsterProgram() {
   })
 }
 
-async function createHamsterRuntime(variableOverrides: Record<string, any> = {}) {
+async function createHamsterRuntime(
+  variableOverrides: Record<string, any> = {},
+  options: { maxTraceEntries?: number | null } = {},
+) {
   const result = await compileHamsterProgram()
   expect(result.diagnostics).toEqual([])
   const settings = JSON.parse(
@@ -48,6 +51,7 @@ async function createHamsterRuntime(variableOverrides: Record<string, any> = {})
   return createAdvRuntime({
     program: result.program!,
     plugins: [starMap({ tolerance: 0.82 }), civilization({ defaultLevel: 1 })],
+    maxTraceEntries: options.maxTraceEntries,
     initialVariables: {
       ...settings.variables,
       ...variableOverrides,
@@ -137,7 +141,7 @@ describe('hamster demo runtime', () => {
   })
 
   it('finishes all 16 chapters and both interactive activities in one run', async () => {
-    const runtime = await createHamsterRuntime()
+    const runtime = await createHamsterRuntime({}, { maxTraceEntries: null })
     await runtime.start()
     const result = await playUntilEnd(runtime)
 
@@ -157,6 +161,28 @@ describe('hamster demo runtime', () => {
       'perfect-alignment',
       'civilization-archive',
       'archive-complete',
+    ])
+
+    const trace = runtime.trace()
+    expect(trace.length).toBeGreaterThan(200)
+    expect(trace[0]).toMatchObject({ sequence: 1, command: 'start' })
+    expect(trace.at(-1)).toMatchObject({ status: 'ended' })
+    const completedActivities = trace.filter(entry => entry.command === 'complete-activity')
+    expect(completedActivities).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          activityId: expect.any(String),
+          activityType: 'star-map/compare',
+          activityResult: { matched: true, score: 0.91 },
+        }),
+      }),
+      expect.objectContaining({
+        input: expect.objectContaining({
+          activityId: expect.any(String),
+          activityType: 'civilization/initialize',
+          activityResult: { name: '仓人文明档案', level: 2, principle: 'memory' },
+        }),
+      }),
     ])
   })
 
