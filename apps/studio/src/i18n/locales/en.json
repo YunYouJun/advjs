@@ -1535,7 +1535,11 @@
     "consistencyResult": "The result opens in the shared candidate review as diagnostics only; it never edits the chapter.",
     "errors": {
       "service_unavailable": "Managed AI is not connected in this environment.",
+      "generation_disabled": "AI generation is currently disabled. You can still view, recover, or cancel existing tasks.",
+      "reconcile_required": "Billing reconciliation is required before starting a new AI task.",
       "task_active": "Another AI task is active. Handle it in the task rail first.",
+      "mode_unregistered": "This authoring mode is not yet registered on Managed AI.",
+      "capability_not_allowed": "The requested capability is not permitted for this authoring mode.",
       "project_unavailable": "The current project is not a writable local workspace.",
       "saved_source_required": "Save the target chapter or characters before submitting this task.",
       "invalid_input": "The authoring input is incomplete or invalid.",

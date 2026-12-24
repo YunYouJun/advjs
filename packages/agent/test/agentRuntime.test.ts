@@ -8,7 +8,7 @@ import type {
 } from '../src'
 import { describe, expect, it } from 'vitest'
 import * as productionAgent from '../src'
-import { AGENT_PROTOCOL_VERSION, AgentTaskStore, ManagedAgentRuntime } from '../src'
+import { AGENT_PROTOCOL_VERSION, AGENT_TEXT_DELTA_OFFSET_UNIT, AgentTaskStore, applyAgentTextDelta, ManagedAgentRuntime } from '../src'
 import { ByokDevAgentRuntime } from '../src/byok-dev'
 
 const usage: AgentUsageSummary = {
@@ -265,5 +265,50 @@ describe('agent runtime adapters', () => {
       streamText: snapshot.streamText,
       snapshot: { status: 'completed' },
     })
+  })
+
+  it('aligns text.delta offsets in UTF-16 code units across emoji, CJK, and combining characters', async () => {
+    expect(AGENT_TEXT_DELTA_OFFSET_UNIT).toBe('utf16-code-unit')
+    const chunk1 = '雨夜车站🚂'
+    const chunk2 = 'e\u{0301}🌧️'
+    const chunk3 = '👨‍👩‍👧‍👦继续'
+    const expectedText = `${chunk1}${chunk2}${chunk3}`
+
+    expect(chunk1.length).toBe(6)
+    expect(chunk2.length).toBe(5)
+    expect(applyAgentTextDelta('', chunk1, 0)).toEqual({ ok: true, text: chunk1 })
+    expect(applyAgentTextDelta(chunk1, chunk2, chunk1.length)).toEqual({ ok: true, text: `${chunk1}${chunk2}` })
+    expect(applyAgentTextDelta(chunk1, chunk2, [...chunk1].length)).toEqual({ ok: false, expectedOffset: chunk1.length })
+    expect(applyAgentTextDelta(`${chunk1}${chunk2}`, chunk3, chunk1.length + chunk2.length)).toEqual({ ok: true, text: expectedText })
+    expect(applyAgentTextDelta(`${chunk1}${chunk2}`, 'dup', chunk1.length + [...chunk2].length)).toEqual({ ok: false, expectedOffset: chunk1.length + chunk2.length })
+
+    const taskId = 'task_utf16_resume'
+    const authoritative = { ...completedSnapshot(taskId), streamText: expectedText }
+    let getTaskCalls = 0
+    const runtime: AgentRuntime = {
+      start: async () => ({
+        taskId,
+        events: (async function* () {
+          yield envelope(taskId, 1, { type: 'text.delta', taskId, delta: chunk1, offset: 0 })
+          yield envelope(taskId, 2, { type: 'text.delta', taskId, delta: chunk2, offset: chunk1.length })
+          // Simulate a reconnect delivering a grapheme-count offset instead of UTF-16 length.
+          yield envelope(taskId, 3, { type: 'text.delta', taskId, delta: chunk3, offset: [...`${chunk1}${chunk2}`].length })
+        })(),
+        result: Promise.resolve({ taskId, proposal, usage }),
+      }),
+      resume: async () => { throw new Error('not used') },
+      getTask: async () => {
+        getTaskCalls += 1
+        return authoritative
+      },
+      cancel: async () => {},
+    }
+    const store = new AgentTaskStore(runtime)
+
+    await store.start(request)
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    expect(getTaskCalls).toBeGreaterThan(0)
+    expect(store.read(taskId)?.streamText).toBe(expectedText)
   })
 })

@@ -1,5 +1,5 @@
-import type { AgentError, AgentRequest, AgentRuntime, AgentTaskState, AgentTaskStatus, ManagedAgentPointsAccount, ManagedAgentPointsReader } from '@advjs/agent'
-import { AgentTaskStore, normalizeAgentRuntimeError } from '@advjs/agent'
+import type { AgentBillingStatus, AgentError, AgentRequest, AgentRuntime, AgentTaskSnapshot, AgentTaskState, AgentTaskStatus, AuthoringMode, ManagedAgentPointsAccount, ManagedAgentPointsReader } from '@advjs/agent'
+import { AgentTaskStore, getAuthoringModeForCapability, normalizeAgentRuntimeError } from '@advjs/agent'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
@@ -13,6 +13,8 @@ const ACTIVE_STATUSES = new Set<AgentTaskStatus>([
 export interface ManagedAgentConnection {
   points: ManagedAgentPointsReader
   runtime: AgentRuntime
+  /** Disabling generation blocks new task starts only; history lookup, recovery, and cancellation remain available. */
+  generationEnabled?: boolean
 }
 
 function cloneTaskState(state: Readonly<AgentTaskState>): AgentTaskState {
@@ -22,12 +24,19 @@ function cloneTaskState(state: Readonly<AgentTaskState>): AgentTaskState {
   }
 }
 
+/**
+ * Single-task managed authoring backbone (S2): owns points admission, reconcile
+ * blocking, live stream recovery, cancellation, and read-only task inspection.
+ * Proposal review, verification, media, and legacy creative-team DAG state live
+ * in their own domain stores.
+ */
 export const useManagedAgentStore = defineStore('managed-agent', () => {
   const points = ref<ManagedAgentPointsAccount>()
   const task = ref<AgentTaskState>()
   const isRefreshing = ref(false)
   const isCancelling = ref(false)
   const isConfigured = ref(false)
+  const isGenerationEnabled = ref(true)
   const error = ref<AgentError>()
 
   let runtimeStore: AgentTaskStore | undefined
@@ -39,16 +48,39 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
 
   const activeTaskId = computed(() => points.value?.activeTask ?? task.value?.taskId)
   const status = computed<AgentTaskStatus | undefined>(() => task.value?.snapshot?.status)
-  const hasServerActiveTask = computed(() => Boolean(points.value?.activeTask) || (points.value?.activeReservationCount ?? 0) > 0)
+  const billingStatus = computed<AgentBillingStatus | undefined>(() => task.value?.snapshot?.billingStatus)
+  const activeMode = computed<AuthoringMode | undefined>(() => task.value?.snapshot
+    ? getAuthoringModeForCapability(task.value.snapshot.capability)
+    : undefined)
+  const hasServerReservation = computed(() => {
+    if (!points.value)
+      return false
+    if (points.value.activeReservationCount !== undefined)
+      return points.value.activeReservationCount > 0
+    return points.value.reservedMicroPoints > 0
+  })
+  const hasServerActiveTask = computed(() => Boolean(points.value?.activeTask) || hasServerReservation.value)
+  const requiresReconcile = computed(() => status.value === 'reconcile_required' || billingStatus.value === 'reconcile_required')
   const hasActiveTask = computed(() => hasServerActiveTask.value || Boolean(status.value && ACTIVE_STATUSES.has(status.value)))
-  const canStartTask = computed(() => isConfigured.value && !hasActiveTask.value && !isRefreshing.value)
+  const canStartTask = computed(() => (
+    isConfigured.value
+    && isGenerationEnabled.value
+    && !hasActiveTask.value
+    && !requiresReconcile.value
+    && !isRefreshing.value
+  ))
 
   function configure(connection: ManagedAgentConnection): void {
     disconnect()
     runtimeStore = new AgentTaskStore(connection.runtime)
     pointsReader = connection.points
+    isGenerationEnabled.value = connection.generationEnabled ?? true
     isConfigured.value = true
     error.value = undefined
+  }
+
+  function setGenerationEnabled(enabled: boolean): void {
+    isGenerationEnabled.value = enabled
   }
 
   function disconnect(): void {
@@ -62,6 +94,7 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
     error.value = undefined
     lastTerminalStatus = undefined
     isConfigured.value = false
+    isGenerationEnabled.value = true
     isRefreshing.value = false
     isCancelling.value = false
     refreshPromise = undefined
@@ -143,6 +176,10 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
   async function startTask<TInput>(request: AgentRequest<TInput>): Promise<string> {
     if (!runtimeStore || !pointsReader)
       throw new Error('Managed AI is not configured.')
+    if (!isGenerationEnabled.value)
+      throw new Error('Managed AI generation is disabled.')
+    if (requiresReconcile.value)
+      throw new Error('Managed AI task requires billing reconciliation before starting a new task.')
     if (hasActiveTask.value)
       throw new Error('A managed AI task is already active.')
     const epoch = generation
@@ -154,6 +191,25 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
       bindTask(taskId)
       void refreshPoints({ resume: false })
       return taskId
+    }
+    catch (cause) {
+      if (epoch === generation)
+        error.value = normalizeAgentRuntimeError(cause).detail
+      throw cause
+    }
+  }
+
+  /** Read-only snapshot lookup that remains available even when generation is disabled. */
+  async function inspectTask(taskId: string): Promise<AgentTaskSnapshot | undefined> {
+    if (!runtimeStore)
+      return undefined
+    const epoch = generation
+    const currentRuntime = runtimeStore
+    try {
+      const snapshot = await currentRuntime.recover(taskId)
+      if (epoch !== generation)
+        return undefined
+      return snapshot
     }
     catch (cause) {
       if (epoch === generation)
@@ -210,14 +266,20 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
     isRefreshing,
     isCancelling,
     isConfigured,
+    isGenerationEnabled,
     activeTaskId,
+    activeMode,
     status,
+    billingStatus,
+    requiresReconcile,
     hasActiveTask,
     canStartTask,
     configure,
+    setGenerationEnabled,
     disconnect,
     refreshPoints,
     startTask,
+    inspectTask,
     reconnect,
     cancelActiveTask,
   }

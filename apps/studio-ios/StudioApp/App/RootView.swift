@@ -22,6 +22,7 @@ struct RootView: View {
         .task {
             await model.refresh()
             await model.account.restore()
+            await model.agent.restorePendingRequest()
             model.processLaunchURLIfNeeded()
         }
         .onChange(of: scenePhase) { _, phase in

@@ -194,6 +194,7 @@ private nonisolated final class UITestMockAgentTransport: AgentTransport, @unche
     private let simulateTransientDisconnect: Bool
     private var streamAttempt = 0
     private var lastGoal = "Outline"
+    private var hasCreatedTask = false
     private var taskStatus: AgentTaskStatus = .queued
     private var availablePoints = 2_500_000
     private var reservedPoints = 0
@@ -211,6 +212,7 @@ private nonisolated final class UITestMockAgentTransport: AgentTransport, @unche
             else if case .string(let premise) = request.input["premise"] {
                 lastGoal = premise
             }
+            hasCreatedTask = true
             taskStatus = .queued
             reservedPoints = 12_000
             availablePoints = max(0, availablePoints - 12_000)
@@ -244,7 +246,7 @@ private nonisolated final class UITestMockAgentTransport: AgentTransport, @unche
                 availableMicroPoints: availablePoints,
                 reservedMicroPoints: reservedPoints,
                 chargedMicroPoints: chargedPoints,
-                activeTask: taskStatus.isActive ? "task_ui_001" : nil,
+                activeTask: (hasCreatedTask && taskStatus.isActive) ? "task_ui_001" : nil,
                 activeReservationCount: reservedPoints > 0 ? 1 : 0
             )
         }

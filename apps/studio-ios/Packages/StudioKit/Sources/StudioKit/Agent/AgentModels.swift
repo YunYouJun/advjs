@@ -439,6 +439,7 @@ public struct CreateTaskResponse: Codable, Equatable, Sendable {
 
 public enum AgentEvent: Codable, Equatable, Sendable {
     case runStarted(taskId: String)
+    /// `offset` is measured in UTF-16 code units (matching JS `String.prototype.length`).
     case textDelta(taskId: String, delta: String, offset: Int)
     case stateSnapshot(task: AgentTaskSnapshot)
     case proposalReady(taskId: String, proposal: AgentProposal)

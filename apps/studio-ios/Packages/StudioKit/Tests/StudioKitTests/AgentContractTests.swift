@@ -328,4 +328,208 @@ struct AgentContractTests {
         }
         #expect(try String(contentsOf: stationURL, encoding: .utf8) == laterEdit)
     }
+
+    @Test("Persists pre-POST idempotency key and fingerprint per account and blocks dispatch during reconcile or reservation (M6)")
+    func pendingRequestPersistenceAndAdmissionGuards() throws {
+        let studio = try TemporaryStudio()
+        defer { studio.remove() }
+        let storeURL = studio.directories.support.appending(path: "agent-pending-requests.json")
+        let store = FileAgentPendingRequestStore(fileURL: storeURL)
+        let projectID = UUID()
+
+        let requestA = CreateTaskRequest(
+            capability: .generateOutline,
+            locale: "zh-CN",
+            input: ["hint": .string("雨夜车站"), "premise": .string("末班车")],
+            project: AgentProjectContext(id: projectID.uuidString, revision: "rev1", files: ["adv/world.md": "# World", "adv/outline.md": "# Outline"])
+        )
+        let requestAReordered = CreateTaskRequest(
+            capability: .generateOutline,
+            locale: "zh-CN",
+            input: ["premise": .string("末班车"), "hint": .string("雨夜车站")],
+            project: AgentProjectContext(id: projectID.uuidString, revision: "rev1", files: ["adv/outline.md": "# Outline", "adv/world.md": "# World"])
+        )
+        let fp1 = try AgentRequestFingerprint.compute(for: requestA, applicationID: "advjs-studio-web", accountID: "acct-a")
+        let fp2 = try AgentRequestFingerprint.compute(for: requestAReordered, applicationID: "advjs-studio-web", accountID: "acct-a")
+        let fpOtherAccount = try AgentRequestFingerprint.compute(for: requestA, applicationID: "advjs-studio-web", accountID: "acct-b")
+        #expect(fp1.hasPrefix("sha256:"))
+        #expect(fp1 == fp2)
+        #expect(fp1 != fpOtherAccount)
+
+        // Pre-POST persistence survives reload and isolates accounts.
+        let pending = AgentPendingRequest(
+            idempotencyKey: "idem-crash-001",
+            requestFingerprint: fp1,
+            accountID: "acct-a",
+            applicationID: "advjs-studio-web",
+            projectID: projectID,
+            projectRevision: "rev1",
+            capability: .generateOutline,
+            status: .submitting
+        )
+        try store.save(pending)
+        let reloadedStore = FileAgentPendingRequestStore(fileURL: storeURL)
+        #expect(try reloadedStore.load(accountID: "acct-a") == pending)
+        #expect(try reloadedStore.load(accountID: "acct-b") == nil)
+
+        // Independent admission blocks (M6).
+        #expect(AgentDispatchAdmission.evaluate(
+            isSignedIn: true,
+            isGenerationEnabled: true,
+            activeTaskStatus: .reconcileRequired,
+            activeTaskId: "task_rec",
+            activeBillingStatus: AgentBillingStatus.none,
+            pendingRequest: nil,
+            points: nil
+        ) == .reconcileRequired(taskId: "task_rec"))
+        #expect(AgentDispatchAdmission.evaluate(
+            isSignedIn: true,
+            isGenerationEnabled: true,
+            activeTaskStatus: .failed,
+            activeTaskId: "task_bill",
+            activeBillingStatus: .reconcileRequired,
+            pendingRequest: nil,
+            points: nil
+        ) == .reconcileRequired(taskId: "task_bill"))
+        #expect(AgentDispatchAdmission.evaluate(
+            isSignedIn: true,
+            isGenerationEnabled: true,
+            activeTaskStatus: nil,
+            activeTaskId: nil,
+            activeBillingStatus: nil,
+            pendingRequest: pending,
+            points: nil
+        ) == .pendingRequestUnreconciled(idempotencyKey: "idem-crash-001", status: .submitting))
+        #expect(AgentDispatchAdmission.evaluate(
+            isSignedIn: true,
+            isGenerationEnabled: true,
+            activeTaskStatus: nil,
+            activeTaskId: nil,
+            activeBillingStatus: nil,
+            pendingRequest: nil,
+            points: ManagedAgentPointsAccount(availableMicroPoints: 1000, reservedMicroPoints: 500, chargedMicroPoints: 0, activeTask: nil, activeReservationCount: 0)
+        ) == .serverReservationPending(activeTask: nil, activeReservationCount: 0, reservedMicroPoints: 500))
+        #expect(AgentDispatchAdmission.evaluate(
+            isSignedIn: true,
+            isGenerationEnabled: false,
+            activeTaskStatus: nil,
+            activeTaskId: nil,
+            activeBillingStatus: nil,
+            pendingRequest: nil,
+            points: nil
+        ) == .generationDisabled)
+
+        // Rejection classification keeps ambiguous outcomes persisted.
+        #expect(AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .balanceInsufficient, message: "no points")))
+        #expect(AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .capabilityDisabled, message: "disabled")))
+        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .upstreamError, message: "timeout", retryable: true)))
+        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .reconcileRequired, message: "ledger")))
+        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .conflict, message: "idem conflict")))
+
+        let reconcileSnapshot = AgentTaskSnapshot(
+            taskId: "task_rec",
+            capability: .generateOutline,
+            status: .completed,
+            billingStatus: .reconcileRequired,
+            projectId: projectID.uuidString,
+            projectRevision: "rev1",
+            streamText: "",
+            streamRevision: 0,
+            reservedMicroPoints: 100,
+            points: AgentPointsSummary(reservedMicroPoints: 100, chargedMicroPoints: 0),
+            createdAt: 1,
+            updatedAt: 2
+        )
+        #expect(!AgentPendingRequestRecovery.canClearPendingRequest(snapshot: reconcileSnapshot, points: nil))
+
+        let settledSnapshot = AgentTaskSnapshot(
+            taskId: "task_done",
+            capability: .generateOutline,
+            status: .completed,
+            billingStatus: .settled,
+            projectId: projectID.uuidString,
+            projectRevision: "rev1",
+            streamText: "ok",
+            streamRevision: 1,
+            reservedMicroPoints: 100,
+            points: AgentPointsSummary(reservedMicroPoints: 0, chargedMicroPoints: 80),
+            createdAt: 1,
+            updatedAt: 2
+        )
+        let pendingPoints = ManagedAgentPointsAccount(availableMicroPoints: 900, reservedMicroPoints: 100, chargedMicroPoints: 80, activeReservationCount: 1)
+        let clearPoints = ManagedAgentPointsAccount(availableMicroPoints: 920, reservedMicroPoints: 0, chargedMicroPoints: 80, activeReservationCount: 0)
+        #expect(!AgentPendingRequestRecovery.canClearPendingRequest(snapshot: settledSnapshot, points: pendingPoints))
+        #expect(AgentPendingRequestRecovery.canClearPendingRequest(snapshot: settledSnapshot, points: clearPoints))
+
+        try reloadedStore.clear(accountID: "acct-a")
+        #expect(try reloadedStore.load(accountID: "acct-a") == nil)
+    }
+
+    @Test("Aligns SSE text.delta offsets in UTF-16 code units across emoji, CJK, and combining characters (S3)")
+    func sseUTF16OffsetsAndMultibyteResume() throws {
+        #expect(AgentSSEParser.textDeltaOffsetUnit == "utf16-code-unit")
+        let chunk1 = "雨夜车站🚂"      // 6 UTF-16 units, 5 grapheme clusters
+        let chunk2 = "e\u{0301}🌧️"   // 5 UTF-16 units, 2 grapheme clusters
+        let chunk3 = "👨‍👩‍👧‍👦继续" // 13 UTF-16 units, 3 grapheme clusters
+        #expect(chunk1.utf16.count == 6)
+        #expect(chunk1.count == 5)
+        #expect(chunk2.utf16.count == 5)
+        #expect(chunk2.count == 2)
+        #expect(chunk3.utf16.count == 13)
+        #expect(chunk3.count == 3)
+
+        var streamText = ""
+        guard case .applied(let after1) = AgentSSEParser.applyTextDelta(current: streamText, delta: chunk1, offset: 0) else {
+            Issue.record("Expected chunk1 to apply at offset 0")
+            return
+        }
+        streamText = after1
+
+        // Grapheme-cluster offset (5) MUST be rejected as offsetMismatch, not silently appended.
+        #expect(AgentSSEParser.applyTextDelta(current: streamText, delta: chunk2, offset: chunk1.count) == .offsetMismatch(expectedUTF16Offset: 6))
+
+        guard case .applied(let after2) = AgentSSEParser.applyTextDelta(current: streamText, delta: chunk2, offset: 6) else {
+            Issue.record("Expected chunk2 to apply at UTF-16 offset 6")
+            return
+        }
+        streamText = after2
+
+        // Overlapping / duplicate delta after combining mark MUST also be rejected.
+        #expect(AgentSSEParser.applyTextDelta(current: streamText, delta: "dup", offset: streamText.count) == .offsetMismatch(expectedUTF16Offset: 11))
+
+        guard case .applied(let after3) = AgentSSEParser.applyTextDelta(current: streamText, delta: chunk3, offset: 11) else {
+            Issue.record("Expected chunk3 to apply at UTF-16 offset 11")
+            return
+        }
+        #expect(after3 == chunk1 + chunk2 + chunk3)
+
+        // Split UTF-8 bytes right inside the 4-byte emoji and combining mark across SSE chunks.
+        let frame1 = "id: evt_1\ndata: {\"protocolVersion\":1,\"id\":\"evt_1\",\"cursor\":\"1:6\",\"event\":{\"type\":\"text.delta\",\"taskId\":\"t_u16\",\"delta\":\"\(chunk1)\",\"offset\":0}}\n\n"
+        let frame2 = "id: evt_2\ndata: {\"protocolVersion\":1,\"id\":\"evt_2\",\"cursor\":\"2:11\",\"event\":{\"type\":\"text.delta\",\"taskId\":\"t_u16\",\"delta\":\"\(chunk2)\",\"offset\":6}}\r\n\r\n"
+        let frame3 = "id: evt_3\ndata: {\"protocolVersion\":1,\"id\":\"evt_3\",\"cursor\":\"3:24\",\"event\":{\"type\":\"text.delta\",\"taskId\":\"t_u16\",\"delta\":\"\(chunk3)\",\"offset\":11}}\n\n"
+        let rawBytes = Array((frame1 + frame2 + frame3).utf8)
+
+        var parser = AgentSSEParser(protocolMode: .v1)
+        var parsed: [AgentEventEnvelope] = []
+        var idx = 0
+        while idx < rawBytes.count {
+            let end = min(idx + 5, rawBytes.count) // forces splits inside multi-byte UTF-8 sequences
+            parsed.append(contentsOf: try parser.append(Data(rawBytes[idx ..< end])))
+            idx = end
+        }
+        parsed.append(contentsOf: try parser.finish())
+        #expect(parsed.count == 3)
+
+        var reassembled = ""
+        for envelope in parsed {
+            if case .textDelta(_, let delta, let offset) = envelope.event {
+                guard case .applied(let next) = AgentSSEParser.applyTextDelta(current: reassembled, delta: delta, offset: offset) else {
+                    Issue.record("Failed to apply parsed UTF-16 delta at offset \(offset)")
+                    return
+                }
+                reassembled = next
+            }
+        }
+        #expect(reassembled == chunk1 + chunk2 + chunk3)
+    }
 }

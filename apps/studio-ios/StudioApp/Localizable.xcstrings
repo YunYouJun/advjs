@@ -203,6 +203,16 @@
         }
       }
     },
+    "AI generation is currently disabled. You can still view, recover, or cancel existing tasks.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新生成能力已关闭，仍可查询历史、恢复或取消已有任务。"
+          }
+        }
+      }
+    },
     "AI murder mystery · 6 NPCs · multiple endings": {
       "localizations": {
         "zh-Hans": {
@@ -893,6 +903,16 @@
         }
       }
     },
+    "Billing reconciliation is required before starting a new AI task.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前存在待核对账务，请完成对账后再发起新任务。"
+          }
+        }
+      }
+    },
     "Bind to Chapter": {
       "localizations": {
         "zh-Hans": {
@@ -1213,6 +1233,16 @@
         }
       }
     },
+    "Check Status": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查询状态"
+          }
+        }
+      }
+    },
     "Check Unavailable": {
       "localizations": {
         "zh-Hans": {
@@ -1339,6 +1369,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "职业"
+          }
+        }
+      }
+    },
+    "Clear After Verification": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认后清除"
           }
         }
       }
@@ -4325,6 +4365,16 @@
         }
       }
     },
+    "Pending AI Request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待确认的 AI 请求"
+          }
+        }
+      }
+    },
     "Pending Review": {
       "localizations": {
         "zh-Hans": {
@@ -6717,6 +6767,16 @@
         }
       }
     },
+    "The previous AI request has an unconfirmed status. Check its status before starting a new task.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一条 AI 请求状态尚未确认，请先查询状态再发起新任务。"
+          }
+        }
+      }
+    },
     "The project changed after this proposal was reviewed. Re-review before applying.": {
       "localizations": {
         "zh-Hans": {
@@ -7531,6 +7591,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法验证您的账号身份。"
+          }
+        }
+      }
+    },
+    "Your account still has an unsettled AI point reservation. Wait for it to clear before starting a new task.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前账号仍有未结清的 AI 点数预占，请等待释放后再发起新任务。"
           }
         }
       }

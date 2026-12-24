@@ -36,7 +36,7 @@ final class AppModel {
         saveStore = PlaytestSaveStore(directories: directories)
         let accountController = AccountController(directories: directories)
         account = accountController
-        agent = AgentCoordinator(account: accountController)
+        agent = AgentCoordinator(account: accountController, directories: directories)
     }
 
     /// The model for the App's real containers, or a temporary one under UI tests.

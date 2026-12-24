@@ -3,6 +3,12 @@ import type { JsonValue } from '@advjs/types'
 
 export const AGENT_PROTOCOL_VERSION = 1 as const
 
+/**
+ * `text.delta.offset` is measured in UTF-16 code units (matching JS `String.prototype.length`
+ * and Swift `String.utf16.count`), never grapheme clusters or UTF-8 bytes.
+ */
+export const AGENT_TEXT_DELTA_OFFSET_UNIT = 'utf16-code-unit' as const
+
 export const AGENT_CAPABILITY_IDS = [
   'generate-outline',
   'generate-chapter-draft',
@@ -113,6 +119,7 @@ export interface AgentTaskSnapshot {
 
 export type AgentEvent
   = | { type: 'run.started', taskId: string }
+    /** `offset` is measured in UTF-16 code units (`AGENT_TEXT_DELTA_OFFSET_UNIT`). */
     | { type: 'text.delta', taskId: string, delta: string, offset: number }
     | { type: 'state.snapshot', task: AgentTaskSnapshot }
     | { type: 'proposal.ready', taskId: string, proposal: AgentProposal }

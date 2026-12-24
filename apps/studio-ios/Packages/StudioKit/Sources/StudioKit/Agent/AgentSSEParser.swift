@@ -1,12 +1,30 @@
 import Foundation
 
+public enum AgentTextDeltaApplyResult: Equatable, Sendable {
+    case applied(String)
+    case offsetMismatch(expectedUTF16Offset: Int)
+}
+
 /// Chunk-safe Server-Sent Events parser for `@advjs/agent` v1/v2 event streams.
 public struct AgentSSEParser: Sendable {
+    /// `text.delta.offset` is measured in UTF-16 code units, matching JS `String.prototype.length`.
+    public static let textDeltaOffsetUnit = "utf16-code-unit"
+
     public let protocolMode: AgentProtocolMode
     private var byteBuffer = Data()
 
     public init(protocolMode: AgentProtocolMode = .v1) {
         self.protocolMode = protocolMode
+    }
+
+    /// Applies a `text.delta` payload using strict UTF-16 code unit offset equality.
+    /// Any gap or overlap (including grapheme-count mismatches) requires snapshot recovery.
+    public static func applyTextDelta(current: String, delta: String, offset: Int) -> AgentTextDeltaApplyResult {
+        let expected = current.utf16.count
+        guard offset == expected else {
+            return .offsetMismatch(expectedUTF16Offset: expected)
+        }
+        return .applied(current + delta)
     }
 
     public mutating func append(_ chunk: Data) throws -> [AgentEventEnvelope] {

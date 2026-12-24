@@ -24,6 +24,24 @@ export interface AgentTaskState {
 
 export type AgentTaskStateListener = (state: Readonly<AgentTaskState>) => void
 
+export type AgentTextDeltaApplyResult
+  = | { ok: true, text: string }
+    | { ok: false, expectedOffset: number }
+
+/**
+ * Applies a `text.delta` chunk using strict UTF-16 code unit offset equality
+ * (`String.prototype.length`). Any gap or overlap requires authoritative snapshot recovery.
+ */
+export function applyAgentTextDelta(
+  current: string,
+  delta: string,
+  offset: number,
+): AgentTextDeltaApplyResult {
+  if (!Number.isSafeInteger(offset) || offset !== current.length)
+    return { ok: false, expectedOffset: current.length }
+  return { ok: true, text: current + delta }
+}
+
 function initialState(taskId: string): AgentTaskState {
   return {
     taskId,
@@ -151,11 +169,12 @@ export class AgentTaskStore {
       return
     }
     if (event.type === 'text.delta') {
-      if (event.offset !== state.streamText.length) {
+      const applied = applyAgentTextDelta(state.streamText, event.delta, event.offset)
+      if (!applied.ok) {
         await this.recover(state.taskId)
         return
       }
-      state.streamText += event.delta
+      state.streamText = applied.text
     }
     else if (event.type === 'proposal.ready') {
       state.proposal = event.proposal

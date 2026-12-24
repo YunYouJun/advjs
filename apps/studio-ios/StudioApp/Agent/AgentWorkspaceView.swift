@@ -31,7 +31,7 @@ struct AgentWorkspaceView: View {
     }
 
     private var canRun: Bool {
-        guard model.account.isSignedIn, !isSubmitting, activeTask?.status.isActive != true else {
+        guard !isSubmitting, model.agent.dispatchBlockReason == nil else {
             return false
         }
         if capability.requiresChapterPath, chapterPath.isEmpty {
@@ -59,6 +59,9 @@ struct AgentWorkspaceView: View {
                 capabilitySection
                 if let task = activeTask {
                     taskRailSection(task)
+                }
+                else if let pending = model.agent.pendingRequest {
+                    pendingRequestSection(pending)
                 }
             }
             .navigationTitle("AI Assistant")
@@ -198,7 +201,7 @@ struct AgentWorkspaceView: View {
                     .accessibilityIdentifier("agent-task-error")
             }
 
-            if task.status.isActive || task.error != nil {
+            if task.status.isActive || task.status == .reconcileRequired || task.billingStatus == .reconcileRequired || task.error != nil {
                 HStack {
                     if task.status.isActive {
                         Button("Cancel Task", role: .destructive) {
@@ -229,6 +232,32 @@ struct AgentWorkspaceView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("agent-proposal-project-mismatch")
+                }
+            }
+        }
+    }
+
+    private func pendingRequestSection(_ pending: AgentPendingRequest) -> some View {
+        Section("Pending AI Request") {
+            LabeledContent("Task", value: pending.capability.rawValue)
+            LabeledContent("Status") {
+                Text(pending.status == .reconcileRequired ? "Needs Reconcile" : "Reconnecting…")
+                    .foregroundStyle(pending.status == .reconcileRequired ? StudioTheme.danger : .secondary)
+            }
+            .accessibilityIdentifier("agent-pending-status")
+            HStack {
+                Button("Check Status") {
+                    Task { await model.agent.reconcileActiveTask() }
+                }
+                .accessibilityIdentifier("agent-pending-check")
+                if pending.status == .reconcileRequired {
+                    Button("Clear After Verification", role: .destructive) {
+                        Task {
+                            do { try await model.agent.dismissUnreconciledPendingRequest() }
+                            catch { model.report(error) }
+                        }
+                    }
+                    .accessibilityIdentifier("agent-pending-clear")
                 }
             }
         }

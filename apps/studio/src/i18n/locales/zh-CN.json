@@ -1535,7 +1535,11 @@
     "consistencyResult": "检查结果会进入统一候选审查页，只展示诊断，不自动修改章节。",
     "errors": {
       "service_unavailable": "当前环境尚未连接托管 AI 服务",
+      "generation_disabled": "新生成能力已关闭，仍可查询历史、恢复或取消已有任务",
+      "reconcile_required": "当前存在待核对账务，请完成对账后再发起新任务",
       "task_active": "已有一个 AI 任务正在执行，请先在任务轨道处理",
+      "mode_unregistered": "该创作模式尚未在托管 AI 服务端登记",
+      "capability_not_allowed": "所选能力不允许在当前创作模式下调用",
       "project_unavailable": "当前项目不是可写的本地工作区",
       "saved_source_required": "请先保存目标章节或角色，再提交托管任务",
       "invalid_input": "创作参数不完整或无效",
