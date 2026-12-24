@@ -1,6 +1,260 @@
 {
   "title": "仓鼠：星海回声",
   "description": "一条从盛夏午后驶向黯淡群星的 ADV.JS 旗舰示例",
+  "chapters": [
+    {
+      "id": "hamster-cage",
+      "title": "仓鼠的笼子",
+      "nodes": [
+        {
+          "id": "summer-afternoon",
+          "type": "fountain",
+          "src": "/md/chapters/01-hamster-cage.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "world-destruction",
+            "nodeId": "starry-room"
+          }
+        }
+      ]
+    },
+    {
+      "id": "world-destruction",
+      "title": "关于世界毁灭的二三事",
+      "nodes": [
+        {
+          "id": "starry-room",
+          "type": "fountain",
+          "src": "/md/chapters/02-world-destruction.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "starry-fantasy",
+            "nodeId": "proof"
+          }
+        }
+      ]
+    },
+    {
+      "id": "starry-fantasy",
+      "title": "星空的狂想",
+      "nodes": [
+        {
+          "id": "proof",
+          "type": "fountain",
+          "src": "/md/chapters/03-starry-fantasy.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "world-ending",
+            "nodeId": "fourth-day"
+          }
+        }
+      ]
+    },
+    {
+      "id": "world-ending",
+      "title": "世界的终焉",
+      "nodes": [
+        {
+          "id": "fourth-day",
+          "type": "fountain",
+          "src": "/md/chapters/04-world-ending.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "endless-symphony",
+            "nodeId": "academy-report"
+          }
+        }
+      ]
+    },
+    {
+      "id": "endless-symphony",
+      "title": "无尽的交响乐章",
+      "nodes": [
+        {
+          "id": "academy-report",
+          "type": "fountain",
+          "src": "/md/chapters/05-endless-symphony.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "daylight",
+            "nodeId": "forty-second"
+          }
+        }
+      ]
+    },
+    {
+      "id": "daylight",
+      "title": "白昼之光，岂知夜色之深",
+      "nodes": [
+        {
+          "id": "forty-second",
+          "type": "fountain",
+          "src": "/md/chapters/06-daylight.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "cocoon",
+            "nodeId": "only-god"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cocoon",
+      "title": "作茧自缚",
+      "nodes": [
+        {
+          "id": "only-god",
+          "type": "fountain",
+          "src": "/md/chapters/07-cocoon.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "survival-or-destruction",
+            "nodeId": "empty-world"
+          }
+        }
+      ]
+    },
+    {
+      "id": "survival-or-destruction",
+      "title": "生存还是毁灭",
+      "nodes": [
+        {
+          "id": "empty-world",
+          "type": "fountain",
+          "src": "/md/chapters/08-survival-or-destruction.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "duelist-romance",
+            "nodeId": "new-earth"
+          }
+        }
+      ]
+    },
+    {
+      "id": "duelist-romance",
+      "title": "决斗者的浪漫",
+      "nodes": [
+        {
+          "id": "new-earth",
+          "type": "fountain",
+          "src": "/md/chapters/09-duelist-romance.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "lizard-king",
+            "nodeId": "rex"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lizard-king",
+      "title": "残暴的蜥蜴王",
+      "nodes": [
+        {
+          "id": "rex",
+          "type": "fountain",
+          "src": "/md/chapters/10-lizard-king.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "third-kind",
+            "nodeId": "hamster-society"
+          }
+        }
+      ]
+    },
+    {
+      "id": "third-kind",
+      "title": "第三类接触",
+      "nodes": [
+        {
+          "id": "hamster-society",
+          "type": "fountain",
+          "src": "/md/chapters/11-third-kind.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "evolution",
+            "nodeId": "return-to-space"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evolution",
+      "title": "仓鼠们今天也在努力进化着",
+      "nodes": [
+        {
+          "id": "return-to-space",
+          "type": "fountain",
+          "src": "/md/chapters/12-evolution.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "stars-sea",
+            "nodeId": "after-seed-rain"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stars-sea",
+      "title": "我们的征途是星辰大海",
+      "nodes": [
+        {
+          "id": "after-seed-rain",
+          "type": "fountain",
+          "src": "/md/chapters/13-stars-sea.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "encounter",
+            "nodeId": "awakening"
+          }
+        }
+      ]
+    },
+    {
+      "id": "encounter",
+      "title": "相遇",
+      "nodes": [
+        {
+          "id": "awakening",
+          "type": "fountain",
+          "src": "/md/chapters/14-encounter.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "they-are-gods",
+            "nodeId": "forbidden"
+          }
+        }
+      ]
+    },
+    {
+      "id": "they-are-gods",
+      "title": "它们才是神明",
+      "nodes": [
+        {
+          "id": "forbidden",
+          "type": "fountain",
+          "src": "/md/chapters/15-they-are-gods.adv.md",
+          "order": 0,
+          "target": {
+            "chapterId": "dim-stars",
+            "nodeId": "final-answer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dim-stars",
+      "title": "黯淡的星空",
+      "nodes": [
+        {
+          "id": "final-answer",
+          "type": "fountain",
+          "src": "/md/chapters/16-dim-stars.adv.md",
+          "order": 0
+        }
+      ]
+    }
+  ],
   "variables": {
     "canonicalCompleted": false,
     "storyMode": "main",

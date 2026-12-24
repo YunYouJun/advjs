@@ -9,6 +9,7 @@
   },
   "scripts": {
     "assets:audio": "node scripts/generate-bgm.mjs",
+    "assets:illustrations": "node scripts/prepare-illustrations.mjs",
     "assets:audit": "node ../../skills/adv-art/scripts/audit-assets.mjs adv/assets.json && node ../../skills/adv-art/scripts/audit-cos-release.mjs adv/cos-release.json ../../temp/hamster-art/release-current",
     "assets:audit:remote": "node ../../skills/adv-art/scripts/audit-cos-remote.mjs adv/cos-release.json",
     "assets:media": "node scripts/prepare-media.mjs",
@@ -24,7 +25,9 @@
     "@advjs/plugin-interactions": "workspace:*",
     "@advjs/theme-default": "workspace:*",
     "@playwright/test": "catalog:test",
+    "@vueuse/core": "catalog:frontend",
     "advjs": "workspace:*",
-    "cross-env": "catalog:utils"
+    "cross-env": "catalog:utils",
+    "sharp": "catalog:"
   }
 }

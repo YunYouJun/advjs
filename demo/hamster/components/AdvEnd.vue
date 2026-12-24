@@ -1,162 +1,208 @@
 <script setup lang="ts">
+import { useAdvContext, useGameConfig } from '@advjs/client'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
+const { $adv } = useAdvContext()
+const game = useGameConfig()
+const echo = computed(() => $adv.store.state.variables.storyMode === 'echo')
+const ending = computed(() => game.value.endings?.items.find(item => item.id === $adv.store.state.variables.ending))
+const art = computed(() => echo.value ? game.value.cover : game.value.gallery?.items.find(item => item.id === 'reality-workstation')?.src)
 </script>
 
 <template>
   <section class="hamster-end" aria-labelledby="hamster-end-title">
-    <div class="hamster-end__orbit" aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </div>
-    <div class="hamster-end__card">
-      <p class="hamster-end__eyebrow">
-        OBSERVATION COMPLETE · 16 / 16
+    <img v-if="art" :src="art" alt="">
+    <div class="epilogue">
+      <p class="eyebrow">
+        {{ echo ? '回声演算' : ending?.title || '星光回响' }}
       </p>
       <h2 id="hamster-end-title">
-        观测归档完成
+        {{ echo ? ending?.title || '演算结束' : '观测归档完成' }}
       </h2>
-      <p class="hamster-end__lead">
-        最后一束星光已经写入档案。八枚记忆结晶、观测附录与“回声演算”现已开放。
+      <p class="lead">
+        {{ echo ? ending?.description : '最后一束星光已写入档案。回到标题，开启「回声演算」。' }}
       </p>
-      <div class="hamster-end__rule" />
-      <div class="hamster-end__actions">
+      <nav aria-label="结局菜单">
         <button type="button" @click="router.push('/start')">
           返回标题
         </button>
         <button type="button" @click="router.push('/extras')">
           观测附录
         </button>
-        <button type="button" class="primary" @click="router.push('/gallery')">
+        <button type="button" @click="router.push('/gallery')">
           查看 CG 回廊
         </button>
-      </div>
+      </nav>
     </div>
   </section>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .hamster-end {
-  --ink: #f3eee4;
-  --muted: #aeb8ce;
-  --amber: #f6c96b;
-  --cyan: #75ddeb;
   position: absolute;
   z-index: 140;
+  isolation: isolate;
   inset: 0;
-  display: grid;
-  overflow: hidden;
-  place-items: center;
-  background:
-    radial-gradient(circle at 50% 42%, rgb(26 69 101 / 42%), transparent 30%),
-    linear-gradient(120deg, rgb(4 7 14 / 82%), rgb(7 10 18 / 96%));
-  color: var(--ink);
-  text-align: center;
-  backdrop-filter: blur(0.4rem);
-}
-
-.hamster-end__orbit,
-.hamster-end__orbit i {
-  position: absolute;
-  border: 1px solid rgb(117 221 235 / 16%);
-  border-radius: 50%;
-  pointer-events: none;
-}
-.hamster-end__orbit {
-  width: min(68vw, 48rem);
-  aspect-ratio: 1;
-}
-.hamster-end__orbit i {
-  inset: 14%;
-  border-color: rgb(246 201 107 / 14%);
-}
-.hamster-end__orbit i:nth-child(2) {
-  inset: 30%;
-  border-color: rgb(117 221 235 / 22%);
-}
-.hamster-end__orbit i:nth-child(3) {
-  inset: 48%;
-  border-color: var(--amber);
-  box-shadow: 0 0 2rem rgb(246 201 107 / 48%);
-}
-
-.hamster-end__card {
-  position: relative;
-  width: min(41rem, calc(100% - 2rem));
-  border: 1px solid rgb(117 221 235 / 30%);
-  background: linear-gradient(145deg, rgb(7 10 18 / 96%), rgb(13 24 45 / 90%));
-  padding: clamp(2rem, 6vw, 4.5rem);
-  box-shadow: 0 2rem 7rem rgb(0 0 0 / 62%);
-}
-.hamster-end__eyebrow {
-  margin: 0;
-  color: var(--cyan);
-  font: 0.7rem/1.4 monospace;
-  letter-spacing: 0.2em;
-}
-.hamster-end h2 {
-  margin: 0.75rem 0 1rem;
-  font:
-    600 clamp(2.4rem, 6vw, 5rem)/1.08 'Songti SC',
-    STSong,
-    serif;
-  letter-spacing: 0.08em;
-}
-.hamster-end__lead {
-  max-width: 32rem;
-  margin: 0 auto;
-  color: var(--muted);
-  font:
-    1rem/1.9 'Songti SC',
-    STSong,
-    serif;
-}
-.hamster-end__rule {
-  width: 4rem;
-  height: 1px;
-  margin: 1.75rem auto;
-  background: var(--amber);
-}
-.hamster-end__actions {
   display: flex;
-  justify-content: center;
-  gap: 0.75rem;
+  overflow: auto;
+  background: var(--adv-theme-night);
+  color: var(--adv-theme-paper);
+  font-family: var(--adv-font-serif);
+  container: ending / size;
+
+  &::before,
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  img {
+    z-index: -2;
+    object-fit: cover;
+    object-position: 70% center;
+  }
+
+  &::before {
+    content: '';
+    z-index: -1;
+    background: linear-gradient(90deg, #070d20 0, rgb(7 13 32 / 84%) 34%, transparent 78%);
+  }
 }
-.hamster-end button {
-  min-width: 8rem;
-  border: 1px solid rgb(117 221 235 / 38%);
-  background: rgb(7 12 24 / 76%);
-  padding: 0.8rem 1.2rem;
-  color: var(--muted);
+
+.epilogue {
+  width: 52cqw;
+  margin: auto 0 auto max(6cqw, env(safe-area-inset-left));
+  padding-block: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+  text-align: left;
+  text-shadow: 0 2px 8px #060b20;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  color: var(--adv-theme-star);
+  letter-spacing: 0.22em;
+  margin: 0;
+  font-size: clamp(1rem, 1.55cqw, 1.8rem);
+
+  &::after {
+    content: '';
+    width: 5em;
+    height: 1px;
+    background: linear-gradient(90deg, currentColor, transparent);
+  }
+}
+
+h2 {
+  margin: 0.35em 0 0.45em;
+  font-size: min(7.1cqw, 13cqh, 6rem);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: 0.045em;
+}
+
+.lead {
+  max-width: 24em;
+  margin: 0;
+  text-wrap: balance;
+  font-size: clamp(1rem, 1.6cqw, 1.8rem);
+  line-height: 1.85;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em 1.35em;
+  margin-top: min(6cqh, 3.2rem);
+  font-size: clamp(1rem, 1.48cqw, 1.45rem);
+}
+
+button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
   cursor: pointer;
-}
-.hamster-end button.primary,
-.hamster-end button:hover,
-.hamster-end button:focus-visible {
-  border-color: var(--amber);
-  color: var(--ink);
-  outline: none;
+
+  &:first-child {
+    padding: 0.6em 1em;
+    border: 1px solid var(--adv-theme-star);
+    border-radius: 3px;
+    color: var(--adv-theme-star);
+    background: rgb(8 15 35 / 75%);
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--adv-theme-star);
+    text-decoration: underline;
+    text-underline-offset: 0.35em;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--adv-c-focus);
+    outline-offset: 3px;
+  }
 }
 
-@media (max-width: 520px) {
-  .hamster-end__orbit {
-    width: 130vw;
+@container ending (max-aspect-ratio: 13/10) {
+  .hamster-end img {
+    z-index: -1;
+    height: 66%;
+    mask-image: linear-gradient(black 60%, transparent);
   }
-  .hamster-end__card {
-    padding: 2.2rem 1.35rem;
+
+  .epilogue {
+    width: min(90cqw, 36rem);
+    margin: auto auto 0;
+    padding-block: 37cqh max(6cqh, env(safe-area-inset-bottom));
+    text-align: center;
   }
-  .hamster-end__actions {
-    flex-direction: column;
+
+  .eyebrow {
+    justify-content: center;
+
+    &::after {
+      display: none;
+    }
+  }
+
+  h2 {
+    font-size: min(11.5cqw, 7.5cqh, 5rem);
+  }
+
+  .lead {
+    margin-inline: auto;
+    text-wrap: balance;
+  }
+
+  nav {
+    justify-content: center;
+    gap: 0.25em 1em;
+    margin-top: 3cqh;
+    font-size: clamp(0.875rem, 4cqw, 1.15rem);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hamster-end *,
-  .hamster-end *::before,
-  .hamster-end *::after {
-    animation: none !important;
+@container ending (max-height: 450px) and (orientation: landscape) {
+  .epilogue {
+    width: 60cqw;
+  }
+
+  nav {
+    gap: 0 1em;
+    margin-top: 2cqh;
+    font-size: 0.9rem;
   }
 }
 </style>

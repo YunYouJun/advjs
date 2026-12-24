@@ -28,7 +28,7 @@
       "name": "adv-art",
       "group": "default",
       "revision": "0.1.2",
-      "integrity": "a5052655432217c17d7f101f5898c4478faba7e55f5e043059731d99a2a89931"
+      "integrity": "3d5eb8772de437b66a16446440eeda8acb0e2cd9caf63bd786cde9adb90ea14b"
     },
     {
       "name": "adv-create",
@@ -46,7 +46,7 @@
       "name": "adv-hamster-demo",
       "group": "repository-only",
       "revision": "0.1.2",
-      "integrity": "7d8ac24ef0a00b4287cec10c4c173f8d0cd4675f1d17741cd469d3e48afdbd65"
+      "integrity": "a61280c246f53b81a0b82653b5f4a36921bd8be72efd26514787e34bdd755f69"
     },
     {
       "name": "adv-review",

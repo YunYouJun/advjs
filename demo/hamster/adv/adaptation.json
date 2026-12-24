@@ -178,6 +178,17 @@
       ]
     }
   ],
+  "artSources": {
+    "character": { "promptVersion": "hamster-observation-1", "createdAt": "2026-12-23" },
+    "illustration": { "promptVersion": "hamster-observation-1", "createdAt": "2026-12-23" }
+  },
+  "illustrations": [
+    { "id": "cover" },
+    { "id": "summer-feeding" },
+    { "id": "summer-observatory" },
+    { "id": "summer-observatory-portrait" },
+    { "id": "summer-wheel" }
+  ],
   "gallery": [
     {
       "id": "star-in-hand",

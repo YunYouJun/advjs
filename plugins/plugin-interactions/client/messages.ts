@@ -10,6 +10,7 @@ export const activityMessages = {
       zoom: 'Zoom',
       reset: 'Reset Star Map',
       confirm: 'Confirm Alignment',
+      keepOffset: 'Keep Offset',
     },
     civilization: {
       instrument: 'CREATURE PROTOCOL',
@@ -79,6 +80,7 @@ export const activityMessages = {
       zoom: '缩放',
       reset: '重置星图',
       confirm: '确认比对',
+      keepOffset: '保留偏差',
     },
     civilization: {
       instrument: '生命播种',

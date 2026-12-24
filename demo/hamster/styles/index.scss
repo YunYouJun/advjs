@@ -1,231 +1,371 @@
-:root {
-  --hamster-void: #070a12;
-  --hamster-panel: rgb(9 14 27 / 88%);
-  --hamster-line: rgb(117 221 235 / 30%);
-  --hamster-ink: #f3eee4;
-  --hamster-muted: #aeb8ce;
-  --hamster-amber: #f6c96b;
-  --hamster-cyan: #75ddeb;
-}
+[data-adv-ui='game'] {
+  --hamster-ink: var(--adv-theme-paper, #fff9ed);
+  --hamster-amber: var(--adv-theme-star, #ffda8d);
+  --hamster-cyan: var(--adv-theme-starlight, #ace4f4);
+  --hamster-void: var(--adv-theme-night, #090f24);
+  --hamster-gutter: clamp(1.2rem, 5cqi, 6rem);
 
-.adv-game {
-  background: var(--hamster-void);
-}
+  .adv-game {
+    background: var(--hamster-void);
+  }
 
-.adv-background {
-  filter: saturate(0.88) contrast(1.04);
-}
+  .game-toolbar .game-toolbar-actions {
+    background: radial-gradient(ellipse at top right, rgb(7 11 29 / 69%), transparent 78%);
+  }
 
-.adv-background::after {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 50% 40%, transparent 42%, rgb(4 7 14 / 46%) 100%),
-    linear-gradient(0deg, rgb(4 7 14 / 38%), transparent 45%);
-  content: '';
-  pointer-events: none;
-}
+  @container adv-viewport (max-width: 351px) {
+    .game-toolbar .game-toolbar-actions {
+      --adv-toolbar-target: 44px;
+      --adv-toolbar-icon: 24px;
+      gap: 6px;
+    }
+  }
 
-.adv-dialog-box {
-  right: 4.5rem !important;
-  bottom: 2.3rem !important;
-  left: 4.5rem !important;
-  height: auto !important;
-  min-height: clamp(11rem, 23vh, 14rem) !important;
-  max-height: min(46vh, 24rem);
-  border: 1px solid var(--hamster-line);
-  border-radius: 0.25rem;
-  background: linear-gradient(105deg, rgb(7 10 18 / 96%), rgb(12 21 42 / 86%)), var(--hamster-panel) !important;
-  padding-top: clamp(2rem, 4vh, 3rem) !important;
-  box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 55%) !important;
-  backdrop-filter: blur(1rem);
-}
+  .adv-achievement-toast .adv-achievement-toast__card {
+    border-radius: 3px;
+    border-color: rgb(255 218 141 / 38%);
+    background: linear-gradient(110deg, rgb(14 26 52 / 93%), rgb(7 12 31 / 92%));
+  }
 
-.adv-dialog-box::before {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 9rem;
-  height: 2px;
-  background: linear-gradient(90deg, var(--hamster-amber), transparent);
-  content: '';
-}
+  .game-icon-button,
+  .dialog-control,
+  .quick-save-button {
+    filter: drop-shadow(0 1px 3px rgb(3 5 16 / 84%));
+  }
 
-.adv-dialog-box .dialog-name {
-  color: var(--hamster-amber) !important;
-  font-family: 'Songti SC', STSong, serif;
-  font-size: clamp(1.1rem, 1.5vw, 1.45rem) !important;
-  line-height: 1.8 !important;
-  letter-spacing: 0.14em;
-}
+  .adv-dialog-reading,
+  .adv-option {
+    font-family: var(--adv-font-serif);
+    font-weight: 500;
+    color: var(--hamster-ink);
+    text-shadow: var(--adv-dialog-text-shadow);
+  }
 
-.adv-dialog-box .dialog-content {
-  padding-right: 5rem !important;
-  color: var(--hamster-ink) !important;
-  font-family: 'Songti SC', STSong, serif;
-  font-size: clamp(1.15rem, 1.55vw, 1.55rem) !important;
-  font-weight: 500;
-  line-height: 1.8 !important;
-  letter-spacing: 0.045em !important;
-}
+  .adv-dialog-box {
+    inset-inline: 0;
+    row-gap: 0.32em;
+    padding-inline: var(--hamster-gutter);
+  }
 
-.adv-black {
-  background: radial-gradient(circle at 50% 45%, rgb(18 27 58 / 50%), rgb(7 10 18 / 86%) 72%) !important;
-  color: var(--hamster-ink);
-  font-family: 'Songti SC', STSong, serif;
-  font-weight: 500 !important;
-  line-height: 1.9 !important;
-  text-shadow: 0 0.2rem 1.4rem rgb(0 0 0 / 70%);
-}
+  // Scale relative to the player’s text preference on large viewing surfaces.
+  @container adv-game (min-width: 1280px) {
+    .adv-dialog-box .dialog-name-wrap,
+    .adv-dialog-box .dialog-content,
+    .adv-black .words-wrapper {
+      font-size: calc(1em + clamp(0px, min(1.2cqi, var(--adv-screen-height) * 0.021) - 14px, 0.5em));
+    }
+  }
 
-.adv-black .words-wrapper {
-  width: min(100%, 56rem) !important;
-}
+  .dialog-content {
+    padding-right: 1.7em;
+    letter-spacing: 0.045em;
+  }
 
-.adv-black .words-wrapper::before {
-  display: block;
-  width: 4.5rem;
-  height: 1px;
-  margin-bottom: 1.5rem;
-  background: var(--hamster-amber);
-  content: '';
-}
+  .dialog-name-wrap {
+    align-items: center;
+    gap: 0.8em;
+    letter-spacing: 0.15em;
+  }
 
-.adv-choice {
-  background: radial-gradient(circle at 50% 48%, transparent 18%, rgb(4 7 14 / 34%) 100%), rgb(4 7 14 / 18%);
-}
+  .adv-dialog-box:not(.has-avatar) .dialog-name-wrap::before {
+    width: 0.82em;
+    height: 0.82em;
+    flex-shrink: 0;
+    background: var(--hamster-amber);
+    clip-path: polygon(50% 0, 61% 37%, 100% 50%, 61% 63%, 50% 100%, 39% 63%, 0 50%, 39% 37%);
+    content: '';
+  }
 
-.adv-option {
-  width: min(52rem, 72%) !important;
-  margin: 0.45rem !important;
-  border: 1px solid rgb(117 221 235 / 38%) !important;
-  background: linear-gradient(90deg, rgb(9 14 27 / 94%), rgb(18 27 58 / 84%)) !important;
-  padding: 1.05rem 1.5rem !important;
-  color: var(--hamster-ink) !important;
-  font-family: 'Songti SC', STSong, serif;
-  font-size: 1.25rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-}
+  .adv-dialog-box:not(.has-avatar) .dialog-name-wrap::after {
+    width: min(18cqi, 12rem);
+    height: 1px;
+    background: linear-gradient(90deg, var(--hamster-amber), transparent);
+    content: '';
+  }
 
-.adv-option:hover,
-.adv-option:focus-visible {
-  border-color: var(--hamster-amber) !important;
-  background: linear-gradient(90deg, rgb(45 42 38 / 96%), rgb(18 27 58 / 92%)) !important;
-  outline: none;
-  transform: translateX(0.4rem);
-}
+  // Keep the cast visible above the scrollable prose, including on short stages.
+  .adv-game .adv-black {
+    justify-content: flex-end;
+    padding-inline: var(--hamster-gutter);
+    padding-bottom: calc(var(--adv-dialog-controls-height, 44px) + 2.4rem);
+    background: transparent;
+    line-height: 1.75;
 
-.adv-game-ui--header {
-  padding: 1.5rem 2rem !important;
-  background: linear-gradient(180deg, rgb(4 7 14 / 68%), transparent) !important;
-}
+    .words-wrapper {
+      width: min(100%, 48em);
+      max-height: min(52%, 17em);
+      padding-inline: 0.4em;
+      text-align: center;
+      text-wrap: pretty;
+    }
 
-.adv-game-ui--header .adv-icon-button {
-  border: 1px solid rgb(174 184 206 / 18%);
-  background: rgb(7 10 18 / 42%);
-  padding: 0.72rem;
-  color: var(--hamster-muted);
-  backdrop-filter: blur(0.5rem);
-}
+    &::before {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: linear-gradient(transparent 46%, rgb(5 10 27 / 38%) 63%, rgb(7 12 31 / 90%) 83%, var(--hamster-void));
+      pointer-events: none;
+      content: '';
+    }
+  }
 
-.adv-game-ui--header .adv-icon-button:hover {
-  border-color: var(--hamster-line);
-  color: var(--hamster-cyan);
+  .adv-game .adv-black .words-wrapper::before {
+    display: block;
+    width: 3.2em;
+    height: 1px;
+    margin: 0 auto 0.7em;
+    background: linear-gradient(90deg, transparent, var(--hamster-amber), transparent);
+    content: '';
+  }
+
+  .adv-choice {
+    background: linear-gradient(transparent 10%, rgb(4 10 28 / 12%) 40%, rgb(4 10 28 / 90%));
+  }
+
+  .adv-options-container {
+    margin-top: auto;
+    gap: 0.65rem;
+    padding-block: 0.4rem;
+  }
+
+  .adv-choice .adv-option {
+    position: relative;
+    width: min(36em, 87%);
+    min-height: 48px;
+    margin: 0;
+    padding: 0.82em 2.3em;
+    border-color: rgb(227 226 215 / 41%);
+    background: linear-gradient(105deg, rgb(17 30 61 / 97%), rgb(12 20 43 / 89%));
+    font-size: clamp(1.0625rem, 1.55cqi, 1.8rem);
+    line-height: 1.45;
+    letter-spacing: 0.055em;
+
+    &::before,
+    &::after {
+      position: absolute;
+      top: 50%;
+      left: 1.18em;
+      width: 0.38em;
+      height: 0.38em;
+      border: 1px solid var(--hamster-amber);
+      content: '';
+      transform: translateY(-50%) rotate(45deg);
+    }
+
+    &::after {
+      right: 1.18em;
+      left: auto;
+    }
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--hamster-amber);
+      background: var(--adv-choice-hover-bg);
+      color: var(--hamster-amber);
+
+      &::before,
+      &::after {
+        background: currentColor;
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--adv-c-focus);
+      outline-offset: 2px;
+    }
+  }
+
+  .adv-option-item {
+    display: contents;
+  }
+
+  .tachie-slot {
+    bottom: 0;
+    height: 100%;
+    width: 44%;
+  }
+
+  .tachie-character {
+    filter: drop-shadow(0 0.45rem 0.9rem rgb(7 11 27 / 30%));
+  }
+
+  // These portraits share a baseline. Changing expression should keep the actor
+  // on stage at the scale set by the script, even during an emphasis cue.
+  .tachie-character:is(.adv-tachie-status-enter-active, .adv-tachie-status-leave-active) {
+    opacity: 1;
+    transform: scaleX(var(--adv-tachie-mirror)) scale(var(--adv-tachie-scale));
+    transition: none;
+  }
+
+  .adv-tachie-box:has(.active) .tachie-character:not(.active, .tachie-sprite) {
+    filter: brightness(84%) saturate(85%);
+  }
+
+  // Keep the script's horizontal position, mirror and scale. The game camera
+  // frames a conversation at the waist, with room for a third actor.
+  .tachie-slot:has(.hamster-cast--observer, .hamster-cast--reader) {
+    align-items: flex-start;
+    top: max(9%, var(--adv-toolbar-height));
+    bottom: auto;
+
+    .tachie-character {
+      flex: none;
+      height: min(calc(var(--adv-screen-height) * 1.34), calc(var(--adv-screen-width) * 1.4));
+      max-height: none;
+      width: auto;
+      max-width: none;
+      object-position: center top;
+      transform-origin: center top;
+    }
+  }
+
+  .tachie-slot:has(.hamster-cast--explorer-king, .hamster-cast--hamster-commander, .hamster-cast--ba) {
+    bottom: 14%;
+    height: 87%;
+
+    .tachie-character {
+      width: auto;
+      height: 100%;
+      max-width: none;
+    }
+  }
+
+  .tachie-slot.has-sprite,
+  .tachie-slot:has(.hamster-cast--pet-hamster) {
+    top: auto;
+    bottom: max(21%, var(--adv-dialog-height), calc(var(--adv-choice-height) + 4rem));
+    height: auto;
+    width: min(55%, calc(var(--adv-screen-height) * 0.42));
+  }
+
+  .hamster-cast--pet-hamster {
+    width: 100%;
+    height: auto;
+  }
+
+  &.adv-game-root:not(.is-short-stage, .is-portrait-phone) {
+    .adv-dialog-box {
+      --adv-dialog-min-height: clamp(10rem, calc(var(--adv-screen-height) * 0.25), 15rem);
+      --adv-dialog-padding-block: clamp(2.4rem, calc(var(--adv-screen-height) * 0.07), 4.6rem)
+        var(--adv-dialog-footer-space);
+    }
+
+    .adv-options-container {
+      margin-bottom: 4%;
+    }
+  }
+
+  &.is-portrait-phone {
+    .adv-options-container {
+      width: calc(100% - 2rem);
+      gap: 0.5rem;
+    }
+
+    .adv-choice .adv-option {
+      width: calc(100% - 8px);
+      padding-block: 0.65em;
+    }
+
+    .adv-dialog-box {
+      --adv-dialog-top: 2.8rem;
+      padding-inline: 1.25rem;
+    }
+
+    .tachie-slot:has(.hamster-cast--observer, .hamster-cast--reader) {
+      top: max(14%, var(--adv-toolbar-height));
+      height: 90%;
+
+      .tachie-character {
+        height: min(calc(var(--adv-screen-height) * 1.05), calc(var(--adv-screen-width) * 1.65));
+      }
+    }
+
+    .tachie-slot:has(.hamster-cast--explorer-king, .hamster-cast--hamster-commander, .hamster-cast--ba) {
+      top: auto;
+      bottom: max(23%, var(--adv-tachie-bottom, 0px));
+      height: min(62%, calc(var(--adv-screen-width) * 0.98));
+      z-index: 2;
+    }
+
+    .tachie-slot.has-sprite,
+    .tachie-slot:has(.hamster-cast--pet-hamster) {
+      bottom: max(31%, var(--adv-dialog-height), calc(var(--adv-choice-height) + var(--adv-dialog-controls-height)));
+      width: 58%;
+      z-index: 2;
+    }
+
+    .adv-game .adv-black {
+      padding-bottom: calc(var(--adv-dialog-controls-height, 88px) + 2rem);
+    }
+  }
+
+  &.is-short-stage:not(.is-portrait-phone) {
+    &:has(.hamster-end) .adv-achievement-toast__card {
+      max-width: min(22rem, calc(var(--adv-viewport-width) * 0.31));
+      gap: 0.5rem;
+      padding: 0.6rem;
+    }
+
+    .adv-dialog-box {
+      --adv-dialog-bg: linear-gradient(transparent, rgb(8 13 33 / 81%) 18px, var(--hamster-void));
+    }
+
+    .adv-dialog-box .dialog-name-wrap {
+      gap: 0.3em;
+      letter-spacing: 0.04em;
+
+      &::after {
+        display: none;
+      }
+    }
+
+    .adv-game .adv-black {
+      padding-bottom: calc(var(--adv-dialog-controls-height, 36px) + 0.78rem);
+    }
+
+    .adv-choice .adv-option {
+      padding-block: 0.5em;
+    }
+
+    .adv-options-container {
+      gap: 0.4rem;
+    }
+  }
 }
 
 .modal-container:has(.hamster-settings) {
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 15%, rgb(28 61 83 / 42%), transparent 42%), rgb(2 5 12 / 86%) !important;
+  background: radial-gradient(circle at 50% 15%, rgb(28 61 83 / 42%), transparent 42%), rgb(2 5 12 / 86%);
   padding: clamp(1rem, 5vh, 4rem) clamp(1rem, 5vw, 5rem);
   backdrop-filter: blur(1.1rem);
-}
 
-.modal-container:has(.hamster-settings) .modal-body {
-  flex-grow: 0 !important;
-  align-items: center;
-  overflow: visible !important;
-}
+  .modal-body {
+    flex-grow: 0;
+    align-items: center;
+    overflow: visible;
+  }
 
-.modal-container:has(.hamster-settings) .modal-close-button {
-  z-index: 2;
-  top: clamp(1rem, 3vh, 2.25rem) !important;
-  right: clamp(1rem, 3vw, 2.5rem) !important;
-  border: 1px solid rgb(117 221 235 / 32%);
-  background: rgb(7 10 18 / 82%);
-  padding: 0.4rem;
-  color: var(--hamster-cyan);
-}
-
-.modal-container:has(.hamster-settings) .modal-close-button > span > div {
-  font-size: 2rem !important;
-}
-
-.tachie-character {
-  max-width: min(38vw, 43rem) !important;
-  max-height: 96%;
-  object-fit: contain;
-  object-position: bottom center;
-  filter: brightness(42%) saturate(0.72) drop-shadow(0 1rem 2rem rgb(0 0 0 / 54%)) !important;
-  transition:
-    filter 220ms ease,
-    transform 220ms ease !important;
-}
-
-.tachie-character.active {
-  filter: brightness(100%) saturate(0.96) drop-shadow(0 1rem 2rem rgb(0 0 0 / 56%)) !important;
-  transform: translateY(-0.7rem) scaleX(var(--adv-tachie-mirror)) scale(var(--adv-tachie-scale)) !important;
+  .modal-close-button {
+    z-index: 2;
+    top: clamp(1rem, 3vh, 2.25rem);
+    right: clamp(1rem, 3vw, 2.5rem);
+    border: 1px solid rgb(117 221 235 / 32%);
+    background: rgb(7 10 18 / 82%);
+    padding: 0.4rem;
+    color: #ace4f4;
+  }
 }
 
 @media (max-width: 800px) {
-  .adv-game-ui--header {
-    align-items: flex-start;
-    padding: 0.75rem !important;
-  }
-
-  .adv-game-ui--header .adv-icon-button {
-    padding: 0.55rem;
-  }
-
-  .adv-game-ui--actions {
-    gap: 0.35rem !important;
-  }
-
   .modal-container:has(.hamster-settings) {
     justify-content: flex-start;
     padding: 3.5rem 0.5rem 0.5rem;
-  }
 
-  .modal-container:has(.hamster-settings) .modal-body {
-    width: 100%;
-    overflow: auto !important;
-  }
-
-  .adv-dialog-box {
-    right: 1rem !important;
-    bottom: 1rem !important;
-    left: 1rem !important;
-    min-height: 10rem !important;
-    max-height: 48vh;
-    padding-top: 1.45rem !important;
-  }
-
-  .adv-dialog-box .dialog-content {
-    padding-right: 1.5rem !important;
-    font-size: 1.08rem !important;
-  }
-
-  .adv-option {
-    width: 88% !important;
-    font-size: 1rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tachie-character,
-  .adv-option {
-    transition: none !important;
+    .modal-body {
+      width: 100%;
+      overflow: auto;
+    }
   }
 }

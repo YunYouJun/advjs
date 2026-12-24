@@ -43,6 +43,7 @@ const starCount = computed(() => {
 const points = computed(() => STAR_POINTS.slice(0, starCount.value))
 const score = computed(() => clamp(1 - Math.abs(rotation.value) / 72 - Math.abs(1 - scale.value) * 0.7))
 const matched = computed(() => score.value >= tolerance.value)
+const keepOffset = computed(() => props.activity.input.allowImperfect === true && !matched.value)
 const transform = computed(() => `rotate(${rotation.value}deg) scale(${scale.value})`)
 const rotationFill = computed(() => rangeFill(rotation.value, rotationRange))
 const scaleFill = computed(() => rangeFill(scale.value, scaleRange))
@@ -185,8 +186,8 @@ function complete() {
       <button type="button" class="secondary" @click="reset">
         {{ t('starMap.reset') }}
       </button>
-      <button type="button" :disabled="!matched" @click="complete">
-        {{ t('starMap.confirm') }}
+      <button type="button" :disabled="!matched && !keepOffset" @click="complete">
+        {{ keepOffset ? t('starMap.keepOffset') : t('starMap.confirm') }}
       </button>
     </div>
   </div>

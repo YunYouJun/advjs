@@ -48,6 +48,18 @@ Write editable sources, alpha QA, contact sheets, audio intermediates, and the r
 
 CORS is not hotlink protection. If traffic abuse becomes relevant, evaluate CDN/EdgeOne referer policy or another delivery control separately without breaking legitimate cross-origin rendering.
 
+## Shared caches and CORS
+
+An image load without `Origin` and a cross-origin fetch can receive different response headers for the same bytes. When COS returns `Vary: Origin`, configure the cache for the public asset host to respect [the origin's Vary header](https://cloud.tencent.com/document/product/1552/89301). Keep the list of exposed headers in the COS policy. This covers new games and future policy changes without maintaining per-game header overrides. Each origin can incur its own initial cache miss.
+
+When the CDN includes the query string in the cache key, verify the order of requests after changing the cache configuration.
+
+```bash
+ADV_ASSET_AUDIT_CACHE_VARIANTS=1 node skills/adv-art/scripts/audit-cos-remote.mjs <project>/adv/cos-release.json
+```
+
+This adds six GETs of the smallest immutable asset using two fresh query strings. One sequence starts with a plain request, the other with a CORS request. The audit still checks every unchanged production URL. Set `ADV_ASSET_AUDIT_ORIGIN` to test another browser origin. If fresh keys pass while a production URL fails, check for cached responses from before the change and refresh only the affected URLs.
+
 ## Credential and release procedure
 
 1. Inspect the target bucket and existing CORS without changing state.

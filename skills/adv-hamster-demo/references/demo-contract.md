@@ -19,9 +19,9 @@ The first play is one continuous 16-chapter route. Chapter 5 flows directly into
 
 ## 3. Stage and UI
 
-- Maintain a scene-by-scene staging table. Characters enter on actual first appearance, change expression/position at story beats, and leave when the shot no longer contains them.
+- Maintain a scene-by-scene staging table. Characters enter on actual first appearance, change expression/position at story beats, and leave when the shot no longer contains them. Choose cutaways from the restored stage and keep the regular cast visible until the illustration loads.
 - The visual system is “orbital archive”: deep navy, amber, and cyan across title, HUD, settings, activities, dialogue, and gallery.
-- Narration uses generous line height and controlled measure. Character name and first dialogue baseline must align; mobile moves the name above the body.
+- Narration uses generous line height and controlled measure. Keep the name and dialogue legible at wide and narrow sizes.
 - The observer/heroine does not wear glasses. Do not remove facial features during chroma keying.
 - Every chapter explicitly configures a suitable BGM and transition.
 
@@ -39,6 +39,7 @@ Object keys:
 games/hamster/v1/characters/{character-id}/standing/{expression}.{hash}.webp
 games/hamster/v1/characters/{character-id}/animations/{state}.{hash}.webp
 games/hamster/v1/backgrounds/{scene-id}.{hash}.webp
+games/hamster/v1/illustrations/{id}.{hash}.webp
 games/hamster/v1/cg/{shot-id}.{hash}.webp
 games/hamster/v1/cg/{shot-id}.thumbnail.{hash}.webp
 games/hamster/v1/audio/bgm/{track-id}.{hash}.ogg
@@ -49,7 +50,8 @@ Never create `cg/part-01` or `cg/part-02`; paths must not expose source division
 
 Required inventory for v1:
 
-- 28 connected-region-keyed standing variants with five-background QA and alpha report;
+- 28 transparent standing variants with five-background QA and an alpha report
+- 5 illustrations for the title, feeding, landscape and portrait dialogue, and wheel
 - 15 cohesive reusable backgrounds with no foreground characters and a contact sheet;
 - 8 CGs: star-in-hand, old-world-collapse, newborn-earth, tyrannosaurus-encounter, fingertip-sunflower, explorer-awakening, stars-volley, reality-workstation;
 - one six-frame horizontal hamster `running` spritesheet with stable bottom-center anchor;

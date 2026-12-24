@@ -37,8 +37,8 @@ For scene backgrounds in a local Codex workflow, read [references/codex-authorin
 ### 4. Normalize release derivatives
 
 - Export tachie with alpha, consistent canvas dimensions, ground line, and framing.
-- For generated transparency, choose a flat chroma color with strong separation from the subject. Remove chroma regions connected to canvas edges, plus enclosed pure backdrop-key pockets only for the backdrop hue(s) actually detected along the canvas edges; never erase non-backdrop hues or soft interior highlights. Apply spill removal and feathering only around the resulting alpha boundary.
-- Use `scripts/key-connected-chroma.mjs` for the repository hamster pipeline or implement the same backdrop-gated flood-fill contract. Generate checker, black, white, warm, and cool composites plus an alpha report derived from final pixel alpha. Reject face/body holes, opaque mats, colored halos, and disconnected floating pixels.
+- Prefer native alpha when available. For opaque source sheets, choose a flat chroma color with strong separation from the subject. Remove chroma regions connected to canvas edges, plus enclosed pure backdrop-key pockets only for the backdrop hue(s) actually detected along the canvas edges; never erase non-backdrop hues or soft interior highlights. Apply spill removal and feathering only around the resulting alpha boundary.
+- For chroma-keyed inputs, use `scripts/key-connected-chroma.mjs` or implement the same backdrop-gated flood-fill contract. Generate checker, black, white, warm, and cool composites plus an alpha report derived from final pixel alpha. Reject face/body holes, opaque mats, colored halos, and disconnected floating pixels.
 - Export backgrounds and CG in the game's target aspect ratio.
 - Build one background contact sheet and one CG contact sheet. Review palette, line quality, camera height, light direction, saturation, and prohibited foreground characters across the full set rather than accepting images one at a time.
 - For spritesheets, normalize every frame to the same canvas, visual volume, bottom-center anchor, ground line, and shadow. Record frame width/height, count, FPS, loop policy, and total sheet dimensions; preview the actual runtime animation before release.
@@ -67,9 +67,11 @@ node skills/adv-art/scripts/prepare-release.mjs \
   --created-at 2026-07-17
 ```
 
-The local art root may contain `characters/{id}/standing/{expression}.webp`, `characters/{id}/animations/{state}.webp`, `backgrounds/{scene-id}.webp`, `cg/{shot-id}.webp` with thumbnails, and `audio/bgm/{track-id}.ogg`. The script fails on missing declared assets or invalid sprite dimensions, reads image/audio metadata, computes SHA-256, copies hashed release objects, writes `assets.json`, copies the stable public manifest, and emits a credential-free `cos-release.json` with exact upload order and HTTP metadata.
+The local art root may contain `characters/{id}/standing/{expression}.webp`, `characters/{id}/animations/{state}.webp`, `backgrounds/{scene-id}.webp`, `illustrations/{id}.webp`, `cg/{shot-id}.webp` with thumbnails, and `audio/bgm/{track-id}.ogg`. The script fails on missing declared assets or invalid sprite dimensions, reads image/audio metadata, computes SHA-256, copies hashed release objects, writes `assets.json`, copies the stable public manifest, and emits a credential-free `cos-release.json` with exact upload order and HTTP metadata.
 
-Run its regression tests after changing release behavior:
+Declare a cover or a story cutaway in the optional `illustrations` list as `{ "id": "summer-portrait" }`. Each ID must be a unique lowercase slug. Illustrations have their own bundle and do not unlock gallery entries. For a partial refresh, `artSources` can override `model`, `promptVersion`, or `createdAt` by image kind. All unspecified fields use the command defaults.
+
+Run the release regression tests after changing this behavior.
 
 ```bash
 pnpm vitest run skills/adv-art/tests/prepare-release.test.mjs

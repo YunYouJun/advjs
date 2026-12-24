@@ -15,5 +15,6 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
+  "include": ["**/*.ts", "**/*.vue", "../../packages/global.d.ts", "../../packages/types/client.d.ts"],
   "exclude": ["**/dist/**", "node_modules"]
 }

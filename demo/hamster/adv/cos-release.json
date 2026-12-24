@@ -31,421 +31,421 @@
     {
       "id": "character/observer/default",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/observer/standing/default.584ef515848f.webp",
-      "file": "games/hamster/v1/characters/observer/standing/default.584ef515848f.webp",
-      "bytes": 183928,
-      "sha256": "584ef515848f685bc7b4aec4f45a994cab3b67e06dda15712dc03496224d2c8e",
+      "objectKey": "games/hamster/v1/characters/observer/standing/default.5c5bddfa0dce.webp",
+      "file": "games/hamster/v1/characters/observer/standing/default.5c5bddfa0dce.webp",
+      "bytes": 137298,
+      "sha256": "5c5bddfa0dceeaad5310c2540881791ed5ade61ef304ab02349eb26271a98eb0",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/observer/default",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "584ef515848f685bc7b4aec4f45a994cab3b67e06dda15712dc03496224d2c8e"
+        "x-cos-meta-sha256": "5c5bddfa0dceeaad5310c2540881791ed5ade61ef304ab02349eb26271a98eb0"
       }
     },
     {
       "id": "character/observer/smile",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/observer/standing/smile.74e898cdf3d2.webp",
-      "file": "games/hamster/v1/characters/observer/standing/smile.74e898cdf3d2.webp",
-      "bytes": 183486,
-      "sha256": "74e898cdf3d22c742e210e87521cd3be0c7ceef82d71feafe4f1c176676f71aa",
+      "objectKey": "games/hamster/v1/characters/observer/standing/smile.0dfacfa7c673.webp",
+      "file": "games/hamster/v1/characters/observer/standing/smile.0dfacfa7c673.webp",
+      "bytes": 145590,
+      "sha256": "0dfacfa7c6736ddde18c0216aebaab51fdd3c5fe2cda4e805a554444edd9a81b",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/observer/smile",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "74e898cdf3d22c742e210e87521cd3be0c7ceef82d71feafe4f1c176676f71aa"
+        "x-cos-meta-sha256": "0dfacfa7c6736ddde18c0216aebaab51fdd3c5fe2cda4e805a554444edd9a81b"
       }
     },
     {
       "id": "character/observer/curious",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/observer/standing/curious.e74730052f2f.webp",
-      "file": "games/hamster/v1/characters/observer/standing/curious.e74730052f2f.webp",
-      "bytes": 182368,
-      "sha256": "e74730052f2f0300757a6b05aef4438537d719f1d32af5a706bb34ead2429845",
+      "objectKey": "games/hamster/v1/characters/observer/standing/curious.fbfb4bd1cc31.webp",
+      "file": "games/hamster/v1/characters/observer/standing/curious.fbfb4bd1cc31.webp",
+      "bytes": 136444,
+      "sha256": "fbfb4bd1cc3130649bc1df1fe6491526e60ab34a8a887de69684eabd72fbb717",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/observer/curious",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "e74730052f2f0300757a6b05aef4438537d719f1d32af5a706bb34ead2429845"
+        "x-cos-meta-sha256": "fbfb4bd1cc3130649bc1df1fe6491526e60ab34a8a887de69684eabd72fbb717"
       }
     },
     {
       "id": "character/observer/worried",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/observer/standing/worried.f5d02d1ff940.webp",
-      "file": "games/hamster/v1/characters/observer/standing/worried.f5d02d1ff940.webp",
-      "bytes": 179478,
-      "sha256": "f5d02d1ff940c4461c5f43c0e6a6d167fd56c9440c5f2fe27c50def3a8a203cc",
+      "objectKey": "games/hamster/v1/characters/observer/standing/worried.4b422de013d8.webp",
+      "file": "games/hamster/v1/characters/observer/standing/worried.4b422de013d8.webp",
+      "bytes": 131414,
+      "sha256": "4b422de013d8d3e966fe62eb0efc8159f6b881abf3b2c5c04e2b8565d0727a0d",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/observer/worried",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "f5d02d1ff940c4461c5f43c0e6a6d167fd56c9440c5f2fe27c50def3a8a203cc"
+        "x-cos-meta-sha256": "4b422de013d8d3e966fe62eb0efc8159f6b881abf3b2c5c04e2b8565d0727a0d"
       }
     },
     {
       "id": "character/observer/sad",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/observer/standing/sad.b562c064c390.webp",
-      "file": "games/hamster/v1/characters/observer/standing/sad.b562c064c390.webp",
-      "bytes": 179588,
-      "sha256": "b562c064c390520e77e577c534b68a89fdc12683298d204326dc0fe05a044eec",
+      "objectKey": "games/hamster/v1/characters/observer/standing/sad.93a78ff84226.webp",
+      "file": "games/hamster/v1/characters/observer/standing/sad.93a78ff84226.webp",
+      "bytes": 131938,
+      "sha256": "93a78ff84226dd4acd73a94753b28cc28703f2b258fbd0033e57a36861801ad2",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/observer/sad",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "b562c064c390520e77e577c534b68a89fdc12683298d204326dc0fe05a044eec"
+        "x-cos-meta-sha256": "93a78ff84226dd4acd73a94753b28cc28703f2b258fbd0033e57a36861801ad2"
       }
     },
     {
       "id": "character/observer/determined",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/observer/standing/determined.fdc61fa62076.webp",
-      "file": "games/hamster/v1/characters/observer/standing/determined.fdc61fa62076.webp",
-      "bytes": 183486,
-      "sha256": "fdc61fa620763c006461792439744ce39d44df0f23ea42d4734fd9ee27716eb4",
+      "objectKey": "games/hamster/v1/characters/observer/standing/determined.5e82924cd400.webp",
+      "file": "games/hamster/v1/characters/observer/standing/determined.5e82924cd400.webp",
+      "bytes": 128956,
+      "sha256": "5e82924cd400b76ea124d6ccdd21f63e493d2f59ade0a6d37453bec9da550828",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/observer/determined",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "fdc61fa620763c006461792439744ce39d44df0f23ea42d4734fd9ee27716eb4"
+        "x-cos-meta-sha256": "5e82924cd400b76ea124d6ccdd21f63e493d2f59ade0a6d37453bec9da550828"
       }
     },
     {
       "id": "character/reader/default",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/reader/standing/default.72d576871aed.webp",
-      "file": "games/hamster/v1/characters/reader/standing/default.72d576871aed.webp",
-      "bytes": 76302,
-      "sha256": "72d576871aed9fa741ea189d3c3609d17b2e8b3958d5870aa8dad5171da96c8d",
+      "objectKey": "games/hamster/v1/characters/reader/standing/default.73a135ca1519.webp",
+      "file": "games/hamster/v1/characters/reader/standing/default.73a135ca1519.webp",
+      "bytes": 99180,
+      "sha256": "73a135ca15196b11b604e8989b8da826845318334740c94f36708d7549d00a74",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/reader/default",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "72d576871aed9fa741ea189d3c3609d17b2e8b3958d5870aa8dad5171da96c8d"
+        "x-cos-meta-sha256": "73a135ca15196b11b604e8989b8da826845318334740c94f36708d7549d00a74"
       }
     },
     {
       "id": "character/reader/smile",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/reader/standing/smile.2347e5a73f90.webp",
-      "file": "games/hamster/v1/characters/reader/standing/smile.2347e5a73f90.webp",
-      "bytes": 77790,
-      "sha256": "2347e5a73f903d685dcc0eecc275068ea7f9de153d076d34425ea930a858a9ec",
+      "objectKey": "games/hamster/v1/characters/reader/standing/smile.9706b8f39bd2.webp",
+      "file": "games/hamster/v1/characters/reader/standing/smile.9706b8f39bd2.webp",
+      "bytes": 98132,
+      "sha256": "9706b8f39bd2c91bf044ccaa71c4895363f024c6aa42ab68cd03df43ee044e5a",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/reader/smile",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "2347e5a73f903d685dcc0eecc275068ea7f9de153d076d34425ea930a858a9ec"
+        "x-cos-meta-sha256": "9706b8f39bd2c91bf044ccaa71c4895363f024c6aa42ab68cd03df43ee044e5a"
       }
     },
     {
       "id": "character/reader/curious",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/reader/standing/curious.bcba0d8abc3c.webp",
-      "file": "games/hamster/v1/characters/reader/standing/curious.bcba0d8abc3c.webp",
-      "bytes": 78854,
-      "sha256": "bcba0d8abc3ca8e5aacb826bd2579c20173e83bd753ee68a8c71f37610561561",
+      "objectKey": "games/hamster/v1/characters/reader/standing/curious.e6d5017c5389.webp",
+      "file": "games/hamster/v1/characters/reader/standing/curious.e6d5017c5389.webp",
+      "bytes": 94758,
+      "sha256": "e6d5017c5389561f8b724f7d29baa21d2aa04fea1b737fe970e1353b347868d1",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/reader/curious",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "bcba0d8abc3ca8e5aacb826bd2579c20173e83bd753ee68a8c71f37610561561"
+        "x-cos-meta-sha256": "e6d5017c5389561f8b724f7d29baa21d2aa04fea1b737fe970e1353b347868d1"
       }
     },
     {
       "id": "character/reader/worried",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/reader/standing/worried.ddf220da1105.webp",
-      "file": "games/hamster/v1/characters/reader/standing/worried.ddf220da1105.webp",
-      "bytes": 73858,
-      "sha256": "ddf220da1105616e1376edd288fac829528271323feb26cbd06550e3c48f0482",
+      "objectKey": "games/hamster/v1/characters/reader/standing/worried.76668091d794.webp",
+      "file": "games/hamster/v1/characters/reader/standing/worried.76668091d794.webp",
+      "bytes": 84860,
+      "sha256": "76668091d79402ad2d43cb583ba6c31effaf41100e40085126570b6d68ca6878",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/reader/worried",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "ddf220da1105616e1376edd288fac829528271323feb26cbd06550e3c48f0482"
+        "x-cos-meta-sha256": "76668091d79402ad2d43cb583ba6c31effaf41100e40085126570b6d68ca6878"
       }
     },
     {
       "id": "character/reader/sad",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/reader/standing/sad.3ffefadb1d04.webp",
-      "file": "games/hamster/v1/characters/reader/standing/sad.3ffefadb1d04.webp",
-      "bytes": 73550,
-      "sha256": "3ffefadb1d046ed99acaa4c50f863432c3b1fe21e40a61c76e764ed71334d530",
+      "objectKey": "games/hamster/v1/characters/reader/standing/sad.1cdbc49685a8.webp",
+      "file": "games/hamster/v1/characters/reader/standing/sad.1cdbc49685a8.webp",
+      "bytes": 87184,
+      "sha256": "1cdbc49685a813b84700ced9dafd5ed5b2bc55ea9d3cd6be31d1db198d87a8eb",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/reader/sad",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "3ffefadb1d046ed99acaa4c50f863432c3b1fe21e40a61c76e764ed71334d530"
+        "x-cos-meta-sha256": "1cdbc49685a813b84700ced9dafd5ed5b2bc55ea9d3cd6be31d1db198d87a8eb"
       }
     },
     {
       "id": "character/reader/determined",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/reader/standing/determined.0a06e20f66e2.webp",
-      "file": "games/hamster/v1/characters/reader/standing/determined.0a06e20f66e2.webp",
-      "bytes": 78178,
-      "sha256": "0a06e20f66e2164b64a50be1b208bf6da57a2485424acefdb98a9a58a0da331e",
+      "objectKey": "games/hamster/v1/characters/reader/standing/determined.aa15bed4afba.webp",
+      "file": "games/hamster/v1/characters/reader/standing/determined.aa15bed4afba.webp",
+      "bytes": 84722,
+      "sha256": "aa15bed4afba341a64a358305035cdcc1e9bd5d87e8c7838012ff548bc850892",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/reader/determined",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "0a06e20f66e2164b64a50be1b208bf6da57a2485424acefdb98a9a58a0da331e"
+        "x-cos-meta-sha256": "aa15bed4afba341a64a358305035cdcc1e9bd5d87e8c7838012ff548bc850892"
       }
     },
     {
       "id": "character/pet-hamster/default",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/default.a5638eb49a79.webp",
-      "file": "games/hamster/v1/characters/pet-hamster/standing/default.a5638eb49a79.webp",
-      "bytes": 184136,
-      "sha256": "a5638eb49a798851cccd16173bf8692b6b6de9bcea32e0d3c9a032b6367e457b",
+      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/default.66d0dfd42e23.webp",
+      "file": "games/hamster/v1/characters/pet-hamster/standing/default.66d0dfd42e23.webp",
+      "bytes": 84600,
+      "sha256": "66d0dfd42e23ab58ef5a99c0cd2b1ad2e8f0acffe158b2238d648999085f7181",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/pet-hamster/default",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "a5638eb49a798851cccd16173bf8692b6b6de9bcea32e0d3c9a032b6367e457b"
+        "x-cos-meta-sha256": "66d0dfd42e23ab58ef5a99c0cd2b1ad2e8f0acffe158b2238d648999085f7181"
       }
     },
     {
       "id": "character/pet-hamster/sleepy",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/sleepy.a579677e960d.webp",
-      "file": "games/hamster/v1/characters/pet-hamster/standing/sleepy.a579677e960d.webp",
-      "bytes": 163326,
-      "sha256": "a579677e960d93c1be8ed326ee138001e559b63b62061b8b9791a4bcf8aedd2a",
+      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/sleepy.81bdb3d59c9c.webp",
+      "file": "games/hamster/v1/characters/pet-hamster/standing/sleepy.81bdb3d59c9c.webp",
+      "bytes": 82178,
+      "sha256": "81bdb3d59c9ca765ef99a5deb723ef2c04a8b847d1231621ae832cc99b299629",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/pet-hamster/sleepy",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "a579677e960d93c1be8ed326ee138001e559b63b62061b8b9791a4bcf8aedd2a"
+        "x-cos-meta-sha256": "81bdb3d59c9ca765ef99a5deb723ef2c04a8b847d1231621ae832cc99b299629"
       }
     },
     {
       "id": "character/pet-hamster/startled",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/startled.0c689b1ce965.webp",
-      "file": "games/hamster/v1/characters/pet-hamster/standing/startled.0c689b1ce965.webp",
-      "bytes": 195934,
-      "sha256": "0c689b1ce965fb41bfb84ae164656f2a160c912e196d909d1a7914dbc0c0fb79",
+      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/startled.8b41bc0e6986.webp",
+      "file": "games/hamster/v1/characters/pet-hamster/standing/startled.8b41bc0e6986.webp",
+      "bytes": 88108,
+      "sha256": "8b41bc0e698639f1034388def162924752f6af5321778a9b29bf364555f661b0",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/pet-hamster/startled",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "0c689b1ce965fb41bfb84ae164656f2a160c912e196d909d1a7914dbc0c0fb79"
+        "x-cos-meta-sha256": "8b41bc0e698639f1034388def162924752f6af5321778a9b29bf364555f661b0"
       }
     },
     {
       "id": "character/pet-hamster/running",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/running.e5c7de4fba16.webp",
-      "file": "games/hamster/v1/characters/pet-hamster/standing/running.e5c7de4fba16.webp",
-      "bytes": 126622,
-      "sha256": "e5c7de4fba16713ec7e4d4628d62bb5800ecc42ac179262febc37da7f38bb83f",
+      "objectKey": "games/hamster/v1/characters/pet-hamster/standing/running.ee613f36d396.webp",
+      "file": "games/hamster/v1/characters/pet-hamster/standing/running.ee613f36d396.webp",
+      "bytes": 85264,
+      "sha256": "ee613f36d3961db7e6c4fcca3586e5fe1b0f2872cca9d5fd807f9f7b1dc554e8",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/pet-hamster/running",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "e5c7de4fba16713ec7e4d4628d62bb5800ecc42ac179262febc37da7f38bb83f"
+        "x-cos-meta-sha256": "ee613f36d3961db7e6c4fcca3586e5fe1b0f2872cca9d5fd807f9f7b1dc554e8"
       }
     },
     {
       "id": "character/ba/default",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/ba/standing/default.a2bc696281ea.webp",
-      "file": "games/hamster/v1/characters/ba/standing/default.a2bc696281ea.webp",
-      "bytes": 193070,
-      "sha256": "a2bc696281eab086d1dec34d8611c3d1fc599b0343e7e2978713cbfe342c1880",
+      "objectKey": "games/hamster/v1/characters/ba/standing/default.f65168d777b2.webp",
+      "file": "games/hamster/v1/characters/ba/standing/default.f65168d777b2.webp",
+      "bytes": 100858,
+      "sha256": "f65168d777b2acb2f79bbd93770f3b4d03f465bdfe03d2b1fb94d7ccf00c1a4b",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/ba/default",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "a2bc696281eab086d1dec34d8611c3d1fc599b0343e7e2978713cbfe342c1880"
+        "x-cos-meta-sha256": "f65168d777b2acb2f79bbd93770f3b4d03f465bdfe03d2b1fb94d7ccf00c1a4b"
       }
     },
     {
       "id": "character/ba/afraid",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/ba/standing/afraid.d9ec4a12a5d5.webp",
-      "file": "games/hamster/v1/characters/ba/standing/afraid.d9ec4a12a5d5.webp",
-      "bytes": 183968,
-      "sha256": "d9ec4a12a5d5b8abb2f750075e279f054a51479e196848f6dc964b93d15ebbf6",
+      "objectKey": "games/hamster/v1/characters/ba/standing/afraid.6fa3eea22c56.webp",
+      "file": "games/hamster/v1/characters/ba/standing/afraid.6fa3eea22c56.webp",
+      "bytes": 99700,
+      "sha256": "6fa3eea22c5671f6f1898c1dbd0fc4aa7ee7a0a65d2d3fdbd3a13ac85fee0a16",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/ba/afraid",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "d9ec4a12a5d5b8abb2f750075e279f054a51479e196848f6dc964b93d15ebbf6"
+        "x-cos-meta-sha256": "6fa3eea22c5671f6f1898c1dbd0fc4aa7ee7a0a65d2d3fdbd3a13ac85fee0a16"
       }
     },
     {
       "id": "character/ba/hopeful",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/ba/standing/hopeful.c70a8d5a2231.webp",
-      "file": "games/hamster/v1/characters/ba/standing/hopeful.c70a8d5a2231.webp",
-      "bytes": 183168,
-      "sha256": "c70a8d5a2231330f77f5064eaa87590bb4f8d03db3e03ca6ccda8fc7dba78743",
+      "objectKey": "games/hamster/v1/characters/ba/standing/hopeful.34e8096b8d92.webp",
+      "file": "games/hamster/v1/characters/ba/standing/hopeful.34e8096b8d92.webp",
+      "bytes": 100826,
+      "sha256": "34e8096b8d92666c64af57f0336973485c6998b245d1cf285d484cc94d6bfb10",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/ba/hopeful",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "c70a8d5a2231330f77f5064eaa87590bb4f8d03db3e03ca6ccda8fc7dba78743"
+        "x-cos-meta-sha256": "34e8096b8d92666c64af57f0336973485c6998b245d1cf285d484cc94d6bfb10"
       }
     },
     {
       "id": "character/ba/proud",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/ba/standing/proud.04cf37371583.webp",
-      "file": "games/hamster/v1/characters/ba/standing/proud.04cf37371583.webp",
-      "bytes": 183810,
-      "sha256": "04cf3737158337255e823cf933006cc8e7e4a6135f2e8f96e8589285a528910f",
+      "objectKey": "games/hamster/v1/characters/ba/standing/proud.6377319fff00.webp",
+      "file": "games/hamster/v1/characters/ba/standing/proud.6377319fff00.webp",
+      "bytes": 99556,
+      "sha256": "6377319fff008827298bd5797fe802d8fb2b52f9502717dc7d6ba8ea76f46c25",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/ba/proud",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "04cf3737158337255e823cf933006cc8e7e4a6135f2e8f96e8589285a528910f"
+        "x-cos-meta-sha256": "6377319fff008827298bd5797fe802d8fb2b52f9502717dc7d6ba8ea76f46c25"
       }
     },
     {
       "id": "character/explorer-king/default",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/explorer-king/standing/default.5f1193ec6b1b.webp",
-      "file": "games/hamster/v1/characters/explorer-king/standing/default.5f1193ec6b1b.webp",
-      "bytes": 173118,
-      "sha256": "5f1193ec6b1bdc70413a4619db4f525d6310300d7cc67c8baf7a23477d69c699",
+      "objectKey": "games/hamster/v1/characters/explorer-king/standing/default.e82c617d95ea.webp",
+      "file": "games/hamster/v1/characters/explorer-king/standing/default.e82c617d95ea.webp",
+      "bytes": 74042,
+      "sha256": "e82c617d95ea017520f688761b4c3c10b02e8f5d28a6aa49d88e43945df003fa",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/explorer-king/default",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "5f1193ec6b1bdc70413a4619db4f525d6310300d7cc67c8baf7a23477d69c699"
+        "x-cos-meta-sha256": "e82c617d95ea017520f688761b4c3c10b02e8f5d28a6aa49d88e43945df003fa"
       }
     },
     {
       "id": "character/explorer-king/resolute",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/explorer-king/standing/resolute.628a76a16e35.webp",
-      "file": "games/hamster/v1/characters/explorer-king/standing/resolute.628a76a16e35.webp",
-      "bytes": 166584,
-      "sha256": "628a76a16e35afc4936ad9c33f430e720b3c7f81240e6e14f5936c98b00a9294",
+      "objectKey": "games/hamster/v1/characters/explorer-king/standing/resolute.e5523f4e6ba9.webp",
+      "file": "games/hamster/v1/characters/explorer-king/standing/resolute.e5523f4e6ba9.webp",
+      "bytes": 76306,
+      "sha256": "e5523f4e6ba9cd8a37db864e902799eacd34e1695e5f34b91580c67a2aa10d08",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/explorer-king/resolute",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "628a76a16e35afc4936ad9c33f430e720b3c7f81240e6e14f5936c98b00a9294"
+        "x-cos-meta-sha256": "e5523f4e6ba9cd8a37db864e902799eacd34e1695e5f34b91580c67a2aa10d08"
       }
     },
     {
       "id": "character/explorer-king/awakened",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/explorer-king/standing/awakened.44dadd9081b2.webp",
-      "file": "games/hamster/v1/characters/explorer-king/standing/awakened.44dadd9081b2.webp",
-      "bytes": 165098,
-      "sha256": "44dadd9081b2ece963f7794a7bad2ec2e5f0f358e04762100b0ec82d9c5c6f1f",
+      "objectKey": "games/hamster/v1/characters/explorer-king/standing/awakened.05889c49adbe.webp",
+      "file": "games/hamster/v1/characters/explorer-king/standing/awakened.05889c49adbe.webp",
+      "bytes": 76198,
+      "sha256": "05889c49adbe2d580ab8bbef274802f6e254132985834ab4ea91008831f2f972",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/explorer-king/awakened",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "44dadd9081b2ece963f7794a7bad2ec2e5f0f358e04762100b0ec82d9c5c6f1f"
+        "x-cos-meta-sha256": "05889c49adbe2d580ab8bbef274802f6e254132985834ab4ea91008831f2f972"
       }
     },
     {
       "id": "character/explorer-king/reverent",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/explorer-king/standing/reverent.082ee623381d.webp",
-      "file": "games/hamster/v1/characters/explorer-king/standing/reverent.082ee623381d.webp",
-      "bytes": 165898,
-      "sha256": "082ee623381dcdadeaf4e47c316214bfa7f6e8b2aedb96651ce3bb746589d32c",
+      "objectKey": "games/hamster/v1/characters/explorer-king/standing/reverent.e9f6ba4a5f79.webp",
+      "file": "games/hamster/v1/characters/explorer-king/standing/reverent.e9f6ba4a5f79.webp",
+      "bytes": 79282,
+      "sha256": "e9f6ba4a5f796f919f460830049911ac167a3a4be92973c904c92cb03d50723b",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/explorer-king/reverent",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "082ee623381dcdadeaf4e47c316214bfa7f6e8b2aedb96651ce3bb746589d32c"
+        "x-cos-meta-sha256": "e9f6ba4a5f796f919f460830049911ac167a3a4be92973c904c92cb03d50723b"
       }
     },
     {
       "id": "character/hamster-commander/default",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/default.39bc8278cf6f.webp",
-      "file": "games/hamster/v1/characters/hamster-commander/standing/default.39bc8278cf6f.webp",
-      "bytes": 115394,
-      "sha256": "39bc8278cf6f5862fe742fac7b29a3a6e3371dd19b411f59e77ca10598a13804",
+      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/default.1d137b6a43c4.webp",
+      "file": "games/hamster/v1/characters/hamster-commander/standing/default.1d137b6a43c4.webp",
+      "bytes": 68006,
+      "sha256": "1d137b6a43c430d4bde7203f1b634f4c532d429610ec5fca6e550de48813512a",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/hamster-commander/default",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "39bc8278cf6f5862fe742fac7b29a3a6e3371dd19b411f59e77ca10598a13804"
+        "x-cos-meta-sha256": "1d137b6a43c430d4bde7203f1b634f4c532d429610ec5fca6e550de48813512a"
       }
     },
     {
       "id": "character/hamster-commander/calculating",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/calculating.f86b9e0e7471.webp",
-      "file": "games/hamster/v1/characters/hamster-commander/standing/calculating.f86b9e0e7471.webp",
-      "bytes": 112160,
-      "sha256": "f86b9e0e7471611b02040b7ecaee7949c6219dd253d799cf5b198b13239c9196",
+      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/calculating.7f3600ce7535.webp",
+      "file": "games/hamster/v1/characters/hamster-commander/standing/calculating.7f3600ce7535.webp",
+      "bytes": 66560,
+      "sha256": "7f3600ce753526757b351874bf374981f17d15b30d10550df87642850ef76fab",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/hamster-commander/calculating",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "f86b9e0e7471611b02040b7ecaee7949c6219dd253d799cf5b198b13239c9196"
+        "x-cos-meta-sha256": "7f3600ce753526757b351874bf374981f17d15b30d10550df87642850ef76fab"
       }
     },
     {
       "id": "character/hamster-commander/pleading",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/pleading.278447343680.webp",
-      "file": "games/hamster/v1/characters/hamster-commander/standing/pleading.278447343680.webp",
-      "bytes": 109628,
-      "sha256": "27844734368093445bf35203b75412e66273aba22ef8b1dfd4f835a06381a162",
+      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/pleading.0fb7f67dae9b.webp",
+      "file": "games/hamster/v1/characters/hamster-commander/standing/pleading.0fb7f67dae9b.webp",
+      "bytes": 71826,
+      "sha256": "0fb7f67dae9be2b5ababb1037a6f667929a06c3c077ebfbac020f85f09a44b6d",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/hamster-commander/pleading",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "27844734368093445bf35203b75412e66273aba22ef8b1dfd4f835a06381a162"
+        "x-cos-meta-sha256": "0fb7f67dae9be2b5ababb1037a6f667929a06c3c077ebfbac020f85f09a44b6d"
       }
     },
     {
       "id": "character/hamster-commander/defiant",
       "role": "asset",
-      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/defiant.d44ed23e040c.webp",
-      "file": "games/hamster/v1/characters/hamster-commander/standing/defiant.d44ed23e040c.webp",
-      "bytes": 107872,
-      "sha256": "d44ed23e040c640e0f27774e5c6b28c8a112e689a91768d779f1a718f0515e71",
+      "objectKey": "games/hamster/v1/characters/hamster-commander/standing/defiant.acc6a5fc4064.webp",
+      "file": "games/hamster/v1/characters/hamster-commander/standing/defiant.acc6a5fc4064.webp",
+      "bytes": 69984,
+      "sha256": "acc6a5fc406488ec8488f41a95ea809c73f655d437ac7724da43bfc05b461a4c",
       "headers": {
         "Content-Type": "image/webp",
         "Cache-Control": "public, max-age=31536000, immutable",
         "x-cos-meta-advjs-id": "character/hamster-commander/defiant",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "d44ed23e040c640e0f27774e5c6b28c8a112e689a91768d779f1a718f0515e71"
+        "x-cos-meta-sha256": "acc6a5fc406488ec8488f41a95ea809c73f655d437ac7724da43bfc05b461a4c"
       }
     },
     {
@@ -671,6 +671,81 @@
         "x-cos-meta-advjs-id": "background/real-workstation",
         "x-cos-meta-advjs-schema": "2",
         "x-cos-meta-sha256": "5289eac96951958573aa47f40861e2deb16246e325595eb2dd7c11b91bd693ef"
+      }
+    },
+    {
+      "id": "illustration/cover",
+      "role": "asset",
+      "objectKey": "games/hamster/v1/illustrations/cover.bb26fcb48193.webp",
+      "file": "games/hamster/v1/illustrations/cover.bb26fcb48193.webp",
+      "bytes": 277842,
+      "sha256": "bb26fcb481937d453d4532a534fce9fd59c72d1e7b8d8eea38f5ac7f1f09095f",
+      "headers": {
+        "Content-Type": "image/webp",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "x-cos-meta-advjs-id": "illustration/cover",
+        "x-cos-meta-advjs-schema": "2",
+        "x-cos-meta-sha256": "bb26fcb481937d453d4532a534fce9fd59c72d1e7b8d8eea38f5ac7f1f09095f"
+      }
+    },
+    {
+      "id": "illustration/summer-feeding",
+      "role": "asset",
+      "objectKey": "games/hamster/v1/illustrations/summer-feeding.970df875e095.webp",
+      "file": "games/hamster/v1/illustrations/summer-feeding.970df875e095.webp",
+      "bytes": 233622,
+      "sha256": "970df875e09536451df51338aa6197e62f84b8c361edcb0c3efc805029fc148e",
+      "headers": {
+        "Content-Type": "image/webp",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "x-cos-meta-advjs-id": "illustration/summer-feeding",
+        "x-cos-meta-advjs-schema": "2",
+        "x-cos-meta-sha256": "970df875e09536451df51338aa6197e62f84b8c361edcb0c3efc805029fc148e"
+      }
+    },
+    {
+      "id": "illustration/summer-observatory",
+      "role": "asset",
+      "objectKey": "games/hamster/v1/illustrations/summer-observatory.16faa5bcfe6c.webp",
+      "file": "games/hamster/v1/illustrations/summer-observatory.16faa5bcfe6c.webp",
+      "bytes": 372360,
+      "sha256": "16faa5bcfe6cfcbce013201b17c2c89f5643d0c56e90d6e946ae975f2fe619aa",
+      "headers": {
+        "Content-Type": "image/webp",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "x-cos-meta-advjs-id": "illustration/summer-observatory",
+        "x-cos-meta-advjs-schema": "2",
+        "x-cos-meta-sha256": "16faa5bcfe6cfcbce013201b17c2c89f5643d0c56e90d6e946ae975f2fe619aa"
+      }
+    },
+    {
+      "id": "illustration/summer-observatory-portrait",
+      "role": "asset",
+      "objectKey": "games/hamster/v1/illustrations/summer-observatory-portrait.589fa3d9dee2.webp",
+      "file": "games/hamster/v1/illustrations/summer-observatory-portrait.589fa3d9dee2.webp",
+      "bytes": 338256,
+      "sha256": "589fa3d9dee2c22206eacbce746ed522a5d88715c96c216e7d8dd019fee89787",
+      "headers": {
+        "Content-Type": "image/webp",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "x-cos-meta-advjs-id": "illustration/summer-observatory-portrait",
+        "x-cos-meta-advjs-schema": "2",
+        "x-cos-meta-sha256": "589fa3d9dee2c22206eacbce746ed522a5d88715c96c216e7d8dd019fee89787"
+      }
+    },
+    {
+      "id": "illustration/summer-wheel",
+      "role": "asset",
+      "objectKey": "games/hamster/v1/illustrations/summer-wheel.752db78a0c00.webp",
+      "file": "games/hamster/v1/illustrations/summer-wheel.752db78a0c00.webp",
+      "bytes": 255594,
+      "sha256": "752db78a0c006fd4f9baa46d3230bd88feb3c076d8e5dc9170922760673fe9aa",
+      "headers": {
+        "Content-Type": "image/webp",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "x-cos-meta-advjs-id": "illustration/summer-wheel",
+        "x-cos-meta-advjs-schema": "2",
+        "x-cos-meta-sha256": "752db78a0c006fd4f9baa46d3230bd88feb3c076d8e5dc9170922760673fe9aa"
       }
     },
     {
@@ -1053,14 +1128,14 @@
       "role": "manifest",
       "objectKey": "games/hamster/v1/manifests/assets.json",
       "file": "games/hamster/v1/manifests/assets.json",
-      "bytes": 43425,
-      "sha256": "bac25c13b123c5b93ecd1098fac0959ff5412d962708fb91105fae73bf8cf3bf",
+      "bytes": 46398,
+      "sha256": "fdafe17b17a8da1313fd28d8c85bf6a3db4c74ba79e2f671664dde093232ab56",
       "headers": {
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "public, max-age=60, must-revalidate",
         "x-cos-meta-advjs-id": "manifest/assets",
         "x-cos-meta-advjs-schema": "2",
-        "x-cos-meta-sha256": "bac25c13b123c5b93ecd1098fac0959ff5412d962708fb91105fae73bf8cf3bf"
+        "x-cos-meta-sha256": "fdafe17b17a8da1313fd28d8c85bf6a3db4c74ba79e2f671664dde093232ab56"
       }
     }
   ]

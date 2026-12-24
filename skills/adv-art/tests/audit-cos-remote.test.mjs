@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { it } from 'vitest'
 import { auditCosRemote } from '../scripts/audit-cos-remote.mjs'
 
-it('verifies remote bytes, metadata, cache semantics, and GET/HEAD CORS', async () => {
+async function withPublicImage(run) {
   const bytes = Buffer.from('remote image bytes')
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   const objectKey = `games/example/v1/backgrounds/room.${sha256.slice(0, 12)}.webp`
@@ -18,14 +18,26 @@ it('verifies remote bytes, metadata, cache semantics, and GET/HEAD CORS', async 
     'x-cos-meta-advjs-id',
     'x-cos-meta-sha256',
   ]
+  const cache = new Map()
+  const requests = []
+  let vary = true
   const server = createServer((request, response) => {
-    if (request.url !== `/${objectKey}`) {
+    const url = new URL(request.url, 'http://localhost')
+    const cors = Boolean(request.headers.origin)
+    const key = vary ? request.url + String(cors) : request.url
+    if (!cache.has(key))
+      cache.set(key, cors)
+    if (url.search)
+      requests.push([url.search, cors])
+    if (url.pathname !== `/${objectKey}`) {
       response.writeHead(404).end()
       return
     }
     response.setHeader('Access-Control-Allow-Origin', '*')
     response.setHeader('Access-Control-Allow-Methods', 'GET, HEAD')
-    response.setHeader('Access-Control-Expose-Headers', exposeHeaders.join(', '))
+    response.setHeader('Vary', 'Origin')
+    if (cache.get(key))
+      response.setHeader('Access-Control-Expose-Headers', exposeHeaders.join(', '))
     response.setHeader('Cache-Control', 'immutable, public, max-age=31536000')
     response.setHeader('Content-Length', request.method === 'OPTIONS' ? 0 : bytes.length)
     response.setHeader('Content-Type', 'image/webp')
@@ -62,6 +74,21 @@ it('verifies remote bytes, metadata, cache semantics, and GET/HEAD CORS', async 
       }],
     }
 
+    await run({
+      plan,
+      requests,
+      ignoreVary() {
+        vary = false
+      },
+    })
+  }
+  finally {
+    await new Promise(resolve => server.close(resolve))
+  }
+}
+
+it('verifies remote bytes, metadata, cache semantics, and GET/HEAD CORS', async () => {
+  await withPublicImage(async ({ plan, requests }) => {
     assert.deepEqual(await auditCosRemote(plan, {
       concurrency: 1,
       origin: 'https://demo.advjs.org',
@@ -71,8 +98,26 @@ it('verifies remote bytes, metadata, cache semantics, and GET/HEAD CORS', async 
       schemaVersions: { 2: 1 },
       errors: [],
     })
-  }
-  finally {
-    await new Promise(resolve => server.close(resolve))
-  }
+    assert.deepEqual(requests, [])
+  })
+})
+
+it('checks both cache fill orders and catches a cache that ignores Vary', async () => {
+  await withPublicImage(async ({ plan, requests, ignoreVary }) => {
+    const options = { checkCacheVariants: true, timeoutMs: 2_000 }
+    const result = await auditCosRemote(plan, options)
+    assert.deepEqual(result.errors, [])
+    assert.equal(result.objectCount, 1)
+    assert.equal(result.cacheVariantSample, 'background/room')
+    assert.deepEqual(requests.map(([, cors]) => cors), [false, true, true, true, false, true])
+    const keys = requests.map(([key]) => key)
+    assert.equal(new Set(keys.slice(0, 3)).size, 1)
+    assert.equal(new Set(keys.slice(3)).size, 1)
+    assert.notEqual(keys[0], keys[3])
+
+    ignoreVary()
+    const mixed = await auditCosRemote(plan, options)
+    assert(mixed.errors.some(error => error.includes('plain-first') && error.includes('Access-Control-Expose-Headers')))
+    assert.notEqual(requests[6][0], keys[0])
+  })
 })

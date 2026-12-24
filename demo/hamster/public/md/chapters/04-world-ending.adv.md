@@ -61,6 +61,7 @@ enter:
 type: activity
 use: star-map/compare
 input:
+  allowImperfect: true
   stars: 9
   hint: 将太阳系沿假定轨道反向推回银河系之外
 ```

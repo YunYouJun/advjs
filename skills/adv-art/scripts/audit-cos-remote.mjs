@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { Buffer } from 'node:buffer'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
@@ -81,19 +81,15 @@ async function fetchWithTimeout(url, init, timeoutMs) {
   })
 }
 
-async function auditRemoteObject(item, plan, options) {
+async function auditGet(item, plan, { label, url, origin, timeoutMs }) {
   const errors = []
-  const label = item?.id || item?.objectKey || 'unknown object'
-  const url = new URL(item.objectKey, plan.publicBaseUrl).href
-  const requestHeaders = {
-    'Accept-Encoding': 'identity',
-    'Origin': options.origin,
-  }
-
+  const headers = { 'Accept-Encoding': 'identity' }
+  if (origin !== undefined)
+    headers.Origin = origin
   let getResponse
   let bytes
   try {
-    getResponse = await fetchWithTimeout(url, { headers: requestHeaders }, options.timeoutMs)
+    getResponse = await fetchWithTimeout(url, { headers }, timeoutMs)
     if (!getResponse.ok)
       errors.push(`${label}: GET returned ${getResponse.status}`)
     bytes = Buffer.from(await getResponse.arrayBuffer())
@@ -120,9 +116,42 @@ async function auditRemoteObject(item, plan, options) {
       if (sha256 !== item.sha256)
         errors.push(`${label}: GET SHA-256 does not match the release plan`)
     }
-    checkCorsResponse(getResponse.headers, plan, options.origin, `${label} GET`, errors)
+    if (origin !== undefined)
+      checkCorsResponse(getResponse.headers, plan, origin, `${label} GET`, errors)
   }
+  return errors
+}
 
+// Reuse each URL in order. A cache filled by a plain image load can otherwise
+// hide missing CORS metadata until the next cold request at another edge.
+async function auditCacheVariants(item, plan, options) {
+  const errors = []
+  for (const [order, sequence] of [
+    ['plain-first', [false, true, true]],
+    ['origin-first', [true, false, true]],
+  ]) {
+    const url = new URL(item.objectKey, plan.publicBaseUrl)
+    url.searchParams.set('adv-cors-audit', randomUUID())
+    for (const [index, cors] of sequence.entries()) {
+      errors.push(...await auditGet(item, plan, {
+        url,
+        label: `${item.id} ${order} #${index + 1}`,
+        origin: cors ? options.origin : undefined,
+        timeoutMs: options.timeoutMs,
+      }))
+    }
+  }
+  return errors
+}
+
+async function auditRemoteObject(item, plan, options) {
+  const label = item?.id || item?.objectKey || 'unknown object'
+  const url = new URL(item.objectKey, plan.publicBaseUrl).href
+  const errors = await auditGet(item, plan, { ...options, label, url })
+  const requestHeaders = {
+    'Accept-Encoding': 'identity',
+    'Origin': options.origin,
+  }
   let headResponse
   try {
     headResponse = await fetchWithTimeout(url, { method: 'HEAD', headers: requestHeaders }, options.timeoutMs)
@@ -211,10 +240,22 @@ export async function auditCosRemote(plan, options = {}) {
   for (const result of results) {
     schemaVersions[result.schema] = (schemaVersions[result.schema] ?? 0) + 1
   }
+  const errors = results.flatMap(result => result.errors)
+  let sample
+  if (options.checkCacheVariants) {
+    sample = plan.objects
+      .filter(item => cacheDirectives(item.headers?.['Cache-Control'] ?? '').has('immutable'))
+      .sort((a, b) => a.bytes - b.bytes)[0]
+    if (sample)
+      errors.push(...await auditCacheVariants(sample, plan, resolvedOptions))
+    else
+      errors.push('Cache variant audit requires an immutable asset')
+  }
   return {
     objectCount: plan.objects.length,
     schemaVersions,
-    errors: results.flatMap(result => result.errors).sort(),
+    ...(sample ? { cacheVariantSample: sample.id } : {}),
+    errors: errors.sort(),
   }
 }
 
@@ -229,6 +270,7 @@ async function main() {
   try {
     const plan = JSON.parse(await readFile(planPath, 'utf8'))
     const result = await auditCosRemote(plan, {
+      checkCacheVariants: process.env.ADV_ASSET_AUDIT_CACHE_VARIANTS === '1',
       concurrency: Number.parseInt(process.env.ADV_ASSET_AUDIT_CONCURRENCY ?? '', 10) || DEFAULT_CONCURRENCY,
       origin: process.env.ADV_ASSET_AUDIT_ORIGIN || DEFAULT_ORIGIN,
       timeoutMs: Number.parseInt(process.env.ADV_ASSET_AUDIT_TIMEOUT_MS ?? '', 10) || DEFAULT_TIMEOUT_MS,

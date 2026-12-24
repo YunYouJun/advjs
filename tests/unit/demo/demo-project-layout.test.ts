@@ -102,7 +102,7 @@ describe('demo project layout', () => {
     ])
     expect(config).toContain('import gameSettings from \'./adv/settings/game.json\'')
     expect(config).toContain('...gameSettings')
-    for (const chapterSource of [
+    expect(settings.chapters.map((chapter: { nodes: { src: string }[] }) => chapter.nodes[0]?.src)).toEqual([
       '01-hamster-cage.adv.md',
       '02-world-destruction.adv.md',
       '03-starry-fantasy.adv.md',
@@ -119,9 +119,7 @@ describe('demo project layout', () => {
       '14-encounter.adv.md',
       '15-they-are-gods.adv.md',
       '16-dim-stars.adv.md',
-    ].map(file => `/md/chapters/${file}`)) {
-      expect(config).toContain(`src: '${chapterSource}'`)
-    }
+    ].map(file => `/md/chapters/${file}`))
 
     const characterIds = await Promise.all(
       ['observer.character.md', 'reader.character.md']
@@ -171,7 +169,14 @@ describe('demo project layout', () => {
       provider: 'tencent-cos',
       objectPrefix: 'games/hamster/v1/',
     })
-    expect(manifest.assets).toHaveLength(60)
+    expect(manifest.assets).toHaveLength(65)
+    expect(manifest.assets.filter(asset => asset.id.startsWith('illustration/')).map(asset => asset.id)).toEqual([
+      'illustration/cover',
+      'illustration/summer-feeding',
+      'illustration/summer-observatory',
+      'illustration/summer-observatory-portrait',
+      'illustration/summer-wheel',
+    ])
     for (const asset of manifest.assets) {
       expect(asset.objectKey).toMatch(/^games\/hamster\/v1\//u)
       expect(asset.url).toBeUndefined()

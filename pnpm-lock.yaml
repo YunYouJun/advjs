@@ -1412,12 +1412,18 @@ importers:
       '@playwright/test':
         specifier: catalog:test
         version: 1.64.0
+      '@vueuse/core':
+        specifier: catalog:frontend
+        version: 15.0.0(vue@3.5.43(typescript@5.9.3))
       advjs:
         specifier: workspace:*
         version: link:../../packages/advjs
       cross-env:
         specifier: catalog:utils
         version: 10.1.0
+      sharp:
+        specifier: 0.35.3
+        version: 0.35.3(@types/node@24.19.2)
 
   demo/love:
     devDependencies:

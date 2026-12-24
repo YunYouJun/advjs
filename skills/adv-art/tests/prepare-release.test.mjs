@@ -109,3 +109,47 @@ it('prepareRelease creates hashed objects and a complete manifest', async () => 
   assert.equal(plan.objects.at(-1).objectKey, 'games/hamster/v1/manifests/assets.json')
   assert.equal(plan.objects.at(-1).headers['Cache-Control'], 'public, max-age=60, must-revalidate')
 })
+
+it('keeps illustrations independent of the scene and unlock galleries and preserves provenance', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'adv-illustration-release-'))
+  const adaptationPath = join(root, 'adaptation.json')
+  const options = {
+    adaptationPath,
+    assetRoot: root,
+    catalogId: 'demo',
+    createdAt: '2026-01-01',
+    license: 'CC BY-NC-SA 4.0',
+    manifestPath: join(root, 'assets.json'),
+    model: 'paint',
+    objectPrefix: 'games/demo/v1/',
+    promptVersion: 'original',
+    publicBaseUrl: 'https://assets.example.com/',
+    releaseRoot: join(root, 'release'),
+  }
+  const source = { promptVersion: 'new-art', createdAt: '2026-12-23' }
+  const spec = {
+    artSources: { illustration: source },
+    illustrations: [{ id: 'summer-portrait' }],
+    scenes: [{ id: 'summer', needsBackground: true }],
+  }
+  await writeFile(adaptationPath, JSON.stringify(spec))
+  await mkdir(join(root, 'backgrounds'))
+  await mkdir(join(root, 'illustrations'))
+  await writeFile(join(root, 'backgrounds/summer.webp'), makeVp8x(1536, 1024))
+  await writeFile(join(root, 'illustrations/summer-portrait.webp'), makeVp8x(941, 1672))
+  const manifest = await prepareRelease(options)
+  const [background, illustration] = manifest.assets
+  assert.equal(background.source.promptVersion, 'original')
+  assert.equal(illustration.id, 'illustration/summer-portrait')
+  assert.equal(illustration.sceneId, undefined)
+  assert.equal(illustration.bundle, 'illustrations')
+  assert.equal(illustration.height, 1672)
+  assert.deepEqual(illustration.source, { type: 'generated', model: 'paint', ...source })
+  assert.match(illustration.objectKey, /^games\/demo\/v1\/illustrations\/summer-portrait\.[0-9a-f]{12}\.webp$/u)
+  const plan = JSON.parse(await readFile(join(root, 'cos-release.json'), 'utf8'))
+  assert.deepEqual(plan.objects.map(item => item.id), ['background/summer', 'illustration/summer-portrait', 'manifest/assets'])
+  await writeFile(adaptationPath, JSON.stringify({ illustrations: [...spec.illustrations, ...spec.illustrations] }))
+  await assert.rejects(prepareRelease(options), /duplicate illustration id/)
+  await writeFile(adaptationPath, JSON.stringify({ illustrations: [{ id: '../outside' }] }))
+  await assert.rejects(prepareRelease(options), /illustration id/)
+})

@@ -80,6 +80,9 @@ export class PixiGame {
       consola.debug('assets manifest', this.assetsManifest)
       await Assets.init({
         manifest: this.assetsManifest,
+        // Local single-file games have an opaque origin. WebKit rejects the
+        // blob worker Pixi uses to probe createImageBitmap in that context.
+        preferences: window.location.protocol === 'file:' ? { preferWorkers: false } : undefined,
       })
     }
 

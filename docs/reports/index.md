@@ -35,6 +35,8 @@
 
 ## 运行时、控件、诊断与首页 AI
 
+- [《仓鼠》游戏界面与角色验收](./hamster-stage)记录多尺寸画面、图片下载量、剧情分支和存档验证。
+- [有声视频导出验收](./video-export)记录剧情路线、浏览器音频、录制质量和音画同步。
 - [首页无尽列车 P0 验收](./2026-11-18-home-ai-p0-acceptance)：对应[首页 AI 模式 P0 计划](/plans/2026-10-22-home-ai-mode-p0)。
 - [阅读跳过与玩家操作验收](./2026-11-18-reading-skip-controls)：对应[阅读跳过计划](/plans/2026-11-18-reading-skip-controls)。
 - [游戏设置页预览验收](./game-settings-preview)：游戏设置页与 Editor 内嵌实时预览验收。

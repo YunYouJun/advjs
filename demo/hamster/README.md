@@ -15,16 +15,22 @@ pnpm -C demo/hamster build:singlefile
 
 - `public/md/chapters/`：16 章连续 `.adv.md` 主线，含逐场角色调度、CG、转场和显式 BGM；
 - `adv/adaptation.json`：内部来源 revision、SHA-256、正文映射、人物表、场景表和排除的作者元信息；
-- `adv/settings/game.json`：Studio 可安全读取的标题、变量、跨周目状态和必需插件；
+- `adv/settings/game.json`：开发服务器和生产构建共用的章节顺序，以及 Studio 可读取的标题、变量、跨周目状态和必需插件；
 - `adv/characters/`、`adv/scenes/`：角色卡与场景目录；
-- `adv/assets.json`：60 项内容哈希素材，包括 28 张角色差分、15 张背景、8 张 CG、1 张六帧仓鼠动画与 8 首 BGM；
-- `adv/cos-release.json`：69 个当前发布对象的无凭证上传计划，包含 MIME、缓存、SHA-256 与 manifest-last 顺序；
-- `pages/start.vue`、`components/AdvSettingsPanel.vue`、`styles/index.scss`：项目级标题、设置与“轨道档案”运行时 UI；
-- `scripts/prepare-media.mjs`、`scripts/generate-bgm.mjs`：可复现的 CG/动画派生和原创循环音频生产脚本。
+- `adv/assets.json`：65 项内容哈希素材，包括 28 张角色差分、5 张标题和开场插画、15 张背景、8 张 CG、1 张六帧仓鼠动画与 8 首 BGM；
+- `adv/cos-release.json`：74 个发布对象的无凭证上传计划，包含 MIME、缓存、SHA-256 与 manifest-last 顺序；
+- `pages/start.vue`、`components/AdvTachieBox.vue`、`components/AdvSettingsPanel.vue` 和 `styles/index.scss` 实现项目专属的标题、镜头切换、设置和阅读界面。
+- `scripts/prepare-illustrations.mjs`、`scripts/prepare-media.mjs` 和 `scripts/generate-bgm.mjs` 分别处理立绘与开场插画、CG 与动画、原创循环音乐。
 
-游戏用于验证背景预载和预置转场、绝对立绘槽位、差分与入退场动作、spritesheet、BGM 交叉淡化、CG 解锁画廊、存档/回退、跨周目入口、星图与文明互动、设置界面覆盖、Studio 预览/诊断与 Runtime Inspector。
+游戏用于验证场景按需加载和预置转场、绝对立绘槽位、差分与入退场动作、spritesheet、BGM 交叉淡化、CG 解锁画廊、存档/回退、跨周目入口、星图与文明互动、设置界面覆盖、Studio 预览/诊断与 Runtime Inspector。
 
-来源覆盖可以独立审计：
+首章根据当前角色、表情和对白类型切换喂食特写、双人对话与转轮镜头。读档或回退时由同一份舞台状态恢复画面。插画缺失时保留原有角色层。双人镜头有独立竖版构图，转轮沿用六帧仓鼠动画。
+
+进入游戏时只加载当前场景的背景。切换场景前，`AdvBg` 会先解码新图。预览用的 `ADV_HAMSTER_ASSET_BASE_URL` 同时作用于插画、立绘、场景、CG 和 BGM。只有曲目 ID 和文件哈希都一致时才替换音频地址，保留编译器读取的时长和字节数。
+
+主线和回声演算的星图都可以选择“保留偏差”。调整到达阈值后即可“确认比对”。主线中的星图吻合成就仍要求达到阈值。
+
+用以下命令核对来源覆盖与素材清单。
 
 ```bash
 node skills/adv-adapt/scripts/audit-coverage.mjs \
@@ -33,9 +39,10 @@ node skills/adv-adapt/scripts/audit-coverage.mjs \
 node skills/adv-art/scripts/audit-assets.mjs demo/hamster/adv/assets.json
 ```
 
-准备和审计 COS 发布包：
+持有本地母版时，按[美术规范](./adv/art-bible.md)准备源文件。前 3 条命令生成立绘、插画和发布包，并检查本地对象。上传不可变对象并最后更新清单后，再运行远端审计。
 
 ```bash
+pnpm -C demo/hamster assets:illustrations
 pnpm -C demo/hamster assets:release
 pnpm -C demo/hamster assets:audit
 pnpm -C demo/hamster assets:audit:remote
