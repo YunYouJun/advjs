@@ -468,6 +468,12 @@ function onKeydown(event: KeyboardEvent, index: number) {
 }
 
 @media (min-width: 960px) {
+  /* The English titles need more room than the header's prose column. */
+  .is-compact {
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--h-gutter));
+  }
+
   .is-compact .cards {
     gap: 6px;
   }

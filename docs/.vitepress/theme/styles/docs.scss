@@ -54,6 +54,12 @@ html[lang^='en'] .VPNavBar {
       display: none;
     }
   }
+
+  @media (960px <= width < 1080px) {
+    .VPNavBarMenu :is(.VPNavBarMenuLink, .VPNavBarMenuGroup > .button) {
+      padding-inline: 5px;
+    }
+  }
 }
 
 // Keep the language badges and all eight navigation entries on one row.
@@ -82,7 +88,7 @@ html[lang^='en'] .VPNavBar {
     }
 
     .VPNavBarMenu :is(.VPNavBarMenuLink, .VPNavBarMenuGroup > .button) {
-      padding-inline: 4px;
+      padding-inline: 3px;
     }
 
     .VPNavBarMenu :is(.VPNavBarMenuLink, .VPNavBarMenuGroup > .button > .text) {
