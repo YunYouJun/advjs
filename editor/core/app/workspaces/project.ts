@@ -1,6 +1,6 @@
 import type { ProjectSourcePatch } from '@advjs/core'
 import type { AdvAssetManifest, AdvProjectFileMap, AdvVoiceLibrarySnapshot, AdvVoiceSelectInput, VoiceDesignPort } from '@advjs/types'
-import type { EditorVoiceJobsPort } from '../../../../packages/advjs/shared/editor-audio'
+import type { EditorMusicJobsPort, EditorVoiceJobsPort } from '../../../../packages/advjs/shared/editor-audio'
 import type { BrowserProjectDirectory, EditorProjectModel } from '../adapters/browser/project'
 
 export type ProjectWorkspaceKind = 'browser' | 'local'
@@ -45,6 +45,7 @@ export interface ProjectWorkspace {
   readVoiceAudio?: (assetId: string, signal?: AbortSignal) => Promise<Blob>
   /** Durable local jobs; hosted workspaces must inject a configured service explicitly. */
   voiceJobs?: EditorVoiceJobsPort
+  musicJobs?: EditorMusicJobsPort
   voiceDesign?: VoiceDesignPort
   voiceMaintenance?: import('@advjs/types').VoiceProviderMaintenancePort
   voiceProviderStatus?: import('@advjs/types').VoiceProviderStatusPort

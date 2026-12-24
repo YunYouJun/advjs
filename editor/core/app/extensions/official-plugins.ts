@@ -50,6 +50,17 @@ export const officialPlugins: readonly OfficialPluginDescriptor[] = [
     requirements: { 'zh-CN': '无需本地 GPU 或模型权重。密钥由宿主环境 OPENAI_API_KEY 或可信服务端注入的传输提供；实际生成可能计费。', 'en': 'No local GPU or model weights. Provide OPENAI_API_KEY in the host environment or inject a trusted Realtime transport. Synthesis may incur charges.' },
     preparation: { 'zh-CN': '从 @advjs/plugin-openai/voice 导入 createOpenAiTtsProvider()，注册到 adv.config.ts 并配置内置音色预设。离线诊断只检查运行环境，不读取密钥。', 'en': 'Import createOpenAiTtsProvider() from @advjs/plugin-openai/voice and register it with a built-in voice preset in adv.config.ts. Offline diagnostics check the runtime without reading credentials.' },
   },
+  {
+    id: 'google-lyria',
+    name: 'Google Lyria',
+    packageName: '@advjs/plugin-google-lyria',
+    sourcePath: 'plugins/plugin-google-lyria',
+    summary: { 'zh-CN': '通过可信 Node 宿主调用 Gemini API（v1beta/interactions）生成背景音乐与主题曲。', 'en': 'Generate background music and themes via Gemini API (v1beta/interactions) on a trusted Node host.' },
+    capabilities: { 'zh-CN': '支持 lyria-4 / lyria-3.5 / lyria-3-clip-preview；纯音乐与歌词演唱，输出 48kHz MP3/WAV（含 C2PA 与 SynthID）。', 'en': 'Supports lyria-4, lyria-3.5, and lyria-3-clip-preview; instrumental or vocal tracks in 48kHz MP3/WAV with C2PA and SynthID.' },
+    platform: { 'zh-CN': 'macOS / Windows / Linux 的 Node 宿主；生成需要联网与付费层级 Gemini API 账号。', 'en': 'Node hosts on macOS, Windows, or Linux. Generation requires network access and a paid-tier Gemini API account.' },
+    requirements: { 'zh-CN': '无需本地 GPU 或模型权重。密钥由宿主环境 GEMINI_API_KEY 或可信服务端注入；lyria-4 / lyria-3.5 约 $0.10/次，preview 需显式确认未知费用。', 'en': 'No local GPU or model weights. Provide GEMINI_API_KEY in the host environment. lyria-4 / lyria-3.5 are estimated around $0.10/request; preview models require explicit unknown-cost review.' },
+    preparation: { 'zh-CN': '从 @advjs/plugin-google-lyria 导入 createGoogleLyriaMusicProvider()，注册到 adv.config.ts 的 authoring.music.providers。生成结果默认为待审核母版，试听采用后显式绑定。', 'en': 'Import createGoogleLyriaMusicProvider() from @advjs/plugin-google-lyria and register it under authoring.music.providers in adv.config.ts. Outputs register as pending masters for explicit audition and binding.' },
+  },
 ]
 
 export function officialPluginText(text: OfficialPluginText, locale: string) {

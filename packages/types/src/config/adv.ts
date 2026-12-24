@@ -1,6 +1,7 @@
 import type { LogLevel } from 'consola'
 import type { AdvFeatureFlags, AdvThemeConfig } from '../types'
 import type { AdvGameConfig } from './game'
+import type { AdvAuthoringMusicConfig } from './music'
 import type { AdvPlugin, AdvRuntimePluginReference } from './plugin'
 import type { AdvAuthoringVoiceConfig } from './voice'
 
@@ -11,8 +12,8 @@ import type { AdvAuthoringVoiceConfig } from './voice'
  */
 export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
   settings?: AdvGameConfig['settings']
-  /** Author-only voice services; excluded from player configuration and exports. */
-  authoring?: { voice?: AdvAuthoringVoiceConfig }
+  /** Author-only voice and music services; excluded from player configuration and exports. */
+  authoring?: { voice?: AdvAuthoringVoiceConfig, music?: AdvAuthoringMusicConfig }
 
   /** Stable project identity used by the project compiler and workspace. */
   id?: string

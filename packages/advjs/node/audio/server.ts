@@ -1,6 +1,6 @@
 import type { AdvConfig } from '@advjs/types'
 import type { IncomingMessage, Server } from 'node:http'
-import type { HostedVoiceJobsSnapshot, HostedVoiceReceipt } from '../../shared/hosted-audio'
+import type { HostedMusicJobsSnapshot, HostedVoiceJobsSnapshot, HostedVoiceReceipt } from '../../shared/hosted-audio'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, realpath, stat } from 'node:fs/promises'
@@ -10,6 +10,7 @@ import { isAbsolute, relative, resolve } from 'pathe'
 import { STUDIO_VOICE_API_PREFIX } from '../../shared/hosted-audio'
 import { runVoiceDoctor, runVoiceProviders } from '../commands/voice'
 import { createEditorVoiceJobsHost, editorVoiceJobsErrorCode } from '../editor/audio-jobs'
+import { createEditorMusicJobsHost, editorMusicJobsErrorCode } from '../editor/music-jobs'
 import { atomicProjectWrite } from '../editor/mutations'
 import { withProjectWriteLock } from '../project/write-lock'
 import { createNodeVoiceGenerationStore, defaultVoiceGenerationStoreDirectory } from './job-store'
@@ -145,8 +146,9 @@ export async function createStudioVoiceService(options: StudioVoiceServiceOption
     registrations.set(key, { ...project, root })
   }
   type NativeHost = Awaited<ReturnType<typeof createEditorVoiceJobsHost>>
+  type MusicHost = Awaited<ReturnType<typeof createEditorMusicJobsHost>>
   type SyncHost = Awaited<ReturnType<typeof createHostedVoiceProjectSync>>
-  const hosts = new Map<string, Promise<{ host: NativeHost, design: Awaited<ReturnType<typeof createNodeVoiceDesignHost>>, sync: SyncHost, directory: string, registration: StudioVoiceProjectRegistration }>>()
+  const hosts = new Map<string, Promise<{ host: NativeHost, music: MusicHost, design: Awaited<ReturnType<typeof createNodeVoiceDesignHost>>, sync: SyncHost, directory: string, registration: StudioVoiceProjectRegistration }>>()
   const publications = new Map<string, Promise<StudioAudioPublicationPort>>()
   const syncBusy = new Set<string>()
   const permits = new Map<string, { count: number, waiters: Array<() => void> }>()
@@ -237,8 +239,17 @@ export async function createStudioVoiceService(options: StudioVoiceServiceOption
           withProviderPermit: <T>(providerId: string, signal: AbortSignal, operation: () => Promise<T>) => withPermit(providerId, signal, operation, concurrency[providerId] ?? 1),
         }
         const host = await createEditorVoiceJobsHost(hostOptions)
+        const music = await createEditorMusicJobsHost({
+          projectRoot: registration.root,
+          config: registration.config,
+          storeDirectory: resolve(directory, 'music-jobs'),
+          scope: { accountId, projectId },
+          validateProjectAccess: hostOptions.validateProjectAccess,
+          mediaUrlPrefix: `${STUDIO_VOICE_API_PREFIX}/${encodeURIComponent(projectId)}/music-jobs`,
+          withProviderPermit: hostOptions.withProviderPermit,
+        })
         const design = await createNodeVoiceDesignHost({ root: registration.root, config: registration.config, stateDirectory: resolve(directory, 'voice-design'), validateProjectAccess: hostOptions.validateProjectAccess, verifyProvider: hostOptions.verifyProvider, withProviderPermit: hostOptions.withProviderPermit, mediaPrefix: `${STUDIO_VOICE_API_PREFIX}/${encodeURIComponent(projectId)}/voice-design/previews` })
-        return { host, design, sync, directory, registration }
+        return { host, music, design, sync, directory, registration }
       })().catch((error) => {
         hosts.delete(key)
         throw error
@@ -307,7 +318,7 @@ export async function createStudioVoiceService(options: StudioVoiceServiceOption
     const url = new URL(request.url ?? '/', origin)
     if (url.search)
       fail('ADV_AUDIO_HTTP_QUERY_UNSUPPORTED')
-    const match = url.pathname.match(/^\/v1\/audio\/projects\/([\w.:%-]+)\/(jobs(?:\/[^/]+\/(?:receipts|media\/[^/]+))?|prepare|plan|enqueue|command|sync|media\/[^/]+|voice-design(?:\/(?:save|plan|execute|register|select|apply|previews\/[\w-]+(?:\/(?:media|cancel))?))?|releases\/(?:prepare|publish|current|preparations(?:\/[^/]+)?))$/u)
+    const match = url.pathname.match(/^\/v1\/audio\/projects\/([\w.:%-]+)\/(music-jobs(?:\/(?:plan|enqueue|command|[^/]+\/(?:receipts|media\/[^/]+)))?|jobs(?:\/[^/]+\/(?:receipts|media\/[^/]+))?|prepare|plan|enqueue|command|sync|media\/[^/]+|voice-design(?:\/(?:save|plan|execute|register|select|apply|previews\/[\w-]+(?:\/(?:media|cancel))?))?|releases\/(?:prepare|publish|current|preparations(?:\/[^/]+)?))$/u)
     if (!match)
       fail('ADV_AUDIO_HTTP_ROUTE_NOT_FOUND', 404)
     const projectId = decodeURIComponent(match[1]!)
@@ -316,7 +327,55 @@ export async function createStudioVoiceService(options: StudioVoiceServiceOption
     const path = match[2]!
     const target = await context(identity.accountId, projectId)
     let result: unknown
-    if (path.startsWith('voice-design')) {
+    if (path.startsWith('music-jobs')) {
+      const suffix = path.slice('music-jobs'.length)
+      try {
+        if (!suffix && request.method === 'GET') {
+          const snapshot = await target.music.read()
+          result = { ...snapshot, accountId: identity.accountId, projectId } satisfies HostedMusicJobsSnapshot
+        }
+        else if (suffix === '/plan' && request.method === 'POST') {
+          result = await target.music.plan(await json(request, 128 * 1024))
+        }
+        else if (suffix === '/enqueue' && request.method === 'POST') {
+          result = await target.music.enqueue(await json(request))
+        }
+        else if (suffix === '/command' && request.method === 'POST') {
+          result = await target.music.command(await json(request))
+        }
+        else if (suffix.startsWith('/') && request.method === 'GET') {
+          const parts = suffix.slice(1).split('/')
+          const jobId = decodeURIComponent(parts[0]!)
+          if (parts[1] === 'receipts' && parts.length === 2) {
+            result = await target.music.receipts(jobId)
+          }
+          else if (parts[1] === 'media' && parts.length === 3) {
+            const media = await target.music.readReceiptMedia(jobId, decodeURIComponent(parts[2]!))
+            response.writeHead(200, { 'content-type': media.mimeType, 'content-length': media.bytes.byteLength, 'x-advjs-sha256': media.sha256 }).end(media.bytes)
+            return
+          }
+          else {
+            fail('MUSIC_JOB_METHOD_INVALID', 405)
+          }
+        }
+        else {
+          fail('MUSIC_JOB_METHOD_INVALID', 405)
+        }
+      }
+      catch (error) {
+        if (error instanceof HostedVoiceSyncError)
+          throw error
+        const code = editorMusicJobsErrorCode(error)
+        if (!suffix && request.method === 'GET' && code === 'MUSIC_JOB_PROVIDER_UNCONFIGURED') {
+          result = { configured: false, unavailableCode: code, accountId: identity.accountId, projectId, providers: [], jobs: [], receipts: [] } satisfies HostedMusicJobsSnapshot
+        }
+        else {
+          const status = ['MUSIC_JOB_NOT_FOUND', 'MUSIC_RECEIPT_NOT_FOUND'].includes(code) ? 404 : 400
+          fail(code, status)
+        }
+      }
+    }
+    else if (path.startsWith('voice-design')) {
       const suffix = path.slice('voice-design'.length)
       if (!suffix && request.method === 'GET') {
         result = await target.design.read()
@@ -491,6 +550,7 @@ export async function createStudioVoiceService(options: StudioVoiceServiceOption
     async stop() {
       closing = true
       await Promise.allSettled([...hosts.values()].map(async pending => (await pending).host.close()))
+      await Promise.allSettled([...hosts.values()].map(async pending => (await pending).music.close()))
       await Promise.allSettled([...hosts.values()].map(async pending => (await pending).design.close()))
       await Promise.allSettled([...publications.values()].map(async pending => (await pending).close?.()))
       const old = server

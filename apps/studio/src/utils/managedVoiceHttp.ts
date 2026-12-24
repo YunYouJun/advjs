@@ -71,7 +71,7 @@ export function createManagedVoiceHttp(options: ManagedVoiceHttpOptions) {
     const target = new URL(mediaUrl, `${base}/`)
     const scopeUrl = new URL(`${projectUrl}/`)
     const route = target.pathname.slice(scopeUrl.pathname.length)
-    if (target.origin !== scopeUrl.origin || !target.pathname.startsWith(scopeUrl.pathname) || !/^(?:jobs\/[\w-]+\/media\/[\w-]+|voice-design\/previews\/[\w-]+\/media)$/u.test(route) || target.search || target.hash || target.username || target.password)
+    if (target.origin !== scopeUrl.origin || !target.pathname.startsWith(scopeUrl.pathname) || !/^(?:jobs\/[\w-]+\/media\/[\w-]+|music-jobs\/[\w-]+\/media\/[\w-]+|voice-design\/previews\/[\w-]+\/media)$/u.test(route) || target.search || target.hash || target.username || target.password)
       throw new Error('AUDIO_SERVICE_MEDIA_SCOPE_INVALID')
     const result = await response(target.toString(), { method: 'GET', signal })
     if (!result.ok || !result.body)

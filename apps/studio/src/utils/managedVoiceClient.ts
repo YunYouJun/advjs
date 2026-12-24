@@ -124,7 +124,7 @@ export function createManagedVoiceClient(options: ManagedVoiceHttpOptions) {
     }
     return { ...synced, snapshot, context }
   }
-  return { read, prepare, synchronize, syncNativeProject, plan, enqueue, command, receipts, media: http.media, request: http.json, scope: Object.freeze({ accountId: options.accountId, projectId: options.projectId }), assertCurrent: options.assertCurrent }
+  return { read, prepare, synchronize, syncNativeProject, plan, enqueue, command, receipts, media: http.media, request: http.json, httpOptions: options, scope: Object.freeze({ accountId: options.accountId, projectId: options.projectId }), assertCurrent: options.assertCurrent }
 }
 
 export type ManagedVoiceClient = ReturnType<typeof createManagedVoiceClient>

@@ -17,10 +17,20 @@ export interface AdvMusicMetadata {
   schemaVersion: 1
   usage: AdvMusicUsage
   source: {
-    type: 'manual' | 'external-ai'
+    type: 'manual' | 'external-ai' | 'provider-ai'
     tool?: string
     /** Public provenance page only. Never used as the playback transport. */
     url?: string
+    /** Registered music provider ID when generated via an official provider plugin. */
+    providerId?: string
+    /** Actual model ID reported by the music provider. */
+    model?: string
+    /** Local/hosted MusicGenerationJob ID for audit traceability. */
+    jobId?: string
+    /** Immutable generation receipt ID bound to the generated master. */
+    receiptId?: string
+    /** Provider-side opaque operation or interaction ID (e.g. Gemini interaction ID). */
+    interactionId?: string
   }
   brief?: AdvMusicBrief
   rights?: {

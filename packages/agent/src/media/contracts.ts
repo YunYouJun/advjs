@@ -1,3 +1,4 @@
+import type { AdvMusicUsage } from '@advjs/types'
 import type { AgentRevisionScheme } from '../proposals/fingerprints'
 
 export const MEDIA_SCHEMA_VERSION = 1 as const
@@ -11,6 +12,7 @@ export type MediaOriginKind = typeof MEDIA_ORIGIN_KINDS[number]
 export const MEDIA_TARGET_KINDS = Object.freeze([
   'image',
   'voice',
+  'music',
 ] as const)
 export type MediaTargetKind = typeof MEDIA_TARGET_KINDS[number]
 
@@ -44,6 +46,15 @@ export const MEDIA_VOICE_MIME_TYPES = Object.freeze([
 ] as const)
 export type MediaVoiceMimeType = typeof MEDIA_VOICE_MIME_TYPES[number]
 
+export const MEDIA_MUSIC_MIME_TYPES = Object.freeze([
+  'audio/mpeg',
+  'audio/wav',
+  'audio/ogg',
+  'audio/mp4',
+  'audio/flac',
+] as const)
+export type MediaMusicMimeType = typeof MEDIA_MUSIC_MIME_TYPES[number]
+
 export const MEDIA_VERIFICATION_SOURCES = Object.freeze([
   'author-host',
   'managed-receipt',
@@ -53,9 +64,11 @@ export type MediaVerificationSource = typeof MEDIA_VERIFICATION_SOURCES[number]
 export const MEDIA_HARD_LIMITS = Object.freeze({
   maxImageBytes: 20 * 1024 * 1024,
   maxVoiceBytes: 32 * 1024 * 1024,
+  maxMusicBytes: 64 * 1024 * 1024,
   maxImageDimension: 16384,
   maxImagePixels: 64_000_000,
   maxVoiceDurationSec: 120,
+  maxMusicDurationSec: 600,
   maxWritesPerCandidate: 8,
   maxWriteBytes: 256 * 1024,
   maxFiles: 2048,
@@ -125,6 +138,12 @@ export type MediaTarget
     readonly phase: 'registered' | 'selected'
     readonly replaceSelected?: boolean
   }
+  | {
+    readonly kind: 'music'
+    readonly assetId: string
+    readonly usage: AdvMusicUsage
+    readonly allowReplace?: boolean
+  }
 
 export interface MediaDimensions {
   readonly width: number
@@ -151,9 +170,14 @@ export interface MediaCandidateEvidence {
       readonly takeId: string
       readonly phase: 'registered' | 'selected'
     }
+    | {
+      readonly kind: 'music'
+      readonly assetId: string
+      readonly usage: AdvMusicUsage
+    }
   readonly sha256: string
   readonly bytes: number
-  readonly mimeType: MediaImageMimeType | MediaVoiceMimeType
+  readonly mimeType: MediaImageMimeType | MediaVoiceMimeType | MediaMusicMimeType
   readonly mediaPath: string
   readonly dimensions?: MediaDimensions
   readonly durationSec?: number
@@ -443,6 +467,14 @@ export function boundedCanonicalJson(value: unknown): string {
   return encode(value, 0)
 }
 
+export const MUSIC_USAGE_KINDS = Object.freeze([
+  'background',
+  'theme',
+  'opening',
+  'ending',
+  'insert',
+] as const)
+
 export function parseMediaCandidateEvidence(value: unknown): MediaCandidateEvidence {
   const source = readPlainRecord(value, 'MediaCandidateEvidence', [
     'verification',
@@ -502,6 +534,33 @@ export function parseMediaCandidateEvidence(value: unknown): MediaCandidateEvide
       mimeType,
       mediaPath,
       dimensions: { width, height },
+      ...(rights ? { rights } : {}),
+    })
+  }
+
+  if (targetKind === 'music') {
+    const allowedTarget = readPlainRecord(rawTarget, 'evidence.target', ['kind', 'assetId', 'usage'])
+    const assetId = readNonEmptyString(allowedTarget.assetId, 'evidence.target.assetId')
+    if (!AUDIO_ASSET_ID_RE.test(assetId))
+      throw new MediaLifecycleError('invalid_media', 'Music assetId must use a prefixed UUIDv7 identifier')
+    const usage = readMember(allowedTarget.usage, MUSIC_USAGE_KINDS, 'evidence.target.usage')
+    const mimeType = readMember(source.mimeType, MEDIA_MUSIC_MIME_TYPES, 'mimeType')
+    const bytes = readPositiveInt(source.bytes, 'bytes', MEDIA_HARD_LIMITS.maxMusicBytes)
+    if (source.dimensions !== undefined)
+      throw new MediaLifecycleError('invalid_media', 'Music evidence must not carry dimensions')
+    if (source.durationSec !== undefined && (typeof source.durationSec !== 'number' || !Number.isFinite(source.durationSec) || source.durationSec <= 0 || source.durationSec > MEDIA_HARD_LIMITS.maxMusicDurationSec))
+      throw new MediaLifecycleError('invalid_media', 'Music durationSec must be in (0, 600]')
+    const rights = source.rights === undefined ? undefined : parseMediaRights(source.rights)
+    return deepFreezeMedia({
+      verification,
+      origin,
+      ...(jobId ? { jobId } : {}),
+      target: { kind: 'music', assetId, usage },
+      sha256,
+      bytes,
+      mimeType,
+      mediaPath,
+      ...(source.durationSec !== undefined ? { durationSec: source.durationSec } : {}),
       ...(rights ? { rights } : {}),
     })
   }

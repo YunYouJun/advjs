@@ -1,6 +1,6 @@
-import type { VoiceGenerationJob } from '@advjs/audio'
+import type { MusicGenerationJob, VoiceGenerationJob } from '@advjs/audio'
 import type { AdvAgentIntegrationStatus, AdvCharacterAvatar, AdvGameConfig, AdvProjectCompileResult, AdvProjectFileMap, AdvVoiceLibrarySnapshot, AdvVoiceSelectInput } from '@advjs/types'
-import type { EditorVoiceJobsPort, EditorVoiceJobsReviewedPlan, EditorVoiceJobsSnapshot } from '../../../../../packages/advjs/shared/editor-audio'
+import type { EditorMusicJobsPort, EditorMusicJobsReviewedPlan, EditorMusicJobsSnapshot, EditorVoiceJobsPort, EditorVoiceJobsReviewedPlan, EditorVoiceJobsSnapshot } from '../../../../../packages/advjs/shared/editor-audio'
 import type { ProjectFileChange } from '../../workspaces/project'
 import type { BrowserProjectDirectory, BrowserProjectFile } from '../browser/project'
 import { createAdvAssetCatalog } from '@advjs/assets'
@@ -386,6 +386,12 @@ export function createLocalBridgeAdapter(options: LocalBridgeAdapterOptions) {
       enqueue: async (input, signal) => await (await request('audio/jobs/enqueue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal })).json() as VoiceGenerationJob,
       command: async (input, signal) => await (await request('audio/jobs/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal })).json() as VoiceGenerationJob,
     } satisfies EditorVoiceJobsPort,
+    musicJobs: {
+      read: async (signal?: AbortSignal) => await (await request('audio/music-jobs', { signal })).json() as EditorMusicJobsSnapshot,
+      plan: async (input, signal) => await (await request('audio/music-jobs/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal })).json() as EditorMusicJobsReviewedPlan,
+      enqueue: async (input, signal) => await (await request('audio/music-jobs/enqueue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal })).json() as MusicGenerationJob,
+      command: async (input, signal) => await (await request('audio/music-jobs/command', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal })).json() as MusicGenerationJob,
+    } satisfies EditorMusicJobsPort,
     selectVoiceSample: async (input: AdvVoiceSelectInput) => await (await request('voice-selection', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) })).json() as AdvVoiceLibrarySnapshot,
     readVoiceAudio: async (assetId: string, signal?: AbortSignal) => await (await request(`voice-audio?assetId=${encodeURIComponent(assetId)}`, { signal })).blob(),
     resolvePreviewConfig,

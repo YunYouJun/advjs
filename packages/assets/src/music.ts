@@ -36,9 +36,20 @@ export function parseAdvMusicMetadata(input: unknown): AdvMusicMetadata {
   const value = record(input, ['schemaVersion', 'usage', 'source', 'brief', 'rights', 'review'], 'music')
   if (value.schemaVersion !== 1 || !musicUsages.includes(value.usage as typeof musicUsages[number]))
     fail('music must declare schema version 1 and a musical usage')
-  const source = record(value.source, ['type', 'tool', 'url'], 'source')
-  if (typeof source.type !== 'string' || !['manual', 'external-ai'].includes(source.type))
-    fail('source must be manual or external-ai')
+  const source = record(value.source, ['type', 'tool', 'url', 'providerId', 'model', 'jobId', 'receiptId', 'interactionId'], 'source')
+  if (typeof source.type !== 'string' || !['manual', 'external-ai', 'provider-ai'].includes(source.type))
+    fail('source must be manual, external-ai or provider-ai')
+  const providerFields = ['providerId', 'model', 'jobId', 'receiptId', 'interactionId'] as const
+  if (source.type === 'provider-ai') {
+    if (source.providerId === undefined || source.model === undefined)
+      fail('provider-ai music source must declare providerId and model')
+  }
+  else {
+    for (const key of providerFields) {
+      if (source[key] !== undefined)
+        fail(`source.${key} is only permitted for provider-ai music`)
+    }
+  }
   let sourceUrl: string | undefined
   if (source.url !== undefined) {
     const raw = text(source.url, 'source URL', 2048)
@@ -89,7 +100,16 @@ export function parseAdvMusicMetadata(input: unknown): AdvMusicMetadata {
   return {
     schemaVersion: 1,
     usage: value.usage as AdvMusicMetadata['usage'],
-    source: { type: source.type as AdvMusicMetadata['source']['type'], ...optionalText(source, 'tool', 100), ...(sourceUrl ? { url: sourceUrl } : {}) },
+    source: {
+      type: source.type as AdvMusicMetadata['source']['type'],
+      ...optionalText(source, 'tool', 100),
+      ...(sourceUrl ? { url: sourceUrl } : {}),
+      ...optionalText(source, 'providerId', 100),
+      ...optionalText(source, 'model', 100),
+      ...optionalText(source, 'jobId', 128),
+      ...optionalText(source, 'receiptId', 128),
+      ...optionalText(source, 'interactionId', 256),
+    },
     ...(brief ? { brief } : {}),
     ...(rights ? { rights } : {}),
     review: { status: review.status as AdvMusicMetadata['review']['status'], ...(review.sha256 ? { sha256: review.sha256 as string } : {}), ...(review.reviewedAt ? { reviewedAt: review.reviewedAt as string } : {}) },

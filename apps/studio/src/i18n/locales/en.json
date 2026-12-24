@@ -2251,7 +2251,31 @@
     "source": "Creation source",
     "sources": {
       "manual": "Self-composed or manually produced",
-      "external-ai": "Created with external AI"
+      "external-ai": "Created with external AI",
+      "provider-ai": "Generated via official AI provider"
+    },
+    "ai": {
+      "title": "AI Music Generation (Official Provider)",
+      "unconfigured": "No host service with an official music provider (e.g. Google Lyria) is connected. You can still use the manual brief handoff or Suno workflow above.",
+      "provider": "Provider",
+      "model": "Model",
+      "format": "Format",
+      "estimatedCost": "Estimated cost: {cost}",
+      "unknownCost": "Unknown cost (explicit confirmation required)",
+      "ackUnknownCost": "I understand this model has no cost estimate and want to continue planning",
+      "briefRequired": "Enter a music creation brief first.",
+      "plan": "Review generation plan",
+      "confirm": "Confirm & generate",
+      "refresh": "Refresh",
+      "poll": "Check status",
+      "resume": "Resume",
+      "cancel": "Cancel",
+      "reviewCode": "Plan hash: {hash}",
+      "cacheHit": "Matched an existing verified master cache; confirming reuses it without billing again.",
+      "reviewedReady": "Plan reviewed. Confirm cost to dispatch generation.",
+      "running": "Submitting and executing music generation…",
+      "committedPending": "Registered as a pending master. Audition and explicitly approve before binding to a chapter.",
+      "unknownWarning": "Charged execution outcome is unknown and budget remains reserved. Use Check status instead of retrying blindly."
     },
     "tool": "Creation tool (optional)",
     "sourceUrl": "Source page (optional)",

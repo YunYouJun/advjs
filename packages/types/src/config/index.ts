@@ -1,6 +1,7 @@
 export * from './adv'
 export * from './assets'
 export * from './game'
+export * from './music'
 export * from './options'
 export * from './plugin'
 export * from './theme'

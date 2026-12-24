@@ -2762,6 +2762,19 @@ importers:
         specifier: catalog:build
         version: 0.23.8(@volar/typescript@2.4.28(typescript@5.9.3))(@vue/language-core@3.3.13)(tsx@4.23.15)(typescript@5.9.3)(vue-tsc@3.3.13(typescript@5.9.3))
 
+  plugins/plugin-google-lyria:
+    dependencies:
+      '@advjs/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      pathe:
+        specifier: catalog:utils
+        version: 2.0.3
+    devDependencies:
+      tsdown:
+        specifier: catalog:build
+        version: 0.23.8(@volar/typescript@2.4.28(typescript@5.9.3))(@vue/language-core@3.3.13)(tsx@4.23.15)(typescript@5.9.3)(vue-tsc@3.3.13(typescript@5.9.3))
+
   plugins/plugin-interactions:
     dependencies:
       '@advjs/core':

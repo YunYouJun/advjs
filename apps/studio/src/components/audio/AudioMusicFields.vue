@@ -19,7 +19,18 @@ function read(): AdvMusicMetadata {
   const brief = [draft.summary, draft.mood, draft.style, draft.duration, draft.tempo, draft.notes].some(value => value.trim())
     ? { summary: draft.summary.trim(), ...(draft.mood.trim() ? { mood: draft.mood.trim() } : {}), ...(draft.style.trim() ? { style: draft.style.trim() } : {}), ...(draft.duration ? { durationSeconds: Number(draft.duration) } : {}), ...(draft.tempo ? { tempoBpm: Number(draft.tempo) } : {}), ...(!props.music || props.music.brief?.instrumental !== undefined || !draft.instrumental ? { instrumental: draft.instrumental } : {}), ...(!props.music || props.music.brief?.loopIntent !== undefined || draft.loopIntent !== (props.music.usage === 'background') ? { loopIntent: draft.loopIntent } : {}), ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}) }
     : undefined
-  return createMusicMetadata({ usage: draft.usage, source: { type: draft.source as AdvMusicMetadata['source']['type'], ...(draft.tool.trim() ? { tool: draft.tool.trim() } : {}), ...(draft.url.trim() ? { url: draft.url.trim() } : {}) }, ...(brief ? { brief } : {}), ...(props.license?.trim() ? { rights: { license: props.license.trim(), ...(draft.credit.trim() ? { credit: draft.credit.trim() } : {}), ...(draft.permissionNote.trim() ? { permissionNote: draft.permissionNote.trim() } : {}) } } : {}) })
+  const sourceMeta: AdvMusicMetadata['source'] = draft.source === 'provider-ai' && props.music?.source.type === 'provider-ai'
+    ? {
+        ...props.music.source,
+        ...(draft.tool.trim() ? { tool: draft.tool.trim() } : {}),
+        ...(draft.url.trim() ? { url: draft.url.trim() } : {}),
+      }
+    : {
+        type: draft.source as AdvMusicMetadata['source']['type'],
+        ...(draft.tool.trim() ? { tool: draft.tool.trim() } : {}),
+        ...(draft.url.trim() ? { url: draft.url.trim() } : {}),
+      }
+  return createMusicMetadata({ usage: draft.usage, source: sourceMeta, ...(brief ? { brief } : {}), ...(props.license?.trim() ? { rights: { license: props.license.trim(), ...(draft.credit.trim() ? { credit: draft.credit.trim() } : {}), ...(draft.permissionNote.trim() ? { permissionNote: draft.permissionNote.trim() } : {}) } } : {}) })
 }
 defineExpose({ read })
 </script>
@@ -32,7 +43,7 @@ defineExpose({ read })
       <SSelect v-model="draft.usage" size="lg" :aria-label="t('musicWorkflow.usage')" :disabled="busy" :options="musicUsages.map(value => ({ value, label: t(`musicWorkflow.usages.${value}`) }))" />
     </SFormField>
     <SFormField :label="t('musicWorkflow.source')">
-      <SSelect v-model="draft.source" size="lg" :aria-label="t('musicWorkflow.source')" :disabled="busy" :options="['manual', 'external-ai'].map(value => ({ value, label: t(`musicWorkflow.sources.${value}`) }))" />
+      <SSelect v-model="draft.source" size="lg" :aria-label="t('musicWorkflow.source')" :disabled="busy || music?.source.type === 'provider-ai'" :options="(music?.source.type === 'provider-ai' ? ['provider-ai'] : ['manual', 'external-ai']).map(value => ({ value, label: t(`musicWorkflow.sources.${value}`) }))" />
     </SFormField>
     <SFormField v-if="draft.source === 'external-ai'" :label="t('musicWorkflow.tool')">
       <SInput v-model="draft.tool" size="lg" :aria-label="t('musicWorkflow.tool')" :disabled="busy" placeholder="Suno" />

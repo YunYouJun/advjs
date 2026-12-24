@@ -52,6 +52,7 @@ export function createLocalProjectWorkspace(adapter: LocalBridgeAdapter): Projec
     readAsset: adapter.readAsset,
     voiceLibrary: signal => adapter.voiceLibrary(signal),
     voiceJobs: adapter.voiceJobs,
+    musicJobs: adapter.musicJobs,
     voiceDesign: adapter.voiceDesign,
     voiceMaintenance: adapter.voiceMaintenance,
     voiceProviderStatus: adapter.voiceProviderStatus,

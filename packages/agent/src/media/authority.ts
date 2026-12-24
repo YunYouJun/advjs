@@ -32,6 +32,7 @@ export const JOINT_AUTHORITY_ARTIFACT_KINDS = Object.freeze([
   'character',
   'project',
   'media-image',
+  'media-music',
   'media-voice-take',
   'voice-settings',
   'verification-report',
@@ -77,12 +78,12 @@ const TOOL_ALLOWED_ARTIFACTS: Readonly<Record<JointAuthorityTool, readonly Joint
   'edit-story': Object.freeze(['story'] as const),
   'edit-character': Object.freeze(['character'] as const),
   'edit-project': Object.freeze(['project', 'story', 'character'] as const),
-  'stage-media': Object.freeze(['media-image', 'media-voice-take'] as const),
-  'adopt-media': Object.freeze(['media-image'] as const),
+  'stage-media': Object.freeze(['media-image', 'media-music', 'media-voice-take'] as const),
+  'adopt-media': Object.freeze(['media-image', 'media-music'] as const),
   'adopt-voice-take': Object.freeze(['media-voice-take'] as const),
   'edit-voice-settings': Object.freeze(['voice-settings'] as const),
   'run-verifier': Object.freeze(['verification-report'] as const),
-  'dispatch-media-job': Object.freeze(['media-image', 'media-voice-take'] as const),
+  'dispatch-media-job': Object.freeze(['media-image', 'media-music', 'media-voice-take'] as const),
 })
 
 /** Explicit capability → permitted tools mapping (S6). Null-prototype prevents inherited-property lookups. */
@@ -186,7 +187,7 @@ function deriveRequiredHostCapabilitiesNormalized(
     needed.add('managed-media-dispatch')
     needed.add('media-staging')
   }
-  if (artifactKind === 'media-image')
+  if (artifactKind === 'media-image' || artifactKind === 'media-music')
     needed.add('catalog-media')
   if (artifactKind === 'media-voice-take') {
     needed.add('catalog-media')
@@ -271,8 +272,13 @@ function validateToolPathScope(
       : `edit-voice-settings may only modify pronunciation or voice-profiles JSON: ${path}`
   }
   if (tool === 'adopt-media') {
+    if (artifactKind === 'media-music') {
+      return isCatalogPath(path, root)
+        ? undefined
+        : `adopt-media with media-music may only write catalog files: ${path}`
+    }
     if (artifactKind !== 'media-image')
-      return `adopt-media only accepts media-image artifacts, got ${artifactKind}`
+      return `adopt-media only accepts media-image or media-music artifacts, got ${artifactKind}`
     return isCatalogPath(path, root) || isScenePath(path, root)
       ? undefined
       : `adopt-media may only write catalog or scene binding files: ${path}`

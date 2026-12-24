@@ -643,3 +643,31 @@ Demo Parser Chromium `2` 项通过。Desktop 本次只有宿主检查：脚本�
 - 本机固定 Qwen 模型的真实合成、客观音质测量、独立 ASR 和两端导出播放已验收；匿名真人听审包已准备，自然度／音色一致性评分仍 pending。作者目前只有这台 Mac，实际手机／平板、第二台电脑、真实系统中断与长任务压力仍待验收；浏览器触摸模拟与原生 OS 模拟器按本轮实际范围单独记录。付费云端 TTS、完整 Electron 应用与云端生成／发布旅程未在本轮验收；packed launch 套件未作为此次普通单测运行。
 
 这些项目仍按主计划建设，不把本轮优先交付的引擎与协议当作十二项任务全部完成。
+
+## 2026-12-24 Issue #64 官方音乐生成供应商（Google Lyria）自动化与本地契约验收
+
+本轮按更新后的 [Issue #64](https://github.com/YunYouJun/advjs/issues/64) 范围完成首期官方音乐生成适配器、双端宿主任务协议、`@advjs/agent` 媒体生命周期扩展及 Editor／Studio UI 接入；Suno 继续保留官方创作入口、共享方案交接与官方下载文件回流。
+
+### 实施摘要
+
+- **类型与纯 JS 解析**：`@advjs/types` 新增 `AdvMusicProvider` 插件契约及 `AdvMusicMetadata.source.type: 'provider-ai'` 向后兼容字段（`providerId`、`model`、`jobId`、`receiptId`、`interactionId`）；`@advjs/assets` `parseAdvMusicMetadata` 维持纯 JS（无 Node API 或 WHATWG `URL`），兼容 `apps/studio-ios/engine`（JSC）；`projectRuntimeAudioAsset` 仍剥离作者资料。
+- **独立 `MusicGenerationJob` 协议**：`@advjs/audio/src/music-jobs/` 实现独立于 `VoiceTake` / TTS 的任务规划、持久化存储、幂等缓存、取消／异步轮询及不可变回执。派发前预留 `chargedCostMicros`；派发前错误释放预留并标记 `failed`；派发后不确定错误标记 `unknown`、保留预留并禁止静默重试。
+- **官方 Google Lyria 插件**：新增零额外第三方依赖的 `plugins/plugin-google-lyria`（`@advjs/plugin-google-lyria`，Node 24 原生 `fetch`），调用 Gemini Interactions API `v1beta/interactions`（`lyria-4`、`lyria-3.5`、`lyria-3-clip-preview`），支持 `doctor()`、`generate()`、`query()`、`cancel()`、防符号链接越界写入与 SHA-256 校验，并在 `editor/core/app/extensions/official-plugins.ts` 登记元数据。
+- **双端可信宿主与 Agent 生命周期**：Local Editor Bridge（`/__advjs/api/audio/music-jobs*`）与 Hosted Studio Audio Service（`/v1/audio/projects/:projectId/music-jobs*`）共享同一执行与回执协议；生成结果登记为 `review.status: 'pending'` 的不可变母版（支持空清单、内联与分片 Catalog）。`packages/agent/src/media/` 扩展支持 `'music'` 目标与 `'media-music'` 联合权限（仅允许写入 Catalog，拒绝改写剧情／场景文件）。
+- **Editor 与 Studio UI**：新增 `AEMusicGenerationPanel.vue`（AGUI token）与 `AudioMusicGenerator.vue`（`S*` 组件），接入方案评估、费用确认、任务状态、`unknown` 告警与 `pending` 母版回流。
+
+### 自动化与本地 HTTP 验证结果
+
+- 有序构建：`pnpm install --offline && pnpm build:advjs && pnpm --filter @advjs/agent build && pnpm --filter @advjs/plugin-google-lyria build` 通过；修复两处 TS 窄化与空清单兼容后 `pnpm --filter @advjs/audio build && pnpm --filter advjs build` 通过。
+- 类型检查：`pnpm typecheck`（`vue-tsc --noEmit --skipLibCheck`）通过（`0` 错误）。
+- 代码规范：定向 ESLint 覆盖全部新增与修改源码、测试及文档，修复测试／表格格式项后 `0` 错误。
+- 根音频单测：`pnpm vitest run tests/unit/audio/` — `60` 文件 / `582` 项全部通过（含新增 `music-jobs.test.ts` `6/6`、`google-lyria.test.ts` `6/6`、`music-jobs-host.test.ts` `1/1`）。
+- `@advjs/agent`：`pnpm --filter @advjs/agent test` — `14` 文件 / `80` 项全部通过（含新增 `musicMediaLifecycle.test.ts` `2/2`）。
+- `apps/studio-ios/engine`：`pnpm vitest run --config apps/studio-ios/engine/vitest.config.ts` — `2` 文件 / `32` 项全部通过（含 JavaScriptCore 全局纯净度校验）。
+- Studio 单测：`musicGeneration.test.ts` `3/3`、`musicWorkflow.test.ts` `6/6`、`musicDraftLifecycle.test.ts` `1/1`、`managedVoiceHttp.test.ts` `6/6` 全部通过。
+- Studio E2E：`pnpm --dir apps/studio exec playwright test tests/e2e/music-generation.spec.ts`（Chromium，真实本地 `createStudioVoiceService` + 本地模拟 Google Lyria HTTP 服务）— `1/1` 通过（`2.7s`）：完成本地配对 → 方案评估 → 确认生成 → SHA-256 回执校验 → 以 `pending`（`待试听审核`）导入，未试听前保持「审核通过」与「绑定到章节」禁用。
+
+### 明确限制与未覆盖项
+
+- 本轮真实计费 Google Lyria API 调用为 `0`，真实 COS 写入为 `0`，真人音质评分与第二台物理设备验证均为 `0`。上述所有模拟与本地 HTTP 测试端仅验证协议、权限、事务与 UI 流程，不冒充真实供应商回执。待用户显式确认 `GEMINI_API_KEY` 与预算上限后再执行一次最小预算实测并评估关闭 `#64`。
+- 既有无关用例 `apps/studio/tests/e2e/music-workflow.spec.ts:131` 存在去 Ionic 重构遗留的选择器漂移（`SInput` 将 `aria-label` 直接挂在 `<input>` 上，而非外层容器）；本轮未修改该旧用例。

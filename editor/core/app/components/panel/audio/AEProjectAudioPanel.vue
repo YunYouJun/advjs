@@ -11,6 +11,7 @@ import { useAudioStore } from '../../../stores/useAudioStore'
 import { useProjectAssets } from '../../../stores/useProjectAssets'
 import { useProjectDrafts } from '../../../stores/useProjectDrafts'
 import AEMusicCreativeBrief from './AEMusicCreativeBrief.vue'
+import AEMusicGenerationPanel from './AEMusicGenerationPanel.vue'
 import AEProjectAudioItem from './AEProjectAudioItem.vue'
 import { audioKindOptions } from './audio-options'
 
@@ -119,6 +120,7 @@ async function initialize() {
         <AGUISelect v-model="importKind" :options="audioKindOptions" label="导入音频用途" :disabled="pending || !writable" />
       </AGUIProperty>
       <AEMusicCreativeBrief v-if="importKind === 'bgm'" v-model="music" :disabled="pending || !writable" />
+      <AEMusicGenerationPanel v-if="importKind === 'bgm'" :music="music" :disabled="pending || !writable" />
       <p v-if="importKind === 'bgm' && briefRecovery" class="ae-resource-caption" role="status">
         {{ briefRecovery }}
       </p>

@@ -733,3 +733,10 @@ COS 适配器对完整对象键使用禁止覆盖写入、有界 ETag 固定 GET
 所有音乐用途使用既有 BGM/music 总线。循环、gain、淡入淡出、静音、暂停／恢复、历史恢复及对白 ducking 仍遵循原协议；来源页面不会成为媒体加载地址。原生项目保留作者资料，玩家投影用显式 transport 字段白名单剥离 `music`。新版音乐只按当前编译 Program 的 canonical BGM 引用进入普通构建与发布准备；未绑定候选即使原件缺失也不被读取。既有 BGM 库保留兼容行为。
 
 Suno 当前采用官方创作入口、方案导出和官方下载文件回流；已公开的 Credentials 接口是来源检测能力，不作为音乐生成 API。后续自动生成适配器须有可核验的正式能力和可信执行宿主，使用独立音乐任务与预算审核。当前方案不要求 CFS、独立常驻音乐服务或额外云端 TTS。
+
+### 32.4 官方音乐生成供应商与独立任务协议（2026-12）
+
+- **向后兼容来源字段**：`AdvMusicMetadata.source.type` 新增 `'provider-ai'`，允许并要求 `providerId`、`model`，可选 `jobId`、`receiptId`、`interactionId`；`manual` 与 `external-ai` 禁止携带供应商生成字段。`parseAdvMusicMetadata` 维持纯 JS 实现以兼容 iOS JavaScriptCore。
+- **供应商无关契约**：`@advjs/types` 定义 `AdvMusicProvider`（`capabilities`、`doctor`、`generate`、`query`、`cancel`）；首期官方插件 `@advjs/plugin-google-lyria` 基于 Gemini Interactions API `v1beta/interactions`（`lyria-4`、`lyria-3.5`、`lyria-3-clip-preview`），密钥仅由可信 Node 宿主持有。
+- **独立 `MusicGenerationJob` 协议**：在 `@advjs/audio` 独立于 `VoiceTake` / `VoiceGenerationJob` 维护持久化任务、幂等记录与不可变回执（不落盘原始提示词、歌词或凭据）。派发前预留 `chargedCostMicros`；派发前错误（`MusicGenerationNotDispatchedError`）释放预留并标记 `failed`；派发后不确定错误（`MusicProviderUncertainError`）标记 `unknown`、保留预留并禁止静默重试，仅允许显式 `poll` 依据 `remoteJobId` 对账。
+- **双端宿主与 Agent 生命周期**：Local Editor Bridge（`/__advjs/api/audio/music-jobs*`）与 Hosted Studio Audio Service（`/v1/audio/projects/:projectId/music-jobs*`）复用同一执行与回执协议；生成结果始终登记为 `review.status: 'pending'` 的不可变母版，不自动采用或绑定剧情。`@advjs/agent` 的媒体生命周期扩展支持 `'music'` 目标与 `'media-music'` 联合权限（仅允许写入 Catalog，拒绝改写剧情／场景文件）。

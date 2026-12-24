@@ -1,0 +1,35 @@
+{
+  "name": "@advjs/plugin-google-lyria",
+  "type": "module",
+  "version": "0.0.1",
+  "description": "Google Lyria (Gemini Interactions API v1beta) music generation plugin for ADV.JS authoring.",
+  "author": {
+    "name": "YunYouJun",
+    "email": "me@yunyoujun.cn",
+    "url": "https://www.yunyoujun.cn"
+  },
+  "license": "MPL-2.0",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "main": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "files": [
+    "README.md",
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch"
+  },
+  "dependencies": {
+    "@advjs/types": "workspace:*",
+    "pathe": "catalog:utils"
+  },
+  "devDependencies": {
+    "tsdown": "catalog:build"
+  }
+}

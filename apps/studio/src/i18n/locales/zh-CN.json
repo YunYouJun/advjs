@@ -2251,7 +2251,31 @@
     "source": "创作来源",
     "sources": {
       "manual": "自创或人工制作",
-      "external-ai": "借助外部 AI 创作"
+      "external-ai": "借助外部 AI 创作",
+      "provider-ai": "官方 AI 供应商生成"
+    },
+    "ai": {
+      "title": "AI 音乐生成（官方供应商）",
+      "unconfigured": "当前未连接配置了官方音乐供应商（如 Google Lyria）的宿主服务。仍可使用上方创作方案交接或 Suno 手动回流。",
+      "provider": "供应商",
+      "model": "模型",
+      "format": "格式",
+      "estimatedCost": "预估费用：{cost}",
+      "unknownCost": "未知费用（需明确确认）",
+      "ackUnknownCost": "我已知悉该模型无法预估费用，仍继续评估",
+      "briefRequired": "请先填写音乐创作说明。",
+      "plan": "评估生成方案",
+      "confirm": "确认生成",
+      "refresh": "刷新",
+      "poll": "查询状态",
+      "resume": "继续",
+      "cancel": "取消",
+      "reviewCode": "计划校验码：{hash}",
+      "cacheHit": "命中已生成母版缓存，确认后可直接复用且不重复计费。",
+      "reviewedReady": "方案已评估，请确认费用后发起生成。",
+      "running": "正在提交并执行音乐生成…",
+      "committedPending": "已登记为待试听审核母版，请试听确认后再批准并绑定章节。",
+      "unknownWarning": "计费执行结果未知，已保留预算预留；请使用“查询状态”核对，切勿静默重试。"
     },
     "tool": "创作工具（可选）",
     "sourceUrl": "来源页面（可选）",

@@ -1,5 +1,5 @@
 import type { VoiceAuthoringAdapter } from '@advjs/types'
-import type { EditorVoiceJobsPort } from '../../../../packages/advjs/shared/editor-audio'
+import type { EditorMusicJobsPort, EditorVoiceJobsPort } from '../../../../packages/advjs/shared/editor-audio'
 import { parseAudioMixerConfig } from '@advjs/audio'
 import { useStorage } from '@vueuse/core'
 import { acceptHMRUpdate, defineStore } from 'pinia'
@@ -14,11 +14,13 @@ export const useAudioStore = defineStore('editor:audio', () => {
   let navigationSequence = 0
   const synthesisTransport = shallowRef<VoiceAuthoringAdapter['synthesize']>()
   const voiceJobsTransport = shallowRef<EditorVoiceJobsPort>()
+  const musicJobsTransport = shallowRef<EditorMusicJobsPort>()
   const supportedRoot = computed(() => project.project?.compilation.project.root === 'adv')
   const canSynthesize = computed(() => supportedRoot.value && Boolean(synthesisTransport.value))
   watch(() => project.workspace, () => {
     synthesisTransport.value = undefined
     voiceJobsTransport.value = undefined
+    musicJobsTransport.value = undefined
     workspaceRequest.value = undefined
     workflowSpeakerId.value = undefined
   }, { flush: 'sync' })
@@ -68,6 +70,13 @@ export const useAudioStore = defineStore('editor:audio', () => {
     /** Hosted execution is available only through an explicitly configured host service. */
     setVoiceJobsTransport(transport?: EditorVoiceJobsPort) {
       voiceJobsTransport.value = transport
+    },
+    musicJobs() {
+      assertSupportedRoot()
+      return musicJobsTransport.value ?? project.workspace?.musicJobs
+    },
+    setMusicJobsTransport(transport?: EditorMusicJobsPort) {
+      musicJobsTransport.value = transport
     },
     async initializeCatalog() {
       const model = project.project

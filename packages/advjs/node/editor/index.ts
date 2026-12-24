@@ -1,6 +1,7 @@
 import type { AdvAgentIntegrationStatus } from '@advjs/types'
 import type { Server, ServerResponse } from 'node:http'
 import type { EditorVoiceJobsHostOptions } from './audio-jobs'
+import type { EditorMusicJobsHostOptions } from './music-jobs'
 import { Buffer } from 'node:buffer'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import {
@@ -22,12 +23,27 @@ import { createNodeVoiceDesignHost } from '../audio/voice-design'
 import { AdvCommandError } from '../commands/errors'
 import { withProjectWriteLock } from '../project/write-lock'
 import { createEditorVoiceJobsHost, editorVoiceJobsErrorCode } from './audio-jobs'
+import { createEditorMusicJobsHost, editorMusicJobsErrorCode } from './music-jobs'
 import { applyEditorFileChanges, atomicProjectWrite, EditorMutationError, projectWriteTarget } from './mutations'
 import { watchEditorProject } from './project-watcher'
 
-export type { EditorVoiceJobAction, EditorVoiceJobsPlanInput, EditorVoiceJobsPort, EditorVoiceJobsReviewedPlan, EditorVoiceJobsSnapshot } from '../../shared/editor-audio'
+export type {
+  EditorMusicJobAction,
+  EditorMusicJobsPlanInput,
+  EditorMusicJobsPort,
+  EditorMusicJobsReviewedPlan,
+  EditorMusicJobsSnapshot,
+  EditorMusicProviderSummary,
+  EditorVoiceJobAction,
+  EditorVoiceJobsPlanInput,
+  EditorVoiceJobsPort,
+  EditorVoiceJobsReviewedPlan,
+  EditorVoiceJobsSnapshot,
+} from '../../shared/editor-audio'
 export { createEditorVoiceJobsHost } from './audio-jobs'
 export type { EditorVoiceJobsHostOptions } from './audio-jobs'
+export { createEditorMusicJobsHost } from './music-jobs'
+export type { EditorMusicJobsHostOptions } from './music-jobs'
 
 export type EditorBridgeCommand = 'build' | 'check'
 
@@ -41,6 +57,8 @@ export interface EditorBridgeOptions {
   validateProjectAccess?: () => Promise<void>
   /** Trusted local host configuration; never comes from the renderer. */
   audioJobs?: Omit<EditorVoiceJobsHostOptions, 'projectRoot' | 'validateProjectAccess'>
+  /** Trusted local host configuration for AI music generation; defaults to audioJobs config/store. */
+  musicJobs?: Omit<EditorMusicJobsHostOptions, 'projectRoot' | 'validateProjectAccess'>
   /** Finite trusted local host routes; not loaded from project files or the renderer. */
   handleHostRequest?: (request: import('node:http').IncomingMessage, response: ServerResponse) => Promise<boolean>
 }
@@ -294,6 +312,7 @@ export async function createEditorBridge(options: EditorBridgeOptions): Promise<
   }
   const eventResponses = new Set<ServerResponse>()
   let voiceJobs: Promise<Awaited<ReturnType<typeof createEditorVoiceJobsHost>>> | undefined
+  let musicJobsHost: Promise<Awaited<ReturnType<typeof createEditorMusicJobsHost>>> | undefined
   let voiceDesign: Promise<Awaited<ReturnType<typeof createNodeVoiceDesignHost>>> | undefined
   let providerMaintenance: ReturnType<typeof createVoiceProviderMaintenance> | undefined
   async function audioVoiceDesign() {
@@ -313,6 +332,22 @@ export async function createEditorBridge(options: EditorBridgeOptions): Promise<
       })
     }
     return await voiceJobs
+  }
+  async function musicJobs() {
+    await options.validateProjectAccess?.()
+    if (!musicJobsHost) {
+      musicJobsHost = createEditorMusicJobsHost({
+        config: options.musicJobs?.config ?? options.audioJobs?.config,
+        storeDirectory: options.musicJobs?.storeDirectory ?? options.audioJobs?.storeDirectory,
+        withProviderPermit: options.musicJobs?.withProviderPermit ?? options.audioJobs?.withProviderPermit,
+        projectRoot,
+        validateProjectAccess: options.validateProjectAccess,
+      }).catch((error) => {
+        musicJobsHost = undefined
+        throw error
+      })
+    }
+    return await musicJobsHost
   }
 
   async function runCommand(command: EditorBridgeCommand) {
@@ -463,6 +498,28 @@ export async function createEditorBridge(options: EditorBridgeOptions): Promise<
         writeJson(response, 200, result)
       }
       catch (error) { writeJson(response, error instanceof EditorHttpError ? error.statusCode : 400, { error: editorVoiceJobsErrorCode(error) }) }
+      return
+    }
+    if (apiPath === 'audio/music-jobs' || ['audio/music-jobs/plan', 'audio/music-jobs/enqueue', 'audio/music-jobs/command'].includes(apiPath)) {
+      try {
+        const service = await musicJobs()
+        if (apiPath === 'audio/music-jobs' && request.method === 'GET') {
+          writeJson(response, 200, await service.read())
+          return
+        }
+        if (request.method !== 'POST' || apiPath === 'audio/music-jobs')
+          throw new EditorHttpError(405, 'MUSIC_JOB_METHOD_INVALID')
+        const input = JSON.parse((await readRequestBytes(request, 128 * 1024)).toString('utf8'))
+        const result = apiPath === 'audio/music-jobs/plan' ? await service.plan(input) : apiPath === 'audio/music-jobs/enqueue' ? await service.enqueue(input) : await service.command(input)
+        writeJson(response, 200, result)
+      }
+      catch (error) {
+        const code = editorMusicJobsErrorCode(error)
+        if (apiPath === 'audio/music-jobs' && request.method === 'GET' && code === 'MUSIC_JOB_PROVIDER_UNCONFIGURED')
+          writeJson(response, 200, { configured: false, unavailableCode: code, providers: [], jobs: [], receipts: [] })
+        else
+          writeJson(response, error instanceof EditorHttpError ? error.statusCode : 400, { error: code })
+      }
       return
     }
     if (apiPath === 'audio/jobs' || ['audio/jobs/plan', 'audio/jobs/enqueue', 'audio/jobs/command'].includes(apiPath)) {
@@ -733,9 +790,11 @@ export async function createEditorBridge(options: EditorBridgeOptions): Promise<
     },
     async stop() {
       await (await voiceJobs?.catch(() => undefined))?.close()
+      await (await musicJobsHost?.catch(() => undefined))?.close()
       await (await voiceDesign?.catch(() => undefined))?.close()
       voiceDesign = undefined
       voiceJobs = undefined
+      musicJobsHost = undefined
       await watcher?.close()
       watcher = undefined
       for (const response of eventResponses)

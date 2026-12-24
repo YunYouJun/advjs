@@ -1,6 +1,6 @@
-import type { AudioAssetKind, VoiceGenerationJob } from '@advjs/audio'
+import type { AudioAssetKind, MusicGenerationJob, MusicGenerationReceipt, VoiceGenerationJob } from '@advjs/audio'
 import type { AdvAssetEntry, AdvVoiceCandidate, JsonObject, VoiceDesignFileChange, VoiceRights, VoiceTake, VoiceTakeSource } from '@advjs/types'
-import type { EditorVoiceJobsPlanInput, EditorVoiceJobsReviewedPlan, EditorVoiceJobsSnapshot } from './editor-audio'
+import type { EditorMusicJobsSnapshot, EditorVoiceJobsPlanInput, EditorVoiceJobsReviewedPlan, EditorVoiceJobsSnapshot } from './editor-audio'
 
 /** Versioned HTTP surface. Accounts and native coordinates come from the host. */
 export const STUDIO_VOICE_API_PREFIX = '/v1/audio/projects'
@@ -92,4 +92,14 @@ export interface HostedAudioReleasePreparation {
   status: 'queued' | 'running' | 'ready' | 'failed'
   review?: HostedAudioReleaseReview
   error?: string
+}
+
+export interface HostedMusicJobsSnapshot extends EditorMusicJobsSnapshot {
+  accountId: string
+  projectId: string
+}
+
+export interface HostedMusicReceipts {
+  job: MusicGenerationJob
+  receipts: MusicGenerationReceipt[]
 }

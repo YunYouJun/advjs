@@ -32,7 +32,7 @@ function brief(value: Partial<NonNullable<AdvMusicMetadata['brief']>>) {
       <AGUISelect label="音乐用途" :model-value="modelValue.usage" :options="usages" :disabled="disabled" @update:model-value="patch({ usage: $event as AdvMusicMetadata['usage'] })" />
     </AGUIProperty>
     <AGUIProperty label="创作来源">
-      <AGUISelect label="音乐创作来源" :model-value="modelValue.source.type" :options="[{ value: 'manual', label: '自主创作 / 已获授权' }, { value: 'external-ai', label: '外部 AI 创作（如 Suno）' }]" :disabled="disabled" @update:model-value="source({ type: $event as AdvMusicMetadata['source']['type'] })" />
+      <AGUISelect label="音乐创作来源" :model-value="modelValue.source.type" :options="modelValue.source.type === 'provider-ai' ? [{ value: 'provider-ai', label: '官方 AI 供应商生成' }] : [{ value: 'manual', label: '自主创作 / 已获授权' }, { value: 'external-ai', label: '外部 AI 创作（如 Suno）' }]" :disabled="disabled || modelValue.source.type === 'provider-ai'" @update:model-value="source({ type: $event as AdvMusicMetadata['source']['type'] })" />
     </AGUIProperty>
     <AGUIProperty :for="`${id}-tool`" label="工具 / 来源方">
       <AGUIInput :id="`${id}-tool`" :model-value="modelValue.source.tool ?? ''" :disabled="disabled" placeholder="可选，例如 DAW 或 Suno" @update:model-value="source({ tool: $event || undefined })" />

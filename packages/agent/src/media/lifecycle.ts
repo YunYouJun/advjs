@@ -31,11 +31,13 @@ import {
   deepFreezeMedia,
   MEDIA_HARD_LIMITS,
   MEDIA_IMAGE_MIME_TYPES,
+  MEDIA_MUSIC_MIME_TYPES,
   MEDIA_ORIGIN_KINDS,
   MEDIA_SCHEMA_VERSION,
   MEDIA_VERIFICATION_SOURCES,
   MEDIA_VOICE_MIME_TYPES,
   MediaLifecycleError,
+  MUSIC_USAGE_KINDS,
   normalizeStrictMediaRoot,
   parseMediaCandidateEvidence,
   parseMediaRights,
@@ -116,6 +118,9 @@ const ASSET_KEYS = Object.freeze([
   'source',
   'labels',
   'license',
+  'title',
+  'alt',
+  'music',
 ] as const)
 const VOICE_TAKE_KEYS = Object.freeze([
   'id',
@@ -434,7 +439,7 @@ function validateCatalogTransition(
   if (existingAsset && nextAsset) {
     if (existingAsset.type !== nextAsset.type || existingAsset.kind !== nextAsset.kind)
       throw new MediaLifecycleError('invalid_catalog', `Cannot replace asset ${target.assetId} with a different type/kind`)
-    if (target.kind === 'image' && target.allowReplace !== true && !sameCanonical(existingAsset, nextAsset))
+    if ((target.kind === 'image' || target.kind === 'music') && target.allowReplace !== true && !sameCanonical(existingAsset, nextAsset))
       throw new MediaLifecycleError('invalid_catalog', `Replacing existing asset ${target.assetId} requires explicit allowReplace: true`)
   }
 }
@@ -545,7 +550,22 @@ async function deriveAuthoritativeSpokenText(
 
 function snapshotTarget(rawTarget: unknown): MediaTarget {
   const source = readPlainRecord(rawTarget, 'target')
-  const kind = readMember(source.kind, ['image', 'voice'] as const, 'target.kind')
+  const kind = readMember(source.kind, ['image', 'voice', 'music'] as const, 'target.kind')
+  if (kind === 'music') {
+    const checked = readPlainRecord(source, 'target', ['kind', 'assetId', 'usage', 'allowReplace'])
+    if (checked.allowReplace !== undefined && typeof checked.allowReplace !== 'boolean')
+      throw new MediaLifecycleError('invalid_input', 'target.allowReplace must be a boolean')
+    const assetId = readNonEmptyString(checked.assetId, 'target.assetId')
+    if (!AUDIO_ASSET_ID_RE.test(assetId))
+      throw new MediaLifecycleError('invalid_media', 'Music assetId must use a prefixed UUIDv7 identifier')
+    const usage = readMember(checked.usage, MUSIC_USAGE_KINDS, 'target.usage')
+    return {
+      kind: 'music',
+      assetId,
+      usage,
+      ...(checked.allowReplace === true ? { allowReplace: true } : {}),
+    }
+  }
   if (kind === 'image') {
     const role = readMember(source.role, ['background', 'character', 'expression'] as const, 'target.role')
     if (role === 'background') {
@@ -721,8 +741,9 @@ function capturePrepareInput(rawInput: PrepareAuthoringMediaCandidateInput) {
     }
   }
   const durationSec = rootObj.durationSec === undefined ? undefined : rootObj.durationSec
-  if (durationSec !== undefined && (typeof durationSec !== 'number' || !Number.isFinite(durationSec) || durationSec <= 0 || durationSec > MEDIA_HARD_LIMITS.maxVoiceDurationSec))
-    throw new MediaLifecycleError('invalid_voice', 'durationSec must be in (0, 120]')
+  const maxDuration = target.kind === 'music' ? MEDIA_HARD_LIMITS.maxMusicDurationSec : MEDIA_HARD_LIMITS.maxVoiceDurationSec
+  if (durationSec !== undefined && (typeof durationSec !== 'number' || !Number.isFinite(durationSec) || durationSec <= 0 || durationSec > maxDuration))
+    throw new MediaLifecycleError(target.kind === 'music' ? 'invalid_media' : 'invalid_voice', `durationSec must be in (0, ${maxDuration}]`)
 
   return {
     id,
@@ -938,7 +959,53 @@ export async function prepareAuthoringMediaCandidate(
   let evidenceDurationSec: number | undefined
   let evidenceRights: MediaRights | undefined
 
-  if (target.kind === 'image') {
+  if (target.kind === 'music') {
+    if (checkedAsset.type !== 'audio' || checkedAsset.kind !== 'bgm')
+      throw new MediaLifecycleError('invalid_media', 'Music asset must declare type "audio" and kind "bgm"')
+    readMember(checkedAsset.mimeType, MEDIA_MUSIC_MIME_TYPES, 'asset.mimeType')
+    if (checkedAsset.music === undefined)
+      throw new MediaLifecycleError('invalid_media', 'Music asset requires explicit AdvMusicMetadata')
+    const musicObj = readPlainRecord(checkedAsset.music, 'asset.music', ['schemaVersion', 'usage', 'source', 'brief', 'rights', 'review'])
+    if (musicObj.schemaVersion !== 1)
+      throw new MediaLifecycleError('invalid_media', 'Music metadata must declare schemaVersion 1')
+    const usage = readMember(musicObj.usage, MUSIC_USAGE_KINDS, 'asset.music.usage')
+    if (usage !== target.usage)
+      throw new MediaLifecycleError('invalid_binding', `Music metadata usage "${usage}" does not match target usage "${target.usage}"`)
+    const sourceObj = readPlainRecord(musicObj.source, 'asset.music.source', ['type', 'tool', 'url', 'providerId', 'model', 'jobId', 'receiptId', 'interactionId'])
+    const sourceType = readMember(sourceObj.type, ['manual', 'external-ai', 'provider-ai'] as const, 'asset.music.source.type')
+    if (sourceType === 'provider-ai') {
+      readNonEmptyString(sourceObj.providerId, 'asset.music.source.providerId', 100)
+      readNonEmptyString(sourceObj.model, 'asset.music.source.model', 100)
+    }
+    else {
+      for (const key of ['providerId', 'model', 'jobId', 'receiptId', 'interactionId'] as const) {
+        if (sourceObj[key] !== undefined)
+          throw new MediaLifecycleError('invalid_media', `asset.music.source.${key} is only permitted for provider-ai music`)
+      }
+    }
+    const reviewObj = readPlainRecord(musicObj.review, 'asset.music.review', ['status', 'sha256', 'reviewedAt'])
+    const reviewStatus = readMember(reviewObj.status, ['pending', 'approved', 'rejected'] as const, 'asset.music.review.status')
+    if (reviewStatus !== 'pending')
+      throw new MediaLifecycleError('invalid_authority', 'New or regenerated music candidates must enter pending explicit review')
+    if (input.originKind === 'managed-job' && sourceType !== 'provider-ai')
+      throw new MediaLifecycleError('invalid_authority', 'managed-job music candidates must declare source.type "provider-ai"')
+    if (checkedAsset.duration !== undefined) {
+      const assetDuration = checkedAsset.duration
+      if (typeof assetDuration !== 'number' || !Number.isFinite(assetDuration) || assetDuration <= 0 || assetDuration > MEDIA_HARD_LIMITS.maxMusicDurationSec)
+        throw new MediaLifecycleError('invalid_media', 'Music asset duration must be in (0, 600]')
+      evidenceDurationSec = assetDuration
+    }
+    else if (input.durationSec !== undefined) {
+      evidenceDurationSec = input.durationSec
+    }
+    if (musicObj.rights !== undefined) {
+      const rightsObj = readPlainRecord(musicObj.rights, 'asset.music.rights', ['license', 'credit', 'permissionNote'])
+      const license = readNonEmptyString(rightsObj.license, 'asset.music.rights.license', 300)
+      if (checkedAsset.license && license !== checkedAsset.license)
+        throw new MediaLifecycleError('invalid_media', 'Music license must match asset.license')
+    }
+  }
+  else if (target.kind === 'image') {
     readMember(checkedAsset.mimeType, MEDIA_IMAGE_MIME_TYPES, 'asset.mimeType')
     const assetWidth = readPositiveInt(checkedAsset.width, 'asset.width', MEDIA_HARD_LIMITS.maxImageDimension)
     const assetHeight = readPositiveInt(checkedAsset.height, 'asset.height', MEDIA_HARD_LIMITS.maxImageDimension)
@@ -1187,8 +1254,8 @@ export async function prepareAuthoringMediaCandidate(
   if (changes.length === 0)
     throw new MediaLifecycleError('empty_change', 'Media candidate produced no file changes')
 
-  const tool = target.kind === 'image' ? 'adopt-media' : 'adopt-voice-take'
-  const artifactKind = target.kind === 'image' ? 'media-image' : 'media-voice-take'
+  const tool = target.kind === 'voice' ? 'adopt-voice-take' : 'adopt-media'
+  const artifactKind = target.kind === 'image' ? 'media-image' : target.kind === 'music' ? 'media-music' : 'media-voice-take'
   const authority = assertJointAuthority({
     capability: input.capability,
     allowedCapabilities: input.allowedCapabilities,
@@ -1205,14 +1272,16 @@ export async function prepareAuthoringMediaCandidate(
     ...(input.jobId ? { jobId: input.jobId } : {}),
     target: target.kind === 'image'
       ? { kind: 'image', assetId: target.assetId }
-      : {
-          kind: 'voice',
-          assetId: target.assetId,
-          lineId: target.lineId,
-          locale: target.locale,
-          takeId: target.takeId,
-          phase: target.phase,
-        },
+      : target.kind === 'music'
+        ? { kind: 'music', assetId: target.assetId, usage: target.usage }
+        : {
+            kind: 'voice',
+            assetId: target.assetId,
+            lineId: target.lineId,
+            locale: target.locale,
+            takeId: target.takeId,
+            phase: target.phase,
+          },
     sha256: assetSha,
     bytes: checkedAsset.bytes,
     mimeType: checkedAsset.mimeType,
@@ -1337,9 +1406,11 @@ function validateCandidateEnvelope(
       throw new MediaLifecycleError('invalid_authority', `Candidate change path is outside allowed project write scope: ${path}`)
     const domainAllowed = evidence.target.kind === 'image'
       ? (isCatalogForRoot(path) || isSceneForRoot(path))
-      : evidence.target.phase === 'selected'
-        ? path === ledgerForRoot
-        : (isCatalogForRoot(path) || path === ledgerForRoot)
+      : evidence.target.kind === 'music'
+        ? isCatalogForRoot(path)
+        : evidence.target.phase === 'selected'
+          ? path === ledgerForRoot
+          : (isCatalogForRoot(path) || path === ledgerForRoot)
     if (!domainAllowed)
       throw new MediaLifecycleError('invalid_authority', `Candidate change path is outside ${evidence.target.kind} target domain: ${path}`)
     if (path.toLowerCase() === evidence.mediaPath.toLowerCase())
@@ -1532,8 +1603,8 @@ export async function planMediaCandidateUndo(
   // Verify inverse host capabilities before returning any destructive undo plan (M12).
   assertJointAuthority({
     capability: 'manual-import',
-    tool: checked.evidence.target.kind === 'image' ? 'adopt-media' : 'adopt-voice-take',
-    artifactKind: checked.evidence.target.kind === 'image' ? 'media-image' : 'media-voice-take',
+    tool: checked.evidence.target.kind === 'voice' ? 'adopt-voice-take' : 'adopt-media',
+    artifactKind: checked.evidence.target.kind === 'image' ? 'media-image' : checked.evidence.target.kind === 'music' ? 'media-music' : 'media-voice-take',
     paths: changes.map(change => change.path),
     root: checked.root,
     hostCapabilities,

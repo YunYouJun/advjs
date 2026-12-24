@@ -34,7 +34,17 @@ Suno 首期采用[官方创作入口](https://suno.com/create)、可复制的创
 
 独立跟踪：[Issue #64：接入正式音乐生成供应商与结果回流](https://github.com/YunYouJun/advjs/issues/64)。
 
-未来供应商提供可核验的正式音乐生成接口后，再实现独立的能力描述、预算审核、取消／恢复和结果登记。复用可信宿主与公共任务能力，但音乐任务不伪装为 `VoiceTake` 或 Qwen／OpenAI TTS 请求。未知收费结果不能自动重试；真实供应商调用与 COS 公开发布分别记录实际回执。
+2026-12-24 已完成首期自动生成适配器代码与本地／模拟端到端验收：
+
+- 供应商无关的 `AdvMusicProvider` 契约与 `AdvMusicMetadata.source.type: 'provider-ai'` 向后兼容扩展（`providerId`、`model`、`jobId`、`receiptId`、`interactionId`），纯 JS 解析器保持兼容 `apps/studio-ios/engine`（JSC），玩家导出投影继续剥离作者资料。
+- 官方首期插件 `@advjs/plugin-google-lyria`（Gemini Interactions API `v1beta/interactions`：`lyria-4`、`lyria-3.5`、`lyria-3-clip-preview`，零额外第三方依赖，Node 24 原生 `fetch`）。
+- `@advjs/audio` 新增独立 `MusicGenerationJob` 协议（预算／未知费用审核、幂等缓存、取消／轮询／恢复、`unknown` 收费态保留预留并禁止静默重试），不伪装为 `VoiceTake` 或 TTS 请求。
+- Local Editor Bridge（`/__advjs/api/audio/music-jobs*`）与 Hosted Studio Audio Service（`/v1/audio/projects/:projectId/music-jobs*`）共用同一执行与回执协议；结果登记为 `review.status: 'pending'` 的不可变母版，不自动采用或写入剧情。
+- `@advjs/agent` 媒体生命周期（`packages/agent/src/media/`）扩展支持 `'music'` 目标与 `'media-music'` S6 联合权限（仅允许写入 Catalog）。
+- Editor（`AEMusicGenerationPanel.vue`）与 Studio（`AudioMusicGenerator.vue`）已接入方案评估、费用确认、任务状态与母版回流。
+- Suno 仍仅提供邀请制 Partner Beta，继续保留官方创作入口、方案交接和官方下载文件回流。
+
+待完成项：在用户显式提供 `GEMINI_API_KEY` 与预算上限后执行一次最小预算真实调用，将脱敏回执记录到验收报告后再评估关闭 `#64`；真人音质评价与第二台物理设备验证仍单独记录。
 
 ## 本地实施结果
 

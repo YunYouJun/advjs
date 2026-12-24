@@ -9,6 +9,7 @@ import SInput from '../ui/SInput.vue'
 import SSelect from '../ui/SSelect.vue'
 import AudioAssetForm from './AudioAssetForm.vue'
 import AudioMusicBrief from './AudioMusicBrief.vue'
+import AudioMusicGenerator from './AudioMusicGenerator.vue'
 import AudioMusicReview from './AudioMusicReview.vue'
 
 const props = withDefaults(defineProps<{ snapshot: VoiceAuthoringSnapshot, busy: boolean, active?: boolean, scopeKey?: string, revision?: string, auditionedMusic?: Record<string, string> }>(), { active: true, scopeKey: '', revision: '', auditionedMusic: () => ({}) })
@@ -73,6 +74,7 @@ function save(data: StudioAudioMetadata, file?: File) {
       {{ t('audioWorkspace.catalogHint') }}
     </p>
     <AudioMusicBrief :key="scopeKey" :active="active" :busy="busy" @import="openImport" />
+    <AudioMusicGenerator :key="`gen:${scopeKey}`" :active="active" :busy="busy" :revision="revision" @import-generated="(data, file, rev) => emit('import', data, file, rev, () => {})" />
     <div v-if="importing || editing" class="audio-library__editor">
       <h3>{{ t(editing ? 'audioWorkspace.editMetadata' : 'audioWorkspace.importAsset') }}</h3>
       <AudioAssetForm :key="editing?.id ?? JSON.stringify(importMusic)" :asset="editing" :initial-music="importMusic" :busy="busy" :immutable="editing && protectedIds.has(editing.id)" @save="save" @cancel="importing = false; editing = undefined" />
