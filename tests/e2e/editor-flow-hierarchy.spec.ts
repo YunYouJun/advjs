@@ -77,7 +77,14 @@ async function openFlow(page: Page, chapters: { id: string, title: string, conte
   for (const chapter of chapters)
     await writeFile(join(projectRoot, `adv/chapters/${chapter.id}.adv.md`), chapter.content)
   bridge = await createEditorBridge({ host: '127.0.0.1', port: 0, projectRoot, publicRoot: join(repositoryRoot, 'editor/core/dist') })
-  await page.goto((await bridge.start()).url)
+  const { url } = await bridge.start()
+  // The bridge compiles the large and dense fixtures on first load. Check the
+  // project response before measuring whether the editor layout is ready.
+  const [project] = await Promise.all([
+    page.waitForResponse('**/__advjs/api/project'),
+    page.goto(url),
+  ])
+  expect(project.ok()).toBe(true)
   await expect(page).toHaveTitle(/ADV.JS/)
   await expect(page.locator('.advjs-editor-layout')).toBeVisible()
   const main = page.locator('[data-editor-region="main"]')

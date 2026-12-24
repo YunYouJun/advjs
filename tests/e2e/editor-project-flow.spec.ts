@@ -457,6 +457,7 @@ test('playtests from a Story Map node with unique live radar badge and locate-pl
 
 test('reviews a Markdown proposal, blocks stale revisions, applies valid changes, and reprojects Story Map', async ({ page }) => {
   const errors: string[] = []
+  await page.clock.install()
   page.on('pageerror', error => errors.push(error.message))
   await page.addInitScript(() => {
     const store = { lastText: '' }
@@ -516,19 +517,7 @@ test('reviews a Markdown proposal, blocks stale revisions, applies valid changes
 
   // 4. External edit between Review and Apply must block writing stale bytes
   const conflictContent = `${startContent}\n<!-- concurrent edit -->\n`
-  await writeFile(join(projectRoot, startPath), conflictContent)
-  if (await drawer.getByTestId('proposal-apply-btn').isEnabled()) {
-    await drawer.getByTestId('proposal-apply-btn').click()
-    await expect(drawer.getByTestId('proposal-error')).toContainText(/基线修订已漂移|revision|conflict|changed/i)
-  }
-  else {
-    await expect(drawer.getByTestId('proposal-gate')).toHaveCount(0)
-  }
-  expect(await readFile(join(projectRoot, startPath), 'utf8')).toBe(conflictContent)
-
-  // 5. Restore baseline, clear stale review state, re-review, and apply cleanly
-  await writeFile(join(projectRoot, startPath), startContent)
-  await expect.poll(() => page.evaluate((path) => {
+  const chapterInEditor = () => page.evaluate((path) => {
     const root = document.getElementById('__nuxt') as HTMLElement & {
       __vue_app__: { config: { globalProperties: { $pinia: { _s: Map<string, unknown> } } } }
     }
@@ -536,7 +525,27 @@ test('reviews a Markdown proposal, blocks stale revisions, applies valid changes
       project?: { files: Record<string, string> }
     }
     return project.project?.files[path]
-  }, startPath)).toBe(startContent)
+  }, startPath)
+
+  // Hold the debounced file refresh while Apply checks the real file on disk.
+  // A refresh would discard both the review and its conflict message.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000))
+  try {
+    await writeFile(join(projectRoot, startPath), conflictContent)
+    await drawer.getByTestId('proposal-apply-btn').click()
+    await expect(drawer.getByTestId('proposal-error')).toContainText(/基线修订已漂移|revision|conflict|changed/i)
+    expect(await readFile(join(projectRoot, startPath), 'utf8')).toBe(conflictContent)
+  }
+  finally {
+    await page.clock.resume()
+  }
+  await expect.poll(chapterInEditor).toBe(conflictContent)
+  await expect(drawer.getByTestId('proposal-gate')).toHaveCount(0)
+  await expect(drawer.getByTestId('proposal-apply-btn')).toBeDisabled()
+
+  // 5. Wait for the restored revision before starting a fresh review.
+  await writeFile(join(projectRoot, startPath), startContent)
+  await expect.poll(chapterInEditor).toBe(startContent)
   const clearBtn = drawer.getByTestId('proposal-clear-btn')
   if (await clearBtn.isVisible())
     await clearBtn.click()

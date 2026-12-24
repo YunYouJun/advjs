@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#1e2444" />
+    <title>雾灯港 · ADV.JS</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main>
+      <canvas
+        id="world"
+        tabindex="0"
+        aria-label="雾灯港。方向键或 WASD 移动，E 交互。也可以点击地图或使用目的地按钮。"
+      ></canvas>
+      <header>
+        <div class="title">
+          <svg viewBox="0 0 32 36" aria-hidden="true">
+            <path
+              fill="#ffe4a2"
+              d="M15 0h2v4h2v2h3v2h2v2h-2v7h3v2h-3l2 11h-6v-6h-4v6H8l2-11H7v-2h3v-7H8V8h2V6h3V4h2z"
+            />
+            <path fill="#874254" d="M12 11h8v5h-8zM10 20h12v3H10z" />
+            <path d="M1 10l6 2v2L1 16zm30 0l-6 2v2l6 2zM4 32h8v2H4zm11 0h13v2H15z" fill="#ffc465" />
+          </svg>
+          <div>
+            <h1>雾灯港</h1>
+            <p id="objective" role="status">在邮局门口找阿汐</p>
+          </div>
+        </div>
+        <nav aria-label="游戏菜单">
+          <button id="help" class="round" aria-label="操作说明" title="操作说明">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 1 6 3.5Q12 12.5 12 15m0 4v-.5" /></svg>
+          </button>
+          <button id="restart" class="round" aria-label="重新开始" title="重新开始">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.5 10a8 8 0 1 1 .8 6" /></svg>
+          </button>
+        </nav>
+      </header>
+      <footer>
+        <p class="hints"><kbd>WASD</kbd> 移动 <kbd>E</kbd> 互动 <span>或点击地图行走</span></p>
+        <div id="actions"></div>
+      </footer>
+      <p id="notice" role="alert" hidden></p>
+      <dialog id="story" aria-labelledby="speaker" aria-describedby="line">
+        <div class="conversation">
+          <canvas id="portrait" width="30" height="30" aria-hidden="true"></canvas>
+          <article>
+            <h2 id="speaker"></h2>
+            <p id="line"></p>
+            <div id="answers"></div>
+          </article>
+        </div>
+      </dialog>
+      <dialog id="menu" aria-labelledby="heading">
+        <h2 id="heading"></h2>
+        <p id="instructions"></p>
+        <div class="buttons">
+          <button id="back"></button>
+          <button id="confirm" hidden>重新开始</button>
+        </div>
+      </dialog>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -2,6 +2,19 @@
 
 已有 Web 游戏可以只用 ADV.JS 执行对白、选择、条件和宿主活动，继续使用自己的场景、UI、输入和存档。以下示例覆盖构建时编译 `.adv.md`、SDK 按需打包、多剧本编排与加载，以及可复制的任务对白适配器。
 
+## 可运行的 2D RPG 示例
+
+[《雾灯港》示例源码](https://github.com/YunYouJun/advjs/tree/main/examples/2d-rpg)演示了一次完整的异步宿主活动。在已安装依赖的 ADV.JS 仓库根目录运行以下命令。
+
+```sh
+pnpm exec turbo run build --filter=@advjs/core
+pnpm -C examples/2d-rpg dev
+```
+
+在邮局前与阿汐交谈并接下引航任务。剧本请求 `harbor/signal` 后，运行时停在 `waiting-activity`，地图恢复操作。你可以走到东岸点灯，也可以去南边的栈桥敲钟。宿主确认玩家已靠近目标，调用 `completeActivity()` 回传实际信号，剧本据此续播不同的对白。在活动中刷新页面，还能从同一个请求继续。
+
+示例使用原生 Canvas 2D。已有 Phaser 或 PixiJS 场景可以沿用构建期编译和剧情适配代码，保留自己的地图、输入、碰撞检测及存档规则。
+
 ## 选择接入范围
 
 | 方式           | 导入入口                   | 适用场景                                            |

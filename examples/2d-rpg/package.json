@@ -1,0 +1,18 @@
+{
+  "name": "@advjs/example-2d-rpg",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 3357",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4357",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@advjs/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@advjs/types": "workspace:*",
+    "vite": "catalog:build"
+  }
+}
