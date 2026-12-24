@@ -45,6 +45,7 @@ let walker = createWalker(progress.position)
 let destination: Destination | undefined
 let tap: (TapFeedback & { until: number }) | undefined
 let press: PointerEvent | undefined
+let tappedMarker: Destination | undefined
 
 function save() {
   progress.position = walker.position
@@ -137,6 +138,7 @@ function clearGuide() {
 
 function stop() {
   press = undefined
+  tappedMarker = undefined
   walker.stop()
   clearGuide()
 }
@@ -296,10 +298,12 @@ function interact(place: Destination) {
 
 // A drag or a second finger must not choose an ending on release.
 canvas.addEventListener('pointerdown', (event) => {
+  tappedMarker = undefined
   press = canWalk() && event.isPrimary && event.button === 0 ? event : undefined
 }, events)
 canvas.addEventListener('pointercancel', () => {
   press = undefined
+  tappedMarker = undefined
 }, events)
 canvas.addEventListener('pointerup', (event) => {
   const start = press
@@ -309,14 +313,20 @@ canvas.addEventListener('pointerup', (event) => {
     return
   }
   const point = scene.toMap(event)
-  const selected = destinations().find((place) => {
+  tappedMarker = destinations().find((place) => {
     const { x, y } = places[place]
     return Math.abs(point.x - x) < 17 && point.y > y - (place === 'lamp' ? 106 : 56) && point.y < y + 7
   })
-  if (selected)
-    interact(selected)
-  else
+  if (!tappedMarker)
     walkTo(point)
+}, events)
+// Opening a modal during pointerup can retarget the same tap's click to the
+// new Continue button on WebKit. Consume the click on the map first.
+canvas.addEventListener('click', () => {
+  const place = tappedMarker
+  tappedMarker = undefined
+  if (place)
+    interact(place)
 }, events)
 
 canvas.addEventListener('keydown', (event) => {
