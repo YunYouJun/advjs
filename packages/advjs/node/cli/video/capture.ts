@@ -1,6 +1,17 @@
 import type { Page } from '@playwright/test'
 import { Buffer } from 'node:buffer'
-import { appendFile } from 'node:fs/promises'
+import { appendFile, mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'pathe'
+
+export const AUDIO_STEM_BUSES = ['music', 'ambience', 'voice', 'sfx', 'ui'] as const
+export type AudioStemBus = typeof AUDIO_STEM_BUSES[number]
+
+export interface FrameCaptureResult {
+  frameCount: number
+  fps: number
+  durationMs: number
+  framesDir: string
+}
 
 export async function startCapture(page: Page, file: string, abort: (error: Error) => void) {
   await page.exposeFunction('captureFailed', (message: string) => abort(new Error(message)))
@@ -63,4 +74,144 @@ export async function startCapture(page: Page, file: string, abort: (error: Erro
     recorder.start(500)
   })
   return () => page.evaluate(() => (window as any).finishCapture())
+}
+
+/**
+ * Tap each browser audio bus (`music`, `ambience`, `voice`, `sfx`, `ui`) independently
+ * into its own Opus WebM raw file without changing main playback routing.
+ */
+export async function startStemCapture(page: Page, rawStemsDir: string, abort: (error: Error) => void) {
+  await mkdir(rawStemsDir, { recursive: true })
+  const rawPaths = Object.fromEntries(AUDIO_STEM_BUSES.map(bus => [bus, join(rawStemsDir, `raw-${bus}.webm`)])) as Record<AudioStemBus, string>
+  await page.exposeFunction('writeStemChunk', async (bus: string, data: string) => {
+    if (!(AUDIO_STEM_BUSES as readonly string[]).includes(bus))
+      throw new Error(`Unsupported audio stem bus: ${bus}`)
+    await appendFile(rawPaths[bus as AudioStemBus], Buffer.from(data, 'base64'))
+  })
+  await page.exposeFunction('stemCaptureFailed', (message: string) => abort(new Error(message)))
+  await page.evaluate((buses) => {
+    const host = window as any
+    const audio = host.$adv?.$audio
+    if (!audio || typeof audio.createBusCapture !== 'function')
+      throw new Error('Stem capture requires a player exposing $adv.$audio.createBusCapture')
+
+    const entries: Array<{
+      bus: string
+      capture: { stream: MediaStream, dispose: () => void }
+      recorder: MediaRecorder
+      pending: Promise<void>
+      backlog: number
+    }> = []
+    let failure: Error | undefined
+    function fail(error: Error) {
+      if (failure)
+        return
+      failure = error
+      void host.stemCaptureFailed(error.message)
+    }
+
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm'
+    for (const bus of buses) {
+      const capture = audio.createBusCapture(bus)
+      if (!capture?.stream)
+        throw new Error(`Audio bus capture unavailable: ${bus}`)
+      const recorder = new MediaRecorder(capture.stream, { mimeType, audioBitsPerSecond: 160000 })
+      const entry = { bus, capture, recorder, pending: Promise.resolve(), backlog: 0 }
+      recorder.onerror = () => fail(new Error(`Stem MediaRecorder failed for ${bus}`))
+      recorder.ondataavailable = ({ data }) => {
+        if (failure || data.size === 0)
+          return
+        if (++entry.backlog > 16) {
+          fail(new Error(`Audio stem writer fell behind on ${bus}`))
+          return
+        }
+        entry.pending = entry.pending.then(async () => {
+          const bytes = new Uint8Array(await data.arrayBuffer())
+          let binary = ''
+          for (let i = 0; i < bytes.length; i += 32768)
+            binary += String.fromCharCode(...bytes.subarray(i, i + 32768))
+          await host.writeStemChunk(bus, btoa(binary))
+          entry.backlog--
+        }).catch(fail)
+      }
+      entries.push(entry)
+    }
+
+    for (const entry of entries)
+      entry.recorder.start(500)
+
+    host.finishStemCapture = async () => {
+      await Promise.all(entries.map(async (entry) => {
+        if (entry.recorder.state === 'recording') {
+          await new Promise<void>((resolve) => {
+            entry.recorder.onstop = () => resolve()
+            entry.recorder.stop()
+          })
+        }
+        await entry.pending
+        entry.capture.dispose()
+      }))
+      if (failure)
+        throw failure
+    }
+  }, [...AUDIO_STEM_BUSES])
+  return async () => {
+    await page.evaluate(() => (window as any).finishStemCapture())
+    return rawPaths
+  }
+}
+
+/**
+ * Sample deterministic PNG frames via CDP `Page.captureScreenshot` at the requested FPS.
+ * Frames are written sequentially as `frame-000001.png` ... for CFR FFmpeg encoding.
+ */
+export async function startFrameCapture(page: Page, framesDir: string, fps: number, signal: AbortSignal) {
+  await mkdir(framesDir, { recursive: true })
+  const cdp = await page.context().newCDPSession(page)
+  const intervalMs = 1000 / fps
+  const startedAt = Date.now()
+  const stopController = new AbortController()
+  const activeSignal = AbortSignal.any([signal, stopController.signal])
+  let frameCount = 0
+  let loopError: unknown
+
+  const loop = (async () => {
+    let nextTick = performance.now()
+    while (!activeSignal.aborted) {
+      const targetWait = nextTick - performance.now()
+      if (targetWait > 0) {
+        await new Promise<void>(resolve => setTimeout(resolve, targetWait))
+        if (activeSignal.aborted)
+          break
+      }
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
+      if (activeSignal.aborted)
+        break
+      frameCount += 1
+      const name = `frame-${String(frameCount).padStart(6, '0')}.png`
+      await writeFile(join(framesDir, name), Buffer.from(data, 'base64'))
+      nextTick += intervalMs
+      if (nextTick < performance.now() - intervalMs * 2)
+        nextTick = performance.now()
+    }
+  })().catch((error) => {
+    if (!activeSignal.aborted)
+      loopError = error
+  })
+
+  return async (): Promise<FrameCaptureResult> => {
+    stopController.abort()
+    await loop
+    await cdp.detach().catch(() => undefined)
+    if (loopError)
+      throw loopError
+    if (frameCount < 1)
+      throw new Error('No frames captured during offline frame export')
+    return {
+      frameCount,
+      fps,
+      durationMs: Math.max(1, Date.now() - startedAt),
+      framesDir,
+    }
+  }
 }

@@ -55,3 +55,23 @@ ffmpeg -nostats -i evidence/sync.webm -vf 'scale=16:16,blackdetect=d=0.1' \
 
 - 把查询改为 `?silent` 或 `?black`，正常采集到轨道但没有有效内容，均返回 1。总超时设为 1 秒、提供未消费路线、向录制进程发送 SIGINT 均非零退出，未留下对应成片和临时目录。
 - 本地运行 CLI 契约、JSON 输出、视频路线、自动播放、旁白、打印与音频单元测试，共 63 个文件 617 项通过。Chromium 运行 `hamster.spec.ts` 和 `audio-runtime.spec.ts` 共 12 项通过，包含实际混音、压低音乐与环境声、语音自然结束和恢复音量。音频用例使用测试素材。
+
+## 2026-12-25 离线逐帧 CFR 与独立分轨音频导出（#163）
+
+围绕 [#23](https://github.com/YunYouJun/advjs/issues/23) 拆出的子任务 [#163](https://github.com/YunYouJun/advjs/issues/163) 已在 `adv export` 落地以下可选能力（保持默认 `--mode realtime` 完全兼容，不向 `@advjs/core` 引入 DOM 依赖）：
+
+- **浏览器总线独立分流**：`packages/client/audio/browser.ts` 的 `createBrowserAudioBackend()` 新增 `createBusCapture(bus)`，将指定音频总线（`music`、`ambience`、`voice`、`sfx`、`ui`）的 `GainNode` 接到独立的 `MediaStreamDestination` 并在 `dispose()` 时断开，不改变主输出路由；`useAdvAudio` 透出同名可选方法。
+- **独立分轨导出（`--stems <dir>`）**：`startStemCapture` 同步录制五条总线的 Opus WebM 分轨；`finalizeStems` 重封装有效轨道并为静音或空总线生成对齐的静音 Opus 轨道，计算 `peakDb`、`silent`、`bytes`、`sha256` 后写出 `stems.json` 清单。
+- **离线逐帧恒定帧率导出（`--mode frames --fps <1-60>`，可选 `--keep-frames`）**：`startFrameCapture` 通过 CDP `Page.captureScreenshot`（`fromSurface: true`）按目标帧率采样 PNG 序列；`finalizeFrameVideo` 由 FFmpeg `-fps_mode cfr` 编码 VP9 WebM，若同时指定 `--stems` 则以 `amix=normalize=0` 混入活跃分轨作为主音轨。
+- **原子发布与回滚**：`publishExportArtifacts` 将视频、`record.json`、分轨目录及可选 PNG 序列统一纳入独占创建与 inode 校验回滚。
+
+### 验证结果
+
+- `pnpm --filter advjs build`、`pnpm typecheck` 与定向 `pnpm eslint` 全部通过（`0` 错误）。
+- `tests/unit/audio/browser-stem-capture.test.ts`：`1/1` 通过。
+- `tests/unit/cli/video-export.test.ts`：`7/7` 通过；`tests/unit/cli/cli-contracts.test.ts`：`7/7` 通过。
+- `tests/unit/cli/video-export-cfr-stems.test.ts`：`5/5` 通过（含真实 FFmpeg 分轨重封装与静音填充、CFR VP9 + Opus 混流 `ffprobe` 校验、原子发布冲突回滚，以及真实 Chromium `adv export --mode frames --fps 5 --stems` 端到端隔离验证：`vp9` `5/1` CFR + `opus` 音轨，`music` 与 `voice` 为 `silent: false`，`ambience` / `sfx` / `ui` 为 `silent: true`）。
+
+### 边界说明
+
+- 本轮端到端 Chromium 实测使用本地合成 Web Audio 正弦波与测试页面，未涉及真实《仓鼠》长时长逐帧压测或真人对白口型核对。精灵立绘编辑、图像后处理与 WebRTC 传输继续留在 [#23](https://github.com/YunYouJun/advjs/issues/23) 跟踪。

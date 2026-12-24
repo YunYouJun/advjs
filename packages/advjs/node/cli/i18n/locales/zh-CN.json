@@ -80,13 +80,18 @@
     "url": "本地玩家页面 URL",
     "route": "JSON 路线文件",
     "record": "输出可重放的执行记录 JSON 路径",
+    "mode": "导出模式：realtime（标签页实录）或 frames（离线逐帧 CFR）",
+    "fps": "逐帧导出目标帧率（1–60）",
+    "stems": "输出独立分轨音频目录（BGM/环境/配音/音效/UI）",
+    "keep_frames": "逐帧导出时保留 PNG 序列目录",
     "start": "开始按钮选择器",
     "until": "进入指定章节 ID 时停止",
     "offset": "音频偏移毫秒数（负值提前）",
     "delay": "自动翻页延迟（毫秒）",
     "timeout": "总超时（秒）",
     "video_saved": "视频已保存到",
-    "record_saved": "执行记录已保存到"
+    "record_saved": "执行记录已保存到",
+    "stems_saved": "分轨音频已保存到"
   },
   "config": {
     "desc": "合并配置到单个文件",

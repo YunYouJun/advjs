@@ -1,5 +1,6 @@
 import type { AudioBackend, AudioEngine } from '@advjs/audio'
-import type { AdvGameConfig, AudioUserSettings, RuntimeEffect, RuntimeState, VoiceAlignment, VoiceAlignmentUnit } from '@advjs/types'
+import type { AdvGameConfig, AudioBus, AudioUserSettings, RuntimeEffect, RuntimeState, VoiceAlignment, VoiceAlignmentUnit } from '@advjs/types'
+import type { BrowserAudioBusCapture } from '../audio'
 import { createAudioEngine, normalizeAudioLocale, parseAudioUserSettings, parseVoiceAlignment, resolveVoiceTake, voiceAlignmentUnitAt } from '@advjs/audio'
 import { readonly, shallowRef } from 'vue'
 import { createBrowserAudioBackend, getBrowserAudioCapabilities, resolveBrowserAudioAsset } from '../audio'
@@ -286,6 +287,10 @@ export function useAdvAudio(options: {
       return await audio.playUi(cue)
     },
     inspect() { return getEngine().inspect() },
+    createBusCapture(bus: Exclude<AudioBus, 'master'>): BrowserAudioBusCapture | undefined {
+      const candidate = backend as AudioBackend & { createBusCapture?: (bus: Exclude<AudioBus, 'master'>) => BrowserAudioBusCapture }
+      return typeof candidate.createBusCapture === 'function' ? candidate.createBusCapture(bus) : undefined
+    },
     pause() { getEngine().pause() },
     resume() { return getEngine().resume() },
     dispose() {

@@ -1,7 +1,9 @@
 import type { Argv } from 'yargs'
+import type { AudioStemBus } from './video/capture'
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { constants, existsSync } from 'node:fs'
-import { copyFile, link, mkdir, mkdtemp, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { copyFile, link, mkdir, mkdtemp, readdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import process from 'node:process'
 import { promisify } from 'node:util'
@@ -9,12 +11,40 @@ import { consola } from 'consola'
 import { dirname, join, resolve } from 'pathe'
 import { t } from './i18n'
 import { runCliCommand } from './output'
-import { startCapture } from './video/capture'
+import { AUDIO_STEM_BUSES, startCapture, startFrameCapture, startStemCapture } from './video/capture'
 import { parseRoute, playRoute } from './video/route'
 
 const execute = promisify(execFile)
 
-export function validateTarget(url: string, output: string, width: number, height: number, timeout: number, delay: number, record?: string) {
+export type VideoExportMode = 'realtime' | 'frames'
+
+export interface AudioStemManifestEntry {
+  bus: AudioStemBus
+  file: string
+  mimeType: 'audio/webm'
+  bytes: number
+  sha256: string
+  peakDb: number | null
+  silent: boolean
+}
+
+export interface AudioStemsManifest {
+  schemaVersion: 1
+  audioOffsetMs: number
+  durationMs: number
+  stems: AudioStemManifestEntry[]
+}
+
+export function validateTarget(
+  url: string,
+  output: string,
+  width: number,
+  height: number,
+  timeout: number,
+  delay: number,
+  record?: string,
+  options?: { mode?: string, fps?: number, stems?: string, keepFrames?: boolean },
+) {
   const target = new URL(url)
   if (target.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || target.username || target.password)
     throw new Error('Expected a trusted local HTTP player URL')
@@ -26,12 +56,26 @@ export function validateTarget(url: string, output: string, width: number, heigh
     throw new Error('Expected even dimensions between 2 and 4096')
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 86400 || !Number.isInteger(delay) || delay < 0 || delay > 60000)
     throw new Error('Invalid timeout (1–86400 s) or delay (0–60000 ms)')
+  const mode = options?.mode ?? 'realtime'
+  if (mode !== 'realtime' && mode !== 'frames')
+    throw new Error('Invalid export mode (expected realtime or frames)')
+  const fps = options?.fps ?? 30
+  if (!Number.isInteger(fps) || fps < 1 || fps > 60)
+    throw new Error('Invalid fps (expected integer 1–60)')
+  if (options?.stems !== undefined && !options.stems.trim())
+    throw new Error('Expected a non-empty stems directory path')
+  if (options?.keepFrames && mode !== 'frames')
+    throw new Error('--keep-frames requires --mode frames')
 }
 
 interface Options {
   url: string
   output: string
   record?: string
+  mode: VideoExportMode
+  fps: number
+  stems?: string
+  keepFrames?: boolean
   width: number
   height: number
   timeout: number
@@ -59,6 +103,145 @@ async function finalizeVideo(raw: string, result: string, offset: number, signal
   if (!(peak > -90))
     throw new Error('Silent or missing tab audio')
   return peak
+}
+
+function parsePeakDb(stderr: string): number | null {
+  const raw = stderr.match(/max_volume: ([-.\d]+|-inf) dB/)?.[1]
+  if (!raw || raw === '-inf')
+    return null
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : null
+}
+
+/**
+ * Remux raw per-bus Opus WebM stems, generate aligned silent Opus tracks for quiet/empty buses,
+ * compute peak dBFS + SHA-256, and emit `stems.json`.
+ */
+export async function finalizeStems(params: {
+  rawStemsDir: string
+  outputStemsDir: string
+  durationMs: number
+  audioOffsetMs: number
+  signal: AbortSignal
+}): Promise<AudioStemsManifest> {
+  await mkdir(params.outputStemsDir, { recursive: true })
+  const stems: AudioStemManifestEntry[] = []
+  const durationSec = Math.max(0.1, params.durationMs / 1000).toFixed(3)
+  const flags = ['-nostdin', '-hide_banner', '-nostats', '-xerror']
+
+  for (const bus of AUDIO_STEM_BUSES) {
+    const rawFile = join(params.rawStemsDir, `raw-${bus}.webm`)
+    const outFileName = `${bus}.webm`
+    const outFile = join(params.outputStemsDir, outFileName)
+    const rawStat = await stat(rawFile).catch(() => undefined)
+    let peakDb: number | null = null
+
+    if (rawStat && rawStat.size > 0) {
+      const remuxArgs = [
+        ...flags,
+        ...(params.audioOffsetMs ? ['-itsoffset', String(params.audioOffsetMs / 1000)] : []),
+        '-i',
+        rawFile,
+        '-map',
+        '0:a:0',
+        '-c:a',
+        'copy',
+        outFile,
+        '-map',
+        '0:a:0',
+        '-af',
+        'volumedetect',
+        '-f',
+        'null',
+        '-',
+      ]
+      try {
+        const { stderr } = await execute('ffmpeg', remuxArgs, { signal: params.signal })
+        peakDb = parsePeakDb(stderr)
+      }
+      catch {
+        // If MediaRecorder emitted only header bytes for an unused bus, emit a valid aligned silent stem.
+        await unlink(outFile).catch(() => undefined)
+        await execute('ffmpeg', [...flags, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', durationSec, '-c:a', 'libopus', '-b:a', '128k', outFile], { signal: params.signal })
+        peakDb = null
+      }
+    }
+    else {
+      await execute('ffmpeg', [...flags, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', durationSec, '-c:a', 'libopus', '-b:a', '128k', outFile], { signal: params.signal })
+      peakDb = null
+    }
+
+    const bytes = await readFile(outFile)
+    const sha256 = createHash('sha256').update(bytes).digest('hex')
+    stems.push({
+      bus,
+      file: outFileName,
+      mimeType: 'audio/webm',
+      bytes: bytes.byteLength,
+      sha256,
+      peakDb,
+      silent: peakDb === null || !(peakDb > -90),
+    })
+  }
+
+  const manifest: AudioStemsManifest = {
+    schemaVersion: 1,
+    audioOffsetMs: params.audioOffsetMs,
+    durationMs: params.durationMs,
+    stems,
+  }
+  await writeFile(join(params.outputStemsDir, 'stems.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+  return manifest
+}
+
+/**
+ * Encode numbered PNG frames into a constant-frame-rate VP9 WebM.
+ * Optionally mixes active stem audio tracks into the output container using `amix=normalize=0`.
+ */
+export async function finalizeFrameVideo(params: {
+  framesDir: string
+  fps: number
+  result: string
+  signal: AbortSignal
+  stemsDir?: string
+  stemsManifest?: AudioStemsManifest
+}): Promise<number | null> {
+  const flags = ['-nostdin', '-hide_banner', '-nostats', '-xerror']
+  const activeStems = params.stemsDir && params.stemsManifest
+    ? params.stemsManifest.stems.filter(stem => !stem.silent)
+    : []
+  const inputs = ['-framerate', String(params.fps), '-i', join(params.framesDir, 'frame-%06d.png')]
+  const args = [...flags, ...inputs]
+
+  if (activeStems.length > 0 && params.stemsDir) {
+    for (const stem of activeStems)
+      args.push('-i', join(params.stemsDir, stem.file))
+    if (activeStems.length === 1) {
+      args.push('-map', '0:v:0', '-map', '1:a:0', '-c:a', 'libopus', '-b:a', '160k')
+    }
+    else {
+      const labels = activeStems.map((_, idx) => `[${idx + 1}:a:0]`).join('')
+      args.push('-filter_complex', `${labels}amix=inputs=${activeStems.length}:normalize=0:duration=longest[aout]`, '-map', '0:v:0', '-map', '[aout]', '-c:a', 'libopus', '-b:a', '160k')
+    }
+  }
+  else {
+    args.push('-map', '0:v:0', '-an')
+  }
+
+  args.push('-r', String(params.fps), '-fps_mode', 'cfr', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-crf', '24', '-b:v', '0', params.result)
+  await execute('ffmpeg', args, { signal: params.signal })
+
+  // Verify video contains at least one visible non-black frame.
+  const visible = 'blackframe=amount=0:threshold=30,metadata=mode=select:key=lavfi.blackframe.pblack:value=99.5:function=less,metadata=mode=print:file=-'
+  const { stdout } = await execute('ffmpeg', [...flags, '-i', params.result, '-map', '0:v:0', '-vf', visible, '-frames:v', '1', '-f', 'null', '-'], { signal: params.signal })
+  if (!/lavfi\.blackframe\.pblack=\d{1,2}\b/.test(stdout))
+    throw new Error('Black or missing frame video')
+
+  if (activeStems.length > 0) {
+    const { stderr } = await execute('ffmpeg', [...flags, '-i', params.result, '-map', '0:a:0', '-af', 'volumedetect', '-f', 'null', '-'], { signal: params.signal })
+    return parsePeakDb(stderr)
+  }
+  return null
 }
 
 async function publishExclusiveFile(source: string, target: string) {
@@ -89,11 +272,26 @@ export async function publishExportArtifacts(params: {
   output: string
   recordTemp?: string
   record?: string
+  stemsTempDir?: string
+  stems?: string
+  framesTempDir?: string
+  framesDir?: string
 }) {
   const created: Array<{ path: string, ino: bigint, dev: bigint }> = []
   const recordCreated = async (path: string) => {
     const info = await stat(path, { bigint: true })
     created.push({ path, ino: info.ino, dev: info.dev })
+  }
+  const publishDirectoryFiles = async (srcDir: string, dstDir: string) => {
+    const entries = await readdir(srcDir, { withFileTypes: true })
+    await mkdir(dstDir, { recursive: true })
+    for (const entry of entries) {
+      if (!entry.isFile())
+        continue
+      const dst = join(dstDir, entry.name)
+      await publishExclusiveFile(join(srcDir, entry.name), dst)
+      await recordCreated(dst)
+    }
   }
   try {
     await publishExclusiveFile(params.videoTemp, params.output)
@@ -102,6 +300,10 @@ export async function publishExportArtifacts(params: {
       await publishExclusiveFile(params.recordTemp, params.record)
       await recordCreated(params.record)
     }
+    if (params.stems && params.stemsTempDir)
+      await publishDirectoryFiles(params.stemsTempDir, params.stems)
+    if (params.framesDir && params.framesTempDir)
+      await publishDirectoryFiles(params.framesTempDir, params.framesDir)
   }
   catch (error) {
     const cleanupErrors: string[] = []
@@ -124,14 +326,23 @@ export async function publishExportArtifacts(params: {
 }
 
 async function exportVideo(options: Options) {
-  const { url, output, record, width, height, timeout, delay, route, start, until } = options
-  validateTarget(url, output, width, height, timeout, delay, record)
+  const { url, output, record, mode, fps, stems, keepFrames, width, height, timeout, delay, route, start, until } = options
+  validateTarget(url, output, width, height, timeout, delay, record, { mode, fps, stems, keepFrames })
   if (!Number.isInteger(options.audioOffset) || Math.abs(options.audioOffset) > 2000)
     throw new Error('Invalid audio offset (±2000 ms)')
   if (existsSync(output))
     throw new Error(`Output already exists: ${output}`)
   if (record && existsSync(record))
     throw new Error(`Record already exists: ${record}`)
+  if (stems && existsSync(stems)) {
+    const existing = await readdir(stems)
+    if (existing.length > 0)
+      throw new Error(`Stems directory is not empty: ${stems}`)
+  }
+  const framesTargetDir = keepFrames ? `${output.slice(0, -5)}.frames` : undefined
+  if (framesTargetDir && existsSync(framesTargetDir))
+    throw new Error(`Frames directory already exists: ${framesTargetDir}`)
+
   const steps = parseRoute(route ? JSON.parse(await readFile(route, 'utf8')) : [])
   const require = createRequire(resolve('package.json'))
   let chromium: typeof import('@playwright/test').chromium
@@ -145,6 +356,9 @@ async function exportVideo(options: Options) {
   await mkdir(dirname(output), { recursive: true })
   const dir = await mkdtemp(join(dirname(output), '.adv-export-'))
   const raw = join(dir, 'raw.webm')
+  const rawStemsDir = join(dir, 'raw-stems')
+  const stemsTempDir = stems ? join(dir, 'stems') : undefined
+  const framesTempDir = mode === 'frames' ? join(dir, 'frames') : undefined
   const result = join(dir, 'video.webm')
   const controller = new AbortController()
   const interrupt = () => controller.abort(new Error('Export interrupted'))
@@ -161,6 +375,8 @@ async function exportVideo(options: Options) {
     })
     const { signal } = controller
     let playback: Awaited<ReturnType<typeof playRoute>>
+    let durationMs = 0
+    let frameCount: number | undefined
     signal.addEventListener('abort', () => {
       void browser.close()
     }, { once: true })
@@ -182,18 +398,51 @@ async function exportVideo(options: Options) {
         })
       }
       await page.addStyleTag({ content: '#__advjs-devtools-container__ { display: none !important }' })
-      const finish = await startCapture(page, raw, error => controller.abort(error))
+      const startedAt = Date.now()
+      const finishVideo = mode === 'realtime'
+        ? await startCapture(page, raw, error => controller.abort(error))
+        : undefined
+      const finishStems = stems
+        ? await startStemCapture(page, rawStemsDir, error => controller.abort(error))
+        : undefined
+      const finishFrames = mode === 'frames' && framesTempDir
+        ? await startFrameCapture(page, framesTempDir, fps, signal)
+        : undefined
+
       if (start)
         await page.locator(start).click()
       else if (!await page.evaluate(() => (window as any).$adv.$audio.unlock()))
         throw new Error('Cannot unlock player audio. Use --start from the title page.')
       playback = await playRoute(page, steps, delay, signal, until, { collectRecord: Boolean(record) })
-      await finish()
+      if (finishFrames) {
+        const frames = await finishFrames()
+        frameCount = frames.frameCount
+      }
+      if (finishStems)
+        await finishStems()
+      if (finishVideo)
+        await finishVideo()
+      durationMs = Math.max(1, Date.now() - startedAt)
     }
     finally {
       await browser.close()
     }
-    const peak = await finalizeVideo(raw, result, options.audioOffset, signal)
+
+    let stemsManifest: AudioStemsManifest | undefined
+    if (stemsTempDir) {
+      stemsManifest = await finalizeStems({
+        rawStemsDir,
+        outputStemsDir: stemsTempDir,
+        durationMs,
+        audioOffsetMs: options.audioOffset,
+        signal,
+      })
+    }
+
+    const peak = mode === 'frames' && framesTempDir
+      ? await finalizeFrameVideo({ framesDir: framesTempDir, fps, result, signal, stemsDir: stemsTempDir, stemsManifest })
+      : await finalizeVideo(raw, result, options.audioOffset, signal)
+
     let recordTemp: string | undefined
     if (record) {
       if (!playback.record)
@@ -202,11 +451,24 @@ async function exportVideo(options: Options) {
       await writeFile(recordTemp, `${JSON.stringify(playback.record, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
     }
     signal.throwIfAborted()
-    await publishExportArtifacts({ videoTemp: result, output, recordTemp, record })
+    await publishExportArtifacts({
+      videoTemp: result,
+      output,
+      recordTemp,
+      record,
+      stemsTempDir,
+      stems,
+      framesTempDir: framesTargetDir ? framesTempDir : undefined,
+      framesDir: framesTargetDir,
+    })
     const { record: _executionRecord, ...summary } = playback
     return {
       output: resolve(output),
       ...(record ? { record: resolve(record) } : {}),
+      ...(stems ? { stems: resolve(stems), stemsCount: stemsManifest?.stems.length ?? 0 } : {}),
+      ...(framesTargetDir ? { framesDir: resolve(framesTargetDir) } : {}),
+      mode,
+      ...(frameCount !== undefined ? { fps, frameCount } : {}),
       width,
       height,
       peak,
@@ -228,6 +490,10 @@ export function installExportCommand(cli: Argv) {
   cli.command('export', t('export.desc'), args => args
     .option('url', { type: 'string', demandOption: true, describe: t('export.url') })
     .option('output', { type: 'string', default: 'dist/videos/game.webm' })
+    .option('mode', { type: 'string', default: 'realtime', choices: ['realtime', 'frames'] as const, describe: t('export.mode') })
+    .option('fps', { type: 'number', default: 30, describe: t('export.fps') })
+    .option('stems', { type: 'string', describe: t('export.stems') })
+    .option('keep-frames', { type: 'boolean', default: false, describe: t('export.keep_frames') })
     .option('record', { type: 'string', describe: t('export.record') })
     .option('route', { type: 'string', describe: t('export.route') })
     .option('start', { type: 'string', describe: t('export.start') })
@@ -237,11 +503,22 @@ export function installExportCommand(cli: Argv) {
     .option('audio-offset', { type: 'number', default: 0, describe: t('export.offset') })
     .option('delay', { type: 'number', default: 2000, describe: t('export.delay') })
     .option('timeout', { type: 'number', default: 3600, describe: t('export.timeout') }), async (argv) => {
-    const data = await runCliCommand({ command: 'export', json: !!argv.json, run: () => exportVideo({ ...argv, audioOffset: argv['audio-offset'] }) })
+    const data = await runCliCommand({
+      command: 'export',
+      json: !!argv.json,
+      run: () => exportVideo({
+        ...argv,
+        mode: argv.mode as VideoExportMode,
+        keepFrames: argv['keep-frames'],
+        audioOffset: argv['audio-offset'],
+      }),
+    })
     if (data && !argv.json) {
       consola.success(t('export.video_saved'), data.output)
       if (data.record)
         consola.success(t('export.record_saved'), data.record)
+      if (data.stems)
+        consola.success(t('export.stems_saved'), data.stems)
     }
   })
 }

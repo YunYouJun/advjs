@@ -208,20 +208,24 @@ pnpm exec adv export --url http://localhost:3457/ \
 
 ### 录制参数与限制
 
-| 参数                  | 默认值                  | 行为                                                                                |
-| --------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
-| `--output`            | `dist/videos/game.webm` | 新建文件，拒绝覆盖                                                                  |
-| `--record`            | 不输出                  | 导出成功后新建 `.json` 文件，保存完整 `trace`、`timeline` 与无选择器 `replayRoute`  |
-| `--width`、`--height` | 1920、1080              | 每边取 2 至 4096 的偶数，受当前 Chromium 支持能力限制                               |
-| `--delay`             | 2000                    | 文本和语音完成后的自动翻页等待毫秒数，可设 0 至 60000                               |
-| `--until`             | 播到结局                | 进入指定章节后停下，保留约 1.2 秒尾帧                                               |
-| `--timeout`           | 3600                    | 录制和封装超时秒数，上限 86400                                                      |
-| `--audio-offset`      | 0                       | 音频时间戳偏移毫秒数，范围 ±2000。若校准测得声音晚 95 毫秒，传 `--audio-offset=-95` |
-| `--json`              | 关闭                    | 返回路径、尺寸、音频峰值（dBFS）、经过的章节、已执行步骤数和终点                    |
+| 参数                  | 默认值                  | 行为                                                                                                          |
+| --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `--output`            | `dist/videos/game.webm` | 新建文件，拒绝覆盖                                                                                            |
+| `--mode`              | `realtime`              | `realtime`（标签页实时采集 VP9+Opus）或 `frames`（通过 CDP `Page.captureScreenshot` 采样 PNG 并编码恒定帧率） |
+| `--fps`               | 30                      | `--mode frames` 的目标恒定帧率（整数 1 至 60）                                                                |
+| `--stems`             | 不输出                  | 输出独立分轨音频目录（`music.webm`、`ambience.webm`、`voice.webm`、`sfx.webm`、`ui.webm` 与 `stems.json`）    |
+| `--keep-frames`       | 关闭                    | 与 `--mode frames` 配合保留 PNG 序列目录（`<output>.frames/`）                                                |
+| `--record`            | 不输出                  | 导出成功后新建 `.json` 文件，保存完整 `trace`、`timeline` 与无选择器 `replayRoute`                            |
+| `--width`、`--height` | 1920、1080              | 每边取 2 至 4096 的偶数，受当前 Chromium 支持能力限制                                                         |
+| `--delay`             | 2000                    | 文本和语音完成后的自动翻页等待毫秒数，可设 0 至 60000                                                         |
+| `--until`             | 播到结局                | 进入指定章节后停下，保留约 1.2 秒尾帧                                                                         |
+| `--timeout`           | 3600                    | 录制和封装超时秒数，上限 86400                                                                                |
+| `--audio-offset`      | 0                       | 音频时间戳偏移毫秒数，范围 ±2000。若校准测得声音晚 95 毫秒，传 `--audio-offset=-95`                           |
+| `--json`              | 关闭                    | 返回路径、尺寸、音频峰值（dBFS）、经过的章节、已执行步骤数和终点                                              |
 
 自动播放保留分页和语音等待逻辑。页面操作等待上限为 20 秒，剧情节点连续 120 秒无进展会报错。不支持当前标签页采集、音频引擎报错、全黑、没有音轨或整段近乎静音时，命令失败并清理临时文件。请检查音乐和语音资源、浏览器版本与音量。命令不会调用配音服务。
 
-画面以 VP9 可变帧率编码，目标 30 fps，音频为标签页混合的 Opus。机器负载、静止画面、远程资源与浏览器调度会改变帧间隔和时长。FFmpeg 重新封装以便拖动定位。需要 MP4 时可执行以下转换。
+画面默认以 VP9 可变帧率编码（`--mode realtime`），目标 30 fps，音频为标签页混合的 Opus。传入 `--mode frames --fps 30` 时改用 CDP 逐帧采样 PNG 并经 FFmpeg 编码为恒定帧率（CFR）VP9 WebM；传入 `--stems <dir>` 时同步采集五条独立音频总线并写出含 `sha256`、`bytes`、`peakDb` 与 `silent` 的 `stems.json` 清单（安静总线会生成对齐的静音 Opus 轨道并标注 `silent: true`，不中断导出）。机器负载、静止画面、远程资源与浏览器调度仍可能影响实时采样间隔。FFmpeg 重新封装以便拖动定位。需要 MP4 时可执行以下转换。
 
 ```bash
 ffmpeg -i dist/videos/hamster.webm -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart dist/videos/hamster.mp4

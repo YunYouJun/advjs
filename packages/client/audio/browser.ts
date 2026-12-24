@@ -12,8 +12,18 @@ export interface BrowserAudioBackendOptions {
   userAgent?: string
 }
 
+export interface BrowserAudioBusCapture {
+  stream: MediaStream
+  dispose: () => void
+}
+
+export interface BrowserAudioBackend extends AudioBackend {
+  /** Tap a single audio bus GainNode without altering main playback routing. */
+  createBusCapture: (bus: Exclude<AudioBus, 'master'>) => BrowserAudioBusCapture
+}
+
 /** The only DOM/Web Audio adapter. Neither Runtime nor the shared engine imports it. */
-export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = {}): AudioBackend {
+export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = {}): BrowserAudioBackend {
   let context = options.context
   let disposed = false
   const graph = new Map<AudioBus, GainNode>()
@@ -449,6 +459,29 @@ export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = 
       disposed = true
       if (context?.state !== 'closed')
         void context?.close().catch(() => {})
+    },
+    createBusCapture(bus: Exclude<AudioBus, 'master'>): BrowserAudioBusCapture {
+      const current = audioContext()
+      const source = graph.get(bus)
+      if (!source)
+        throw new Error(`Audio bus unavailable: ${bus}`)
+      const destination = current.createMediaStreamDestination()
+      source.connect(destination)
+      let closed = false
+      return {
+        stream: destination.stream,
+        dispose() {
+          if (closed)
+            return
+          closed = true
+          try {
+            source.disconnect(destination)
+          }
+          catch { /* Already disconnected during backend dispose. */ }
+          for (const track of destination.stream.getTracks())
+            track.stop()
+        },
+      }
     },
   }
 }

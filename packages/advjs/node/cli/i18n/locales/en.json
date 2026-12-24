@@ -80,13 +80,18 @@
     "url": "Local player URL",
     "route": "JSON route file",
     "record": "Write replayable execution record JSON",
+    "mode": "Export mode: realtime (tab capture) or frames (offline CFR PNG sequence)",
+    "fps": "Target frame rate for frame-by-frame export (1-60)",
+    "stems": "Output directory for independent audio stems (music/ambience/voice/sfx/ui)",
+    "keep_frames": "Keep captured PNG frame sequence directory",
     "start": "Start button selector",
     "until": "Stop on entering chapter ID",
     "offset": "Audio offset in ms (negative advances)",
     "delay": "Auto delay (ms)",
     "timeout": "Total timeout (s)",
     "video_saved": "Video saved to",
-    "record_saved": "Execution record saved to"
+    "record_saved": "Execution record saved to",
+    "stems_saved": "Audio stems saved to"
   },
   "config": {
     "desc": "Merge Config to a single file",
