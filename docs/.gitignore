@@ -1,4 +1,5 @@
 .vitepress/cache
+.vitepress/.temp
 
 # typedoc
 api/
