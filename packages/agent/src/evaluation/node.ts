@@ -1,6 +1,9 @@
-import type { CreativeEvaluationSink } from './execution'
 import { mkdir, open } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+
+export interface CreativeEvaluationSink {
+  write: (name: string, value: unknown) => Promise<string>
+}
 
 /** Exclusive immutable JSON evidence. Unknown/partial outcomes cannot be silently overwritten. */
 export function createCreativeEvaluationFileSink(directory: string): CreativeEvaluationSink {

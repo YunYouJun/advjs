@@ -94,10 +94,10 @@ describe('single authoring agent backbone and compatibility boundaries (S1/S2)',
     currentFsMock = mockFs
   })
 
-  it('preserves the /tabs/workspace/creative-team compatibility route', () => {
+  it('retires the legacy /tabs/workspace/creative-team route', () => {
     const routerSource = readFileSync(resolve(import.meta.dirname, '../router/index.ts'), 'utf8')
-    expect(routerSource).toContain('path: \'workspace/creative-team\'')
-    expect(routerSource).toContain('CreativeTeamPage.vue')
+    expect(routerSource).not.toContain('workspace/creative-team')
+    expect(routerSource).not.toContain('CreativeTeamPage.vue')
   })
 
   it('blocks new starts on reconcile_required and omitted activeReservationCount with reservedMicroPoints', async () => {

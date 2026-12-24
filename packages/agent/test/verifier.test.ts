@@ -4,7 +4,6 @@ import * as advCore from '@advjs/core'
 import { compileProject } from '@advjs/core'
 import { describe, expect, it, vi } from 'vitest'
 import { assertVerifierNarrativeSource, assertVerifierReadPath, assertVerifierWritePath, buildVerifierEvaluationMetrics, computeAgentProjectRevision, computeCanonicalProjectRevision, createVerifierMediaCoverage, createVerifierNarrativeReview, createVerifierVoiceCoverage, extractVerifierFindings, parseVerifierMediaCoverage, parseVerifierNarrativeConcern, parseVerifierNarrativeReview, parseVerifierReport, parseVerifierVoiceCoverage, summarizeVerifierEvaluationSuite, summarizeVerifierReport, VERIFIER_DEFAULT_LIMITS, VERIFIER_HARD_LIMITS, VERIFIER_OBSERVATION_LIMITS, VERIFIER_UNVERIFIED_SCOPES, VerifierError, verifyProject } from '../src'
-import { parseCreativeProject } from '../src/creative-team'
 import frozen from './fixtures/creative-team/v2/project.json'
 
 const stationScenarios: VerifierScenario[] = [
@@ -440,7 +439,7 @@ describe('standalone deterministic verifier (P4)', () => {
     expect(() => parseVerifierReport(forgedSameChapter)).toThrow(/ending evidence/)
   })
 
-  it('verifies a project larger than 48 KiB locally without parseCreativeProject budget failure (S5)', async () => {
+  it('verifies a project larger than 48 KiB locally (S5)', async () => {
     const loreChunk = '车站失物招领处保留着泛黄的时刻表与旧车票记录。\n'
     const oversizedWorld = `# 雨夜车站设定档案\n${loreChunk.repeat(1200)}`
     const files: Record<string, string> = {
@@ -450,10 +449,6 @@ describe('standalone deterministic verifier (P4)', () => {
     }
     const totalBytes = Object.values(files).reduce((sum, content) => sum + new TextEncoder().encode(content).byteLength, 0)
     expect(totalBytes).toBeGreaterThan(48 * 1024)
-
-    // The model-request boundary still enforces its 48 KiB budget.
-    const legacyRevision = await computeAgentProjectRevision(files)
-    expect(() => parseCreativeProject({ id: frozen.id, revision: legacyRevision, files })).toThrow(/48|budget/i)
 
     // Standalone local verifier succeeds with zero 48 KiB coupling.
     const report = await verifyProject({

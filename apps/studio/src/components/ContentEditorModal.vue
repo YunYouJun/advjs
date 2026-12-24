@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useCollabRoom } from '../composables/useCollabRoom'
@@ -35,7 +35,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const CreativeTeamModal = defineAsyncComponent(() => import('./creative-team/CreativeTeamModal.vue'))
 const router = useRouter()
 const authStore = useAuthStore()
 const collab = useCollabRoom()
@@ -43,13 +42,6 @@ const activeTab = defineModel<'form' | 'markdown' | 'ai'>('activeTab', { default
 const markdownOpened = ref(false)
 const localMarkdown = ref('')
 const isCollabToggling = ref(false)
-const showCreativeTeam = ref(false)
-const creativeTeamOpened = ref(false)
-
-function openCreativeTeam() {
-  creativeTeamOpened.value = true
-  showCreativeTeam.value = true
-}
 
 const tabItems = computed(() => {
   const items = [
@@ -143,12 +135,6 @@ function handleSave() {
     emit('syncFromMarkdown', localMarkdown.value)
   emit('save')
 }
-
-function handleCreativeNavigate() {
-  showCreativeTeam.value = false
-  // The existing content editor keeps its local draft when closed.
-  handleCancel()
-}
 </script>
 
 <template>
@@ -166,9 +152,6 @@ function handleCreativeNavigate() {
           </SButton>
         </template>
         <template #end>
-          <SButton variant="ghost" size="sm" @click="openCreativeTeam">
-            {{ t('creativeTeam.title') }}
-          </SButton>
           <SButton
             :disabled="isSaving || Boolean(markdownError)"
             variant="primary"
@@ -249,8 +232,6 @@ function handleCreativeNavigate() {
       </div>
     </SContent>
   </SModal>
-  <!-- Keep the wrapper mounted through dismissal; modal content remains lazy. -->
-  <CreativeTeamModal v-if="creativeTeamOpened" :is-open="showCreativeTeam" :initial-partner="monacoFilename?.includes('character') ? 'character-designer' : 'writer'" @close="showCreativeTeam = false" @navigate="handleCreativeNavigate" />
 </template>
 
 <style scoped>

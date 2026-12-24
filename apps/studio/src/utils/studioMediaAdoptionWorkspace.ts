@@ -15,9 +15,8 @@ import {
   verifyMediaCandidateIntegrity,
 } from '@advjs/agent'
 import { compileProject } from '@advjs/core'
-import { inspectCreativeImage } from './creativeImage'
-import { inspectCreativeVoice } from './creativeVoiceImport'
 import { commitStudioProjectFiles } from './nativeProjectMutation'
+import { inspectStudioImage, inspectStudioVoice } from './studioMediaInspectors'
 
 const UTC_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u
 const CONTROL_CHAR_RE = /\p{Cc}/u
@@ -59,8 +58,8 @@ export interface StudioMediaAdoptionWorkspaceOptions {
   /** Authoritative server allowlist required when adopting `managed-job` candidates. */
   readonly allowedCapabilities?: readonly string[]
   readonly assertCurrent?: () => void
-  readonly inspectImage?: typeof inspectCreativeImage
-  readonly inspectVoice?: typeof inspectCreativeVoice
+  readonly inspectImage?: typeof inspectStudioImage
+  readonly inspectVoice?: typeof inspectStudioVoice
   readonly now?: () => string
 }
 
@@ -159,8 +158,8 @@ function assertAuditionConfirmation(
  */
 export function createStudioMediaAdoptionWorkspace(options: StudioMediaAdoptionWorkspaceOptions) {
   const { fs, projectId, workspaceId, hostCapabilities, allowedCapabilities, assertCurrent } = options
-  const inspectImage = options.inspectImage ?? inspectCreativeImage
-  const inspectVoice = options.inspectVoice ?? inspectCreativeVoice
+  const inspectImage = options.inspectImage ?? inspectStudioImage
+  const inspectVoice = options.inspectVoice ?? inspectStudioVoice
   const now = options.now ?? (() => new Date().toISOString())
 
   async function snapshotFiles(scope: IFileSystem = fs): Promise<Record<string, string>> {

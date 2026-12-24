@@ -4,8 +4,7 @@ import { resolve } from 'node:path'
 import { compileProject } from '@advjs/core'
 import { reviewMarkdownStoryProposal } from '@advjs/core/project'
 import { describe, expect, it } from 'vitest'
-import { AgentProposalReviewService, computeAgentProjectRevision, computeCandidateFingerprint, computeCanonicalProjectRevision, computeContextFingerprint, computeRequestFingerprint, createStudioAgentProjectWorkspace } from '../src'
-import { runCreativePlaytest } from '../src/creative-team'
+import { AgentProposalReviewService, computeAgentProjectRevision, computeCandidateFingerprint, computeCanonicalProjectRevision, computeContextFingerprint, computeRequestFingerprint, createStudioAgentProjectWorkspace, verifyProject } from '../src'
 
 interface RainNightStationFixture {
   id: string
@@ -71,14 +70,14 @@ describe('studio authoring agent P1/P2 offline validation (rain-night-station)',
     expect(storyReview.fileDiffs[0]?.path).toBe(stationPath)
 
     const revisedFiles = { ...fixture.files, [stationPath]: revisedStation }
-    const playtest = await runCreativePlaytest({
+    const playtest = await verifyProject({
       project: {
         id: fixture.id,
         revision: await computeAgentProjectRevision(revisedFiles),
         files: revisedFiles,
       },
       scenarios: stationScenarios,
-    })
+    }, { allowEmptyAssetManifest: true })
     expect(playtest.executions).toHaveLength(2)
     expect(playtest.executions.every(item => item.status === 'passed')).toBe(true)
 
@@ -143,14 +142,14 @@ describe('studio authoring agent P1/P2 offline validation (rain-night-station)',
     })
     expect(storyReview.canApply).toBe(true)
 
-    const playtest = await runCreativePlaytest({
+    const playtest = await verifyProject({
       project: {
         id: fixture.id,
         revision: await computeAgentProjectRevision(swappedFiles),
         files: swappedFiles,
       },
       scenarios: stationScenarios,
-    })
+    }, { allowEmptyAssetManifest: true })
     expect(playtest.executions).toHaveLength(2)
     expect(playtest.executions.every(item => item.status === 'failed')).toBe(true)
     expect(playtest.executions.every(item => item.code === 'ending_mismatch')).toBe(true)
