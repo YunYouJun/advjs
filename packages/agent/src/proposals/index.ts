@@ -1,4 +1,5 @@
 export * from './candidate'
 export * from './file-system'
+export * from './fingerprints'
 export * from './flow'
 export * from './review'

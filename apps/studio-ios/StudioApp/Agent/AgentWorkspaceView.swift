@@ -70,7 +70,11 @@ struct AgentWorkspaceView: View {
                 }
             }
             .navigationDestination(item: $reviewProposal) { item in
-                ProposalReviewView(session: session, proposal: item.proposal) { changedCount in
+                ProposalReviewView(
+                    session: session,
+                    proposal: item.proposal,
+                    expectedProjectID: item.expectedProjectID
+                ) { changedCount in
                     appliedNotice = String(localized: "Applied changes to \(changedCount, format: .number) file(s).")
                 }
             }
@@ -211,13 +215,21 @@ struct AgentWorkspaceView: View {
             }
 
             if let proposal = task.proposal {
-                Button {
-                    reviewProposal = IdentifiableProposal(proposal: proposal)
-                } label: {
-                    Label("Review Proposal (\(proposal.patches.count, format: .number))", systemImage: "doc.text.magnifyingglass")
+                if task.projectID == session.id {
+                    Button {
+                        reviewProposal = IdentifiableProposal(proposal: proposal, expectedProjectID: task.projectID)
+                    } label: {
+                        Label("Review Proposal (\(proposal.patches.count, format: .number))", systemImage: "doc.text.magnifyingglass")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("agent-review-proposal")
                 }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("agent-review-proposal")
+                else {
+                    Label("Active AI task belongs to another project.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("agent-proposal-project-mismatch")
+                }
             }
         }
     }
@@ -287,6 +299,7 @@ struct AgentWorkspaceView: View {
 private struct IdentifiableProposal: Identifiable, Hashable {
     let id = UUID()
     let proposal: AgentProposal
+    let expectedProjectID: UUID
 
     static func == (lhs: IdentifiableProposal, rhs: IdentifiableProposal) -> Bool {
         lhs.id == rhs.id

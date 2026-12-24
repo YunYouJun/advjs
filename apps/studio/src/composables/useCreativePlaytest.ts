@@ -1,6 +1,6 @@
 import type { CreativeNarrativeDecision, CreativePlaytestReport, CreativePlaytestScenario, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent'
 import type { CreativePlaytestCache, CreativePlaytestCacheEntry } from '../utils/creativePlaytestCache'
-import { computeAgentProjectRevision, creativePlaytestFindings, runCreativePlaytest } from '@advjs/agent'
+import { computeRequestFingerprint, creativePlaytestFindings, runCreativePlaytest } from '@advjs/agent'
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useCreativeTeamStore } from '../stores/useCreativeTeamStore'
 import { creativePlaytestCache } from '../utils/creativePlaytestCache'
@@ -214,7 +214,7 @@ export function useCreativePlaytest(options: { run: () => CreativeTeamRun, works
       currentRevision.value = snapshot.revision
       if (!finding || stale.value || snapshot.revision !== evidence.baselineRevision)
         throw new Error('Repair source changed')
-      const intent = `repair_${(await computeAgentProjectRevision({ reference: JSON.stringify([reportId, taskId, findingId]) })).slice(7)}`
+      const intent = `repair_${(await computeRequestFingerprint({ reference: JSON.stringify([reportId, taskId, findingId]) })).slice(7)}`
       if (turn !== epoch || !currentScope(before))
         return false
       const result = await store.requestPlaytestRepair({ type: 'request-rework', taskId, reason: `Author requested repair of ${findingId} from author-host report ${reportId}`, playtestRepair: { reportId, snapshotRevision: evidence.snapshotRevision, findingId } }, { id: snapshot.projectId, revision: snapshot.revision, files: snapshot.files }, intent)

@@ -2,6 +2,7 @@ import type { ProjectSourcePatch } from '@advjs/core'
 import type { AdvProjectDiagnostic, AdvProjectFileMap } from '@advjs/types'
 import type { AgentProposalCandidate } from './candidate'
 import type { AgentProjectFileSystem } from './file-system'
+import type { AgentWorkspaceIdentity } from './fingerprints'
 import { applyProjectPatches, compileProject } from '@advjs/core'
 
 export type AgentProposalReviewErrorCode
@@ -31,6 +32,8 @@ export class AgentProposalReviewError extends Error {
 export interface AgentProjectWorkspaceSnapshot {
   projectId: string
   revision: string
+  canonicalRevision?: string
+  identity?: Partial<AgentWorkspaceIdentity>
   files: Readonly<AdvProjectFileMap>
 }
 
@@ -62,6 +65,7 @@ export interface AgentProposalReview {
 
 export interface AppliedAgentProposal {
   taskId: string
+  projectId: string
   beforeRevision: string
   afterRevision: string
   changedPaths: readonly string[]
@@ -126,10 +130,15 @@ function fileMap(entries: readonly { content: string, path: string }[]): AdvProj
 async function rollback(
   fs: AgentProjectFileSystem,
   paths: readonly string[],
-  files: Readonly<AdvProjectFileMap>,
+  beforeFiles: Readonly<AdvProjectFileMap>,
+  writtenFiles: Readonly<AdvProjectFileMap>,
 ): Promise<void> {
-  for (const path of [...paths].reverse())
-    await fs.writeFile(path, files[path])
+  for (const path of [...paths].reverse()) {
+    const current = await fs.readFile(path)
+    if (current !== writtenFiles[path])
+      throw new Error(`Rollback blocked because file changed externally: ${path}`)
+    await fs.writeFile(path, beforeFiles[path])
+  }
 }
 
 /** Adapts Studio's active filesystem to a revision-checked project workspace. */
@@ -162,13 +171,13 @@ export function createStudioAgentProjectWorkspace(
             'The project changed while the proposal was being applied.',
           )
         }
-        written.push(path)
         await fs.writeFile(path, nextFiles[path])
+        written.push(path)
       }
     }
     catch (cause) {
       try {
-        await rollback(fs, written, before.files)
+        await rollback(fs, written, before.files, nextFiles)
       }
       catch (rollbackCause) {
         throw new AgentProposalReviewError(
@@ -258,7 +267,22 @@ export class AgentProposalReviewService {
         'This proposal belongs to another project.',
       )
     }
-    if (frozenCandidate.proposal.projectRevision !== baseline.revision) {
+    if (frozenCandidate.identity && baseline.identity) {
+      for (const field of ['accountId', 'applicationId', 'workspaceId', 'projectId'] as const) {
+        const expected = frozenCandidate.identity[field]
+        const actual = baseline.identity[field]
+        if (expected !== undefined && actual !== undefined && expected !== actual) {
+          throw new AgentProposalReviewError(
+            'baseline_conflict',
+            `This proposal belongs to another ${field}.`,
+          )
+        }
+      }
+    }
+    const expectedRevision = frozenCandidate.proposal.projectRevision
+    const matchesLegacy = expectedRevision === baseline.revision
+    const matchesCanonical = baseline.canonicalRevision !== undefined && expectedRevision === baseline.canonicalRevision
+    if (!matchesLegacy && !matchesCanonical) {
       throw new AgentProposalReviewError(
         'baseline_conflict',
         'The project changed after this proposal was generated.',
@@ -295,12 +319,17 @@ export class AgentProposalReviewService {
   }
 
   async apply(review: AgentProposalReview): Promise<AppliedAgentProposal> {
+    const candidateRevision = review.candidate.proposal.projectRevision
+    const expectedRevision = review.baseline.canonicalRevision === candidateRevision
+      ? review.baseline.canonicalRevision
+      : review.baseline.revision
     const committed = await this.#workspace.commit(
       review.candidate.proposal.patches,
-      review.baseline.revision,
+      expectedRevision,
     )
     return {
       taskId: review.candidate.taskId,
+      projectId: committed.before.projectId,
       beforeRevision: committed.before.revision,
       afterRevision: committed.after.revision,
       changedPaths: committed.changedPaths,
@@ -311,6 +340,13 @@ export class AgentProposalReviewService {
   }
 
   async undo(applied: AppliedAgentProposal): Promise<AgentProjectWorkspaceSnapshot> {
+    const current = await this.#workspace.snapshot()
+    if (applied.projectId && current.projectId !== applied.projectId) {
+      throw new AgentProposalReviewError(
+        'undo_conflict',
+        'This applied proposal belongs to another project.',
+      )
+    }
     const restored = await this.#workspace.restore(applied.undoFiles, applied.afterRevision)
     return restored.after
   }

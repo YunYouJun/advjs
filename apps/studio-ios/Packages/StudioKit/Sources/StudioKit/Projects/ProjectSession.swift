@@ -384,37 +384,136 @@ public final class ProjectSession: Identifiable {
         }
     }
 
-    /// Apply reviewed proposal patches atomically with rollback on mid-batch write error and full multi-file Undo.
+    /// Apply reviewed proposal patches with identity, draft/conflict, revision, zero-error compile gate,
+    /// conditional coordinated writes, non-destructive rollback, and strict SHA-guarded Undo.
     @discardableResult
-    public func applyProposal(summary: String, patches: [AgentPatch]) async throws -> [String] {
-        let previews = try await previewProposal(patches: patches)
-        guard !previews.isEmpty else { return [] }
-
-        let baseline = snapshot?.files ?? [:]
-        var previousContents: [String: String?] = [:]
-        var targets: [(path: String, url: URL, previous: String?, next: String)] = []
-        for preview in previews {
-            let url = try fileURL(preview.path)
-            let previous = baseline[preview.path]
-            previousContents[preview.path] = previous
-            targets.append((preview.path, url, previous, preview.after))
+    public func applyProposal(
+        summary: String,
+        patches: [AgentPatch],
+        expectedProjectRevision: String? = nil,
+        expectedProjectID: UUID? = nil
+    ) async throws -> [String] {
+        if let expectedProjectID, expectedProjectID != id {
+            throw StoryProposalApplyError.projectMismatch
+        }
+        guard drafts.isEmpty else {
+            throw StoryProposalApplyError.unsavedDrafts
+        }
+        guard conflicts.isEmpty else {
+            throw StoryProposalApplyError.unresolvedConflicts
+        }
+        guard let root else {
+            throw ProjectLibraryError.unavailable
         }
 
-        var written: [(url: URL, previous: String?)] = []
+        let freshSnapshot = try await readSnapshot(root, watcher)
+        if let expectedProjectRevision {
+            let canonicalRevision = try await engine.canonicalProjectRevision(files: freshSnapshot.files)
+            let legacyRevision = AgentProjectContext.computeRevision(for: freshSnapshot.files)
+            guard expectedProjectRevision == canonicalRevision || expectedProjectRevision == legacyRevision else {
+                throw StoryProposalApplyError.revisionMismatch
+            }
+        }
+        guard drafts.isEmpty else {
+            throw StoryProposalApplyError.unsavedDrafts
+        }
+        guard conflicts.isEmpty else {
+            throw StoryProposalApplyError.unresolvedConflicts
+        }
+
+        var workingFiles = freshSnapshot.files
+        for patch in patches {
+            if case .rawText(let path, _) = patch, workingFiles[path] == nil {
+                workingFiles[path] = ""
+            }
+        }
+        let result = try await engine.call(
+            "project.applyPatches",
+            input: EnginePatchInput(files: workingFiles, patches: patches.map(\.enginePatch)),
+            as: EnginePatchResult.self
+        )
+
+        var seenPaths = Set<String>()
+        let touchedPaths = result.changedPaths + patches.map(\.path).filter { result.files[$0] != freshSnapshot.files[$0] }
+        let uniquePaths = touchedPaths.filter { seenPaths.insert($0).inserted }.sorted()
+        let changedEntries: [(path: String, previous: String?, next: String)] = uniquePaths.compactMap { path in
+            guard let after = result.files[path] else { return nil }
+            let before = freshSnapshot.files[path]
+            guard (before ?? "") != after || before == nil else { return nil }
+            return (path, before, after)
+        }
+        guard !changedEntries.isEmpty else { return [] }
+
+        let nextPaths = Array(Set(freshSnapshot.paths).union(result.files.keys)).sorted()
+        let compilation = try await compile(EngineProjectInput(files: result.files, paths: nextPaths))
+        if compilation.diagnostics.contains(where: { $0.severity == .error }) {
+            throw StoryProposalApplyError.cannotApply
+        }
+
+        var previousContents: [String: String?] = [:]
+        var appliedSHA256: [String: String] = [:]
+        var targets: [(path: String, url: URL, previousData: Data?, expectedSHA: String?, contentData: Data, contentSHA: String)] = []
+        for entry in changedEntries {
+            let url = try fileURL(entry.path)
+            let previousData = entry.previous.map { Data($0.utf8) }
+            let expectedSHA = previousData.map(DraftStore.sha256)
+            let contentData = Data(entry.next.utf8)
+            let contentSHA = DraftStore.sha256(contentData)
+            previousContents[entry.path] = entry.previous
+            appliedSHA256[entry.path] = contentSHA
+            targets.append((entry.path, url, previousData, expectedSHA, contentData, contentSHA))
+        }
+
+        var written: [(path: String, url: URL, previousData: Data?, contentSHA: String)] = []
+        var failedPath = ""
         do {
             for target in targets {
-                try CoordinatedFiles.write(Data(target.next.utf8), to: target.url, filePresenter: watcher)
-                written.append((target.url, target.previous))
+                failedPath = target.path
+                do {
+                    try CoordinatedFiles.write(
+                        target.contentData,
+                        to: target.url,
+                        matching: target.expectedSHA,
+                        strict: true,
+                        filePresenter: watcher
+                    )
+                    written.append((target.path, target.url, target.previousData, target.contentSHA))
+                }
+                catch CoordinatedFiles.WriteError.sourceChanged {
+                    throw StoryProposalApplyError.sourceChanged(target.path)
+                }
             }
         }
         catch {
-            for rollback in written.reversed() {
-                if let previous = rollback.previous {
-                    try? CoordinatedFiles.write(Data(previous.utf8), to: rollback.url, filePresenter: watcher)
+            var rollbackFailed: [String] = []
+            for entry in written.reversed() {
+                do {
+                    if let previousData = entry.previousData {
+                        try CoordinatedFiles.write(
+                            previousData,
+                            to: entry.url,
+                            matching: entry.contentSHA,
+                            strict: true,
+                            filePresenter: watcher
+                        )
+                    }
+                    else {
+                        try CoordinatedFiles.delete(
+                            entry.url,
+                            matching: entry.contentSHA,
+                            filePresenter: watcher
+                        )
+                    }
                 }
-                else {
-                    try? CoordinatedFiles.delete(rollback.url, filePresenter: watcher)
+                catch {
+                    rollbackFailed.append(entry.path)
                 }
+            }
+            if !rollbackFailed.isEmpty {
+                throw StoryProposalApplyError.rollbackIncomplete(
+                    failedPath: failedPath,
+                    rollbackFailedPaths: rollbackFailed
+                )
             }
             throw error
         }
@@ -427,6 +526,7 @@ public final class ProjectSession: Identifiable {
             summary: summary,
             changedPaths: changedPaths,
             previousContents: previousContents,
+            appliedSHA256: appliedSHA256,
             appliedAt: .now
         )
         try await load()
@@ -531,6 +631,7 @@ public final class ProjectSession: Identifiable {
 
     public enum StoryProposalApplyError: LocalizedError, Sendable, Equatable {
         case cannotApply
+        case projectMismatch
         case unsavedDrafts
         case unresolvedConflicts
         case revisionMismatch
@@ -542,6 +643,8 @@ public final class ProjectSession: Identifiable {
             switch self {
             case .cannotApply:
                 String(localized: "This proposal did not pass the zero-error gate and cannot be applied.")
+            case .projectMismatch:
+                String(localized: "This proposal belongs to another project.")
             case .unsavedDrafts:
                 String(localized: "Save or discard local drafts before applying this proposal.")
             case .unresolvedConflicts:

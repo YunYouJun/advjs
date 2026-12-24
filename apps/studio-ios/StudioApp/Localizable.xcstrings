@@ -243,6 +243,16 @@
         }
       }
     },
+    "Active AI task belongs to another project.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前活跃的 AI 任务属于其他项目。"
+          }
+        }
+      }
+    },
     "Active Task": {
       "localizations": {
         "zh-Hans": {
@@ -6913,6 +6923,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法预览此图片格式。"
+          }
+        }
+      }
+    },
+    "This proposal belongs to another project.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此提案属于其他项目。"
           }
         }
       }

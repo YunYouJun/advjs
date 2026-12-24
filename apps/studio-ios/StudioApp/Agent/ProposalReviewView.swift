@@ -6,6 +6,7 @@ import SwiftUI
 struct ProposalReviewView: View {
     let session: ProjectSession
     let proposal: AgentProposal
+    var expectedProjectID: UUID?
     var onApplied: (Int) -> Void
 
     @Environment(AppModel.self) private var model
@@ -94,6 +95,10 @@ struct ProposalReviewView: View {
     private func loadPreview() async {
         isLoading = true
         defer { isLoading = false }
+        if let expectedProjectID, expectedProjectID != session.id {
+            previewError = String(localized: "This proposal belongs to another project.")
+            return
+        }
         do {
             let computed = try await session.previewProposal(patches: proposal.patches)
             previews = computed
@@ -110,7 +115,12 @@ struct ProposalReviewView: View {
         Task {
             defer { isApplying = false }
             do {
-                let changed = try await session.applyProposal(summary: proposal.summary, patches: patches)
+                let changed = try await session.applyProposal(
+                    summary: proposal.summary,
+                    patches: patches,
+                    expectedProjectRevision: proposal.projectRevision,
+                    expectedProjectID: expectedProjectID
+                )
                 appliedFeedback += 1
                 onApplied(changed.count)
                 dismiss()

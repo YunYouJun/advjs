@@ -225,4 +225,107 @@ struct AgentContractTests {
 
         await session.close()
     }
+
+    @Test("Rain-night-station applyProposal enforces project identity, revision match, zero-error compile gate, and safe undo (M2/M3)")
+    @MainActor
+    func rainNightStationApplyProposalGuards() async throws {
+        let studio = try TemporaryStudio()
+        defer { studio.remove() }
+        let library = ProjectLibrary(directories: studio.directories)
+        let recordA = try await library.create(name: "RainNightStationA", templateID: "school-romance")
+        let recordB = try await library.create(name: "RainNightStationB", templateID: "school-romance")
+
+        let fixtureFiles: [String: String] = [
+            "adv.config.json": "{\"schemaVersion\": 1, \"id\": \"rain-night-station-v2\", \"format\": \"adv-md\", \"root\": \"adv\"}\n",
+            "adv/world.md": "# 雨夜车站\n封闭的末班车站。时钟停在 23:17，下一班车可能带走一段记忆。\n",
+            "adv/outline.md": "# 创作目标\n两位主要人物，雨夜车站悬疑短篇。\n",
+            "adv/characters/lin.character.md": "---\nid: lin\nname: 林舟\n---\n失物招领员。\n",
+            "adv/characters/qiao.character.md": "---\nid: qiao\nname: 乔雨\n---\n末班车乘客。\n",
+            "adv/chapters/station.adv.md": "# 雨夜车站 {#arrival}\n\n林舟：「你在等谁？」\n\n乔雨：「一个还没回来的人。」\n\n- [留下线索](stay#ending-stay)\n- [登上末班车](leave#ending-leave)\n",
+            "adv/chapters/stay.adv.md": "# 留下 {#ending-stay}\n\n乔雨留下了姐姐的名字。\n",
+            "adv/chapters/leave.adv.md": "# 离开 {#ending-leave}\n\n车门合上，林舟还拿着那封信。\n",
+            "adv/settings/game.json": "{\"entryChapterId\": \"station\"}\n",
+        ]
+
+        let sessionA = ProjectSession(id: recordA.id, name: recordA.name, store: library.store, directories: studio.directories)
+        let sessionB = ProjectSession(id: recordB.id, name: recordB.name, store: library.store, directories: studio.directories)
+        await sessionA.open()
+        await sessionB.open()
+        defer {
+            Task {
+                await sessionA.close()
+                await sessionB.close()
+            }
+        }
+        // Replace template files with exact byte-identical rain-night-station-v2 fixtures.
+        for session in [sessionA, sessionB] {
+            for existingPath in Array((session.snapshot?.files ?? [:]).keys) where fixtureFiles[existingPath] == nil {
+                try CoordinatedFiles.delete(try session.fileURL(existingPath))
+            }
+            for (path, content) in fixtureFiles {
+                try CoordinatedFiles.write(Data(content.utf8), to: try session.fileURL(path))
+            }
+            await session.reload()
+        }
+
+        let stationPath = "adv/chapters/station.adv.md"
+        let filesA = try #require(sessionA.snapshot?.files)
+        let filesB = try #require(sessionB.snapshot?.files)
+        let canonicalA = try await sessionA.engine.canonicalProjectRevision(files: filesA)
+        let canonicalB = try await sessionB.engine.canonicalProjectRevision(files: filesB)
+        #expect(canonicalA == canonicalB)
+
+        let revised = fixtureFiles[stationPath]!.replacingOccurrences(of: "一个还没回来的人。", with: "一个我必须等的人。")
+        let validPatch: [AgentPatch] = [.rawText(path: stationPath, content: revised)]
+
+        // Cross-project guard (M3): identical bytes, different project IDs must be rejected.
+        await #expect(throws: ProjectSession.StoryProposalApplyError.projectMismatch) {
+            _ = try await sessionB.applyProposal(
+                summary: "Refine dialogue",
+                patches: validPatch,
+                expectedProjectRevision: canonicalA,
+                expectedProjectID: sessionA.id
+            )
+        }
+
+        // Stale revision guard.
+        await #expect(throws: ProjectSession.StoryProposalApplyError.revisionMismatch) {
+            _ = try await sessionA.applyProposal(
+                summary: "Stale dialogue",
+                patches: validPatch,
+                expectedProjectRevision: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                expectedProjectID: sessionA.id
+            )
+        }
+
+        // Zero-error compile gate (M2).
+        let broken = "# 雨夜车站 {#arrival}\n\n- [断链](missing#nowhere)\n"
+        await #expect(throws: ProjectSession.StoryProposalApplyError.cannotApply) {
+            _ = try await sessionA.applyProposal(
+                summary: "Broken branch",
+                patches: [.rawText(path: stationPath, content: broken)],
+                expectedProjectRevision: canonicalA,
+                expectedProjectID: sessionA.id
+            )
+        }
+
+        // Valid apply succeeds and records appliedSHA256 for conditional undo.
+        let applied = try await sessionA.applyProposal(
+            summary: "Refine Qiao Yu dialogue",
+            patches: validPatch,
+            expectedProjectRevision: canonicalA,
+            expectedProjectID: sessionA.id
+        )
+        #expect(applied == [stationPath])
+        let stationURL = try sessionA.fileURL(stationPath)
+        #expect(try String(contentsOf: stationURL, encoding: .utf8) == revised)
+
+        // Post-apply external edit must block destructive undo.
+        let laterEdit = revised.replacingOccurrences(of: "你在等谁？", with: "雨停之前会来车吗？")
+        try CoordinatedFiles.write(Data(laterEdit.utf8), to: stationURL)
+        await #expect(throws: ProjectSession.StoryProposalApplyError.undoBlocked(stationPath)) {
+            try await sessionA.undoLastProposal()
+        }
+        #expect(try String(contentsOf: stationURL, encoding: .utf8) == laterEdit)
+    }
 }

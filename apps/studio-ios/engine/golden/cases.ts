@@ -163,6 +163,35 @@ async function addCreativeTeamProjects(book: CaseBook) {
     files: { ...media.voice.adopted, [chapterPath]: media.voice.adopted[chapterPath].replace('列车还没有到', '列车即将进站') },
     baseUrl: 'advjs-player://project/',
   })
+
+  // S4 cross-engine golden coverage for canonical revision, story context, and proposal review.
+  book.add('canonical-revision:creative-baseline', 'project.canonicalRevision', { files: baseline.files })
+  const baselineRevision = (await book.result('project.canonicalRevision', { files: baseline.files })).projectRevision as string
+  book.add('story-context:creative-baseline', 'project.storyNodeContext', {
+    files: baseline.files,
+    chapterId: 'station',
+    nodeId: 'arrival',
+  })
+  const stationPath = 'adv/chapters/station.adv.md'
+  const revisedStation = baseline.files[stationPath].replace('一个还没回来的人。', '一个我必须等的人。')
+  book.add('story-proposal:creative-baseline-valid', 'project.reviewStoryProposal', {
+    files: baseline.files,
+    proposal: {
+      schemaVersion: 1,
+      projectRevision: baselineRevision,
+      summary: 'Refine Qiao Yu dialogue',
+      patches: [{ kind: 'raw-text', path: stationPath, content: revisedStation }],
+    },
+  })
+  book.add('story-proposal:creative-baseline-stale', 'project.reviewStoryProposal', {
+    files: baseline.files,
+    proposal: {
+      schemaVersion: 1,
+      projectRevision: 'sha256:0000000000000000000000000000000000000000000000000000000000000000',
+      summary: 'Stale revision must be blocked',
+      patches: [{ kind: 'raw-text', path: stationPath, content: revisedStation }],
+    },
+  })
 }
 
 export async function createGoldenCases(call: EngineCall): Promise<GoldenCase[]> {

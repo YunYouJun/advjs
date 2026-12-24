@@ -1,5 +1,5 @@
 import type { CreativeAdoptionJournal, CreativeCandidateEditRequest, CreativeDeliveryRequest, CreativeMediaCandidateRequest, CreativePlaytestReport, CreativeProjectWorkspace, CreativeTeamAvailability, CreativeTeamClient, CreativeTeamDecisionInput, CreativeTeamRun, CreativeTeamRunSummary, CreativeTeamStartRequest } from '@advjs/agent'
-import { computeAgentProjectRevision, creativeMediaCanonical, CreativeMilestoneCoordinator, normalizeAgentRuntimeError } from '@advjs/agent'
+import { computeRequestFingerprint, creativeMediaCanonical, CreativeMilestoneCoordinator, normalizeAgentRuntimeError } from '@advjs/agent'
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 
@@ -235,7 +235,7 @@ export const useCreativeTeamStore = defineStore('creative-team', () => {
     const before = connection
     if (!runId || !before || project.id !== before.projectId)
       return false
-    const intent = `edit_${(await computeAgentProjectRevision({ request: creativeMediaCanonical({ accountId: before.accountId, projectId: project.id, runId, request }) })).slice(7)}`
+    const intent = `edit_${(await computeRequestFingerprint({ request: creativeMediaCanonical({ accountId: before.accountId, projectId: project.id, runId, request }) })).slice(7)}`
     if (before !== connection || run.value?.id !== runId)
       return false
     return mutate(async (current) => {
