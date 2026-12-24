@@ -255,14 +255,50 @@ struct AgentWorkspaceView: View {
     }
 
     private func pendingRequestSection(_ pending: AgentPendingRequest) -> some View {
-        Section("Pending AI Request") {
+        let matchesForm = model.agent.matchesPendingRequest(
+            pending,
+            session: session,
+            capability: capability,
+            goal: goal,
+            chapterPath: chapterPath.isEmpty ? nil : chapterPath
+        )
+        let hasSavedRequest = pending.request != nil
+        let canRetry = pending.taskId == nil
+            && model.account.isSignedIn
+            && model.agent.isGenerationEnabled
+            && !isSubmitting
+            && !(activeTask?.status.isActive ?? false)
+            && (matchesForm || hasSavedRequest)
+
+        return Section("Pending AI Request") {
             LabeledContent("Task", value: pending.capability.rawValue)
             LabeledContent("Status") {
                 Text(pending.status == .reconcileRequired ? "Needs Reconcile" : "Reconnecting…")
                     .foregroundStyle(pending.status == .reconcileRequired ? StudioTheme.danger : .secondary)
             }
             .accessibilityIdentifier("agent-pending-status")
+            if pending.taskId == nil && !matchesForm {
+                if hasSavedRequest {
+                    Label("Form inputs changed from the pending request. Retrying replays the original request with the same idempotency key.", systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("agent-pending-form-changed")
+                }
+                else {
+                    Label("Restore the original request inputs to retry with the same idempotency key, or check status first.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("agent-pending-form-mismatch")
+                }
+            }
             HStack {
+                if pending.taskId == nil {
+                    Button("Retry Same Request") {
+                        retryPending(pending, matchesForm: matchesForm)
+                    }
+                    .disabled(!canRetry)
+                    .accessibilityIdentifier("agent-pending-retry")
+                }
                 Button("Check Status") {
                     Task { await model.agent.reconcileActiveTask() }
                 }
@@ -317,6 +353,30 @@ struct AgentWorkspaceView: View {
                     goal: goal,
                     chapterPath: chapterPath.isEmpty ? nil : chapterPath
                 )
+            }
+            catch {
+                model.report(error)
+            }
+        }
+    }
+
+    private func retryPending(_ pending: AgentPendingRequest, matchesForm: Bool) {
+        isSubmitting = true
+        appliedNotice = nil
+        Task {
+            defer { isSubmitting = false }
+            do {
+                if pending.request != nil {
+                    try await model.agent.retryPendingRequest()
+                }
+                else if matchesForm {
+                    try await model.agent.startTask(
+                        session: session,
+                        capability: capability,
+                        goal: goal,
+                        chapterPath: chapterPath.isEmpty ? nil : chapterPath
+                    )
+                }
             }
             catch {
                 model.report(error)

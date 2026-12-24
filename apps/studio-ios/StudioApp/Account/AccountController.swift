@@ -271,6 +271,8 @@ private nonisolated final class UITestMockAgentTransport: AgentTransport, @unche
     private let simulateTransientDisconnect: Bool
     private var streamAttempt = 0
     private var lastGoal = "Outline"
+    private var lastProjectId = "ui-test"
+    private var lastProjectRevision = "ui-test"
     private var hasCreatedTask = false
     private var taskStatus: AgentTaskStatus = .queued
     private var availablePoints = 2_500_000
@@ -289,6 +291,8 @@ private nonisolated final class UITestMockAgentTransport: AgentTransport, @unche
             else if case .string(let premise) = request.input["premise"] {
                 lastGoal = premise
             }
+            lastProjectId = request.project.id
+            lastProjectRevision = request.project.revision
             hasCreatedTask = true
             taskStatus = .queued
             reservedPoints = 12_000
@@ -338,7 +342,7 @@ private nonisolated final class UITestMockAgentTransport: AgentTransport, @unche
             streamAttempt += 1
             return streamAttempt
         }
-        let goal = lock.withLock { lastGoal }
+        let (goal, projectRevision) = lock.withLock { (lastGoal, lastProjectRevision) }
         let shouldDropFirstAttempt = simulateTransientDisconnect && attempt == 1
 
         return AsyncThrowingStream { continuation in
@@ -384,7 +388,7 @@ private nonisolated final class UITestMockAgentTransport: AgentTransport, @unche
 
                 let proposal = AgentProposal(
                     summary: "AI Outline Update (\(goal))",
-                    projectRevision: "ui-test",
+                    projectRevision: projectRevision,
                     patches: [
                         .rawText(
                             path: "adv/outline.md",
@@ -435,20 +439,21 @@ private nonisolated final class UITestMockAgentTransport: AgentTransport, @unche
     }
 
     private func makeSnapshot(taskId: String, status: AgentTaskStatus, goal: String) -> AgentTaskSnapshot {
-        AgentTaskSnapshot(
+        let (projectId, projectRevision) = lock.withLock { (lastProjectId, lastProjectRevision) }
+        return AgentTaskSnapshot(
             taskId: taskId,
             capability: .generateOutline,
             status: status,
             billingStatus: status == .completed ? .settled : status == .cancelled ? .released : .reserved,
-            projectId: "ui-test",
-            projectRevision: "ui-test",
+            projectId: projectId,
+            projectRevision: projectRevision,
             streamText: "# Draft: \(goal)\n",
             streamRevision: 2,
             reservedMicroPoints: 12_000,
             proposal: status == .completed
                 ? AgentProposal(
                     summary: "AI Outline Update (\(goal))",
-                    projectRevision: "ui-test",
+                    projectRevision: projectRevision,
                     patches: [
                         .rawText(
                             path: "adv/outline.md",

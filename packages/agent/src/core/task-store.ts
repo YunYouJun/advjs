@@ -49,6 +49,19 @@ const ACTIVE_STATUSES = new Set<AgentTaskSnapshot['status']>([
   'settling',
 ])
 
+const BILLING_STATUS_RANK: Readonly<Record<AgentTaskSnapshot['billingStatus'], number>> = {
+  none: 0,
+  reserved: 1,
+  reconcile_required: 2,
+  released: 3,
+  settled: 3,
+}
+
+interface TaskExpectation {
+  projectId?: string
+  capability?: AgentTaskSnapshot['capability']
+}
+
 function initialState(taskId: string): AgentTaskState {
   return {
     taskId,
@@ -59,6 +72,7 @@ function initialState(taskId: string): AgentTaskState {
 }
 
 export class AgentTaskStore {
+  readonly #expectations = new Map<string, TaskExpectation>()
   readonly #listeners = new Map<string, Set<AgentTaskStateListener>>()
   readonly #runtime: AgentRuntime
   readonly #states = new Map<string, AgentTaskState>()
@@ -70,6 +84,10 @@ export class AgentTaskStore {
 
   async start<TInput>(request: AgentRequest<TInput>): Promise<string> {
     const run = await this.#runtime.start(request)
+    this.#expectations.set(run.taskId, {
+      projectId: request.project.id !== 'project_unavailable' ? request.project.id : undefined,
+      capability: request.capability,
+    })
     this.#states.set(run.taskId, initialState(run.taskId))
     this.#attach(run)
     return run.taskId
@@ -83,18 +101,25 @@ export class AgentTaskStore {
   }
 
   /** Read-only authoritative snapshot fetch without mutating local task state. */
-  inspect(taskId: string): Promise<AgentTaskSnapshot> {
-    return this.#runtime.getTask(taskId)
+  async inspect(taskId: string): Promise<AgentTaskSnapshot> {
+    const snapshot = await this.#runtime.getTask(taskId)
+    this.#assertSnapshotIdentity(taskId, snapshot)
+    return snapshot
   }
 
   async recover(taskId: string): Promise<AgentTaskSnapshot> {
+    return (await this.#recoverWithStatus(taskId)).snapshot
+  }
+
+  async #recoverWithStatus(taskId: string): Promise<{ snapshot: AgentTaskSnapshot, applied: boolean }> {
     const state = this.#state(taskId)
     state.recovering = true
     this.#notify(state)
     try {
       const snapshot = await this.#runtime.getTask(taskId)
-      this.#replaceSnapshot(state, snapshot)
-      return snapshot
+      this.#assertSnapshotIdentity(taskId, snapshot)
+      const applied = this.#replaceSnapshot(state, snapshot)
+      return { snapshot, applied }
     }
     catch (error) {
       state.error = normalizeAgentRuntimeError(error).detail
@@ -176,10 +201,9 @@ export class AgentTaskStore {
   async #apply(state: AgentTaskState, envelope: AgentEventEnvelope, subscription: number): Promise<void> {
     const event = envelope.event
     if (event.type === 'state.snapshot') {
-      if (event.task.taskId !== state.taskId)
+      if (!this.#isSnapshotAllowed(state.taskId, event.task))
         return
-      if (this.#replaceSnapshot(state, event.task))
-        state.cursor = envelope.cursor
+      this.#replaceSnapshot(state, event.task, envelope.cursor)
       return
     }
     if (event.type !== 'heartbeat' && event.taskId !== state.taskId)
@@ -187,8 +211,24 @@ export class AgentTaskStore {
     if (event.type === 'text.delta') {
       const applied = applyAgentTextDelta(state.streamText, event.delta, event.offset)
       if (!applied.ok) {
-        await this.recover(state.taskId)
-        if (this.#subscriptions.get(state.taskId) === subscription) {
+        const priorRevision = state.snapshot?.streamRevision
+        const priorLength = state.streamText.length
+        const { snapshot, applied: recovered } = await this.#recoverWithStatus(state.taskId)
+        if (this.#subscriptions.get(state.taskId) !== subscription)
+          return
+        const isTerminal = !ACTIVE_STATUSES.has(snapshot.status)
+        const coversGap = recovered && (
+          isTerminal
+          || (
+            snapshot.streamText.length >= event.offset
+            && (
+              priorRevision === undefined
+              || snapshot.streamRevision > priorRevision
+              || snapshot.streamText.length > priorLength
+            )
+          )
+        )
+        if (coversGap) {
           state.cursor = envelope.cursor
           this.#notify(state)
         }
@@ -212,7 +252,42 @@ export class AgentTaskStore {
     this.#notify(state)
   }
 
-  #replaceSnapshot(state: AgentTaskState, snapshot: AgentTaskSnapshot): boolean {
+  #isSnapshotAllowed(taskId: string, snapshot: AgentTaskSnapshot): boolean {
+    if (snapshot.taskId !== taskId)
+      return false
+    const expected = this.#expectations.get(taskId)
+    if (!expected)
+      return true
+    if (expected.capability && snapshot.capability !== expected.capability)
+      return false
+    if (expected.projectId && snapshot.projectId !== 'project_unavailable' && snapshot.projectId !== expected.projectId)
+      return false
+    return true
+  }
+
+  #assertSnapshotIdentity(taskId: string, snapshot: AgentTaskSnapshot): void {
+    if (snapshot.taskId !== taskId)
+      throw new TypeError(`Task snapshot id mismatch: expected "${taskId}", received "${snapshot.taskId}".`)
+    const expected = this.#expectations.get(taskId)
+    if (expected?.capability && snapshot.capability !== expected.capability)
+      throw new TypeError(`Task snapshot capability mismatch: expected "${expected.capability}", received "${snapshot.capability}".`)
+    if (expected?.projectId && snapshot.projectId !== 'project_unavailable' && snapshot.projectId !== expected.projectId)
+      throw new TypeError(`Task snapshot project mismatch: expected "${expected.projectId}", received "${snapshot.projectId}".`)
+  }
+
+  #recordExpectation(taskId: string, snapshot: AgentTaskSnapshot): void {
+    const existing = this.#expectations.get(taskId)
+    const nextProjectId = existing?.projectId
+      ?? (snapshot.projectId !== 'project_unavailable' ? snapshot.projectId : undefined)
+    this.#expectations.set(taskId, {
+      capability: existing?.capability ?? snapshot.capability,
+      ...(nextProjectId ? { projectId: nextProjectId } : {}),
+    })
+  }
+
+  #replaceSnapshot(state: AgentTaskState, snapshot: AgentTaskSnapshot, nextCursor?: string): boolean {
+    if (!this.#isSnapshotAllowed(state.taskId, snapshot))
+      return false
     const previous = state.snapshot
     const isTerminalTransition = Boolean(
       previous
@@ -222,28 +297,35 @@ export class AgentTaskStore {
     if (previous) {
       if (snapshot.streamRevision < previous.streamRevision && !isTerminalTransition)
         return false
-      if (
-        snapshot.streamRevision === previous.streamRevision
-        && !ACTIVE_STATUSES.has(previous.status)
-        && ACTIVE_STATUSES.has(snapshot.status)
-      ) {
-        return false
+      if (snapshot.streamRevision === previous.streamRevision) {
+        if (!ACTIVE_STATUSES.has(previous.status) && ACTIVE_STATUSES.has(snapshot.status))
+          return false
+        if (
+          !ACTIVE_STATUSES.has(previous.status)
+          && !ACTIVE_STATUSES.has(snapshot.status)
+          && BILLING_STATUS_RANK[snapshot.billingStatus] < BILLING_STATUS_RANK[previous.billingStatus]
+        ) {
+          return false
+        }
       }
     }
+    this.#recordExpectation(state.taskId, snapshot)
     const preserveStreamText = Boolean(
       previous
       && snapshot.streamRevision <= previous.streamRevision
       && (ACTIVE_STATUSES.has(snapshot.status) || snapshot.streamRevision < previous.streamRevision)
       && snapshot.streamText.length < state.streamText.length,
     )
-    state.snapshot = snapshot
+    state.snapshot = isTerminalTransition && snapshot.streamRevision < (previous?.streamRevision ?? 0)
+      ? { ...snapshot, streamRevision: previous!.streamRevision }
+      : snapshot
     if (!preserveStreamText)
       state.streamText = snapshot.streamText
-    if (isTerminalTransition && snapshot.streamRevision < (previous?.streamRevision ?? 0))
-      state.snapshot = { ...snapshot, streamRevision: previous!.streamRevision }
     state.proposal = snapshot.proposal
     state.usage = snapshot.usage
     state.error = snapshot.error
+    if (nextCursor !== undefined)
+      state.cursor = nextCursor
     this.#notify(state)
     return true
   }

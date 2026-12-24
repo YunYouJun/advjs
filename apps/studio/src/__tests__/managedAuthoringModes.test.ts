@@ -330,4 +330,80 @@ describe('single authoring agent backbone and compatibility boundaries (S1/S2)',
     })
     expect(runtime.start).not.toHaveBeenCalled()
   })
+
+  it('keeps admission blocked across accepted-but-unconfirmed interval (#8), rejects same-slug workspace replacement (#9), and enforces allowlist at store boundary (#12)', async () => {
+    // #8 accepted-but-unconfirmed lock holds until authoritative snapshot arrives.
+    const runtimeDelayed: AgentRuntime = {
+      start: vi.fn(async () => ({
+        taskId: 'task_delayed',
+        events: (async function* () {})(),
+        result: new Promise<AgentResult>(() => {}),
+      })),
+      resume: vi.fn(async () => ({ taskId: 'task_delayed', events: (async function* () {})(), result: new Promise<AgentResult>(() => {}) })),
+      getTask: vi.fn(async () => makeSnapshot({ taskId: 'task_delayed', status: 'running', billingStatus: 'reserved' })),
+      cancel: vi.fn(async () => {}),
+    }
+    const store = useManagedAgentStore()
+    store.configure({
+      runtime: runtimeDelayed,
+      serverCapabilities: ['suggest-plot'],
+      points: { getPoints: async () => ({ availableMicroPoints: 1000, reservedMicroPoints: 0, chargedMicroPoints: 0 }) },
+    })
+    const req = {
+      capability: 'suggest-plot' as const,
+      clientRequestId: 'req-delay-1',
+      input: { chapterPath: 'adv/chapters/01.adv.md' },
+      locale: 'zh-CN',
+      project: { id: 'station-project', revision: 'rev_1', files: {} },
+    }
+    await expect(store.startTask(req)).resolves.toBe('task_delayed')
+    expect(store.hasPendingAcceptance).toBe(true)
+    expect(store.hasActiveTask).toBe(true)
+    expect(store.canStartTask).toBe(false)
+    await expect(store.startTask({ ...req, clientRequestId: 'req-delay-2' })).rejects.toThrow(/active/i)
+    expect(runtimeDelayed.start).toHaveBeenCalledTimes(1)
+
+    // #12 store allowlist blocks disallowed capabilities even directly or via caller override.
+    const cleanRuntime = makeRuntime(makeSnapshot({ capability: 'suggest-plot' }))
+    store.configure({
+      runtime: cleanRuntime,
+      serverCapabilities: ['suggest-plot'],
+      points: { getPoints: async () => ({ availableMicroPoints: 1000, reservedMicroPoints: 0, chargedMicroPoints: 0 }) },
+    })
+    await store.refreshPoints()
+    await expect(store.startTask({ ...req, capability: 'generate-outline' })).rejects.toThrow(/not enabled/i)
+
+    const authoring = useManagedAuthoring()
+    await expect(authoring.start('generate-outline', { hint: 'bypass' }, { serverCapabilities: ['generate-outline'] })).rejects.toMatchObject({
+      code: 'mode_unregistered',
+    })
+    expect(cleanRuntime.start).not.toHaveBeenCalled()
+
+    // #12 capability revoked during async collectAllFiles aborts dispatch.
+    currentFsMock = {
+      collectAllFiles: vi.fn(async () => {
+        store.setServerCapabilities([])
+        return [
+          { path: 'adv/world.md', content: '# World' },
+          { path: 'adv/chapters/01.adv.md', content: '# Ch 1\n@lin: hi' },
+        ]
+      }),
+    }
+    await expect(authoring.start('suggest-plot', { chapterPath: 'adv/chapters/01.adv.md' })).rejects.toMatchObject({
+      code: 'mode_unregistered',
+    })
+    expect(cleanRuntime.start).not.toHaveBeenCalled()
+
+    // #9 workspace replacement sharing the same projectId slug during whenReady() aborts dispatch.
+    store.setServerCapabilities(['suggest-plot'])
+    currentFsMock = mockFs
+    currentProjectMock = { projectId: 'station-project', source: 'local' }
+    whenReadyImpl = async () => {
+      currentProjectMock = { projectId: 'station-project', source: 'local' }
+    }
+    await expect(authoring.start('suggest-plot', { chapterPath: 'adv/chapters/01.adv.md' })).rejects.toMatchObject({
+      code: 'project_unavailable',
+    })
+    expect(cleanRuntime.start).not.toHaveBeenCalled()
+  })
 })

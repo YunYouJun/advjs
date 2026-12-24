@@ -2687,6 +2687,16 @@
         }
       }
     },
+    "Form inputs changed from the pending request. Retrying replays the original request with the same idempotency key.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前表单与待确认请求不同；重试将使用原幂等键重放原始请求。"
+          }
+        }
+      }
+    },
     "Full Resulting Content": {
       "localizations": {
         "zh-Hans": {
@@ -4925,6 +4935,16 @@
         }
       }
     },
+    "Recovered task identity did not match the pending request.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复的任务标识与待确认请求不匹配。"
+          }
+        }
+      }
+    },
     "Red Herrings (Comma Separated)": {
       "localizations": {
         "zh-Hans": {
@@ -5313,12 +5333,32 @@
         }
       }
     },
+    "Restore the original request inputs to retry with the same idempotency key, or check status first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请恢复原始请求参数以使用同一幂等键重试，或先检查状态。"
+          }
+        }
+      }
+    },
     "Restored project files to their previous contents.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "已将项目文件恢复为修改前的内容。"
+          }
+        }
+      }
+    },
+    "Retry Same Request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试同一请求"
           }
         }
       }
@@ -6105,6 +6145,26 @@
         }
       }
     },
+    "Snapshot recovery identity mismatch.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快照恢复的任务标识不匹配。"
+          }
+        }
+      }
+    },
+    "Snapshot recovery returned a stale revision.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快照恢复返回了过期修订版本。"
+          }
+        }
+      }
+    },
     "Snowy Manor": {
       "localizations": {
         "zh-Hans": {
@@ -6557,6 +6617,16 @@
         }
       }
     },
+    "Task snapshot did not match the current account session.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务快照与当前账号会话不匹配。"
+          }
+        }
+      }
+    },
     "Temperament (Comma Separated)": {
       "localizations": {
         "zh-Hans": {
@@ -6773,6 +6843,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "项目包包含不安全的路径，未导入：%@"
+          }
+        }
+      }
+    },
+    "The pending request parameters do not match the current form. Restore the original request or verify it on the server.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待确认请求的参数与当前表单不一致。请恢复原请求或先在服务端核验。"
           }
         }
       }

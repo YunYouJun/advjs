@@ -60,7 +60,29 @@ public struct AgentPendingRequest: Codable, Equatable, Sendable {
     public var eventsURL: String?
     public var status: AgentPendingRequestStatus
     public var lastErrorCode: AgentErrorCode?
+    /// Sticky flag: once an attempt hits an ambiguous outcome or is replayed, later failures must never delete this record.
+    public var hasAmbiguousOutcome: Bool
+    /// Saved original request payload enabling safe exact-fingerprint retry after app restart.
+    public var request: CreateTaskRequest?
     public var updatedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case idempotencyKey
+        case requestFingerprint
+        case accountID
+        case applicationID
+        case projectID
+        case projectRevision
+        case capability
+        case createdAt
+        case taskId
+        case eventsURL
+        case status
+        case lastErrorCode
+        case hasAmbiguousOutcome
+        case request
+        case updatedAt
+    }
 
     public init(
         idempotencyKey: String,
@@ -75,6 +97,8 @@ public struct AgentPendingRequest: Codable, Equatable, Sendable {
         eventsURL: String? = nil,
         status: AgentPendingRequestStatus = .submitting,
         lastErrorCode: AgentErrorCode? = nil,
+        hasAmbiguousOutcome: Bool = false,
+        request: CreateTaskRequest? = nil,
         updatedAt: Date = .now
     ) {
         self.idempotencyKey = idempotencyKey
@@ -89,15 +113,124 @@ public struct AgentPendingRequest: Codable, Equatable, Sendable {
         self.eventsURL = eventsURL
         self.status = status
         self.lastErrorCode = lastErrorCode
+        self.hasAmbiguousOutcome = hasAmbiguousOutcome
+        self.request = request
         self.updatedAt = updatedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        idempotencyKey = try container.decode(String.self, forKey: .idempotencyKey)
+        requestFingerprint = try container.decode(String.self, forKey: .requestFingerprint)
+        accountID = try container.decodeIfPresent(String.self, forKey: .accountID)
+        applicationID = try container.decodeIfPresent(String.self, forKey: .applicationID)
+        projectID = try container.decode(UUID.self, forKey: .projectID)
+        projectRevision = try container.decode(String.self, forKey: .projectRevision)
+        capability = try container.decode(AgentCapability.self, forKey: .capability)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        taskId = try container.decodeIfPresent(String.self, forKey: .taskId)
+        eventsURL = try container.decodeIfPresent(String.self, forKey: .eventsURL)
+        status = try container.decode(AgentPendingRequestStatus.self, forKey: .status)
+        lastErrorCode = try container.decodeIfPresent(AgentErrorCode.self, forKey: .lastErrorCode)
+        hasAmbiguousOutcome = try container.decodeIfPresent(Bool.self, forKey: .hasAmbiguousOutcome) ?? false
+        request = try container.decodeIfPresent(CreateTaskRequest.self, forKey: .request)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 }
 
-/// Account-scoped persistence for pre-POST idempotency keys and unresolved tasks.
+/// Account- and application-scoped persistence for pre-POST idempotency keys and unresolved tasks.
 public protocol AgentPendingRequestPersisting: Sendable {
     func load(accountID: String?) throws -> AgentPendingRequest?
+    func load(accountID: String?, applicationID: String?) throws -> AgentPendingRequest?
     func save(_ request: AgentPendingRequest) throws
     func clear(accountID: String?) throws
+    func clear(accountID: String?, applicationID: String?) throws
+}
+
+public extension AgentPendingRequestPersisting {
+    func load(accountID: String?, applicationID: String?) throws -> AgentPendingRequest? {
+        guard let loaded = try load(accountID: accountID) else { return nil }
+        if let applicationID, loaded.applicationID != applicationID {
+            return nil
+        }
+        return loaded
+    }
+
+    func clear(accountID: String?, applicationID: String?) throws {
+        guard let loaded = try load(accountID: accountID) else { return }
+        if let applicationID, loaded.applicationID != applicationID {
+            return
+        }
+        try clear(accountID: accountID)
+    }
+}
+
+public final class InMemoryAgentPendingRequestStore: AgentPendingRequestPersisting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var records: [String: AgentPendingRequest] = [:]
+
+    public init() {}
+
+    public func load(accountID: String?) throws -> AgentPendingRequest? {
+        lock.withLock {
+            if let legacy = records[FileAgentPendingRequestStore.legacyStorageKey(for: accountID)] {
+                return legacy
+            }
+            return records.first(where: { $0.value.accountID == accountID })?.value
+        }
+    }
+
+    public func load(accountID: String?, applicationID: String?) throws -> AgentPendingRequest? {
+        lock.withLock {
+            if let applicationID {
+                let compound = FileAgentPendingRequestStore.storageKey(for: accountID, applicationID: applicationID)
+                if let exact = records[compound] {
+                    return exact
+                }
+                let legacyKey = FileAgentPendingRequestStore.legacyStorageKey(for: accountID)
+                if let legacy = records[legacyKey], legacy.applicationID == applicationID {
+                    return legacy
+                }
+                return nil
+            }
+            return records[FileAgentPendingRequestStore.legacyStorageKey(for: accountID)]
+                ?? records.first(where: { $0.value.accountID == accountID })?.value
+        }
+    }
+
+    public func save(_ request: AgentPendingRequest) throws {
+        lock.withLock {
+            let key = FileAgentPendingRequestStore.storageKey(for: request.accountID, applicationID: request.applicationID)
+            records[key] = request
+            let legacyKey = FileAgentPendingRequestStore.legacyStorageKey(for: request.accountID)
+            if let legacy = records[legacyKey], legacy.applicationID == request.applicationID {
+                records.removeValue(forKey: legacyKey)
+            }
+        }
+    }
+
+    public func clear(accountID: String?) throws {
+        lock.withLock {
+            records.removeValue(forKey: FileAgentPendingRequestStore.legacyStorageKey(for: accountID))
+            records = records.filter { $0.value.accountID != accountID }
+        }
+    }
+
+    public func clear(accountID: String?, applicationID: String?) throws {
+        lock.withLock {
+            if let applicationID {
+                records.removeValue(forKey: FileAgentPendingRequestStore.storageKey(for: accountID, applicationID: applicationID))
+                let legacyKey = FileAgentPendingRequestStore.legacyStorageKey(for: accountID)
+                if let legacy = records[legacyKey], legacy.applicationID == applicationID {
+                    records.removeValue(forKey: legacyKey)
+                }
+            }
+            else {
+                records.removeValue(forKey: FileAgentPendingRequestStore.legacyStorageKey(for: accountID))
+                records = records.filter { $0.value.accountID != accountID }
+            }
+        }
+    }
 }
 
 public struct FileAgentPendingRequestStore: AgentPendingRequestPersisting, Sendable {
@@ -116,19 +249,71 @@ public struct FileAgentPendingRequestStore: AgentPendingRequestPersisting, Senda
 
     public func load(accountID: String?) throws -> AgentPendingRequest? {
         let map = try loadMap()
-        return map[Self.storageKey(for: accountID)]
+        if let legacy = map[Self.legacyStorageKey(for: accountID)] {
+            return legacy
+        }
+        return map.first(where: { $0.value.accountID == accountID })?.value
+    }
+
+    public func load(accountID: String?, applicationID: String?) throws -> AgentPendingRequest? {
+        let map = try loadMap()
+        if let applicationID {
+            let compoundKey = Self.storageKey(for: accountID, applicationID: applicationID)
+            if let exact = map[compoundKey] {
+                return exact
+            }
+            let legacyKey = Self.legacyStorageKey(for: accountID)
+            if let legacy = map[legacyKey], legacy.applicationID == applicationID {
+                return legacy
+            }
+            return nil
+        }
+        if let legacy = map[Self.legacyStorageKey(for: accountID)] {
+            return legacy
+        }
+        return map.first(where: { $0.value.accountID == accountID })?.value
     }
 
     public func save(_ request: AgentPendingRequest) throws {
         var map = try loadMap()
-        map[Self.storageKey(for: request.accountID)] = request
+        let key = Self.storageKey(for: request.accountID, applicationID: request.applicationID)
+        map[key] = request
+        let legacyKey = Self.legacyStorageKey(for: request.accountID)
+        if let legacy = map[legacyKey], legacy.applicationID == request.applicationID {
+            map.removeValue(forKey: legacyKey)
+        }
         let data = try encoder.encode(map)
         try CoordinatedFiles.write(data, to: fileURL)
     }
 
     public func clear(accountID: String?) throws {
         var map = try loadMap()
-        guard map.removeValue(forKey: Self.storageKey(for: accountID)) != nil else { return }
+        let legacyKey = Self.legacyStorageKey(for: accountID)
+        let keysToRemove = map.keys.filter { $0 == legacyKey || map[$0]?.accountID == accountID }
+        guard !keysToRemove.isEmpty else { return }
+        for key in keysToRemove {
+            map.removeValue(forKey: key)
+        }
+        try persistOrDelete(map)
+    }
+
+    public func clear(accountID: String?, applicationID: String?) throws {
+        guard let applicationID else {
+            try clear(accountID: accountID)
+            return
+        }
+        var map = try loadMap()
+        var removed = map.removeValue(forKey: Self.storageKey(for: accountID, applicationID: applicationID)) != nil
+        let legacyKey = Self.legacyStorageKey(for: accountID)
+        if let legacy = map[legacyKey], legacy.applicationID == applicationID {
+            map.removeValue(forKey: legacyKey)
+            removed = true
+        }
+        guard removed else { return }
+        try persistOrDelete(map)
+    }
+
+    private func persistOrDelete(_ map: [String: AgentPendingRequest]) throws {
         if map.isEmpty {
             try CoordinatedFiles.delete(fileURL)
         }
@@ -148,11 +333,23 @@ public struct FileAgentPendingRequestStore: AgentPendingRequestPersisting, Senda
         }
     }
 
-    private static func storageKey(for accountID: String?) -> String {
+    static func legacyStorageKey(for accountID: String?) -> String {
         guard let trimmed = accountID?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
             return "__anonymous__"
         }
         return trimmed
+    }
+
+    static func storageKey(for accountID: String?, applicationID: String?) -> String {
+        let acct = encodeKeyComponent(legacyStorageKey(for: accountID))
+        guard let rawApp = applicationID?.trimmingCharacters(in: .whitespacesAndNewlines), !rawApp.isEmpty else {
+            return acct
+        }
+        return "\(acct)::\(encodeKeyComponent(rawApp))"
+    }
+
+    private static func encodeKeyComponent(_ value: String) -> String {
+        value.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? value
     }
 }
 

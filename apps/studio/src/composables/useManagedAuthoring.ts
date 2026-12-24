@@ -7,7 +7,7 @@ import {
   selectManagedAgentProjectFiles,
 } from '@advjs/agent'
 import { storeToRefs } from 'pinia'
-import { ref } from 'vue'
+import { ref, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/useAuthStore'
 import { useManagedAgentStore } from '../stores/useManagedAgentStore'
@@ -72,8 +72,15 @@ export function useManagedAuthoring() {
     errorCode.value = undefined
   }
 
-  function listModes(capabilities = serverCapabilities.value): AuthoringModeStatus[] {
-    return listAvailableAuthoringModes(capabilities)
+  function resolveEffectiveCapabilities(requested?: readonly string[]): readonly string[] | undefined {
+    const configured = serverCapabilities.value
+    if (configured !== undefined && requested !== undefined)
+      return configured.filter(capability => requested.includes(capability))
+    return configured ?? requested
+  }
+
+  function listModes(capabilities?: readonly string[]): AuthoringModeStatus[] {
+    return listAvailableAuthoringModes(resolveEffectiveCapabilities(capabilities))
   }
 
   async function start<K extends AgentCapabilityId>(
@@ -91,35 +98,51 @@ export function useManagedAuthoring() {
     if (hasActiveTask.value || !canStartTask.value)
       throw setError('task_active')
 
-    const allowedCapabilities = options.serverCapabilities ?? serverCapabilities.value
-    if (allowedCapabilities && !allowedCapabilities.includes(capability))
+    // Caller-supplied allowlists may narrow but never override the store's configured allowlist (#12).
+    const allowedCapabilities = resolveEffectiveCapabilities(options.serverCapabilities)
+    if (allowedCapabilities !== undefined && !allowedCapabilities.includes(capability))
       throw setError('mode_unregistered', new Error(`Capability "${capability}" is not enabled on Managed v2.`))
 
     const project = studioStore.currentProject
     if (!project || project.source === 'cos')
       throw setError('project_unavailable')
 
+    const initiatedProjectRef = toRaw(project)
     const initiatedProjectId = project.projectId
+    const initiatedDirHandle = project.dirHandle ? toRaw(project.dirHandle) : undefined
+    const initiatedFs = projectContent.getFs()
     const initiatedAccountId = authStore.userId
     const initiatedConnectionGeneration = managedStore.getConnectionGeneration()
-    const assertSameContext = (expectedFs?: ReturnType<typeof projectContent.getFs>) => {
+    const assertSameContext = (expectedFs = initiatedFs) => {
       if (
         authStore.userId !== initiatedAccountId
         || managedStore.getConnectionGeneration() !== initiatedConnectionGeneration
       ) {
         throw new ManagedAuthoringStartError('service_unavailable')
       }
+      if (!isGenerationEnabled.value)
+        throw new ManagedAuthoringStartError('generation_disabled')
+      const liveCapabilities = resolveEffectiveCapabilities(options.serverCapabilities)
+      if (liveCapabilities !== undefined && !liveCapabilities.includes(capability))
+        throw new ManagedAuthoringStartError('mode_unregistered', { cause: new Error(`Capability "${capability}" is not enabled on Managed v2.`) })
       const currentProject = studioStore.currentProject
-      if (!currentProject || currentProject.source === 'cos' || currentProject.projectId !== initiatedProjectId)
+      if (
+        !currentProject
+        || currentProject.source === 'cos'
+        || toRaw(currentProject) !== initiatedProjectRef
+        || currentProject.projectId !== initiatedProjectId
+        || (currentProject.dirHandle ? toRaw(currentProject.dirHandle) : undefined) !== initiatedDirHandle
+      ) {
         throw new ManagedAuthoringStartError('project_unavailable')
-      if (expectedFs !== undefined && projectContent.getFs() !== expectedFs)
+      }
+      if (expectedFs !== null && projectContent.getFs() !== expectedFs)
         throw new ManagedAuthoringStartError('project_unavailable')
     }
 
     isSubmitting.value = true
     try {
       await projectContent.whenReady()
-      assertSameContext()
+      assertSameContext(initiatedFs)
       const fs = projectContent.getFs()
       if (!fs)
         throw new ManagedAuthoringStartError('project_unavailable')
@@ -164,7 +187,7 @@ export function useManagedAuthoring() {
     options: { capability?: K, serverCapabilities?: readonly string[] } = {},
   ): Promise<string> {
     clearError()
-    const effectiveCapabilities = options.serverCapabilities ?? serverCapabilities.value
+    const effectiveCapabilities = resolveEffectiveCapabilities(options.serverCapabilities)
     const resolution = resolveAuthoringModeCapability(mode, {
       ...options,
       ...(effectiveCapabilities === undefined ? {} : { serverCapabilities: effectiveCapabilities }),

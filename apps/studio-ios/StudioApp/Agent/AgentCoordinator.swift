@@ -59,6 +59,31 @@ final class AgentCoordinator {
         )
     }
 
+    func retryPendingRequest() async throws {
+        try await core.retryPendingRequest()
+    }
+
+    func matchesPendingRequest(
+        _ pending: AgentPendingRequest,
+        session: ProjectSession,
+        capability: AgentCapability,
+        goal: String,
+        chapterPath: String?,
+        locale: Locale = .current
+    ) -> Bool {
+        let characterIDs = (session.index?.characters ?? []).prefix(3).map(\.id)
+        return core.matchesPendingRequest(
+            pending,
+            projectID: session.id,
+            files: session.snapshot?.files ?? [:],
+            capability: capability,
+            goal: goal,
+            chapterPath: chapterPath,
+            characterIDs: characterIDs,
+            locale: locale
+        )
+    }
+
     @discardableResult
     func fetchTask(taskId: String) async throws -> AgentTaskSnapshot {
         try await core.fetchTask(taskId: taskId)

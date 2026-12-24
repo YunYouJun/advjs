@@ -41,6 +41,7 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
   const isConfigured = ref(false)
   const isGenerationEnabled = ref(true)
   const serverCapabilities = ref<readonly string[] | undefined>(undefined)
+  const pendingAcceptedTaskId = ref<string | undefined>(undefined)
   const error = ref<AgentError>()
 
   let runtimeStore: AgentTaskStore | undefined
@@ -64,8 +65,9 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
     return points.value.reservedMicroPoints > 0
   })
   const hasServerActiveTask = computed(() => Boolean(points.value?.activeTask) || hasServerReservation.value)
+  const hasPendingAcceptance = computed(() => Boolean(pendingAcceptedTaskId.value))
   const requiresReconcile = computed(() => status.value === 'reconcile_required' || billingStatus.value === 'reconcile_required')
-  const hasActiveTask = computed(() => hasServerActiveTask.value || Boolean(status.value && ACTIVE_STATUSES.has(status.value)))
+  const hasActiveTask = computed(() => hasServerActiveTask.value || hasPendingAcceptance.value || Boolean(status.value && ACTIVE_STATUSES.has(status.value)))
   const canStartTask = computed(() => (
     isConfigured.value
     && isGenerationEnabled.value
@@ -110,6 +112,7 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
     isConfigured.value = false
     isGenerationEnabled.value = true
     serverCapabilities.value = undefined
+    pendingAcceptedTaskId.value = undefined
     isRefreshing.value = false
     isSubmitting.value = false
     isCancelling.value = false
@@ -135,6 +138,8 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
         return
       task.value = cloneTaskState(next)
       error.value = next.error
+      if (pendingAcceptedTaskId.value === taskId && next.snapshot !== undefined)
+        pendingAcceptedTaskId.value = undefined
       const nextStatus = next.snapshot?.status
       if (nextStatus && !ACTIVE_STATUSES.has(nextStatus) && nextStatus !== lastTerminalStatus) {
         lastTerminalStatus = nextStatus
@@ -198,6 +203,8 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
       throw new Error('Managed AI is not configured.')
     if (!isGenerationEnabled.value)
       throw new Error('Managed AI generation is disabled.')
+    if (serverCapabilities.value !== undefined && !serverCapabilities.value.includes(request.capability))
+      throw new Error(`Managed AI capability "${request.capability}" is not enabled on the server.`)
     if (requiresReconcile.value)
       throw new Error('Managed AI task requires billing reconciliation before starting a new task.')
     if (isSubmitting.value)
@@ -211,7 +218,11 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
       const taskId = await currentRuntime.start(request)
       if (epoch !== generation)
         throw new Error('Managed AI session changed.')
+      // Keep admission blocked across the accepted-but-unconfirmed interval until an authoritative snapshot arrives (#8).
+      pendingAcceptedTaskId.value = taskId
       bindTask(taskId)
+      if (task.value?.snapshot !== undefined && pendingAcceptedTaskId.value === taskId)
+        pendingAcceptedTaskId.value = undefined
       void refreshPoints({ resume: false })
       return taskId
     }
@@ -314,6 +325,8 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
     isConfigured,
     isGenerationEnabled,
     serverCapabilities,
+    pendingAcceptedTaskId,
+    hasPendingAcceptance,
     activeTaskId,
     activeMode,
     status,

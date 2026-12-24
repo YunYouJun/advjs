@@ -24,6 +24,8 @@ public final class ManagedAgentCoordinator {
         public let taskId: String
         /// `nil` when the server omitted or returned an invalid project ID (`project_unavailable`); adoption stays disabled.
         public var projectID: UUID?
+        /// Immutable ownership constraint captured from submission or initial trusted identity; never cleared by `project_unavailable`.
+        public let expectedProjectID: UUID?
         public let accountID: String?
         public let applicationID: String
         public let capability: AgentCapability
@@ -45,6 +47,7 @@ public final class ManagedAgentCoordinator {
         public init(
             taskId: String,
             projectID: UUID?,
+            expectedProjectID: UUID? = nil,
             accountID: String?,
             applicationID: String,
             capability: AgentCapability,
@@ -65,6 +68,7 @@ public final class ManagedAgentCoordinator {
         ) {
             self.taskId = taskId
             self.projectID = projectID
+            self.expectedProjectID = expectedProjectID ?? projectID
             self.accountID = accountID
             self.applicationID = applicationID
             self.capability = capability
@@ -94,7 +98,7 @@ public final class ManagedAgentCoordinator {
     }
 
     private let account: any AgentAccountContext
-    private let pendingStore: (any AgentPendingRequestPersisting)?
+    private let pendingStore: any AgentPendingRequestPersisting
     public private(set) var activeTask: TaskState?
     public private(set) var pendingRequest: AgentPendingRequest?
     public private(set) var taskHistory: [AgentTaskSnapshot] = []
@@ -106,6 +110,8 @@ public final class ManagedAgentCoordinator {
     @ObservationIgnored private var sessionGeneration = 0
     @ObservationIgnored private var taskGeneration = 0
     @ObservationIgnored private var recoveryGeneration = 0
+    @ObservationIgnored private var attemptSequence = 0
+    @ObservationIgnored private var latestAttemptIDByKey: [String: Int] = [:]
     @ObservationIgnored private var isSubmitting = false
     @ObservationIgnored private var boundAccountID: String?
     @ObservationIgnored private var boundApplicationID: String
@@ -127,7 +133,7 @@ public final class ManagedAgentCoordinator {
             )
         }
         else {
-            self.pendingStore = nil
+            self.pendingStore = InMemoryAgentPendingRequestStore()
         }
         if account.isSignedIn {
             loadPendingRequestForCurrentAccount()
@@ -196,6 +202,91 @@ public final class ManagedAgentCoordinator {
         }
     }
 
+    public func matchesPendingRequest(
+        _ pending: AgentPendingRequest,
+        projectID: UUID,
+        files: [String: String],
+        capability: AgentCapability,
+        goal: String,
+        chapterPath: String?,
+        characterIDs: [String] = [],
+        locale: Locale = .current
+    ) -> Bool {
+        guard account.isSignedIn else { return false }
+        let request = makeCreateTaskRequest(
+            projectID: projectID,
+            files: files,
+            capability: capability,
+            goal: goal,
+            chapterPath: chapterPath,
+            characterIDs: characterIDs,
+            locale: locale
+        )
+        guard let fingerprint = try? AgentRequestFingerprint.compute(
+            for: request,
+            applicationID: account.applicationID,
+            accountID: account.accountID
+        ) else {
+            return false
+        }
+        return AgentPendingRequestRecovery.canReuseIdempotencyKey(
+            for: pending,
+            requestFingerprint: fingerprint,
+            accountID: account.accountID,
+            applicationID: account.applicationID
+        )
+    }
+
+    public func retryPendingRequest(request explicitRequest: CreateTaskRequest? = nil) async throws {
+        syncAccountScopeIfNeeded()
+        guard account.isSignedIn else {
+            throw error(for: .unauthenticated)
+        }
+        guard isGenerationEnabled else {
+            throw error(for: .generationDisabled)
+        }
+        guard !isSubmitting else {
+            throw error(for: .activeTask(status: .authorizing))
+        }
+        loadPendingRequestForCurrentAccount()
+        guard let existingPending = pendingRequest else { return }
+        guard existingPending.taskId == nil else {
+            throw error(for: .reconcileRequired(taskId: existingPending.taskId))
+        }
+        guard let targetRequest = explicitRequest ?? existingPending.request else {
+            throw AgentError(
+                code: .reconcileRequired,
+                message: String(localized: "Restore the original request inputs to retry with the same idempotency key, or check status first."),
+                origin: .localValidation
+            )
+        }
+        let fingerprint = try AgentRequestFingerprint.compute(
+            for: targetRequest,
+            applicationID: account.applicationID,
+            accountID: account.accountID
+        )
+        guard AgentPendingRequestRecovery.canReuseIdempotencyKey(
+            for: existingPending,
+            requestFingerprint: fingerprint,
+            accountID: account.accountID,
+            applicationID: account.applicationID
+        ) else {
+            throw AgentError(
+                code: .reconcileRequired,
+                message: String(localized: "The pending request parameters do not match the current form. Restore the original request or verify it on the server."),
+                origin: .localValidation
+            )
+        }
+        try await submitTask(
+            request: targetRequest,
+            fingerprint: fingerprint,
+            projectID: existingPending.projectID,
+            revision: existingPending.projectRevision,
+            capability: existingPending.capability,
+            reusing: existingPending
+        )
+    }
+
     public func startTask(
         projectID: UUID,
         files: [String: String],
@@ -219,6 +310,66 @@ public final class ManagedAgentCoordinator {
         loadPendingRequestForCurrentAccount()
         let currentAccountID = account.accountID
         let applicationID = account.applicationID
+        let request = makeCreateTaskRequest(
+            projectID: projectID,
+            files: files,
+            capability: capability,
+            goal: goal,
+            chapterPath: chapterPath,
+            characterIDs: characterIDs,
+            locale: locale
+        )
+        let fingerprint = try AgentRequestFingerprint.compute(
+            for: request,
+            applicationID: applicationID,
+            accountID: currentAccountID
+        )
+
+        if let existingPending = pendingRequest {
+            guard AgentPendingRequestRecovery.canReuseIdempotencyKey(
+                for: existingPending,
+                requestFingerprint: fingerprint,
+                accountID: currentAccountID,
+                applicationID: applicationID
+            ) else {
+                let reason: AgentDispatchBlockReason = existingPending.status == .reconcileRequired
+                    ? .reconcileRequired(taskId: existingPending.taskId)
+                    : .pendingRequestUnreconciled(idempotencyKey: existingPending.idempotencyKey, status: existingPending.status)
+                throw error(for: reason)
+            }
+            try await submitTask(
+                request: request,
+                fingerprint: fingerprint,
+                projectID: projectID,
+                revision: request.project.revision,
+                capability: capability,
+                reusing: existingPending
+            )
+            return
+        }
+
+        if let reason = dispatchBlockReason {
+            throw error(for: reason)
+        }
+        try await submitTask(
+            request: request,
+            fingerprint: fingerprint,
+            projectID: projectID,
+            revision: request.project.revision,
+            capability: capability,
+            reusing: nil
+        )
+    }
+
+    private func makeCreateTaskRequest(
+        projectID: UUID,
+        files: [String: String],
+        capability: AgentCapability,
+        goal: String,
+        chapterPath: String?,
+        characterIDs: [String],
+        locale: Locale
+    ) -> CreateTaskRequest {
         let revision = AgentProjectContext.computeRevision(for: files)
         var input: [String: ContentValue] = [:]
         let trimmedGoal = goal.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -242,32 +393,30 @@ public final class ManagedAgentCoordinator {
             input["chapterPath"] = .string(chapterPath ?? "")
         }
 
-        let request = CreateTaskRequest(
+        return CreateTaskRequest(
             capability: capability,
             protocolVersion: 1,
             locale: locale.identifier,
             input: input,
             project: AgentProjectContext(id: projectID.uuidString, revision: revision, files: files)
         )
-        let fingerprint = try AgentRequestFingerprint.compute(
-            for: request,
-            applicationID: applicationID,
-            accountID: currentAccountID
-        )
+    }
 
-        let idempotencyKey: String
-        let createdAt: Date
-        if let existingPending = pendingRequest {
-            guard AgentPendingRequestRecovery.canReuseIdempotencyKey(
-                for: existingPending,
-                requestFingerprint: fingerprint,
-                accountID: currentAccountID,
-                applicationID: applicationID
-            ) else {
-                let reason: AgentDispatchBlockReason = existingPending.status == .reconcileRequired
-                    ? .reconcileRequired(taskId: existingPending.taskId)
-                    : .pendingRequestUnreconciled(idempotencyKey: existingPending.idempotencyKey, status: existingPending.status)
-                throw error(for: reason)
+    private func submitTask(
+        request: CreateTaskRequest,
+        fingerprint: String,
+        projectID: UUID,
+        revision: String,
+        capability: AgentCapability,
+        reusing existingPending: AgentPendingRequest?
+    ) async throws {
+        let currentAccountID = account.accountID
+        let applicationID = account.applicationID
+        let isRetry = existingPending != nil
+
+        if let existingPending {
+            guard existingPending.taskId == nil else {
+                throw error(for: .reconcileRequired(taskId: existingPending.taskId))
             }
             if let current = activeTask, current.accountID == currentAccountID, current.applicationID == applicationID {
                 if current.status.isActive {
@@ -277,17 +426,10 @@ public final class ManagedAgentCoordinator {
                     throw error(for: .reconcileRequired(taskId: current.taskId))
                 }
             }
-            idempotencyKey = existingPending.idempotencyKey
-            createdAt = existingPending.createdAt
-        }
-        else {
-            if let reason = dispatchBlockReason {
-                throw error(for: reason)
-            }
-            idempotencyKey = UUID().uuidString
-            createdAt = .now
         }
 
+        let idempotencyKey = existingPending?.idempotencyKey ?? UUID().uuidString
+        let createdAt = existingPending?.createdAt ?? .now
         let now = Date.now
         var pending = AgentPendingRequest(
             idempotencyKey: idempotencyKey,
@@ -299,12 +441,18 @@ public final class ManagedAgentCoordinator {
             capability: capability,
             createdAt: createdAt,
             status: .submitting,
+            // Replaying an unresolved intent permanently marks it ambiguous until authoritatively resolved (#2).
+            hasAmbiguousOutcome: isRetry || (existingPending?.hasAmbiguousOutcome ?? false),
+            request: existingPending?.request ?? request,
             updatedAt: now
         )
         // Persist idempotency key and fingerprint strictly BEFORE the first POST (M6).
-        try pendingStore?.save(pending)
+        try pendingStore.save(pending)
         pendingRequest = pending
 
+        attemptSequence += 1
+        let myAttemptID = attemptSequence
+        latestAttemptIDByKey[idempotencyKey] = myAttemptID
         let mySessionGen = sessionGeneration
         isSubmitting = true
         defer {
@@ -319,14 +467,27 @@ public final class ManagedAgentCoordinator {
             created = try await transport.createTask(request, idempotencyKey: idempotencyKey)
         }
         catch {
-            if AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(error) {
-                clearStoredPendingIfMatching(accountID: currentAccountID, idempotencyKey: idempotencyKey)
+            let canDeleteOnRejection = !isRetry
+                && !pending.hasAmbiguousOutcome
+                && AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(error)
+            if canDeleteOnRejection {
                 if mySessionGen == sessionGeneration,
                    account.accountID == currentAccountID,
                    account.applicationID == applicationID,
-                   pendingRequest?.idempotencyKey == idempotencyKey
+                   latestAttemptIDByKey[idempotencyKey] == myAttemptID
                 {
-                    pendingRequest = nil
+                    clearStoredPendingIfMatching(
+                        accountID: currentAccountID,
+                        applicationID: applicationID,
+                        idempotencyKey: idempotencyKey,
+                        requireUnambiguousUnidentified: true
+                    )
+                    if pendingRequest?.idempotencyKey == idempotencyKey,
+                       pendingRequest?.taskId == nil,
+                       pendingRequest?.hasAmbiguousOutcome != true
+                    {
+                        pendingRequest = nil
+                    }
                 }
                 if (error as? AgentError)?.code == .concurrencyLimit,
                    mySessionGen == sessionGeneration,
@@ -336,16 +497,22 @@ public final class ManagedAgentCoordinator {
                 }
             }
             else {
+                pending.hasAmbiguousOutcome = true
                 pending.status = .reconcileRequired
                 pending.lastErrorCode = (error as? AgentError)?.code
                 pending.updatedAt = .now
-                saveStoredPendingIfMatching(pending)
+                // Late/superseded failure callbacks must never regress an accepted record or resurrect a cleared one (#3).
                 if mySessionGen == sessionGeneration,
                    account.accountID == currentAccountID,
                    account.applicationID == applicationID,
-                   pendingRequest?.idempotencyKey == idempotencyKey
+                   latestAttemptIDByKey[idempotencyKey] == myAttemptID
                 {
-                    pendingRequest = pending
+                    saveStoredPendingIfMatching(pending, attemptID: myAttemptID, isFailureUpdate: true)
+                    if pendingRequest?.idempotencyKey == idempotencyKey,
+                       pendingRequest?.taskId == nil
+                    {
+                        pendingRequest = pending
+                    }
                 }
             }
             throw error
@@ -356,7 +523,8 @@ public final class ManagedAgentCoordinator {
         pending.status = .accepted
         pending.lastErrorCode = nil
         pending.updatedAt = .now
-        saveStoredPendingIfMatching(pending)
+        // Monotonic upgrade (taskId nil -> non-nil) only when the exact stored record still exists unidentified (#3).
+        saveStoredPendingIfMatching(pending, attemptID: myAttemptID, isFailureUpdate: false)
 
         guard !Task.isCancelled,
               mySessionGen == sessionGeneration,
@@ -377,6 +545,7 @@ public final class ManagedAgentCoordinator {
         activeTask = TaskState(
             taskId: created.taskId,
             projectID: projectID,
+            expectedProjectID: projectID,
             accountID: currentAccountID,
             applicationID: applicationID,
             capability: capability,
@@ -422,19 +591,40 @@ public final class ManagedAgentCoordinator {
         }
         let context = currentContext()
         let snapshot = try await account.agentTransport.getTask(taskId: taskId)
+        let expectedProjectID = activeTask?.taskId == taskId
+            ? activeTask?.expectedProjectID
+            : (pendingRequest?.taskId == taskId ? pendingRequest?.projectID : nil)
+        let expectedCapability = activeTask?.taskId == taskId
+            ? activeTask?.capability
+            : (pendingRequest?.taskId == taskId ? pendingRequest?.capability : nil)
         guard isSessionContextCurrent(context),
-              isSnapshotAllowed(snapshot, expectedTaskId: taskId, context: context)
+              isSnapshotAllowed(
+                  snapshot,
+                  expectedTaskId: taskId,
+                  context: context,
+                  expectedCapability: expectedCapability,
+                  expectedProjectID: expectedProjectID
+              )
         else {
-            throw AgentError(code: .conflict, message: "Task snapshot did not match the current account session.", origin: .localValidation)
+            throw AgentError(
+                code: .conflict,
+                message: String(localized: "Task snapshot did not match the current account session."),
+                origin: .localValidation
+            )
         }
-        recordHistory(snapshot, context: context)
         if isTaskContextCurrent(context), activeTask?.taskId == taskId {
-            _ = applySnapshot(snapshot, expectedTaskId: taskId, context: context)
+            guard applySnapshot(snapshot, expectedTaskId: taskId, context: context) else {
+                return snapshot
+            }
+            recordHistory(snapshot, context: context)
             let freshPoints = await account.refreshPoints()
             guard isTaskContextCurrent(context), activeTask?.taskId == taskId else {
                 return snapshot
             }
             syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
+        }
+        else {
+            recordHistory(snapshot, context: context)
         }
         return snapshot
     }
@@ -442,6 +632,7 @@ public final class ManagedAgentCoordinator {
     public func reconcileActiveTask() async {
         syncAccountScopeIfNeeded()
         guard account.isSignedIn else { return }
+        guard !isCancelling else { return }
         loadPendingRequestForCurrentAccount()
         let context = makeRecoveryContext()
 
@@ -456,7 +647,13 @@ public final class ManagedAgentCoordinator {
             }
             current.isRecovering = true
             activeTask = current
-            await recoverSnapshot(taskId: current.taskId, eventsURL: current.eventsURL, context: context)
+            await recoverSnapshot(
+                taskId: current.taskId,
+                eventsURL: current.eventsURL,
+                context: context,
+                expectedCapability: current.capability,
+                expectedProjectID: current.expectedProjectID
+            )
             return
         }
 
@@ -477,14 +674,13 @@ public final class ManagedAgentCoordinator {
                 return
             }
             // App terminated before receiving the initial POST response.
-            // A zero reservation balance alone never proves the original request did not execute (#1).
+            // A zero reservation balance or unassociated active task never proves this request's identity (#1/#4).
             let freshPoints = await account.refreshPoints()
-            guard !Task.isCancelled, isRecoveryContextCurrent(context) else { return }
+            guard !Task.isCancelled, !isCancelling, isRecoveryContextCurrent(context) else { return }
             if let serverTaskId = freshPoints?.activeTask, !serverTaskId.isEmpty {
-                await tryBindUnidentifiedPending(
+                await displayUnassociatedActiveTask(
                     pending: pending,
                     candidateTaskId: serverTaskId,
-                    freshPoints: freshPoints,
                     context: context
                 )
             }
@@ -504,13 +700,19 @@ public final class ManagedAgentCoordinator {
             }
             current.isRecovering = true
             activeTask = current
-            await recoverSnapshot(taskId: current.taskId, eventsURL: current.eventsURL, context: context)
+            await recoverSnapshot(
+                taskId: current.taskId,
+                eventsURL: current.eventsURL,
+                context: context,
+                expectedCapability: current.capability,
+                expectedProjectID: current.expectedProjectID
+            )
             return
         }
 
         // 4. Discover an active server task when no local state exists.
         let freshPoints = await account.refreshPoints()
-        guard !Task.isCancelled, isRecoveryContextCurrent(context) else { return }
+        guard !Task.isCancelled, !isCancelling, isRecoveryContextCurrent(context) else { return }
         if let serverTaskId = freshPoints?.activeTask, !serverTaskId.isEmpty {
             await recoverSnapshot(
                 taskId: serverTaskId,
@@ -551,24 +753,72 @@ public final class ManagedAgentCoordinator {
 
         do {
             let snapshot = try await account.agentTransport.cancelTask(taskId: taskId)
+            let expectedProjectID = activeTask?.taskId == taskId
+                ? activeTask?.expectedProjectID
+                : (pendingRequest?.taskId == taskId ? pendingRequest?.projectID : nil)
+            let expectedCapability = activeTask?.taskId == taskId
+                ? activeTask?.capability
+                : (pendingRequest?.taskId == taskId ? pendingRequest?.capability : nil)
             guard !Task.isCancelled,
                   isTaskContextCurrent(context),
-                  isSnapshotAllowed(snapshot, expectedTaskId: taskId, context: context)
+                  isSnapshotAllowed(
+                      snapshot,
+                      expectedTaskId: taskId,
+                      context: context,
+                      expectedCapability: expectedCapability,
+                      expectedProjectID: expectedProjectID
+                  )
             else {
                 return
             }
-            recordHistory(snapshot, context: context)
             if activeTask?.taskId == taskId {
-                _ = applySnapshot(snapshot, expectedTaskId: taskId, context: context)
-                activeTask?.isStreaming = false
-                activeTask?.isRecovering = false
+                guard applySnapshot(snapshot, expectedTaskId: taskId, context: context) else {
+                    if !snapshot.status.isActive {
+                        recoveryGeneration += 1
+                    }
+                    return
+                }
+                recordHistory(snapshot, context: context)
+            }
+            else {
+                recordHistory(snapshot, context: context)
             }
             let freshPoints = await account.refreshPoints()
             guard !Task.isCancelled, isTaskContextCurrent(context) else { return }
             syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
+            if snapshot.status.isActive {
+                // Nonterminal cancel ack (running/settling): continue observing until terminal settlement (#14).
+                recoveryGeneration += 1
+                let observeContext = currentContext()
+                let eventsURL = activeTask?.taskId == taskId
+                    ? activeTask?.eventsURL ?? defaultEventsURL(for: taskId, applicationID: context.applicationID)
+                    : defaultEventsURL(for: taskId, applicationID: context.applicationID)
+                if activeTask?.taskId == taskId {
+                    activeTask?.isRecovering = true
+                    attachStream(
+                        for: taskId,
+                        eventsURL: eventsURL,
+                        cursor: activeTask?.cursor,
+                        lastEventID: activeTask?.lastEventID,
+                        context: observeContext,
+                        pollWhileActive: true
+                    )
+                }
+            }
+            else {
+                // Invalidate any overlapping recovery operations started while cancel was suspended (#7).
+                recoveryGeneration += 1
+                streamJob?.cancel()
+                streamJob = nil
+                if activeTask?.taskId == taskId {
+                    activeTask?.isStreaming = false
+                    activeTask?.isRecovering = false
+                }
+            }
         }
         catch let agentError as AgentError {
             guard isTaskContextCurrent(context) else { return }
+            recoveryGeneration += 1
             if activeTask?.taskId == taskId {
                 activeTask?.error = agentError
             }
@@ -578,6 +828,7 @@ public final class ManagedAgentCoordinator {
         }
         catch {
             guard isTaskContextCurrent(context) else { return }
+            recoveryGeneration += 1
             if activeTask?.taskId == taskId {
                 activeTask?.error = AgentError(code: .upstreamError, message: error.localizedDescription, retryable: true, origin: .clientTransport)
             }
@@ -616,15 +867,25 @@ public final class ManagedAgentCoordinator {
         else {
             throw error(for: .reconcileRequired(taskId: taskId))
         }
-        guard isSnapshotAllowed(snapshot, expectedTaskId: taskId, context: context),
-              snapshot.capability == pending.capability,
-              snapshot.projectId == pending.projectID.uuidString
+        guard isSnapshotAllowed(
+            snapshot,
+            expectedTaskId: taskId,
+            context: context,
+            expectedCapability: pending.capability,
+            expectedProjectID: pending.projectID
+        ),
+            snapshot.capability == pending.capability,
+            snapshot.projectId == pending.projectID.uuidString
         else {
             throw error(for: .reconcileRequired(taskId: taskId))
         }
-        recordHistory(snapshot, context: context)
         if activeTask?.taskId == taskId {
-            _ = applySnapshot(snapshot, expectedTaskId: taskId, context: context)
+            if applySnapshot(snapshot, expectedTaskId: taskId, context: context) {
+                recordHistory(snapshot, context: context)
+            }
+        }
+        else {
+            recordHistory(snapshot, context: context)
         }
 
         let freshPoints = try await transport.getPoints()
@@ -650,16 +911,14 @@ public final class ManagedAgentCoordinator {
         ) else {
             throw error(for: .reconcileRequired(taskId: taskId))
         }
-        guard let stored = try pendingStore?.load(accountID: pending.accountID),
+        guard let stored = try pendingStore.load(accountID: pending.accountID, applicationID: context.applicationID),
               stored.idempotencyKey == originalKey,
+              stored.taskId == taskId,
               stored.applicationID == context.applicationID
         else {
-            if pendingStore == nil {
-                pendingRequest = nil
-            }
             return
         }
-        try pendingStore?.clear(accountID: pending.accountID)
+        try pendingStore.clear(accountID: pending.accountID, applicationID: context.applicationID)
         pendingRequest = nil
     }
 
@@ -732,7 +991,7 @@ public final class ManagedAgentCoordinator {
         }
         let accountID = account.accountID
         let appID = account.applicationID
-        if let loaded = try? pendingStore?.load(accountID: accountID),
+        if let loaded = try? pendingStore.load(accountID: accountID, applicationID: appID),
            loaded.accountID == accountID,
            loaded.applicationID == appID
         {
@@ -743,23 +1002,65 @@ public final class ManagedAgentCoordinator {
         }
     }
 
-    private func saveStoredPendingIfMatching(_ request: AgentPendingRequest) {
-        guard let pendingStore else { return }
-        if let existing = try? pendingStore.load(accountID: request.accountID),
-           existing.idempotencyKey != request.idempotencyKey
+    private func saveStoredPendingIfMatching(
+        _ request: AgentPendingRequest,
+        attemptID: Int? = nil,
+        isFailureUpdate: Bool = false
+    ) {
+        // Never resurrect a cleared record, regress accepted taskId -> nil, or let obsolete attempts write failures (#3).
+        guard let existing = try? pendingStore.load(accountID: request.accountID, applicationID: request.applicationID) else {
+            return
+        }
+        guard existing.idempotencyKey == request.idempotencyKey,
+              existing.accountID == request.accountID,
+              existing.applicationID == request.applicationID
+        else {
+            return
+        }
+        if isFailureUpdate,
+           let attemptID,
+           latestAttemptIDByKey[request.idempotencyKey] != attemptID
         {
             return
         }
-        try? pendingStore.save(request)
+        if existing.taskId != nil, request.taskId == nil {
+            return
+        }
+        if let existingTaskId = existing.taskId,
+           let incomingTaskId = request.taskId,
+           existingTaskId != incomingTaskId
+        {
+            return
+        }
+        var next = request
+        next.hasAmbiguousOutcome = existing.hasAmbiguousOutcome || request.hasAmbiguousOutcome
+        if next.request == nil {
+            next.request = existing.request
+        }
+        try? pendingStore.save(next)
     }
 
-    private func clearStoredPendingIfMatching(accountID: String?, idempotencyKey: String) {
-        guard let pendingStore else { return }
-        if let existing = try? pendingStore.load(accountID: accountID),
-           existing.idempotencyKey == idempotencyKey
-        {
-            try? pendingStore.clear(accountID: accountID)
+    private func clearStoredPendingIfMatching(
+        accountID: String?,
+        applicationID: String?,
+        idempotencyKey: String,
+        expectedTaskId: String? = nil,
+        requireUnambiguousUnidentified: Bool = false
+    ) {
+        guard let existing = try? pendingStore.load(accountID: accountID, applicationID: applicationID),
+              existing.idempotencyKey == idempotencyKey,
+              existing.accountID == accountID,
+              existing.applicationID == applicationID
+        else {
+            return
         }
+        if requireUnambiguousUnidentified {
+            guard existing.taskId == nil, !existing.hasAmbiguousOutcome else { return }
+        }
+        if let expectedTaskId, existing.taskId != expectedTaskId {
+            return
+        }
+        try? pendingStore.clear(accountID: accountID, applicationID: applicationID)
     }
 
     private func markPendingReconcileRequiredIfChanged(
@@ -772,70 +1073,63 @@ public final class ManagedAgentCoordinator {
         else {
             return
         }
-        if pending.status == .reconcileRequired && pending.lastErrorCode == errorCode {
+        if pending.status == .reconcileRequired && pending.lastErrorCode == errorCode && pending.hasAmbiguousOutcome {
             return
         }
         var unresolved = pending
         unresolved.status = .reconcileRequired
         unresolved.lastErrorCode = errorCode
+        unresolved.hasAmbiguousOutcome = true
         unresolved.updatedAt = .now
         saveStoredPendingIfMatching(unresolved)
-        pendingRequest = unresolved
+        if pendingRequest?.idempotencyKey == unresolved.idempotencyKey,
+           pendingRequest?.taskId == unresolved.taskId
+        {
+            pendingRequest = unresolved
+        }
     }
 
-    private func tryBindUnidentifiedPending(
+    /// Runtime v2 snapshots do not include `idempotencyKey`/`requestFingerprint`, so account-level task discovery
+    /// never binds or clears an unidentified pending request (#4). It only displays the active task independently.
+    private func displayUnassociatedActiveTask(
         pending: AgentPendingRequest,
         candidateTaskId: String,
-        freshPoints: ManagedAgentPointsAccount?,
         context: OperationContext
     ) async {
+        markPendingReconcileRequiredIfChanged(pending, errorCode: .reconcileRequired, context: context)
         do {
             let snapshot = try await account.agentTransport.getTask(taskId: candidateTaskId)
-            guard !Task.isCancelled,
-                  isRecoveryContextCurrent(context),
-                  pendingRequest?.idempotencyKey == pending.idempotencyKey,
-                  pendingRequest?.taskId == nil
-            else {
+            guard !Task.isCancelled, !isCancelling, isRecoveryContextCurrent(context) else {
                 return
             }
-            // Only bind an account-level active task if app, capability, exact project UUID, and active status all match (#6).
-            guard isSnapshotAllowed(snapshot, expectedTaskId: candidateTaskId, context: context),
-                  snapshot.capability == pending.capability,
-                  snapshot.projectId == pending.projectID.uuidString,
-                  snapshot.status.isActive
-            else {
-                markPendingReconcileRequiredIfChanged(pending, errorCode: .reconcileRequired, context: context)
+            guard isSnapshotAllowed(snapshot, expectedTaskId: candidateTaskId, context: context) else {
                 return
             }
-            var bound = pending
-            bound.taskId = snapshot.taskId
-            bound.eventsURL = defaultEventsURL(for: snapshot.taskId, applicationID: context.applicationID)
-            bound.status = .accepted
-            bound.lastErrorCode = nil
-            bound.updatedAt = .now
-            saveStoredPendingIfMatching(bound)
-            pendingRequest = bound
-
-            recordHistory(snapshot, context: context)
             if activeTask?.taskId != snapshot.taskId {
                 activeTask = makeTaskState(
                     from: snapshot,
-                    eventsURL: bound.eventsURL ?? defaultEventsURL(for: snapshot.taskId, applicationID: context.applicationID),
+                    eventsURL: defaultEventsURL(for: snapshot.taskId, applicationID: context.applicationID),
                     accountID: context.accountID,
-                    applicationID: context.applicationID
+                    applicationID: context.applicationID,
+                    expectedProjectID: nil
                 )
+                recordHistory(snapshot, context: context)
             }
             else {
-                _ = applySnapshot(snapshot, expectedTaskId: snapshot.taskId, context: context)
+                guard applySnapshot(snapshot, expectedTaskId: snapshot.taskId, context: context) else {
+                    return
+                }
+                recordHistory(snapshot, context: context)
             }
-            syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
-            attachStream(
-                for: snapshot.taskId,
-                eventsURL: activeTask?.eventsURL ?? defaultEventsURL(for: snapshot.taskId, applicationID: context.applicationID),
-                cursor: activeTask?.cursor,
-                lastEventID: activeTask?.lastEventID,
-                context: context
-            )
+            if snapshot.status.isActive {
+                attachStream(
+                    for: snapshot.taskId,
+                    eventsURL: activeTask?.eventsURL ?? defaultEventsURL(for: snapshot.taskId, applicationID: context.applicationID),
+                    cursor: activeTask?.cursor,
+                    lastEventID: activeTask?.lastEventID,
+                    context: context
+                )
+            }
         }
         catch {
             guard !Task.isCancelled, isRecoveryContextCurrent(context) else { return }
@@ -981,10 +1275,15 @@ public final class ManagedAgentCoordinator {
            AgentPendingRequestRecovery.canClearPendingRequest(
                snapshot: snapshot,
                points: freshPoints,
-               requireExplicitZeroReservations: false
+               requireExplicitZeroReservations: true
            )
         {
-            clearStoredPendingIfMatching(accountID: pending.accountID, idempotencyKey: pending.idempotencyKey)
+            clearStoredPendingIfMatching(
+                accountID: pending.accountID,
+                applicationID: pending.applicationID,
+                idempotencyKey: pending.idempotencyKey,
+                expectedTaskId: existingTaskId
+            )
             pendingRequest = nil
             return
         }
@@ -1009,45 +1308,58 @@ public final class ManagedAgentCoordinator {
     ) async {
         do {
             let snapshot = try await account.agentTransport.getTask(taskId: taskId)
-            guard !Task.isCancelled, isRecoveryContextCurrent(context) else { return }
+            guard !Task.isCancelled, !isCancelling, isRecoveryContextCurrent(context) else { return }
             if let expectedPendingKey, pendingRequest?.idempotencyKey != expectedPendingKey {
                 return
             }
+            let effectiveExpectedProjectID = expectedProjectID
+                ?? (activeTask?.taskId == taskId ? activeTask?.expectedProjectID : nil)
+                ?? (pendingRequest?.taskId == taskId ? pendingRequest?.projectID : nil)
+            let effectiveExpectedCapability = expectedCapability
+                ?? (activeTask?.taskId == taskId ? activeTask?.capability : nil)
+                ?? (pendingRequest?.taskId == taskId ? pendingRequest?.capability : nil)
             guard isSnapshotAllowed(
                 snapshot,
                 expectedTaskId: taskId,
                 context: context,
-                expectedCapability: expectedCapability,
-                expectedProjectID: expectedProjectID
+                expectedCapability: effectiveExpectedCapability,
+                expectedProjectID: effectiveExpectedProjectID
             ) else {
                 activeTask?.isRecovering = false
                 activeTask?.isStreaming = false
                 activeTask?.error = AgentError(
                     code: .conflict,
-                    message: "Recovered task identity did not match the pending request.",
+                    message: String(localized: "Recovered task identity did not match the pending request."),
                     origin: .responseDecoding
                 )
                 return
             }
-            recordHistory(snapshot, context: context)
             if activeTask?.taskId != snapshot.taskId {
                 activeTask = makeTaskState(
                     from: snapshot,
                     eventsURL: eventsURL,
                     accountID: context.accountID,
-                    applicationID: context.applicationID
+                    applicationID: context.applicationID,
+                    expectedProjectID: effectiveExpectedProjectID
                 )
+                recordHistory(snapshot, context: context)
             }
             else {
-                _ = applySnapshot(snapshot, expectedTaskId: taskId, context: context)
+                // Reject stale/mismatched snapshots before updating history, pending, or stream ownership (#7/#15).
+                guard applySnapshot(snapshot, expectedTaskId: taskId, context: context) else {
+                    activeTask?.isRecovering = false
+                    activeTask?.isStreaming = false
+                    return
+                }
+                recordHistory(snapshot, context: context)
             }
             let freshPoints = await account.refreshPoints()
-            guard !Task.isCancelled, isRecoveryContextCurrent(context) else { return }
+            guard !Task.isCancelled, !isCancelling, isRecoveryContextCurrent(context) else { return }
             if let expectedPendingKey, pendingRequest?.idempotencyKey != expectedPendingKey {
                 return
             }
             syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
-            if snapshot.status.isActive {
+            if snapshot.status.isActive, activeTask?.status.isActive == true {
                 attachStream(
                     for: snapshot.taskId,
                     eventsURL: activeTask?.eventsURL ?? eventsURL,
@@ -1082,7 +1394,8 @@ public final class ManagedAgentCoordinator {
         from snapshot: AgentTaskSnapshot,
         eventsURL: String,
         accountID: String?,
-        applicationID: String
+        applicationID: String,
+        expectedProjectID: UUID? = nil
     ) -> TaskState {
         // Never manufacture a trusted project UUID from a fallback when the server reports unavailable (#6).
         let trustedProjectID = snapshot.projectId == "project_unavailable"
@@ -1091,6 +1404,7 @@ public final class ManagedAgentCoordinator {
         return TaskState(
             taskId: snapshot.taskId,
             projectID: trustedProjectID,
+            expectedProjectID: expectedProjectID ?? trustedProjectID,
             accountID: accountID,
             applicationID: applicationID,
             capability: snapshot.capability,
@@ -1118,7 +1432,8 @@ public final class ManagedAgentCoordinator {
         eventsURL: String,
         cursor: String?,
         lastEventID: String?,
-        context: OperationContext
+        context: OperationContext,
+        pollWhileActive: Bool = false
     ) {
         streamJob?.cancel()
         let transport = account.agentTransport
@@ -1126,6 +1441,7 @@ public final class ManagedAgentCoordinator {
             var currentCursor = cursor
             var currentEventID = lastEventID
             var retries = 0
+            var activePolls = 0
 
             while let self,
                   !Task.isCancelled,
@@ -1161,11 +1477,24 @@ public final class ManagedAgentCoordinator {
                             self.activeTask?.cursor = envelope.cursor
                             self.activeTask?.lastEventID = nextEventID
                             if case .stateSnapshot(let snap) = envelope.event {
-                                self.syncPendingState(with: snap, freshPoints: self.account.points, context: context)
+                                if !snap.status.isActive || snap.billingStatus == .reconcileRequired {
+                                    // Never clear pending from cached account.points; always require a fresh ledger fetch (#5).
+                                    let freshPoints = await self.account.refreshPoints()
+                                    guard !Task.isCancelled,
+                                          self.isTaskContextCurrent(context),
+                                          self.activeTask?.taskId == taskId
+                                    else {
+                                        return
+                                    }
+                                    self.syncPendingState(with: snap, freshPoints: freshPoints, context: context)
+                                }
+                                else {
+                                    self.syncPendingState(with: snap, freshPoints: nil, context: context)
+                                }
                             }
                         case .ignored:
                             continue
-                        case .needsSnapshotRecovery:
+                        case .needsSnapshotRecovery(let expectedOffset, let priorRevision, let priorLength):
                             self.activeTask?.isRecovering = true
                             let snapshot = try await transport.getTask(taskId: taskId)
                             guard !Task.isCancelled,
@@ -1178,14 +1507,33 @@ public final class ManagedAgentCoordinator {
                                 snapshot,
                                 expectedTaskId: taskId,
                                 context: context,
-                                expectedCapability: self.activeTask?.capability
+                                expectedCapability: self.activeTask?.capability,
+                                expectedProjectID: self.activeTask?.expectedProjectID
                             ) else {
                                 self.activeTask?.isRecovering = false
-                                throw AgentError(code: .conflict, message: "Snapshot recovery identity mismatch.", origin: .responseDecoding)
+                                throw AgentError(
+                                    code: .conflict,
+                                    message: String(localized: "Snapshot recovery identity mismatch."),
+                                    origin: .responseDecoding
+                                )
                             }
-                            self.recordHistory(snapshot, context: context)
                             let applied = self.applySnapshot(snapshot, expectedTaskId: taskId, context: context)
                             if applied {
+                                self.recordHistory(snapshot, context: context)
+                            }
+                            // Advance resume cursor only when the recovered snapshot covers the missing offset (#11).
+                            let coversGap = applied && (
+                                !snapshot.status.isActive
+                                    || (
+                                        snapshot.streamText.utf16.count >= expectedOffset
+                                            && (
+                                                priorRevision == nil
+                                                    || snapshot.streamRevision > priorRevision!
+                                                    || snapshot.streamText.utf16.count > priorLength
+                                            )
+                                    )
+                            )
+                            if coversGap {
                                 currentCursor = envelope.cursor
                                 currentEventID = nextEventID
                                 self.activeTask?.cursor = envelope.cursor
@@ -1198,14 +1546,21 @@ public final class ManagedAgentCoordinator {
                             else {
                                 return
                             }
-                            self.syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
+                            if applied {
+                                self.syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
+                            }
                             self.activeTask?.isRecovering = false
                             if !snapshot.status.isActive {
                                 self.activeTask?.isStreaming = false
                                 return
                             }
                             if !applied {
-                                throw AgentError(code: .upstreamError, message: "Snapshot recovery returned a stale revision.", retryable: true, origin: .responseDecoding)
+                                throw AgentError(
+                                    code: .upstreamError,
+                                    message: String(localized: "Snapshot recovery returned a stale revision."),
+                                    retryable: true,
+                                    origin: .responseDecoding
+                                )
                             }
                         }
                     }
@@ -1217,24 +1572,40 @@ public final class ManagedAgentCoordinator {
                     else {
                         return
                     }
-                    self.activeTask?.isStreaming = false
-                    self.activeTask?.isRecovering = false
                     if let snapshot = try? await transport.getTask(taskId: taskId),
                        !Task.isCancelled,
                        self.isTaskContextCurrent(context),
                        self.activeTask?.taskId == taskId,
-                       self.isSnapshotAllowed(snapshot, expectedTaskId: taskId, context: context, expectedCapability: self.activeTask?.capability)
+                       self.isSnapshotAllowed(
+                           snapshot,
+                           expectedTaskId: taskId,
+                           context: context,
+                           expectedCapability: self.activeTask?.capability,
+                           expectedProjectID: self.activeTask?.expectedProjectID
+                       )
                     {
-                        self.recordHistory(snapshot, context: context)
-                        _ = self.applySnapshot(snapshot, expectedTaskId: taskId, context: context)
+                        let applied = self.applySnapshot(snapshot, expectedTaskId: taskId, context: context)
+                        if applied {
+                            self.recordHistory(snapshot, context: context)
+                        }
                         let freshPoints = await self.account.refreshPoints()
                         guard !Task.isCancelled, self.isTaskContextCurrent(context) else { return }
-                        self.syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
+                        if applied {
+                            self.syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
+                        }
+                        if pollWhileActive && snapshot.status.isActive && activePolls < 5 {
+                            activePolls += 1
+                            self.activeTask?.isRecovering = true
+                            try? await Task.sleep(for: .milliseconds(200))
+                            continue
+                        }
                     }
                     else {
                         guard !Task.isCancelled, self.isTaskContextCurrent(context) else { return }
                         _ = await self.account.refreshPoints()
                     }
+                    self.activeTask?.isStreaming = false
+                    self.activeTask?.isRecovering = false
                     return
                 }
                 catch is CancellationError {
@@ -1262,13 +1633,23 @@ public final class ManagedAgentCoordinator {
                            !Task.isCancelled,
                            self.isTaskContextCurrent(context),
                            self.activeTask?.taskId == taskId,
-                           self.isSnapshotAllowed(snapshot, expectedTaskId: taskId, context: context, expectedCapability: self.activeTask?.capability)
+                           self.isSnapshotAllowed(
+                               snapshot,
+                               expectedTaskId: taskId,
+                               context: context,
+                               expectedCapability: self.activeTask?.capability,
+                               expectedProjectID: self.activeTask?.expectedProjectID
+                           )
                         {
-                            self.recordHistory(snapshot, context: context)
-                            _ = self.applySnapshot(snapshot, expectedTaskId: taskId, context: context)
+                            let applied = self.applySnapshot(snapshot, expectedTaskId: taskId, context: context)
+                            if applied {
+                                self.recordHistory(snapshot, context: context)
+                            }
                             let freshPoints = await self.account.refreshPoints()
                             guard !Task.isCancelled, self.isTaskContextCurrent(context) else { return }
-                            self.syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
+                            if applied {
+                                self.syncPendingState(with: snapshot, freshPoints: freshPoints, context: context)
+                            }
                             if !snapshot.status.isActive {
                                 self.activeTask?.isStreaming = false
                                 self.activeTask?.isRecovering = false
@@ -1298,7 +1679,7 @@ public final class ManagedAgentCoordinator {
     private enum EventApplyOutcome {
         case applied
         case ignored
-        case needsSnapshotRecovery
+        case needsSnapshotRecovery(expectedOffset: Int, priorRevision: Int?, priorLength: Int)
     }
 
     private func applyEvent(
@@ -1318,15 +1699,26 @@ public final class ManagedAgentCoordinator {
             case .applied(let nextText):
                 current.streamText = nextText
             case .offsetMismatch:
+                let priorRevision = current.streamRevision
+                let priorLength = current.streamText.utf16.count
                 activeTask = current
-                return .needsSnapshotRecovery
+                return .needsSnapshotRecovery(expectedOffset: offset, priorRevision: priorRevision, priorLength: priorLength)
             }
         case .stateSnapshot(let snapshot):
-            guard isSnapshotAllowed(snapshot, expectedTaskId: expectedTaskId, context: context, expectedCapability: current.capability) else {
+            guard isSnapshotAllowed(
+                snapshot,
+                expectedTaskId: expectedTaskId,
+                context: context,
+                expectedCapability: current.capability,
+                expectedProjectID: current.expectedProjectID
+            ) else {
+                return .ignored
+            }
+            guard applySnapshot(snapshot, expectedTaskId: expectedTaskId, context: context) else {
                 return .ignored
             }
             recordHistory(snapshot, context: context)
-            return applySnapshot(snapshot, expectedTaskId: expectedTaskId, context: context) ? .applied : .ignored
+            return .applied
         case .proposalReady(let taskId, let proposal):
             guard taskId == expectedTaskId else { return .ignored }
             current.proposal = proposal
@@ -1356,6 +1748,15 @@ public final class ManagedAgentCoordinator {
         return .applied
     }
 
+    private static func billingStatusRank(_ status: AgentBillingStatus) -> Int {
+        switch status {
+        case .none: 0
+        case .reserved: 1
+        case .reconcileRequired: 2
+        case .released, .settled: 3
+        }
+    }
+
     @discardableResult
     private func applySnapshot(
         _ snapshot: AgentTaskSnapshot,
@@ -1363,23 +1764,39 @@ public final class ManagedAgentCoordinator {
         context: OperationContext
     ) -> Bool {
         guard var current = activeTask, current.taskId == expectedTaskId else { return false }
-        guard isSnapshotAllowed(snapshot, expectedTaskId: expectedTaskId, context: context, expectedCapability: current.capability) else {
+        guard isSnapshotAllowed(
+            snapshot,
+            expectedTaskId: expectedTaskId,
+            context: context,
+            expectedCapability: current.capability,
+            expectedProjectID: current.expectedProjectID
+        ) else {
             return false
         }
-        // Reject stale snapshots whose streamRevision regresses or reverts terminal state (#17).
+        // Reject stale snapshots whose streamRevision regresses, reverts terminal state, or regresses billing (#15/#17).
         let isTerminalTransition = current.status.isActive && !snapshot.status.isActive
         if let existingRevision = current.streamRevision {
             if snapshot.streamRevision < existingRevision && !isTerminalTransition {
                 return false
             }
-            if snapshot.streamRevision == existingRevision && !current.status.isActive && snapshot.status.isActive {
-                return false
+            if snapshot.streamRevision == existingRevision {
+                if !current.status.isActive && snapshot.status.isActive {
+                    return false
+                }
+                if !current.status.isActive && !snapshot.status.isActive,
+                   Self.billingStatusRank(snapshot.billingStatus) < Self.billingStatusRank(current.billingStatus)
+                {
+                    return false
+                }
             }
         }
         if snapshot.projectId == "project_unavailable" {
             current.projectID = nil
         }
         else if let parsedID = UUID(uuidString: snapshot.projectId) {
+            if let expectedID = current.expectedProjectID, expectedID != parsedID {
+                return false
+            }
             if let existingID = current.projectID, existingID != parsedID {
                 return false
             }

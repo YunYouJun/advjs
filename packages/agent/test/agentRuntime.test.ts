@@ -385,4 +385,96 @@ describe('agent runtime adapters', () => {
     expect(getTaskCalls).toBeGreaterThan(0)
     expect(store.read(taskId)?.streamText).toBe(expectedText)
   })
+
+  it('rejects foreign taskId snapshots on recover/inspect, preserves cursor on stale/short recovery, enforces billing ordering, and syncs cursor before notifying (#10/#11/#15)', async () => {
+    // #10 recover() and inspect() reject foreign taskId without corrupting state/proposal.
+    const foreignSnapshot: AgentTaskSnapshot = {
+      ...completedSnapshot('OTHER'),
+      proposal: { ...proposal, summary: 'Foreign proposal' },
+    }
+    const store10 = new AgentTaskStore({
+      start: async () => ({
+        taskId: 'T',
+        events: (async function* () {
+          yield envelope('T', 1, { type: 'text.delta', taskId: 'T', delta: 'abc', offset: 0 })
+          yield envelope('T', 2, { type: 'text.delta', taskId: 'T', delta: 'z', offset: 9 })
+        })(),
+        result: new Promise(() => {}),
+      }),
+      resume: async () => { throw new Error('not used') },
+      getTask: async () => foreignSnapshot,
+      cancel: async () => {},
+    })
+    await store10.start(request)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(store10.read('T')?.snapshot).toBeUndefined()
+    expect(store10.read('T')?.proposal).toBeUndefined()
+    expect(store10.read('T')?.cursor).toBe('fixture:1')
+    await expect(store10.inspect('T')).rejects.toThrow(/mismatch/i)
+
+    // #11 stale revision recovery (rev 2 < 3) AND short same-revision recovery (len 3 < offset 9) preserve prior cursor.
+    for (const recoverySnap of [
+      { ...completedSnapshot('T_gap'), status: 'running' as const, billingStatus: 'reserved' as const, streamText: 'abc', streamRevision: 2 },
+      { ...completedSnapshot('T_gap'), status: 'running' as const, billingStatus: 'reserved' as const, streamText: 'abc', streamRevision: 3 },
+    ]) {
+      const gapStore = new AgentTaskStore({
+        start: async () => ({
+          taskId: 'T_gap',
+          events: (async function* () {
+            yield envelope('T_gap', 1, {
+              type: 'state.snapshot',
+              task: { ...completedSnapshot('T_gap'), status: 'running', billingStatus: 'reserved', streamText: 'abc', streamRevision: 3 },
+            })
+            yield envelope('T_gap', 2, { type: 'text.delta', taskId: 'T_gap', delta: 'z', offset: 9 })
+          })(),
+          result: new Promise(() => {}),
+        }),
+        resume: async () => { throw new Error('not used') },
+        getTask: async () => recoverySnap,
+        cancel: async () => {},
+      })
+      await gapStore.start(request)
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(gapStore.read('T_gap')?.streamText).toBe('abc')
+      expect(gapStore.read('T_gap')?.cursor).toBe('fixture:1')
+    }
+
+    // #15 settled snapshot cannot regress to reconcile_required at same streamRevision; subscriber sees synced cursor.
+    let getCall = 0
+    const observedCursors: Array<{ status?: string, cursor?: string }> = []
+    const orderStore = new AgentTaskStore({
+      start: async () => ({
+        taskId: 'T_ord',
+        events: (async function* () {
+          yield envelope('T_ord', 1, {
+            type: 'state.snapshot',
+            task: { ...completedSnapshot('T_ord'), status: 'completed', billingStatus: 'settled', streamText: 'done', streamRevision: 3 },
+          })
+        })(),
+        result: new Promise(() => {}),
+      }),
+      resume: async () => { throw new Error('not used') },
+      getTask: async () => {
+        getCall += 1
+        return {
+          ...completedSnapshot('T_ord'),
+          status: getCall === 1 ? 'reconcile_required' : 'completed',
+          billingStatus: getCall === 1 ? 'reconcile_required' : 'settled',
+          streamText: 'done',
+          streamRevision: 3,
+        }
+      },
+      cancel: async () => {},
+    })
+    await orderStore.start(request)
+    orderStore.subscribe('T_ord', (state) => {
+      if (state.snapshot)
+        observedCursors.push({ status: state.snapshot.status, cursor: state.cursor })
+    })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(observedCursors.some(item => item.status === 'completed' && item.cursor === 'fixture:1')).toBe(true)
+    await orderStore.recover('T_ord')
+    expect(orderStore.read('T_ord')?.snapshot?.billingStatus).toBe('settled')
+    expect(orderStore.read('T_ord')?.snapshot?.status).toBe('completed')
+  })
 })
