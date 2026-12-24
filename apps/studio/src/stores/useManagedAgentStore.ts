@@ -15,6 +15,8 @@ export interface ManagedAgentConnection {
   runtime: AgentRuntime
   /** Disabling generation blocks new task starts only; history lookup, recovery, and cancellation remain available. */
   generationEnabled?: boolean
+  /** Authoritative server capability allowlist shared across listing and dispatch. */
+  serverCapabilities?: readonly string[]
 }
 
 function cloneTaskState(state: Readonly<AgentTaskState>): AgentTaskState {
@@ -34,9 +36,11 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
   const points = ref<ManagedAgentPointsAccount>()
   const task = ref<AgentTaskState>()
   const isRefreshing = ref(false)
+  const isSubmitting = ref(false)
   const isCancelling = ref(false)
   const isConfigured = ref(false)
   const isGenerationEnabled = ref(true)
+  const serverCapabilities = ref<readonly string[] | undefined>(undefined)
   const error = ref<AgentError>()
 
   let runtimeStore: AgentTaskStore | undefined
@@ -68,19 +72,29 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
     && !hasActiveTask.value
     && !requiresReconcile.value
     && !isRefreshing.value
+    && !isSubmitting.value
   ))
+
+  function getConnectionGeneration(): number {
+    return generation
+  }
 
   function configure(connection: ManagedAgentConnection): void {
     disconnect()
     runtimeStore = new AgentTaskStore(connection.runtime)
     pointsReader = connection.points
     isGenerationEnabled.value = connection.generationEnabled ?? true
+    serverCapabilities.value = connection.serverCapabilities ? [...connection.serverCapabilities] : undefined
     isConfigured.value = true
     error.value = undefined
   }
 
   function setGenerationEnabled(enabled: boolean): void {
     isGenerationEnabled.value = enabled
+  }
+
+  function setServerCapabilities(capabilities?: readonly string[]): void {
+    serverCapabilities.value = capabilities ? [...capabilities] : undefined
   }
 
   function disconnect(): void {
@@ -95,7 +109,9 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
     lastTerminalStatus = undefined
     isConfigured.value = false
     isGenerationEnabled.value = true
+    serverCapabilities.value = undefined
     isRefreshing.value = false
+    isSubmitting.value = false
     isCancelling.value = false
     refreshPromise = undefined
   }
@@ -144,19 +160,23 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
           return
         points.value = account
         error.value = undefined
-        if (!account.activeTask)
+        const localReconcileTaskId = requiresReconcile.value && task.value?.taskId
+          ? task.value.taskId
+          : undefined
+        const targetTaskId = account.activeTask ?? (!hasServerReservation.value ? localReconcileTaskId : undefined)
+        if (!targetTaskId)
           return
 
-        bindTask(account.activeTask)
-        const snapshot = await currentRuntime.recover(account.activeTask)
+        bindTask(targetTaskId)
+        const snapshot = await currentRuntime.recover(targetTaskId)
         if (epoch !== generation)
           return
         if (
           options.resume !== false
           && ACTIVE_STATUSES.has(snapshot.status)
-          && !currentRuntime.read(account.activeTask)?.connecting
+          && !currentRuntime.read(targetTaskId)?.connecting
         ) {
-          await currentRuntime.resume(account.activeTask, task.value?.cursor)
+          await currentRuntime.resume(targetTaskId, task.value?.cursor)
         }
       }
       catch (cause) {
@@ -180,10 +200,13 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
       throw new Error('Managed AI generation is disabled.')
     if (requiresReconcile.value)
       throw new Error('Managed AI task requires billing reconciliation before starting a new task.')
+    if (isSubmitting.value)
+      throw new Error('A managed AI task submission is already in progress.')
     if (hasActiveTask.value)
       throw new Error('A managed AI task is already active.')
     const epoch = generation
     const currentRuntime = runtimeStore
+    isSubmitting.value = true
     try {
       const taskId = await currentRuntime.start(request)
       if (epoch !== generation)
@@ -197,25 +220,47 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
         error.value = normalizeAgentRuntimeError(cause).detail
       throw cause
     }
+    finally {
+      if (epoch === generation)
+        isSubmitting.value = false
+    }
   }
 
-  /** Read-only snapshot lookup that remains available even when generation is disabled. */
+  /** Read-only snapshot lookup that neither mutates store state nor requires generation enabled. */
   async function inspectTask(taskId: string): Promise<AgentTaskSnapshot | undefined> {
     if (!runtimeStore)
       return undefined
     const epoch = generation
     const currentRuntime = runtimeStore
-    try {
-      const snapshot = await currentRuntime.recover(taskId)
-      if (epoch !== generation)
-        return undefined
-      return snapshot
+    const snapshot = await currentRuntime.inspect(taskId)
+    if (epoch !== generation)
+      return undefined
+    return snapshot
+  }
+
+  /** Authoritative reconciliation entry independent of retryable error eligibility. */
+  async function reconcile(): Promise<void> {
+    if (!runtimeStore || !pointsReader)
+      return
+    const epoch = generation
+    const currentRuntime = runtimeStore
+    const knownTaskId = activeTaskId.value
+    if (knownTaskId) {
+      error.value = undefined
+      bindTask(knownTaskId)
+      try {
+        const snapshot = await currentRuntime.recover(knownTaskId)
+        if (epoch !== generation)
+          return
+        await refreshPoints({ resume: ACTIVE_STATUSES.has(snapshot.status) })
+      }
+      catch (cause) {
+        if (epoch === generation)
+          error.value = normalizeAgentRuntimeError(cause).detail
+      }
+      return
     }
-    catch (cause) {
-      if (epoch === generation)
-        error.value = normalizeAgentRuntimeError(cause).detail
-      throw cause
-    }
+    await refreshPoints({ resume: true })
   }
 
   async function reconnect(): Promise<void> {
@@ -264,9 +309,11 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
     task,
     error,
     isRefreshing,
+    isSubmitting,
     isCancelling,
     isConfigured,
     isGenerationEnabled,
+    serverCapabilities,
     activeTaskId,
     activeMode,
     status,
@@ -274,12 +321,15 @@ export const useManagedAgentStore = defineStore('managed-agent', () => {
     requiresReconcile,
     hasActiveTask,
     canStartTask,
+    getConnectionGeneration,
     configure,
     setGenerationEnabled,
+    setServerCapabilities,
     disconnect,
     refreshPoints,
     startTask,
     inspectTask,
+    reconcile,
     reconnect,
     cancelActiveTask,
   }

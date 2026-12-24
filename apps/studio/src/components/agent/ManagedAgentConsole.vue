@@ -40,7 +40,11 @@ const canCancel = computed(() => Boolean(
 const canReconnect = computed(() => Boolean(
   task.value?.taskId
   && !task.value.connecting
-  && (error.value?.retryable || (status.value && ['authorizing', 'queued', 'running', 'settling'].includes(status.value))),
+  && (
+    store.requiresReconcile
+    || error.value?.retryable
+    || (status.value && ['authorizing', 'queued', 'running', 'settling'].includes(status.value))
+  ),
 ))
 const requestId = computed(() => error.value?.requestId)
 const reservedEstimate = computed(() => task.value?.snapshot?.reservedMicroPoints ?? points.value?.reservedMicroPoints ?? 0)
@@ -253,7 +257,7 @@ async function copyRequestId(): Promise<void> {
           size="sm"
           variant="outline"
           :loading="task.recovering"
-          @click="store.reconnect"
+          @click="store.requiresReconcile ? store.reconcile() : store.reconnect()"
         >
           <SIcon :icon="studioIcons.refresh" />
           {{ $t('managedAi.reconnect') }}

@@ -4725,6 +4725,16 @@
         }
       }
     },
+    "Project identity is unavailable for this task. Proposal adoption is disabled.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该任务缺少可信的项目标识，已禁用提案采用。"
+          }
+        }
+      }
+    },
     "Projects": {
       "localizations": {
         "zh-Hans": {

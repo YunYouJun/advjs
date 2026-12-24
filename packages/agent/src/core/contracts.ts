@@ -123,6 +123,7 @@ export type AgentEvent
     | { type: 'text.delta', taskId: string, delta: string, offset: number }
     | { type: 'state.snapshot', task: AgentTaskSnapshot }
     | { type: 'proposal.ready', taskId: string, proposal: AgentProposal }
+    | { type: 'result.text', taskId: string, streamText: string }
     | { type: 'usage.settled', taskId: string, usage: AgentUsageSummary }
     | { type: 'run.finished', taskId: string }
     | { type: 'run.failed', taskId: string, error: AgentError }
@@ -422,6 +423,12 @@ function parseEvent(value: unknown): AgentEvent {
         type,
         taskId: expectString(source.taskId, 'event.taskId'),
         proposal: parseProposal(source.proposal),
+      }
+    case 'result.text':
+      return {
+        type,
+        taskId: expectString(source.taskId, 'event.taskId'),
+        streamText: expectText(source.streamText, 'event.streamText'),
       }
     case 'usage.settled':
       return {

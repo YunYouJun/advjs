@@ -132,4 +132,135 @@ describe('managed Runtime protocol v2', () => {
       chargedMicroPoints: 0,
     })
   })
+
+  it('normalizes v2 ending UTF-16 text.delta offsets to internal starting offsets (S3)', async () => {
+    const runtime = new ManagedAgentRuntime({
+      baseUrl: 'https://runtime-v2.fixture.invalid',
+      getAccessToken: () => 'access-token-v2',
+      protocol: 'v2',
+      applicationId,
+      fetch: async (input) => {
+        const url = new URL(String(input))
+        if (url.pathname.endsWith('/events')) {
+          return sse([
+            // Real Runtime v2 reader emits `offset = nextOffset` (ending UTF-16 offset).
+            { protocolVersion: 2, id: 'job:text.delta:1', cursor: 'v2:1:3', event: { type: 'text.delta', taskId, delta: '雨🚂', offset: 3 } },
+            { protocolVersion: 2, id: 'job:text.delta:2', cursor: 'v2:1:8', event: { type: 'text.delta', taskId, delta: 'hello', offset: 8 } },
+            { protocolVersion: 2, id: 'job:text.delta:3', cursor: 'v2:1:10', event: { type: 'text.delta', taskId, delta: 'e\u{0301}', offset: 10 } },
+          ])
+        }
+        if (url.pathname.endsWith(`/${taskId}`))
+          return Response.json({ ...snapshot('completed'), streamText: '雨🚂helloe\u{0301}' })
+        throw new Error(`Unexpected path: ${url.pathname}`)
+      },
+    })
+
+    const run = await runtime.resume(taskId)
+    const deltas: { delta: string, offset: number }[] = []
+    for await (const envelope of run.events) {
+      if (envelope.event.type === 'text.delta')
+        deltas.push({ delta: envelope.event.delta, offset: envelope.event.offset })
+    }
+    expect(deltas).toEqual([
+      { delta: '雨🚂', offset: 0 },
+      { delta: 'hello', offset: 3 },
+      { delta: 'e\u{0301}', offset: 8 },
+    ])
+
+    // Negative normalized offset (`offset < delta.length`) must fail with protocol_unsupported.
+    const invalidRuntime = new ManagedAgentRuntime({
+      baseUrl: 'https://runtime-v2.fixture.invalid',
+      getAccessToken: () => 'access-token-v2',
+      protocol: 'v2',
+      applicationId,
+      fetch: async () => sse([
+        { protocolVersion: 2, id: 'job:text.delta:bad', cursor: 'v2:1:2', event: { type: 'text.delta', taskId, delta: '雨🚂', offset: 2 } },
+      ]),
+    })
+    const invalidRun = await invalidRuntime.resume(taskId)
+    await expect(async () => {
+      for await (const _ of invalidRun.events) {
+        // drain
+      }
+    }).rejects.toMatchObject({ detail: { code: 'protocol_unsupported' } })
+  })
+
+  it('projects all five capabilities including non-patch streamText results for suggest-plot and simulate-roleplay', async () => {
+    const patchCapabilities = ['generate-outline', 'generate-chapter-draft', 'check-consistency'] as const
+    for (const capability of patchCapabilities) {
+      const runtime = new ManagedAgentRuntime({
+        baseUrl: 'https://runtime-v2.fixture.invalid',
+        getAccessToken: () => 'access-token-v2',
+        protocol: 'v2',
+        applicationId,
+        fetch: async () => Response.json({ ...snapshot('completed'), capability }),
+      })
+      await expect(runtime.getTask(taskId)).resolves.toMatchObject({
+        capability,
+        proposal,
+      })
+
+      // Patch capabilities must still reject non-patch `{ streamText }` results.
+      const invalidPatchRuntime = new ManagedAgentRuntime({
+        baseUrl: 'https://runtime-v2.fixture.invalid',
+        getAccessToken: () => 'access-token-v2',
+        protocol: 'v2',
+        applicationId,
+        fetch: async () => Response.json({
+          ...snapshot('completed'),
+          capability,
+          result: { streamText: 'not-a-proposal' },
+        }),
+      })
+      await expect(invalidPatchRuntime.getTask(taskId)).rejects.toMatchObject({
+        detail: { code: 'protocol_unsupported' },
+      })
+    }
+
+    const nonPatchPayloads = [
+      ['suggest-plot', JSON.stringify({ suggestions: [{ label: 'Stay', synopsis: 'Wait at the platform', hook: 'Clock strikes 23:17' }] })],
+      ['simulate-roleplay', JSON.stringify({ lines: [{ speakerId: 'lin', speakerName: 'Lin', content: 'Who are you waiting for?' }] })],
+    ] as const
+    for (const [capability, streamText] of nonPatchPayloads) {
+      const runtime = new ManagedAgentRuntime({
+        baseUrl: 'https://runtime-v2.fixture.invalid',
+        getAccessToken: () => 'access-token-v2',
+        protocol: 'v2',
+        applicationId,
+        fetch: async (input) => {
+          const url = new URL(String(input))
+          if (url.pathname.endsWith('/events')) {
+            return sse([
+              { protocolVersion: 2, id: 'job:result.ready:1', cursor: 'v2:1:5', event: { type: 'result.ready', taskId, result: { streamText } } },
+              { protocolVersion: 2, id: 'job:usage.settled:1', cursor: 'v2:1:6', event: { type: 'usage.settled', taskId, usage } },
+              { protocolVersion: 2, id: 'job:run.finished:1', cursor: 'v2:1:7', event: { type: 'run.finished', taskId } },
+            ])
+          }
+          return Response.json({
+            ...snapshot('completed'),
+            capability,
+            streamText: '',
+            result: { streamText },
+          })
+        },
+      })
+
+      const fetched = await runtime.getTask(taskId)
+      expect(fetched.capability).toBe(capability)
+      expect(fetched.proposal).toBeUndefined()
+      expect(fetched.streamText).toBe(streamText)
+
+      const run = await runtime.resume(taskId)
+      const eventTypes: string[] = []
+      let resultText = ''
+      for await (const envelope of run.events) {
+        eventTypes.push(envelope.event.type)
+        if (envelope.event.type === 'result.text')
+          resultText = envelope.event.streamText
+      }
+      expect(eventTypes).toEqual(['result.text', 'usage.settled', 'run.finished'])
+      expect(resultText).toBe(streamText)
+      await expect(run.result).resolves.toEqual({ taskId, usage })
+    }
+  })
 })

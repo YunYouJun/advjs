@@ -115,6 +115,7 @@ export interface AuthoringModeStatus {
   available: boolean
   availability: AuthoringModeAvailability
   availableCapabilities: readonly AgentCapabilityId[]
+  defaultCapability?: AgentCapabilityId
   directModelFallbackAllowed: false
 }
 
@@ -151,6 +152,15 @@ export function getAuthoringModeForCapability(capability: AgentCapabilityId): Au
   return CAPABILITY_TO_MODE[capability]
 }
 
+function resolveDefaultAvailableCapability(
+  meta: AuthoringModeMeta,
+  availableCapabilities: readonly AgentCapabilityId[],
+): AgentCapabilityId | undefined {
+  if (meta.defaultCapability && availableCapabilities.includes(meta.defaultCapability))
+    return meta.defaultCapability
+  return availableCapabilities[0]
+}
+
 export function listAvailableAuthoringModes(
   serverCapabilities?: readonly string[],
 ): AuthoringModeStatus[] {
@@ -171,12 +181,14 @@ export function listAvailableAuthoringModes(
       LOCAL_CAPABILITY_SET.has(capability) && registered.has(capability),
     )
     const available = availableCapabilities.length > 0
+    const defaultCapability = resolveDefaultAvailableCapability(meta, availableCapabilities)
     return {
       mode,
       meta,
       available,
       availability: available ? 'available' as const : 'disabled' as const,
       availableCapabilities,
+      ...(defaultCapability ? { defaultCapability } : {}),
       directModelFallbackAllowed: false as const,
     }
   })
@@ -214,7 +226,21 @@ export function resolveAuthoringModeCapability(
     }
   }
 
-  const target = options.capability ?? meta.defaultCapability
+  const registered = options.serverCapabilities ? new Set(options.serverCapabilities) : LOCAL_CAPABILITY_SET
+  const availableCapabilities = meta.capabilities.filter(capability =>
+    LOCAL_CAPABILITY_SET.has(capability) && registered.has(capability),
+  )
+  const target = options.capability ?? resolveDefaultAvailableCapability(meta, availableCapabilities)
+  if (!target) {
+    return {
+      ok: false,
+      mode,
+      reason: 'capability_unregistered',
+      capability: meta.defaultCapability,
+      message: `No capability for authoring mode "${mode}" is enabled on Managed v2 and cannot fall back to a direct model call.`,
+      directModelFallbackAllowed: false,
+    }
+  }
   if (!meta.capabilities.includes(target as AgentCapabilityId)) {
     return {
       ok: false,
@@ -226,7 +252,6 @@ export function resolveAuthoringModeCapability(
     }
   }
 
-  const registered = options.serverCapabilities ? new Set(options.serverCapabilities) : LOCAL_CAPABILITY_SET
   if (!LOCAL_CAPABILITY_SET.has(target) || !registered.has(target)) {
     return {
       ok: false,

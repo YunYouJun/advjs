@@ -123,17 +123,67 @@ public enum AgentErrorCode: String, Codable, CaseIterable, Equatable, Sendable {
     }
 }
 
+public enum AgentErrorOrigin: String, Codable, Equatable, Sendable {
+    case serverRejection = "server_rejection"
+    case clientTransport = "client_transport"
+    case responseDecoding = "response_decoding"
+    case localValidation = "local_validation"
+    case unknown
+}
+
 public struct AgentError: LocalizedError, Codable, Equatable, Sendable {
     public let code: AgentErrorCode
     public let message: String
     public let retryable: Bool
     public let requestId: String?
+    public let origin: AgentErrorOrigin
+    public let httpStatus: Int?
 
-    public init(code: AgentErrorCode, message: String, retryable: Bool = false, requestId: String? = nil) {
+    enum CodingKeys: String, CodingKey {
+        case code
+        case message
+        case retryable
+        case requestId
+        case origin
+        case httpStatus
+    }
+
+    public init(
+        code: AgentErrorCode,
+        message: String,
+        retryable: Bool = false,
+        requestId: String? = nil,
+        origin: AgentErrorOrigin = .unknown,
+        httpStatus: Int? = nil
+    ) {
         self.code = code
         self.message = message
         self.retryable = retryable
         self.requestId = requestId
+        self.origin = origin
+        self.httpStatus = httpStatus
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        code = try container.decode(AgentErrorCode.self, forKey: .code)
+        message = try container.decode(String.self, forKey: .message)
+        retryable = try container.decode(Bool.self, forKey: .retryable)
+        requestId = try container.decodeIfPresent(String.self, forKey: .requestId)
+        origin = try container.decodeIfPresent(AgentErrorOrigin.self, forKey: .origin) ?? .unknown
+        httpStatus = try container.decodeIfPresent(Int.self, forKey: .httpStatus)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(code, forKey: .code)
+        try container.encode(message, forKey: .message)
+        try container.encode(retryable, forKey: .retryable)
+        try container.encodeIfPresent(requestId, forKey: .requestId)
+        if origin != .unknown {
+            try container.encode(origin, forKey: .origin)
+        }
+        try container.encodeIfPresent(httpStatus, forKey: .httpStatus)
     }
 
     public var errorDescription: String? {
@@ -321,6 +371,7 @@ public struct ManagedAgentPointsAccount: Codable, Equatable, Sendable {
 
 public struct AgentTaskSnapshot: Codable, Equatable, Sendable, Identifiable {
     public let protocolVersion: Int
+    public let applicationId: String?
     public let taskId: String
     public let capability: AgentCapability
     public let status: AgentTaskStatus
@@ -341,6 +392,7 @@ public struct AgentTaskSnapshot: Codable, Equatable, Sendable, Identifiable {
 
     public init(
         protocolVersion: Int = 1,
+        applicationId: String? = nil,
         taskId: String,
         capability: AgentCapability,
         status: AgentTaskStatus,
@@ -358,6 +410,7 @@ public struct AgentTaskSnapshot: Codable, Equatable, Sendable, Identifiable {
         updatedAt: Int64
     ) {
         self.protocolVersion = protocolVersion
+        self.applicationId = applicationId
         self.taskId = taskId
         self.capability = capability
         self.status = status
@@ -443,6 +496,7 @@ public enum AgentEvent: Codable, Equatable, Sendable {
     case textDelta(taskId: String, delta: String, offset: Int)
     case stateSnapshot(task: AgentTaskSnapshot)
     case proposalReady(taskId: String, proposal: AgentProposal)
+    case resultText(taskId: String, streamText: String)
     case usageSettled(taskId: String, usage: AgentUsageSummary)
     case runFinished(taskId: String)
     case runFailed(taskId: String, error: AgentError)
@@ -455,6 +509,7 @@ public enum AgentEvent: Codable, Equatable, Sendable {
         case offset
         case task
         case proposal
+        case streamText
         case usage
         case error
         case at
@@ -478,6 +533,11 @@ public enum AgentEvent: Codable, Equatable, Sendable {
             self = .proposalReady(
                 taskId: try container.decode(String.self, forKey: .taskId),
                 proposal: try container.decode(AgentProposal.self, forKey: .proposal)
+            )
+        case "result.text":
+            self = .resultText(
+                taskId: try container.decode(String.self, forKey: .taskId),
+                streamText: try container.decode(String.self, forKey: .streamText)
             )
         case "usage.settled":
             self = .usageSettled(
@@ -516,6 +576,10 @@ public enum AgentEvent: Codable, Equatable, Sendable {
             try container.encode("proposal.ready", forKey: .type)
             try container.encode(taskId, forKey: .taskId)
             try container.encode(proposal, forKey: .proposal)
+        case .resultText(let taskId, let streamText):
+            try container.encode("result.text", forKey: .type)
+            try container.encode(taskId, forKey: .taskId)
+            try container.encode(streamText, forKey: .streamText)
         case .usageSettled(let taskId, let usage):
             try container.encode("usage.settled", forKey: .type)
             try container.encode(taskId, forKey: .taskId)
@@ -539,12 +603,37 @@ public struct AgentEventEnvelope: Codable, Equatable, Sendable {
     public let id: String
     public let cursor: String
     public let event: AgentEvent
+    /// Transport-level SSE `id:` frame header when present (used for `Last-Event-ID` reconnects on v2).
+    public let sseEventID: String?
 
-    public init(protocolVersion: Int = 1, id: String, cursor: String, event: AgentEvent) {
+    enum CodingKeys: String, CodingKey {
+        case protocolVersion
+        case id
+        case cursor
+        case event
+    }
+
+    public init(
+        protocolVersion: Int = 1,
+        id: String,
+        cursor: String,
+        event: AgentEvent,
+        sseEventID: String? = nil
+    ) {
         self.protocolVersion = protocolVersion
         self.id = id
         self.cursor = cursor
         self.event = event
+        self.sseEventID = sseEventID
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        protocolVersion = try container.decode(Int.self, forKey: .protocolVersion)
+        id = try container.decode(String.self, forKey: .id)
+        cursor = try container.decode(String.self, forKey: .cursor)
+        event = try container.decode(AgentEvent.self, forKey: .event)
+        sseEventID = nil
     }
 }
 
@@ -587,6 +676,43 @@ public enum AgentV2Projector {
         let project: ProjectRef?
     }
 
+    private enum V2ResultPayload: Decodable {
+        case proposal(AgentProposal)
+        case streamText(String)
+
+        private struct DynamicKey: CodingKey {
+            let stringValue: String
+            var intValue: Int? { nil }
+
+            init?(stringValue: String) {
+                self.stringValue = stringValue
+            }
+
+            init?(intValue: Int) {
+                nil
+            }
+        }
+
+        init(from decoder: Decoder) throws {
+            let keyed = try decoder.container(keyedBy: DynamicKey.self)
+            let hasProposalKeys = keyed.allKeys.contains {
+                $0.stringValue == "patches"
+                    || $0.stringValue == "diagnostics"
+                    || $0.stringValue == "summary"
+                    || $0.stringValue == "projectRevision"
+            }
+            if !hasProposalKeys,
+               let streamKey = DynamicKey(stringValue: "streamText"),
+               keyed.contains(streamKey),
+               let text = try? keyed.decode(String.self, forKey: streamKey)
+            {
+                self = .streamText(text)
+                return
+            }
+            self = .proposal(try AgentProposal(from: decoder))
+        }
+    }
+
     private struct V2TaskSnapshot: Decodable {
         let protocolVersion: Int
         let applicationId: String
@@ -599,7 +725,7 @@ public enum AgentV2Projector {
         let streamRevision: Int
         let reservedMicroPoints: Int
         let chargedMicroPoints: Int
-        let result: AgentProposal?
+        let result: V2ResultPayload?
         let usage: AgentUsageSummary?
         let error: V2ErrorPayload?
         let createdAt: Int64
@@ -612,7 +738,7 @@ public enum AgentV2Projector {
         let delta: String?
         let offset: Int?
         let task: V2TaskSnapshot?
-        let result: AgentProposal?
+        let result: V2ResultPayload?
         let usage: AgentUsageSummary?
         let error: V2ErrorPayload?
         let at: Int64?
@@ -651,12 +777,12 @@ public enum AgentV2Projector {
     public static func projectCreateResponse(from data: Data, applicationId: String) throws -> CreateTaskResponse {
         let raw = try decode(V2CreateResponse.self, from: data)
         guard raw.protocolVersion == 2 else {
-            throw AgentError(code: .protocolUnsupported, message: "Unsupported v2 task response")
+            throw AgentError(code: .protocolUnsupported, message: "Unsupported v2 task response", origin: .responseDecoding)
         }
         let encodedApp = applicationId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? applicationId
         let expectedPrefix = "/ai/v2/apps/\(encodedApp)/tasks/"
         guard raw.eventsUrl.hasPrefix(expectedPrefix), raw.eventsUrl.hasSuffix("/events") else {
-            throw AgentError(code: .protocolUnsupported, message: "Event URL is outside the application boundary")
+            throw AgentError(code: .protocolUnsupported, message: "Event URL is outside the application boundary", origin: .responseDecoding)
         }
         return CreateTaskResponse(
             taskId: raw.taskId,
@@ -671,10 +797,10 @@ public enum AgentV2Projector {
         return try projectTask(raw, applicationId: applicationId)
     }
 
-    public static func projectEventEnvelope(from data: Data, applicationId: String) throws -> AgentEventEnvelope {
+    public static func projectEventEnvelope(from data: Data, applicationId: String, sseEventID: String? = nil) throws -> AgentEventEnvelope {
         let raw = try decode(V2EventEnvelope.self, from: data)
         guard raw.protocolVersion == 2 else {
-            throw AgentError(code: .protocolUnsupported, message: "Unsupported v2 event envelope")
+            throw AgentError(code: .protocolUnsupported, message: "Unsupported v2 event envelope", origin: .responseDecoding)
         }
 
         let payload = raw.event
@@ -682,72 +808,110 @@ public enum AgentV2Projector {
         switch payload.type {
         case "run.started":
             guard let taskId = payload.taskId else {
-                throw AgentError(code: .protocolUnsupported, message: "Missing taskId on run.started")
+                throw AgentError(code: .protocolUnsupported, message: "Missing taskId on run.started", origin: .responseDecoding)
             }
             projectedEvent = .runStarted(taskId: taskId)
         case "text.delta":
             guard let taskId = payload.taskId, let delta = payload.delta, let offset = payload.offset else {
-                throw AgentError(code: .protocolUnsupported, message: "Malformed text.delta")
+                throw AgentError(code: .protocolUnsupported, message: "Malformed text.delta", origin: .responseDecoding)
             }
-            projectedEvent = .textDelta(taskId: taskId, delta: delta, offset: offset)
+            // Runtime v2 emits the ending UTF-16 offset (`nextOffset`); normalize to the internal starting offset.
+            let deltaLength = delta.utf16.count
+            guard offset >= deltaLength else {
+                throw AgentError(code: .protocolUnsupported, message: "Malformed v2 text.delta offset", origin: .responseDecoding)
+            }
+            projectedEvent = .textDelta(taskId: taskId, delta: delta, offset: offset - deltaLength)
         case "state.snapshot":
             guard let task = payload.task else {
-                throw AgentError(code: .protocolUnsupported, message: "Missing task on state.snapshot")
+                throw AgentError(code: .protocolUnsupported, message: "Missing task on state.snapshot", origin: .responseDecoding)
             }
             projectedEvent = .stateSnapshot(task: try projectTask(task, applicationId: applicationId))
         case "result.ready", "proposal.ready":
-            guard let taskId = payload.taskId, let proposal = payload.result else {
-                throw AgentError(code: .protocolUnsupported, message: "Malformed result.ready")
+            guard let taskId = payload.taskId, let result = payload.result else {
+                throw AgentError(code: .protocolUnsupported, message: "Malformed result.ready", origin: .responseDecoding)
             }
-            projectedEvent = .proposalReady(taskId: taskId, proposal: proposal)
+            switch result {
+            case .proposal(let proposal):
+                projectedEvent = .proposalReady(taskId: taskId, proposal: proposal)
+            case .streamText(let text):
+                projectedEvent = .resultText(taskId: taskId, streamText: text)
+            }
         case "usage.settled":
             guard let taskId = payload.taskId, let usage = payload.usage else {
-                throw AgentError(code: .protocolUnsupported, message: "Malformed usage.settled")
+                throw AgentError(code: .protocolUnsupported, message: "Malformed usage.settled", origin: .responseDecoding)
             }
             projectedEvent = .usageSettled(taskId: taskId, usage: usage)
         case "run.finished":
             guard let taskId = payload.taskId else {
-                throw AgentError(code: .protocolUnsupported, message: "Missing taskId on run.finished")
+                throw AgentError(code: .protocolUnsupported, message: "Missing taskId on run.finished", origin: .responseDecoding)
             }
             projectedEvent = .runFinished(taskId: taskId)
         case "run.failed":
             guard let taskId = payload.taskId, let error = payload.error else {
-                throw AgentError(code: .protocolUnsupported, message: "Malformed run.failed")
+                throw AgentError(code: .protocolUnsupported, message: "Malformed run.failed", origin: .responseDecoding)
             }
             projectedEvent = .runFailed(taskId: taskId, error: error.projected())
         case "heartbeat":
             guard let at = payload.at else {
-                throw AgentError(code: .protocolUnsupported, message: "Missing timestamp on heartbeat")
+                throw AgentError(code: .protocolUnsupported, message: "Missing timestamp on heartbeat", origin: .responseDecoding)
             }
             projectedEvent = .heartbeat(at: at)
         default:
-            throw AgentError(code: .protocolUnsupported, message: "Unknown v2 event type: \(payload.type)")
+            throw AgentError(code: .protocolUnsupported, message: "Unknown v2 event type: \(payload.type)", origin: .responseDecoding)
         }
 
-        return AgentEventEnvelope(protocolVersion: 1, id: raw.id, cursor: raw.cursor, event: projectedEvent)
+        let normalizedSSEID = sseEventID?.isEmpty == false ? sseEventID : nil
+        return AgentEventEnvelope(
+            protocolVersion: 1,
+            id: raw.id,
+            cursor: raw.cursor,
+            event: projectedEvent,
+            sseEventID: normalizedSSEID
+        )
     }
 
     private static func projectTask(_ raw: V2TaskSnapshot, applicationId: String) throws -> AgentTaskSnapshot {
         guard raw.protocolVersion == 2 else {
-            throw AgentError(code: .protocolUnsupported, message: "Unsupported v2 task snapshot")
+            throw AgentError(code: .protocolUnsupported, message: "Unsupported v2 task snapshot", origin: .responseDecoding)
         }
         guard raw.applicationId == applicationId else {
-            throw AgentError(code: .protocolUnsupported, message: "Managed AI application boundary mismatch")
+            throw AgentError(code: .protocolUnsupported, message: "Managed AI application boundary mismatch", origin: .responseDecoding)
         }
         let projectId = raw.context.projectId ?? raw.context.project?.id ?? "project_unavailable"
         let projectRevision = raw.context.projectRevision ?? raw.context.project?.revision ?? "revision_unavailable"
+        let proposal: AgentProposal?
+        let resolvedStreamText: String
+        switch raw.result {
+        case .proposal(let decodedProposal):
+            proposal = decodedProposal
+            resolvedStreamText = raw.streamText
+        case .streamText(let text):
+            guard raw.capability == .suggestPlot || raw.capability == .simulateRoleplay else {
+                throw AgentError(
+                    code: .protocolUnsupported,
+                    message: "Unexpected non-patch result for capability \(raw.capability.rawValue)",
+                    origin: .responseDecoding
+                )
+            }
+            proposal = nil
+            resolvedStreamText = text.isEmpty ? raw.streamText : text
+        case nil:
+            proposal = nil
+            resolvedStreamText = raw.streamText
+        }
         return AgentTaskSnapshot(
             protocolVersion: 1,
+            applicationId: raw.applicationId,
             taskId: raw.taskId,
             capability: raw.capability,
             status: raw.status,
             billingStatus: raw.billingStatus,
             projectId: projectId,
             projectRevision: projectRevision,
-            streamText: raw.streamText,
+            streamText: resolvedStreamText,
             streamRevision: raw.streamRevision,
             reservedMicroPoints: raw.reservedMicroPoints,
-            proposal: raw.result,
+            proposal: proposal,
             usage: raw.usage,
             points: AgentPointsSummary(
                 reservedMicroPoints: raw.billingStatus == .reserved ? raw.reservedMicroPoints : 0,
@@ -764,7 +928,7 @@ public enum AgentV2Projector {
             return try JSONDecoder().decode(type, from: data)
         }
         catch {
-            throw AgentError(code: .protocolUnsupported, message: "Managed AI v2 payload failed validation")
+            throw AgentError(code: .protocolUnsupported, message: "Managed AI v2 payload failed validation", origin: .responseDecoding)
         }
     }
 }

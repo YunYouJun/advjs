@@ -419,12 +419,31 @@ struct AgentContractTests {
             points: nil
         ) == .generationDisabled)
 
-        // Rejection classification keeps ambiguous outcomes persisted.
-        #expect(AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .balanceInsufficient, message: "no points")))
-        #expect(AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .capabilityDisabled, message: "disabled")))
-        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .upstreamError, message: "timeout", retryable: true)))
-        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .reconcileRequired, message: "ledger")))
-        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(AgentError(code: .conflict, message: "idem conflict")))
+        // Rejection classification keeps ambiguous outcomes persisted (#3).
+        #expect(AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(
+            AgentError(code: .balanceInsufficient, message: "no points", origin: .serverRejection, httpStatus: 402)
+        ))
+        #expect(AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(
+            AgentError(code: .capabilityDisabled, message: "disabled", origin: .serverRejection, httpStatus: 403)
+        ))
+        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(
+            AgentError(code: .protocolUnsupported, message: "bad 2xx decode", origin: .responseDecoding, httpStatus: 200)
+        ))
+        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(
+            AgentError(code: .invalidRequest, message: "server 500", origin: .serverRejection, httpStatus: 500)
+        ))
+        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(
+            AgentError(code: .balanceInsufficient, message: "unknown origin", origin: .unknown)
+        ))
+        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(
+            AgentError(code: .upstreamError, message: "timeout", retryable: true, origin: .clientTransport)
+        ))
+        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(
+            AgentError(code: .reconcileRequired, message: "ledger", origin: .serverRejection, httpStatus: 409)
+        ))
+        #expect(!AgentPendingRequestRecovery.isDefinitivePreAcceptanceRejection(
+            AgentError(code: .conflict, message: "idem conflict", origin: .serverRejection, httpStatus: 409)
+        ))
 
         let reconcileSnapshot = AgentTaskSnapshot(
             taskId: "task_rec",
@@ -457,8 +476,11 @@ struct AgentContractTests {
             updatedAt: 2
         )
         let pendingPoints = ManagedAgentPointsAccount(availableMicroPoints: 900, reservedMicroPoints: 100, chargedMicroPoints: 80, activeReservationCount: 1)
+        let omittedCountPoints = ManagedAgentPointsAccount(availableMicroPoints: 920, reservedMicroPoints: 0, chargedMicroPoints: 80, activeReservationCount: nil)
         let clearPoints = ManagedAgentPointsAccount(availableMicroPoints: 920, reservedMicroPoints: 0, chargedMicroPoints: 80, activeReservationCount: 0)
+        #expect(!AgentPendingRequestRecovery.canClearPendingRequest(snapshot: settledSnapshot, points: nil))
         #expect(!AgentPendingRequestRecovery.canClearPendingRequest(snapshot: settledSnapshot, points: pendingPoints))
+        #expect(!AgentPendingRequestRecovery.canClearPendingRequest(snapshot: settledSnapshot, points: omittedCountPoints, requireExplicitZeroReservations: true))
         #expect(AgentPendingRequestRecovery.canClearPendingRequest(snapshot: settledSnapshot, points: clearPoints))
 
         try reloadedStore.clear(accountID: "acct-a")
@@ -531,5 +553,129 @@ struct AgentContractTests {
             }
         }
         #expect(reassembled == chunk1 + chunk2 + chunk3)
+    }
+
+    @Test("Normalizes v2 ending UTF-16 offsets, preserves SSE id for Last-Event-ID, and projects all five capabilities (S3/#8/#9/#10)")
+    func v2OffsetsSSEIDAndAllCapabilities() throws {
+        // Real Runtime v2 wire frame: SSE `id:` holds the cursor; JSON `id` is `job:text.delta:1`; `offset` is ending UTF-16 offset.
+        var parser = AgentSSEParser(protocolMode: .v2(applicationId: "advjs-studio-web"))
+        let frame1 = "id: v2:1:3\ndata: {\"protocolVersion\":2,\"id\":\"job:text.delta:1\",\"cursor\":\"v2:1:3\",\"event\":{\"type\":\"text.delta\",\"taskId\":\"t_v2\",\"delta\":\"雨🚂\",\"offset\":3}}\n\n"
+        let frame2 = "id: v2:1:8\ndata: {\"protocolVersion\":2,\"id\":\"job:text.delta:2\",\"cursor\":\"v2:1:8\",\"event\":{\"type\":\"text.delta\",\"taskId\":\"t_v2\",\"delta\":\"hello\",\"offset\":8}}\n\n"
+        let parsed = try parser.append(Data((frame1 + frame2).utf8)) + parser.finish()
+        #expect(parsed.count == 2)
+        #expect(parsed[0].id == "job:text.delta:1")
+        #expect(parsed[0].cursor == "v2:1:3")
+        #expect(parsed[0].sseEventID == "v2:1:3")
+        if case .textDelta(_, let delta, let offset) = parsed[0].event {
+            #expect(delta == "雨🚂")
+            #expect(offset == 0)
+        }
+        else {
+            Issue.record("Expected normalized v2 text.delta")
+        }
+        if case .textDelta(_, let delta, let offset) = parsed[1].event {
+            #expect(delta == "hello")
+            #expect(offset == 3)
+        }
+        else {
+            Issue.record("Expected normalized ASCII v2 text.delta")
+        }
+
+        // Illegal ending offset (< delta UTF-16 length) must throw responseDecoding protocolUnsupported.
+        let badOffset = "{\"protocolVersion\":2,\"id\":\"job:text.delta:bad\",\"cursor\":\"v2:1:2\",\"event\":{\"type\":\"text.delta\",\"taskId\":\"t_v2\",\"delta\":\"雨🚂\",\"offset\":2}}"
+        #expect(throws: AgentError.self) {
+            _ = try AgentV2Projector.projectEventEnvelope(from: Data(badOffset.utf8), applicationId: "advjs-studio-web")
+        }
+
+        // Patch capabilities decode proposals and reject non-patch `{ streamText }`.
+        for cap in [AgentCapability.generateOutline, .generateChapterDraft, .checkConsistency] {
+            let validJSON = """
+            {
+              "protocolVersion": 2,
+              "applicationId": "advjs-studio-web",
+              "taskId": "task_\(cap.rawValue)",
+              "capability": "\(cap.rawValue)",
+              "status": "completed",
+              "billingStatus": "settled",
+              "context": { "projectId": "11111111-1111-1111-1111-111111111111", "projectRevision": "rev_1" },
+              "streamText": "",
+              "streamRevision": 1,
+              "reservedMicroPoints": 100,
+              "chargedMicroPoints": 50,
+              "result": {
+                "summary": "OK",
+                "projectRevision": "rev_1",
+                "patches": [],
+                "diagnostics": []
+              },
+              "createdAt": 1,
+              "updatedAt": 2
+            }
+            """
+            let snap = try AgentV2Projector.projectTaskSnapshot(from: Data(validJSON.utf8), applicationId: "advjs-studio-web")
+            #expect(snap.capability == cap)
+            #expect(snap.applicationId == "advjs-studio-web")
+            #expect(snap.proposal?.summary == "OK")
+
+            let badJSON = validJSON.replacingOccurrences(
+                of: "\"summary\": \"OK\",\n    \"projectRevision\": \"rev_1\",\n    \"patches\": [],\n    \"diagnostics\": []",
+                with: "\"streamText\": \"unexpected\""
+            )
+            #expect(throws: AgentError.self) {
+                _ = try AgentV2Projector.projectTaskSnapshot(from: Data(badJSON.utf8), applicationId: "advjs-studio-web")
+            }
+        }
+
+        // Non-patch capabilities decode `{ streamText }` without throwing and keep `proposal == nil`.
+        for (cap, payloadText) in [
+            (AgentCapability.suggestPlot, #"{"suggestions":[{"label":"A","synopsis":"B","hook":"C"}]}"#),
+            (AgentCapability.simulateRoleplay, #"{"lines":[{"speakerId":"lin","speakerName":"Lin","content":"Hi"}]}"#),
+        ] {
+            let escaped = payloadText.replacingOccurrences(of: "\"", with: "\\\"")
+            let snapJSON = """
+            {
+              "protocolVersion": 2,
+              "applicationId": "advjs-studio-web",
+              "taskId": "task_\(cap.rawValue)",
+              "capability": "\(cap.rawValue)",
+              "status": "completed",
+              "billingStatus": "settled",
+              "context": { "projectId": "11111111-1111-1111-1111-111111111111", "projectRevision": "rev_1" },
+              "streamText": "",
+              "streamRevision": 1,
+              "reservedMicroPoints": 100,
+              "chargedMicroPoints": 50,
+              "result": { "streamText": "\(escaped)" },
+              "createdAt": 1,
+              "updatedAt": 2
+            }
+            """
+            let snap = try AgentV2Projector.projectTaskSnapshot(from: Data(snapJSON.utf8), applicationId: "advjs-studio-web")
+            #expect(snap.capability == cap)
+            #expect(snap.proposal == nil)
+            #expect(snap.streamText == payloadText)
+
+            let eventJSON = """
+            {
+              "protocolVersion": 2,
+              "id": "job:result.ready:1",
+              "cursor": "v2:1:9",
+              "event": {
+                "type": "result.ready",
+                "taskId": "task_\(cap.rawValue)",
+                "result": { "streamText": "\(escaped)" }
+              }
+            }
+            """
+            let env = try AgentV2Projector.projectEventEnvelope(from: Data(eventJSON.utf8), applicationId: "advjs-studio-web", sseEventID: "v2:1:9")
+            #expect(env.sseEventID == "v2:1:9")
+            if case .resultText(let tid, let text) = env.event {
+                #expect(tid == "task_\(cap.rawValue)")
+                #expect(text == payloadText)
+            }
+            else {
+                Issue.record("Expected resultText for non-patch capability \(cap.rawValue)")
+            }
+        }
     }
 }

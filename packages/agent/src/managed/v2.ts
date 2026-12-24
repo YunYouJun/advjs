@@ -91,12 +91,31 @@ function projectContext(value: unknown): { projectId: string, projectRevision: s
   }
 }
 
+const NON_PATCH_CAPABILITIES = new Set(['suggest-plot', 'simulate-roleplay'])
+
+function isNonPatchStreamTextResult(value: unknown): value is { streamText: string } {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return false
+  const source = value as Record<string, unknown>
+  if ('patches' in source || 'diagnostics' in source || 'summary' in source || 'projectRevision' in source)
+    return false
+  return typeof source.streamText === 'string'
+}
+
 export function projectV2TaskSnapshot(value: unknown, applicationId: string): AgentTaskSnapshot {
   const source = record(value, 'task')
   protocol(source.protocolVersion)
   if (source.applicationId !== applicationId)
     throw new TypeError('Managed Runtime application boundary mismatch')
   const context = projectContext(source.context)
+  const isNonPatchCapability = typeof source.capability === 'string' && NON_PATCH_CAPABILITIES.has(source.capability)
+  const nonPatchResult = isNonPatchCapability && isNonPatchStreamTextResult(source.result)
+    ? source.result
+    : undefined
+  const rawStreamText = typeof source.streamText === 'string' ? source.streamText : ''
+  const resolvedStreamText = nonPatchResult
+    ? (nonPatchResult.streamText.length > 0 ? nonPatchResult.streamText : rawStreamText)
+    : source.streamText
   return parseAgentTaskSnapshot({
     protocolVersion: AGENT_PROTOCOL_VERSION,
     taskId: source.taskId,
@@ -104,10 +123,10 @@ export function projectV2TaskSnapshot(value: unknown, applicationId: string): Ag
     status: source.status,
     billingStatus: source.billingStatus,
     ...context,
-    streamText: source.streamText,
+    streamText: resolvedStreamText,
     streamRevision: source.streamRevision,
     reservedMicroPoints: source.reservedMicroPoints,
-    ...(source.result === undefined ? {} : { proposal: source.result }),
+    ...(source.result === undefined || nonPatchResult ? {} : { proposal: source.result }),
     ...(source.usage === undefined ? {} : { usage: source.usage }),
     points: {
       reservedMicroPoints: source.billingStatus === 'reserved' ? source.reservedMicroPoints : 0,
@@ -143,8 +162,21 @@ export function projectV2EventEnvelope(value: unknown, applicationId: string): A
   if (type === 'state.snapshot') {
     projected = { type, task: projectV2TaskSnapshot(event.task, applicationId) }
   }
+  else if (type === 'text.delta') {
+    if (typeof event.delta !== 'string')
+      throw new TypeError('event.delta must be a string')
+    if (!Number.isSafeInteger(event.offset))
+      throw new TypeError('event.offset must be a safe integer')
+    // Runtime v2 emits the ending UTF-16 offset (`nextOffset`); normalize to the internal starting offset.
+    const startOffset = (event.offset as number) - event.delta.length
+    if (startOffset < 0)
+      throw new TypeError('Managed Runtime v2 text.delta ending offset precedes delta length')
+    projected = { ...event, offset: startOffset }
+  }
   else if (type === 'result.ready') {
-    projected = { type: 'proposal.ready', taskId: event.taskId, proposal: event.result }
+    projected = isNonPatchStreamTextResult(event.result)
+      ? { type: 'result.text', taskId: event.taskId, streamText: event.result.streamText }
+      : { type: 'proposal.ready', taskId: event.taskId, proposal: event.result }
   }
   else if (type === 'run.failed') {
     projected = { type, taskId: event.taskId, error: projectError(event.error) }

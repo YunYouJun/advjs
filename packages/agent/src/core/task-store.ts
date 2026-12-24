@@ -42,6 +42,13 @@ export function applyAgentTextDelta(
   return { ok: true, text: current + delta }
 }
 
+const ACTIVE_STATUSES = new Set<AgentTaskSnapshot['status']>([
+  'authorizing',
+  'queued',
+  'running',
+  'settling',
+])
+
 function initialState(taskId: string): AgentTaskState {
   return {
     taskId,
@@ -73,6 +80,11 @@ export class AgentTaskStore {
     if (!this.#states.has(taskId))
       this.#states.set(taskId, initialState(taskId))
     this.#attach(run)
+  }
+
+  /** Read-only authoritative snapshot fetch without mutating local task state. */
+  inspect(taskId: string): Promise<AgentTaskSnapshot> {
+    return this.#runtime.getTask(taskId)
   }
 
   async recover(taskId: string): Promise<AgentTaskSnapshot> {
@@ -141,7 +153,7 @@ export class AgentTaskStore {
       for await (const envelope of run.events) {
         if (this.#subscriptions.get(run.taskId) !== subscription)
           return
-        await this.#apply(state, envelope)
+        await this.#apply(state, envelope, subscription)
       }
       await run.result
       if (this.#subscriptions.get(run.taskId) === subscription)
@@ -161,20 +173,31 @@ export class AgentTaskStore {
     }
   }
 
-  async #apply(state: AgentTaskState, envelope: AgentEventEnvelope): Promise<void> {
-    state.cursor = envelope.cursor
+  async #apply(state: AgentTaskState, envelope: AgentEventEnvelope, subscription: number): Promise<void> {
     const event = envelope.event
     if (event.type === 'state.snapshot') {
-      this.#replaceSnapshot(state, event.task)
+      if (event.task.taskId !== state.taskId)
+        return
+      if (this.#replaceSnapshot(state, event.task))
+        state.cursor = envelope.cursor
       return
     }
+    if (event.type !== 'heartbeat' && event.taskId !== state.taskId)
+      return
     if (event.type === 'text.delta') {
       const applied = applyAgentTextDelta(state.streamText, event.delta, event.offset)
       if (!applied.ok) {
         await this.recover(state.taskId)
+        if (this.#subscriptions.get(state.taskId) === subscription) {
+          state.cursor = envelope.cursor
+          this.#notify(state)
+        }
         return
       }
       state.streamText = applied.text
+    }
+    else if (event.type === 'result.text') {
+      state.streamText = event.streamText
     }
     else if (event.type === 'proposal.ready') {
       state.proposal = event.proposal
@@ -185,16 +208,44 @@ export class AgentTaskStore {
     else if (event.type === 'run.failed') {
       state.error = event.error
     }
+    state.cursor = envelope.cursor
     this.#notify(state)
   }
 
-  #replaceSnapshot(state: AgentTaskState, snapshot: AgentTaskSnapshot): void {
+  #replaceSnapshot(state: AgentTaskState, snapshot: AgentTaskSnapshot): boolean {
+    const previous = state.snapshot
+    const isTerminalTransition = Boolean(
+      previous
+      && ACTIVE_STATUSES.has(previous.status)
+      && !ACTIVE_STATUSES.has(snapshot.status),
+    )
+    if (previous) {
+      if (snapshot.streamRevision < previous.streamRevision && !isTerminalTransition)
+        return false
+      if (
+        snapshot.streamRevision === previous.streamRevision
+        && !ACTIVE_STATUSES.has(previous.status)
+        && ACTIVE_STATUSES.has(snapshot.status)
+      ) {
+        return false
+      }
+    }
+    const preserveStreamText = Boolean(
+      previous
+      && snapshot.streamRevision <= previous.streamRevision
+      && (ACTIVE_STATUSES.has(snapshot.status) || snapshot.streamRevision < previous.streamRevision)
+      && snapshot.streamText.length < state.streamText.length,
+    )
     state.snapshot = snapshot
-    state.streamText = snapshot.streamText
+    if (!preserveStreamText)
+      state.streamText = snapshot.streamText
+    if (isTerminalTransition && snapshot.streamRevision < (previous?.streamRevision ?? 0))
+      state.snapshot = { ...snapshot, streamRevision: previous!.streamRevision }
     state.proposal = snapshot.proposal
     state.usage = snapshot.usage
     state.error = snapshot.error
     this.#notify(state)
+    return true
   }
 
   #state(taskId: string): AgentTaskState {

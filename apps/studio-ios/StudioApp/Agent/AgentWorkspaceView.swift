@@ -30,6 +30,12 @@ struct AgentWorkspaceView: View {
         model.agent.activeTask
     }
 
+    private var shouldShowPendingBeforeTask: Bool {
+        guard let pending = model.agent.pendingRequest else { return false }
+        guard let task = activeTask else { return true }
+        return pending.taskId != task.taskId
+    }
+
     private var canRun: Bool {
         guard !isSubmitting, model.agent.dispatchBlockReason == nil else {
             return false
@@ -57,12 +63,17 @@ struct AgentWorkspaceView: View {
                     }
                 }
                 capabilitySection
+                if let pending = model.agent.pendingRequest, shouldShowPendingBeforeTask {
+                    pendingRequestSection(pending)
+                }
                 if let task = activeTask {
                     taskRailSection(task)
                 }
-                else if let pending = model.agent.pendingRequest {
-                    pendingRequestSection(pending)
-                }
+            }
+            .onChange(of: model.account.profile?.uid) { _, _ in
+                reviewProposal = nil
+                appliedNotice = nil
+                isSubmitting = false
             }
             .navigationTitle("AI Assistant")
             .navigationBarTitleDisplayMode(.inline)
@@ -218,14 +229,20 @@ struct AgentWorkspaceView: View {
             }
 
             if let proposal = task.proposal {
-                if task.projectID == session.id {
+                if let taskProjectID = task.projectID, taskProjectID == session.id {
                     Button {
-                        reviewProposal = IdentifiableProposal(proposal: proposal, expectedProjectID: task.projectID)
+                        reviewProposal = IdentifiableProposal(proposal: proposal, expectedProjectID: taskProjectID)
                     } label: {
                         Label("Review Proposal (\(proposal.patches.count, format: .number))", systemImage: "doc.text.magnifyingglass")
                     }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("agent-review-proposal")
+                }
+                else if task.projectID == nil {
+                    Label("Project identity is unavailable for this task. Proposal adoption is disabled.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("agent-proposal-project-unavailable")
                 }
                 else {
                     Label("Active AI task belongs to another project.", systemImage: "exclamationmark.triangle")

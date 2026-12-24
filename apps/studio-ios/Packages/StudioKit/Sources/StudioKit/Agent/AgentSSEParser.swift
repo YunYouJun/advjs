@@ -127,7 +127,11 @@ public struct AgentSSEParser: Sendable {
                 throw AgentError(code: .protocolUnsupported, message: "Invalid v1 event payload")
             }
         case .v2(let applicationId):
-            return try AgentV2Projector.projectEventEnvelope(from: jsonData, applicationId: applicationId)
+            return try AgentV2Projector.projectEventEnvelope(
+                from: jsonData,
+                applicationId: applicationId,
+                sseEventID: frameID
+            )
         }
     }
 }

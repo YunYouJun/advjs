@@ -106,6 +106,30 @@ describe('authoring mode controlled mapping', () => {
       available: true,
       availability: 'available',
       availableCapabilities: ['generate-outline'],
+      defaultCapability: 'generate-outline',
+      directModelFallbackAllowed: false,
+    })
+    expect(listAvailableAuthoringModes(['suggest-plot']).find(item => item.mode === 'plan')).toMatchObject({
+      available: true,
+      availability: 'available',
+      availableCapabilities: ['suggest-plot'],
+      defaultCapability: 'suggest-plot',
+      directModelFallbackAllowed: false,
+    })
+    expect(resolveAuthoringModeCapability('plan', {
+      serverCapabilities: ['suggest-plot'],
+    })).toMatchObject({
+      ok: true,
+      mode: 'plan',
+      capability: 'suggest-plot',
+      directModelFallbackAllowed: false,
+    })
+    expect(resolveAuthoringModeCapability('plan', {
+      serverCapabilities: [],
+    })).toMatchObject({
+      ok: false,
+      mode: 'plan',
+      reason: 'capability_unregistered',
       directModelFallbackAllowed: false,
     })
   })

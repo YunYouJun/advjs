@@ -9,7 +9,7 @@ private let accountAuthLog = Logger(subsystem: "org.advjs.studio", category: "au
 
 @MainActor
 @Observable
-final class AccountController {
+final class AccountController: AgentAccountContext {
     let account: YunleAccount
     let agentTransport: any AgentTransport
     let cloudAssets: any CloudAssetsService
@@ -23,6 +23,8 @@ final class AccountController {
     private(set) var isOnline = true
 
     @ObservationIgnored var onBecameOnline: (() -> Void)?
+    @ObservationIgnored var onAccountChanged: (() -> Void)?
+    @ObservationIgnored private var accountGeneration = 0
     @ObservationIgnored private let webAuth = YunleWebAuthentication()
     @ObservationIgnored private let monitor = NWPathMonitor()
     @ObservationIgnored private var monitorStarted = false
@@ -93,79 +95,154 @@ final class AccountController {
         return nil
     }
 
+    var accountID: String? {
+        profile?.uid
+    }
+
+    var applicationID: String {
+        account.configuration.aiApplicationID
+    }
+
     func restore() async {
+        let previousUID = profile?.uid
+        let wasSignedIn = isSignedIn
         do {
             state = try await account.restoreSession()
+            if previousUID != profile?.uid || wasSignedIn != isSignedIn {
+                accountGeneration += 1
+                points = nil
+                onAccountChanged?()
+            }
             if isSignedIn {
                 await refreshPoints()
             }
         }
         catch {
+            let changed = wasSignedIn || previousUID != nil
             state = .signedOut
+            points = nil
+            if changed {
+                accountGeneration += 1
+                onAccountChanged?()
+            }
         }
     }
 
     func signIn() async throws {
+        let previousUID = profile?.uid
+        let startGeneration = accountGeneration
         state = .signingIn
         do {
             let transaction = try await account.beginSignIn()
             let callbackURL = try await webAuth.authenticate(transaction)
             accountAuthLog.info("sso.web_auth.callback")
             let profile = try await account.completeSignIn(callbackURL: callbackURL, transaction: transaction)
+            guard startGeneration == accountGeneration else { return }
             state = .signedIn(profile)
+            if previousUID != profile.uid {
+                accountGeneration += 1
+                points = nil
+                onAccountChanged?()
+            }
             await refreshPoints()
         }
         catch IdentityError.cancelled {
             accountAuthLog.info("sso.cancelled")
+            guard startGeneration == accountGeneration else { return }
             state = (try? await account.restoreSession()) ?? .signedOut
+            if previousUID != profile?.uid {
+                accountGeneration += 1
+                points = nil
+                onAccountChanged?()
+            }
         }
         catch {
             accountAuthLog.error("sso.failed stage=controller type=\(String(describing: type(of: error)), privacy: .public)")
             await account.cancelSignIn()
+            guard startGeneration == accountGeneration else { throw error }
             state = .expired(error.localizedDescription)
+            points = nil
+            accountGeneration += 1
+            onAccountChanged?()
             throw error
         }
     }
 
     func refreshProfile() async throws {
+        let startGeneration = accountGeneration
+        let expectedUID = profile?.uid
         do {
             let profile = try await account.refreshProfile()
+            guard startGeneration == accountGeneration else { return }
             state = .signedIn(profile)
+            if expectedUID != profile.uid {
+                accountGeneration += 1
+                points = nil
+                onAccountChanged?()
+            }
         }
         catch IdentityError.sessionExpired, IdentityError.unauthorized {
+            guard startGeneration == accountGeneration else { throw IdentityError.sessionExpired }
             state = .expired(IdentityError.sessionExpired.localizedDescription)
             points = nil
+            accountGeneration += 1
+            onAccountChanged?()
             throw IdentityError.sessionExpired
         }
     }
 
-    func refreshPoints() async {
+    @discardableResult
+    func refreshPoints() async -> ManagedAgentPointsAccount? {
         guard isSignedIn else {
             points = nil
-            return
+            return nil
         }
+        let startGeneration = accountGeneration
+        let expectedUID = profile?.uid
         isRefreshingPoints = true
-        defer { isRefreshingPoints = false }
+        defer {
+            if startGeneration == accountGeneration {
+                isRefreshingPoints = false
+            }
+        }
         do {
-            points = try await agentTransport.getPoints()
+            let fetched = try await agentTransport.getPoints()
+            guard startGeneration == accountGeneration,
+                  isSignedIn,
+                  profile?.uid == expectedUID
+            else {
+                return nil
+            }
+            points = fetched
+            return fetched
         }
         catch let agentError as AgentError where agentError.code == .unauthenticated {
+            guard startGeneration == accountGeneration, profile?.uid == expectedUID else { return nil }
             state = .expired(agentError.message)
+            points = nil
+            accountGeneration += 1
+            onAccountChanged?()
+            return nil
         }
         catch {
-            // Transient failures keep current state visible; task rail reports task errors explicitly.
+            // Return nil on failure so callers never confuse stale cached points with fresh data.
+            return nil
         }
     }
 
     func markExpired(_ message: String?) {
         state = .expired(message)
         points = nil
+        accountGeneration += 1
+        onAccountChanged?()
     }
 
     func signOut() async throws {
-        _ = try await account.signOut()
+        accountGeneration += 1
         state = .signedOut
         points = nil
+        onAccountChanged?()
+        _ = try await account.signOut()
     }
 
     private func startPathMonitor() {
@@ -362,7 +439,7 @@ private nonisolated final class UITestMockAgentTransport: AgentTransport, @unche
             taskId: taskId,
             capability: .generateOutline,
             status: status,
-            billingStatus: status == .completed ? .settled : .reserved,
+            billingStatus: status == .completed ? .settled : status == .cancelled ? .released : .reserved,
             projectId: "ui-test",
             projectRevision: "ui-test",
             streamText: "# Draft: \(goal)\n",

@@ -236,21 +236,31 @@ describe('agent runtime adapters', () => {
     })
   })
 
-  it('recovers a snapshot when an SSE delta offset is discontinuous', async () => {
+  it('recovers a snapshot immediately when an SSE delta offset is discontinuous before stream completion', async () => {
     const taskId = 'task_store_fixture'
-    const snapshot = completedSnapshot(taskId)
+    const snapshot = { ...completedSnapshot(taskId), status: 'running' as const, billingStatus: 'reserved' as const }
     let getTaskCalls = 0
+    let releaseStream!: () => void
+    const streamGate = new Promise<void>((resolve) => {
+      releaseStream = resolve
+    })
+    let recovered!: () => void
+    const recoveryDone = new Promise<void>((resolve) => {
+      recovered = resolve
+    })
     const runtime: AgentRuntime = {
       start: async () => ({
         taskId,
         events: (async function* () {
           yield envelope(taskId, 1, { type: 'text.delta', taskId, delta: 'bad', offset: 9 })
+          await streamGate
         })(),
-        result: Promise.resolve({ taskId, proposal, usage }),
+        result: new Promise(() => {}),
       }),
       resume: async () => { throw new Error('not used') },
       getTask: async () => {
         getTaskCalls += 1
+        recovered()
         return snapshot
       },
       cancel: async () => {},
@@ -258,13 +268,77 @@ describe('agent runtime adapters', () => {
     const store = new AgentTaskStore(runtime)
 
     await store.start(request)
+    await recoveryDone
     await new Promise(resolve => setTimeout(resolve, 0))
 
-    expect(getTaskCalls).toBeGreaterThan(0)
+    // Must recover BEFORE the stream closes or completes normally.
+    expect(getTaskCalls).toBe(1)
     expect(store.read(taskId)).toMatchObject({
       streamText: snapshot.streamText,
-      snapshot: { status: 'completed' },
+      cursor: 'fixture:1',
+      snapshot: { status: 'running' },
     })
+    releaseStream()
+  })
+
+  it('does not commit cursor on failed mismatch recovery, rejects stale streamRevision snapshots, and keeps inspect read-only', async () => {
+    const taskId = 'task_cursor_guard'
+    const runtime: AgentRuntime = {
+      start: async () => ({
+        taskId,
+        events: (async function* () {
+          yield envelope(taskId, 1, { type: 'text.delta', taskId, delta: 'ok', offset: 0 })
+          yield envelope(taskId, 2, { type: 'text.delta', taskId, delta: 'gap', offset: 9 })
+        })(),
+        result: new Promise(() => {}),
+      }),
+      resume: async () => { throw new Error('not used') },
+      getTask: async () => { throw new Error('recovery failed') },
+      cancel: async () => {},
+    }
+    const store = new AgentTaskStore(runtime)
+    await store.start(request)
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    expect(store.read(taskId)?.cursor).toBe('fixture:1')
+    expect(store.read(taskId)?.streamText).toBe('ok')
+    expect(store.read(taskId)?.error).toBeDefined()
+
+    // Stale streamRevision snapshot must not regress newer text/revision.
+    const revTaskId = 'task_stale_snapshot'
+    const revStore = new AgentTaskStore({
+      start: async () => ({
+        taskId: revTaskId,
+        events: (async function* () {
+          yield envelope(revTaskId, 1, {
+            type: 'state.snapshot',
+            task: { ...completedSnapshot(revTaskId), status: 'running', billingStatus: 'reserved', streamText: 'newer text', streamRevision: 3 },
+          })
+          yield envelope(revTaskId, 2, {
+            type: 'state.snapshot',
+            task: { ...completedSnapshot(revTaskId), status: 'running', billingStatus: 'reserved', streamText: 'older', streamRevision: 2 },
+          })
+        })(),
+        result: new Promise(() => {}),
+      }),
+      resume: async () => { throw new Error('not used') },
+      getTask: async () => ({ ...completedSnapshot(revTaskId), streamText: 'newer text', streamRevision: 3 }),
+      cancel: async () => {},
+    })
+    await revStore.start(request)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(revStore.read(revTaskId)?.streamText).toBe('newer text')
+    expect(revStore.read(revTaskId)?.cursor).toBe('fixture:1')
+
+    // Read-only inspect() must not populate store state.
+    const inspectStore = new AgentTaskStore({
+      start: async () => { throw new Error('not used') },
+      resume: async () => { throw new Error('not used') },
+      getTask: async () => completedSnapshot('task_readonly'),
+      cancel: async () => {},
+    })
+    await expect(inspectStore.inspect('task_readonly')).resolves.toMatchObject({ taskId: 'task_readonly' })
+    expect(inspectStore.read('task_readonly')).toBeUndefined()
   })
 
   it('aligns text.delta offsets in UTF-16 code units across emoji, CJK, and combining characters', async () => {

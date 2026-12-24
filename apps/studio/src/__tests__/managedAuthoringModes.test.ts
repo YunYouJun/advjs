@@ -1,16 +1,27 @@
-import type { AgentRuntime, AgentTaskSnapshot, ManagedAgentPointsAccount } from '@advjs/agent'
+import type { AgentResult, AgentRun, AgentRuntime, AgentTaskSnapshot, ManagedAgentPointsAccount } from '@advjs/agent'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { AGENT_PROTOCOL_VERSION } from '@advjs/agent'
-import { createPinia, setActivePinia } from 'pinia'
+import { mount } from '@vue/test-utils'
+import { createPinia, getActivePinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+import ManagedAgentConsole from '../components/agent/ManagedAgentConsole.vue'
 import { useManagedAuthoring } from '../composables/useManagedAuthoring'
+import en from '../i18n/locales/en.json'
+import { useAuthStore } from '../stores/useAuthStore'
 import { useManagedAgentStore } from '../stores/useManagedAgentStore'
 
-vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ locale: { value: 'zh-CN' } }),
-}))
+vi.mock('vue-i18n', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vue-i18n')>()
+  return {
+    ...actual,
+    useI18n: () => ({ locale: { value: 'zh-CN' }, t: (key: string) => key }),
+  }
+})
 
+let currentProjectMock: { projectId: string, source: string } = { projectId: 'station-project', source: 'local' }
+let whenReadyImpl = async () => {}
 const mockFs = {
   collectAllFiles: vi.fn(async () => [
     { path: 'adv/world.md', content: '# World' },
@@ -18,17 +29,18 @@ const mockFs = {
     { path: 'adv/chapters/01.adv.md', content: '# Ch 1\n@lin: hello' },
   ]),
 }
+let currentFsMock = mockFs
 
 vi.mock('../stores/useStudioStore', () => ({
   useStudioStore: () => ({
-    currentProject: { projectId: 'station-project', source: 'local' },
+    get currentProject() { return currentProjectMock },
   }),
 }))
 
 vi.mock('../composables/useProjectContent', () => ({
   useProjectContent: () => ({
-    whenReady: async () => {},
-    getFs: () => mockFs,
+    whenReady: () => whenReadyImpl(),
+    getFs: () => currentFsMock,
   }),
 }))
 
@@ -63,10 +75,10 @@ function makeRuntime(snapshot: AgentTaskSnapshot): AgentRuntime {
           event: { type: 'state.snapshot', task: { ...snapshot, taskId: 'task_started_01', capability: request.capability, status: 'queued', billingStatus: 'reserved' } } as const,
         }
       })(),
-      result: new Promise(() => {}),
+      result: new Promise<AgentResult>(() => {}),
     })),
     resume: vi.fn(async () => {
-      return { taskId: snapshot.taskId, events: (async function* () {})(), result: new Promise(() => {}) }
+      return { taskId: snapshot.taskId, events: (async function* () {})(), result: new Promise<AgentResult>(() => {}) }
     }),
     getTask: vi.fn(async () => snapshot),
     cancel: vi.fn(async () => {}),
@@ -77,6 +89,9 @@ describe('single authoring agent backbone and compatibility boundaries (S1/S2)',
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    currentProjectMock = { projectId: 'station-project', source: 'local' }
+    whenReadyImpl = async () => {}
+    currentFsMock = mockFs
   })
 
   it('preserves the /tabs/workspace/creative-team compatibility route', () => {
@@ -184,5 +199,135 @@ describe('single authoring agent backbone and compatibility boundaries (S1/S2)',
       capability: 'generate-outline',
       input: { hint: 'Rainy station' },
     })
+  })
+
+  it('uses one shared serverCapabilities snapshot across listModes and startForMode (#13)', async () => {
+    const runtime = makeRuntime(makeSnapshot())
+    const store = useManagedAgentStore()
+    store.configure({
+      runtime,
+      serverCapabilities: ['suggest-plot'],
+      points: {
+        getPoints: async () => ({ availableMicroPoints: 1000, reservedMicroPoints: 0, chargedMicroPoints: 0 }),
+      },
+    })
+    await store.refreshPoints()
+
+    const authoring = useManagedAuthoring()
+    const planMode = authoring.listModes().find(item => item.mode === 'plan')
+    expect(planMode).toMatchObject({
+      available: true,
+      defaultCapability: 'suggest-plot',
+      availableCapabilities: ['suggest-plot'],
+    })
+    await expect(authoring.startForMode('plan', { chapterPath: 'adv/chapters/01.adv.md', hint: 'twist' })).resolves.toBe('task_started_01')
+    expect(vi.mocked(runtime.start).mock.calls[0]![0]).toMatchObject({ capability: 'suggest-plot' })
+  })
+
+  it('recovers a local reconcile_required task when points settle without activeTask and exposes reconcile button (#14)', async () => {
+    const settled = makeSnapshot({ taskId: 'task_reconcile_done', status: 'completed', billingStatus: 'settled' })
+    const runtime = makeRuntime(settled)
+    const store = useManagedAgentStore()
+    store.configure({
+      runtime,
+      points: {
+        getPoints: async () => ({ availableMicroPoints: 1000, reservedMicroPoints: 0, chargedMicroPoints: 0 }),
+      },
+    })
+    store.task = {
+      taskId: 'task_reconcile_done',
+      streamText: '',
+      connecting: false,
+      recovering: false,
+      snapshot: makeSnapshot({ taskId: 'task_reconcile_done', status: 'reconcile_required', billingStatus: 'reconcile_required' }),
+    }
+    store.error = { code: 'reconcile_required', message: 'Pending ledger check', retryable: false }
+
+    const i18n = createI18n({ legacy: false, locale: 'en', messages: { en } })
+    const wrapper = mount(ManagedAgentConsole, {
+      props: { loggedIn: true },
+      global: { plugins: [getActivePinia()!, i18n], stubs: { RouterLink: true } },
+    })
+    expect(wrapper.find('button').text()).toContain('Reconnect')
+
+    await store.refreshPoints()
+    expect(runtime.getTask).toHaveBeenCalledWith('task_reconcile_done')
+    expect(store.requiresReconcile).toBe(false)
+    expect(store.canStartTask).toBe(true)
+  })
+
+  it('serializes concurrent startTask calls with a synchronous store lock (#15)', async () => {
+    let resolveStart!: (run: AgentRun) => void
+    const runtime: AgentRuntime = {
+      start: vi.fn(() => new Promise<AgentRun>((resolve) => {
+        resolveStart = resolve
+      })),
+      resume: vi.fn(async () => ({ taskId: 't1', events: (async function* () {})(), result: new Promise<AgentResult>(() => {}) })),
+      getTask: vi.fn(async () => makeSnapshot()),
+      cancel: vi.fn(async () => {}),
+    }
+    const store = useManagedAgentStore()
+    store.configure({
+      runtime,
+      points: { getPoints: async () => ({ availableMicroPoints: 1000, reservedMicroPoints: 0, chargedMicroPoints: 0 }) },
+    })
+    const req = {
+      capability: 'generate-outline' as const,
+      clientRequestId: 'req-1',
+      input: {},
+      locale: 'zh-CN',
+      project: { id: 'station-project', revision: 'rev_1', files: {} },
+    }
+
+    const first = store.startTask(req)
+    expect(store.isSubmitting).toBe(true)
+    expect(store.canStartTask).toBe(false)
+    await expect(store.startTask({ ...req, clientRequestId: 'req-2' })).rejects.toThrow(/in progress/i)
+    expect(runtime.start).toHaveBeenCalledTimes(1)
+
+    resolveStart({
+      taskId: 't1',
+      events: (async function* () {})(),
+      result: new Promise<AgentResult>(() => {}),
+    })
+    await expect(first).resolves.toBe('t1')
+    expect(store.isSubmitting).toBe(false)
+  })
+
+  it('aborts dispatch when project or connection changes across async boundaries (#16) and keeps inspectTask read-only (#17)', async () => {
+    const runtime = makeRuntime(makeSnapshot({ taskId: 'task_ro' }))
+    const store = useManagedAgentStore()
+    store.configure({
+      runtime,
+      points: { getPoints: async () => ({ availableMicroPoints: 1000, reservedMicroPoints: 0, chargedMicroPoints: 0 }) },
+    })
+    await store.refreshPoints()
+
+    // Read-only inspectTask must not mutate store.task.
+    await expect(store.inspectTask('task_ro')).resolves.toMatchObject({ taskId: 'task_ro' })
+    expect(store.task).toBeUndefined()
+
+    const authStore = useAuthStore()
+    authStore.userInfo = { id: 'acct-a' }
+    const authoring = useManagedAuthoring()
+    whenReadyImpl = async () => {
+      currentProjectMock = { projectId: 'other-project', source: 'local' }
+    }
+    await expect(authoring.start('generate-outline', { hint: 'switch project' })).rejects.toMatchObject({
+      code: 'project_unavailable',
+    })
+    expect(runtime.start).not.toHaveBeenCalled()
+
+    currentProjectMock = { projectId: 'station-project', source: 'local' }
+    whenReadyImpl = async () => {
+      store.configure({
+        runtime,
+        points: { getPoints: async () => ({ availableMicroPoints: 1000, reservedMicroPoints: 0, chargedMicroPoints: 0 }) },
+      })
+    }
+    await expect(authoring.start('generate-outline', { hint: 'switch connection' })).rejects.toMatchObject({
+      code: 'service_unavailable',
+    })
+    expect(runtime.start).not.toHaveBeenCalled()
   })
 })

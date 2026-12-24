@@ -215,10 +215,35 @@ public enum AgentDispatchAdmission {
 }
 
 public enum AgentPendingRequestRecovery {
-    /// Returns true only for errors that prove the server rejected the request before creating a task.
-    /// Network drops, timeouts, conflicts, 5xx errors, and reconcile errors stay persisted.
+    /// Returns true only when an unidentified persisted intent matches an exact retry request.
+    /// Accepted intents (with a known `taskId`) must be reconciled rather than re-submitted.
+    public static func canReuseIdempotencyKey(
+        for pending: AgentPendingRequest,
+        requestFingerprint: String,
+        accountID: String?,
+        applicationID: String
+    ) -> Bool {
+        guard pending.taskId == nil else { return false }
+        guard pending.status == .submitting || pending.status == .reconcileRequired else { return false }
+        guard pending.accountID == accountID, pending.applicationID == applicationID else { return false }
+        return pending.requestFingerprint == requestFingerprint
+    }
+
+    /// Returns true only for explicit pre-acceptance rejections (4xx server rejection or pre-POST local validation).
+    /// Network drops, timeouts, conflicts, 5xx errors, post-2xx decode failures, `.protocolUnsupported`,
+    /// cancellations, and unknown-origin errors stay persisted for reconciliation.
     public static func isDefinitivePreAcceptanceRejection(_ error: Error) -> Bool {
         guard let agentError = error as? AgentError else { return false }
+        switch agentError.origin {
+        case .responseDecoding, .clientTransport, .unknown:
+            return false
+        case .serverRejection:
+            if let httpStatus = agentError.httpStatus, !(400 ..< 500).contains(httpStatus) {
+                return false
+            }
+        case .localValidation:
+            break
+        }
         switch agentError.code {
         case .unauthenticated,
              .forbidden,
@@ -229,11 +254,11 @@ public enum AgentPendingRequestRecovery {
              .concurrencyLimit,
              .platformBudgetExceeded,
              .capabilityDisabled,
-             .contentBlocked,
-             .protocolUnsupported,
-             .cancelled:
+             .contentBlocked:
             return true
-        case .upstreamError,
+        case .protocolUnsupported,
+             .cancelled,
+             .upstreamError,
              .parseError,
              .conflict,
              .reconcileRequired,
@@ -242,12 +267,14 @@ public enum AgentPendingRequestRecovery {
         }
     }
 
-    /// Returns true only when the task is terminal, billing does not require reconciliation,
-    /// and no server-side point reservation remains active.
+    /// Returns true only when the task is terminal, billing is finalized (not reserved or reconciling),
+    /// and a fresh non-nil account points payload confirms no active task or reservation remains.
     public static func canClearPendingRequest(
         snapshot: AgentTaskSnapshot,
-        points: ManagedAgentPointsAccount?
+        points: ManagedAgentPointsAccount?,
+        requireExplicitZeroReservations: Bool = true
     ) -> Bool {
+        guard let points else { return false }
         if snapshot.status.isActive || snapshot.status == .reconcileRequired {
             return false
         }
@@ -257,14 +284,15 @@ public enum AgentPendingRequestRecovery {
         if snapshot.points.reservedMicroPoints > 0 {
             return false
         }
-        if let points {
-            if let activeTask = points.activeTask, !activeTask.isEmpty {
-                return false
-            }
-            if (points.activeReservationCount ?? 0) > 0 || points.reservedMicroPoints > 0 {
-                return false
-            }
+        if let activeTask = points.activeTask, !activeTask.isEmpty {
+            return false
         }
-        return true
+        if points.reservedMicroPoints > 0 {
+            return false
+        }
+        if requireExplicitZeroReservations {
+            return points.activeReservationCount == 0
+        }
+        return (points.activeReservationCount ?? 0) == 0
     }
 }

@@ -44,49 +44,113 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
 
     public func createTask(_ request: CreateTaskRequest, idempotencyKey: String) async throws -> CreateTaskResponse {
         let body: Data
-        switch protocolMode {
-        case .v1:
-            body = try JSONEncoder().encode(request)
-        case .v2:
-            body = try AgentV2Projector.encodeCreateRequest(request)
+        do {
+            switch protocolMode {
+            case .v1:
+                body = try JSONEncoder().encode(request)
+            case .v2:
+                body = try AgentV2Projector.encodeCreateRequest(request)
+            }
+        }
+        catch let agentError as AgentError {
+            throw AgentError(
+                code: agentError.code,
+                message: agentError.message,
+                retryable: false,
+                requestId: agentError.requestId,
+                origin: .localValidation
+            )
+        }
+        catch {
+            throw AgentError(
+                code: .invalidRequest,
+                message: error.localizedDescription,
+                retryable: false,
+                origin: .localValidation
+            )
         }
 
-        let data = try await performJSONRequest(
+        let (data, statusCode) = try await performJSONRequestWithStatus(
             path: tasksPath,
             method: "POST",
             body: body,
             headers: ["Idempotency-Key": idempotencyKey]
         )
 
-        switch protocolMode {
-        case .v1:
-            return try unwrapV1Envelope(CreateTaskResponse.self, from: data)
-        case .v2(let applicationId):
-            return try AgentV2Projector.projectCreateResponse(from: data, applicationId: applicationId)
+        do {
+            switch protocolMode {
+            case .v1:
+                return try unwrapV1Envelope(CreateTaskResponse.self, from: data, httpStatus: statusCode)
+            case .v2(let applicationId):
+                return try AgentV2Projector.projectCreateResponse(from: data, applicationId: applicationId)
+            }
+        }
+        catch let agentError as AgentError {
+            throw AgentError(
+                code: agentError.code,
+                message: agentError.message,
+                retryable: false,
+                requestId: agentError.requestId,
+                origin: .responseDecoding,
+                httpStatus: statusCode
+            )
+        }
+        catch {
+            throw AgentError(
+                code: .protocolUnsupported,
+                message: "Managed AI create task response could not be decoded.",
+                retryable: false,
+                origin: .responseDecoding,
+                httpStatus: statusCode
+            )
         }
     }
 
     public func getTask(taskId: String) async throws -> AgentTaskSnapshot {
-        let data = try await performJSONRequest(path: taskPath(taskId), method: "GET")
-        switch protocolMode {
-        case .v1:
-            return try unwrapV1Envelope(AgentTaskSnapshot.self, from: data)
-        case .v2(let applicationId):
-            return try AgentV2Projector.projectTaskSnapshot(from: data, applicationId: applicationId)
+        let (data, statusCode) = try await performJSONRequestWithStatus(path: taskPath(taskId), method: "GET")
+        do {
+            switch protocolMode {
+            case .v1:
+                return try unwrapV1Envelope(AgentTaskSnapshot.self, from: data, httpStatus: statusCode)
+            case .v2(let applicationId):
+                return try AgentV2Projector.projectTaskSnapshot(from: data, applicationId: applicationId)
+            }
+        }
+        catch let agentError as AgentError {
+            throw AgentError(
+                code: agentError.code,
+                message: agentError.message,
+                retryable: false,
+                requestId: agentError.requestId,
+                origin: .responseDecoding,
+                httpStatus: statusCode
+            )
         }
     }
 
     public func cancelTask(taskId: String) async throws -> AgentTaskSnapshot {
-        let data = try await performJSONRequest(
+        let (data, statusCode) = try await performJSONRequestWithStatus(
             path: "\(taskPath(taskId))/cancel",
             method: "POST",
             headers: ["Idempotency-Key": "cancel:\(taskId)"]
         )
-        switch protocolMode {
-        case .v1:
-            return try unwrapV1Envelope(AgentTaskSnapshot.self, from: data)
-        case .v2(let applicationId):
-            return try AgentV2Projector.projectTaskSnapshot(from: data, applicationId: applicationId)
+        do {
+            switch protocolMode {
+            case .v1:
+                return try unwrapV1Envelope(AgentTaskSnapshot.self, from: data, httpStatus: statusCode)
+            case .v2(let applicationId):
+                return try AgentV2Projector.projectTaskSnapshot(from: data, applicationId: applicationId)
+            }
+        }
+        catch let agentError as AgentError {
+            throw AgentError(
+                code: agentError.code,
+                message: agentError.message,
+                retryable: false,
+                requestId: agentError.requestId,
+                origin: .responseDecoding,
+                httpStatus: statusCode
+            )
         }
     }
 
@@ -96,16 +160,21 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
         case .v1: path = "/v1/points/me"
         case .v2: path = "/ai/v2/points/me"
         }
-        let data = try await performJSONRequest(path: path, method: "GET")
+        let (data, statusCode) = try await performJSONRequestWithStatus(path: path, method: "GET")
         switch protocolMode {
         case .v1:
-            return try unwrapV1Envelope(ManagedAgentPointsAccount.self, from: data)
+            return try unwrapV1Envelope(ManagedAgentPointsAccount.self, from: data, httpStatus: statusCode)
         case .v2:
             do {
                 return try JSONDecoder().decode(ManagedAgentPointsAccount.self, from: data)
             }
             catch {
-                throw AgentError(code: .protocolUnsupported, message: "Points response was invalid")
+                throw AgentError(
+                    code: .protocolUnsupported,
+                    message: "Points response was invalid",
+                    origin: .responseDecoding,
+                    httpStatus: statusCode
+                )
             }
         }
     }
@@ -210,13 +279,13 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
         return "\(tasksPath)/\(encoded)"
     }
 
-    private func performJSONRequest(
+    private func performJSONRequestWithStatus(
         path: String,
         method: String,
         body: Data? = nil,
         headers: [String: String] = [:]
-    ) async throws -> Data {
-        let targetURL = try Self.resolveURL(path, baseURL: baseURL)
+    ) async throws -> (Data, Int) {
+        let targetURL = try Self.resolveURL(path, baseURL: baseURL, origin: .localValidation)
         let token = try await Self.fetchBearerToken(provider: accessTokenProvider)
 
         var request = URLRequest(url: targetURL)
@@ -244,16 +313,26 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
             throw CancellationError()
         }
         catch {
-            throw AgentError(code: .upstreamError, message: "Could not reach the managed AI service.", retryable: true)
+            throw AgentError(
+                code: .upstreamError,
+                message: "Could not reach the managed AI service.",
+                retryable: true,
+                origin: .clientTransport
+            )
         }
 
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw AgentError(code: .upstreamError, message: "Invalid managed AI HTTP response", retryable: true)
+            throw AgentError(
+                code: .upstreamError,
+                message: "Invalid managed AI HTTP response",
+                retryable: true,
+                origin: .clientTransport
+            )
         }
         guard (200 ..< 300).contains(httpResponse.statusCode) else {
             throw Self.mapAPIFailure(response: httpResponse, data: data)
         }
-        return data
+        return (data, httpResponse.statusCode)
     }
 
     private struct V1Envelope<Payload: Decodable>: Decodable {
@@ -261,11 +340,16 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
         let data: Payload
     }
 
-    private func unwrapV1Envelope<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+    private func unwrapV1Envelope<T: Decodable>(_ type: T.Type, from data: Data, httpStatus: Int) throws -> T {
         do {
             let envelope = try JSONDecoder().decode(V1Envelope<T>.self, from: data)
             guard envelope.protocolVersion == 1 else {
-                throw AgentError(code: .protocolUnsupported, message: "Unsupported v1 response protocol version \(envelope.protocolVersion)")
+                throw AgentError(
+                    code: .protocolUnsupported,
+                    message: "Unsupported v1 response protocol version \(envelope.protocolVersion)",
+                    origin: .responseDecoding,
+                    httpStatus: httpStatus
+                )
             }
             return envelope.data
         }
@@ -273,7 +357,12 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
             throw error
         }
         catch {
-            throw AgentError(code: .protocolUnsupported, message: "Managed AI v1 response was invalid")
+            throw AgentError(
+                code: .protocolUnsupported,
+                message: "Managed AI v1 response was invalid",
+                origin: .responseDecoding,
+                httpStatus: httpStatus
+            )
         }
     }
 
@@ -283,16 +372,24 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
             token = try await provider().trimmingCharacters(in: .whitespacesAndNewlines)
         }
         catch {
-            throw AgentError(code: .unauthenticated, message: String(localized: "Your session expired. Sign in again before starting a managed AI task."))
+            throw AgentError(
+                code: .unauthenticated,
+                message: String(localized: "Your session expired. Sign in again before starting a managed AI task."),
+                origin: .localValidation
+            )
         }
         guard !token.isEmpty else {
-            throw AgentError(code: .unauthenticated, message: String(localized: "Sign in to use managed AI."))
+            throw AgentError(
+                code: .unauthenticated,
+                message: String(localized: "Sign in to use managed AI."),
+                origin: .localValidation
+            )
         }
         return token
     }
 
     private static func resolveEventsURL(_ path: String, baseURL: URL, cursor: String?) throws -> URL {
-        let resolved = try resolveURL(path, baseURL: baseURL)
+        let resolved = try resolveURL(path, baseURL: baseURL, origin: .responseDecoding)
         guard let cursor, !cursor.isEmpty,
               var components = URLComponents(url: resolved, resolvingAgainstBaseURL: false)
         else {
@@ -303,19 +400,19 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
         items.append(URLQueryItem(name: "cursor", value: cursor))
         components.queryItems = items
         guard let finalURL = components.url else {
-            throw AgentError(code: .protocolUnsupported, message: "Invalid event stream URL")
+            throw AgentError(code: .protocolUnsupported, message: "Invalid event stream URL", origin: .responseDecoding)
         }
         return finalURL
     }
 
-    private static func resolveURL(_ path: String, baseURL: URL) throws -> URL {
+    private static func resolveURL(_ path: String, baseURL: URL, origin: AgentErrorOrigin = .localValidation) throws -> URL {
         if path.hasPrefix("https://") || path.hasPrefix("http://") {
             guard let url = URL(string: path),
                   url.scheme == baseURL.scheme,
                   url.host == baseURL.host,
                   url.port == baseURL.port
             else {
-                throw AgentError(code: .protocolUnsupported, message: "Event URL escaped the managed AI origin boundary")
+                throw AgentError(code: .protocolUnsupported, message: "Event URL escaped the managed AI origin boundary", origin: origin)
             }
             return url
         }
@@ -344,7 +441,9 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
             code: mappedCode,
             message: detail?.message ?? "The managed AI request failed (HTTP \(response.statusCode)).",
             retryable: detail?.retryable ?? (response.statusCode >= 500),
-            requestId: requestId
+            requestId: requestId,
+            origin: .serverRejection,
+            httpStatus: response.statusCode
         )
     }
 }
