@@ -1,27 +1,20 @@
 import type { UserModule } from '../types'
 import { createI18n } from 'vue-i18n'
 
-// Import i18n resources
-// https://vitejs.dev/guide/features.html#glob-import
-//
-// Don't need this? Try vitesse-lite: https://github.com/antfu/vitesse-lite
-const messages = Object.fromEntries(
-  Object.entries(
-    import.meta.glob<{ default: any }>('../../locales/*.y(a)?ml', {
-      eager: true,
-    }),
-  ).map(([key, value]) => {
-    const yaml = key.endsWith('.yaml')
-    return [key.slice(14, yaml ? -5 : -4), value.default]
-  }),
-)
+const locales = import.meta.glob<Record<string, string>>('../../locales/*.{yml,yaml}', {
+  import: 'default',
+  eager: true,
+})
+const messages = Object.fromEntries(Object.entries(locales).map(([path, value]) => [
+  path.split('/').pop()!.split('.')[0],
+  value,
+]))
 
 export const install: UserModule = ({ app }) => {
-  const i18n = createI18n({
+  app.use(createI18n({
     legacy: false,
     locale: 'zh-CN',
+    fallbackLocale: 'en',
     messages,
-  })
-
-  app.use(i18n)
+  }))
 }

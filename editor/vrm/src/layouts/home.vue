@@ -1,5 +1,12 @@
 <template>
-  <main class="text-gray-700 text-center dark:text-gray-200" w="screen" h="screen">
+  <main class="editor-layout">
     <RouterView />
   </main>
 </template>
+
+<style scoped>
+.editor-layout {
+  height: 100vh;
+  height: 100dvh;
+}
+</style>

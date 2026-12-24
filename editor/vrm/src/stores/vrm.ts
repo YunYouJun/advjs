@@ -1,40 +1,60 @@
-import type * as BABYLON from '@babylonjs/core'
-
-import type { VRMManager } from 'babylon-vrm-loader'
-
-import type { setup } from '../setup'
-import { acceptHMRUpdate, defineStore } from 'pinia'
-import { computed, shallowRef } from 'vue'
-
-type SetupBabylonReturnType = Awaited<ReturnType<typeof setup>>
+import type { VrmStage } from '../setup'
+import { defineStore } from 'pinia'
+import { ref, shallowRef } from 'vue'
+import { setup } from '../setup'
 
 export const useVrmStore = defineStore('vrm', () => {
-  const babylon = shallowRef<{
-    engine: BABYLON.Engine
-    scene: BABYLON.Scene
-  }>()
-  const engine = computed(() => babylon.value?.engine)
-  const scene = computed(() => babylon.value?.scene)
-  const vrmManager = shallowRef<VRMManager>()
+  const stage = shallowRef<VrmStage>()
+  const fileName = ref('')
+  const loading = ref(false)
+  const error = ref<'format' | 'load' | 'webgl'>()
+  let viewport: ReturnType<typeof setup> | undefined
 
-  const setBabylon = (val: SetupBabylonReturnType) => {
-    babylon.value = val
+  function mount(canvas: HTMLCanvasElement) {
+    error.value = undefined
+    try {
+      viewport = setup(canvas)
+      void open()
+    }
+    catch {
+      error.value = 'webgl'
+    }
   }
 
-  const setVrmManager = (val: VRMManager | undefined) => {
-    vrmManager.value = val
+  async function open(file?: File) {
+    if (!viewport || loading.value)
+      return
+    if (file && !/\.vrm$/i.test(file.name)) {
+      error.value = 'format'
+      return
+    }
+    const current = viewport
+    loading.value = true
+    error.value = undefined
+    try {
+      const next = await current.open(file)
+      if (current === viewport) {
+        stage.value = next
+        fileName.value = file?.name ?? ''
+      }
+    }
+    catch {
+      if (current === viewport)
+        error.value = 'load'
+    }
+    finally {
+      if (current === viewport)
+        loading.value = false
+    }
   }
 
-  return {
-    babylon,
-    engine,
-    scene,
-    vrmManager,
-
-    setBabylon,
-    setVrmManager,
+  function dispose() {
+    viewport?.dispose()
+    viewport = undefined
+    stage.value = undefined
+    fileName.value = ''
+    loading.value = false
   }
+
+  return { stage, fileName, loading, error, mount, open, dispose }
 })
-
-if (import.meta.hot)
-  import.meta.hot.accept(acceptHMRUpdate(useVrmStore, import.meta.hot))

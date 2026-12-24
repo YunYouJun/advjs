@@ -1,3 +1,5 @@
 {
-  "extends": "../../tsconfig.json"
+  "extends": "../../tsconfig.json",
+  "include": ["src/**/*.ts", "src/**/*.vue", "../../packages/global.d.ts"],
+  "exclude": ["dist", "node_modules"]
 }

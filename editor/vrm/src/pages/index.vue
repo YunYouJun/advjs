@@ -1,78 +1,63 @@
 <script lang="ts" setup>
-import type { CameraInfo } from '@advjs/plugin-babylon'
-import type * as BABYLON from '@babylonjs/core'
-import type { VRMManager } from 'babylon-vrm-loader'
-import { captureCameraInfo } from '@advjs/plugin-babylon'
 import { useHead } from '@unhead/vue'
-import { isClient } from '@vueuse/core'
-import { onMounted, ref } from 'vue'
-import { setup } from '../setup'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useVrmStore } from '../stores/vrm'
 
-useHead({
-  title: 'ADV.JS VRM 模型调试工具',
-  meta: [
-    { name: 'description', content: 'ADV.JS VRM 模型调试工具' },
-  ],
-})
+useHead({ title: 'ADV.JS VRM 模型调试工具' })
 
-const cameraInfo = ref<CameraInfo>({
-  target: {
-    x: 0,
-    y: 0,
-    z: 0,
-  },
-  alpha: 0,
-  beta: 0,
-  radius: 0,
-})
-
-const babylonCanvas = ref()
-
-const vrmManager = ref<VRMManager>()
-
-const vrmStore = useVrmStore()
-
-onMounted(async () => {
-  if (!isClient)
-    return
-  const babylon = await setup(babylonCanvas.value, (manager) => {
-    vrmManager.value = manager
-  })
-  babylon.scene.autoClear = true
-  vrmStore.setBabylon(babylon)
-})
-
-/**
- * 记录镜头信息
- */
-function recordCameraInfo() {
-  cameraInfo.value = captureCameraInfo(vrmStore.babylon?.scene.activeCamera as BABYLON.ArcRotateCamera)
-}
+const vrm = useVrmStore()
+const canvas = ref<HTMLCanvasElement>()
+onMounted(() => vrm.mount(canvas.value!))
+onBeforeUnmount(() => vrm.dispose())
 </script>
 
 <template>
-  <canvas ref="babylonCanvas" class="outline-none h-full w-full inset-0 absolute" />
-
-  <VrmUi />
-
-  <UploadVrm />
-
-  <a target="_blank" href="https://github.com/YunYouJun/advjs">
-    <AdvIconButton class="bottom-5 right-50 fixed">
-      <div i-ri-github-line text="white" />
-    </AdvIconButton>
-  </a>
-
-  <AdvDebug>
-    <AdvIconButton title="记录当前镜头位置" @click="recordCameraInfo()">
-      <div i-ri-camera-line />
-    </AdvIconButton>
-    <pre class="text-left block">{{ JSON.stringify(cameraInfo, null, 2) }}</pre>
-  </AdvDebug>
+  <div class="vrm-editor">
+    <UploadVrm />
+    <div v-show="vrm.stage" class="workspace">
+      <canvas ref="canvas" tabindex="0" aria-label="VRM" />
+      <VrmUi v-if="vrm.stage" :key="vrm.stage.scene.uid" :stage="vrm.stage" />
+    </div>
+  </div>
 </template>
 
 <route lang="yaml">
 meta:
   layout: home
 </route>
+
+<style scoped>
+.vrm-editor {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  text-align: left;
+  color: var(--agui-c-text-1);
+  background: var(--agui-c-bg);
+  font-size: var(--agui-font-size-body);
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(235px, 27vw, 300px);
+  min-height: 0;
+}
+canvas {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+canvas:focus-visible {
+  outline: 2px solid var(--agui-c-focus);
+  outline-offset: -2px;
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) min(45dvh, 324px);
+  }
+}
+</style>

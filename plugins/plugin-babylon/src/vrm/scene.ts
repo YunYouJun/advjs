@@ -4,11 +4,8 @@ import * as BABYLON from '@babylonjs/core'
 import { HumanBones, vRawPoseData } from './pose'
 
 export function getVrmManager(scene: BABYLON.Scene) {
-  if (!scene.metadata)
-    return
-
-  const vrmManager = scene?.metadata.vrmManagers[scene?.metadata.vrmManagers.length - 1] as VRMManager
-  return vrmManager
+  const managers = scene.metadata?.vrmManagers as VRMManager[] | undefined
+  return managers?.at(-1)
 }
 
 // https://doc.babylonjs.com/divingDeeper/scene/multiScenes
