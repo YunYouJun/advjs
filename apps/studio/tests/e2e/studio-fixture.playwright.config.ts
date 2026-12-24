@@ -6,8 +6,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: '.',
-  testMatch: ['creative-team.spec.ts', 'production-start.spec.ts'],
-  outputDir: process.env.ADVJS_CREATIVE_TEAM_EVIDENCE || mkdtempSync(resolve(tmpdir(), 'advjs-creative-team-e2e-')),
+  outputDir: process.env.ADVJS_STUDIO_E2E_EVIDENCE || mkdtempSync(resolve(tmpdir(), 'advjs-studio-fixture-e2e-')),
   workers: 1,
   reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:4198', locale: 'zh-CN', trace: 'off', video: 'off', screenshot: 'only-on-failure', actionTimeout: 15000 },

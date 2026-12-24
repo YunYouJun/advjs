@@ -17,10 +17,6 @@
     "./evaluation": {
       "types": "./dist/evaluation/index.d.mts",
       "default": "./dist/evaluation/index.mjs"
-    },
-    "./evaluation/node": {
-      "types": "./dist/evaluation/node.d.mts",
-      "default": "./dist/evaluation/node.mjs"
     }
   },
   "main": "./dist/index.mjs",

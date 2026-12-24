@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
-import creativeConfig from './creative-team.playwright.config'
+import fixtureConfig from './studio-fixture.playwright.config'
 
 export default defineConfig({
-  ...creativeConfig,
+  ...fixtureConfig,
   testMatch: 'memory-fs.spec.ts',
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

@@ -80,9 +80,8 @@ export interface VerifierEvaluationCaseInput {
   report: VerifierReport
   /**
    * Optional independent strict compilation report (`compilationMode: 'strict'`).
-   * Lets S7 pair strict `compiled` status with relaxed playtest ending execution
-   * (matching `evaluation/execution.ts`), e.g. empty-manifest projects reporting
-   * `compiled: false` and `specifiedEndingsReached: 2`.
+   * Lets S7 pair strict `compiled` status with relaxed playtest ending execution,
+   * e.g. empty-manifest projects reporting `compiled: false` and `specifiedEndingsReached: 2`.
    */
   strictReport?: VerifierReport
   /** Independently established frozen case required for comparable S7 metrics. */

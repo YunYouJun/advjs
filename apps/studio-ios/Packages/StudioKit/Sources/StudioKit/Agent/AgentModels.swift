@@ -91,25 +91,22 @@ public enum AgentErrorCode: String, Codable, CaseIterable, Equatable, Sendable {
             return .quotaExceeded
         case "POINTS_INSUFFICIENT":
             return .balanceInsufficient
-        case "ACTIVE_TASK_EXISTS", "CREATIVE_ACTIVE_RUN_EXISTS":
+        case "ACTIVE_TASK_EXISTS":
             return .concurrencyLimit
         case "PLATFORM_DAILY_LIMIT":
             return .platformBudgetExceeded
-        case "AI_DISABLED", "CREATIVE_TEAM_DISABLED", "CREATIVE_CAPABILITY_DISABLED":
+        case "AI_DISABLED":
             return .capabilityDisabled
         case _ where rawCode.hasPrefix("CONTENT_BLOCKED"):
             return .contentBlocked
-        case "IDEMPOTENCY_CONFLICT", "INVALID_CURSOR",
-             "CREATIVE_IDEMPOTENCY_CONFLICT", "CREATIVE_SOURCE_CONFLICT",
-             "CREATIVE_PLAN_SOURCE_CONFLICT", "CREATIVE_SUBMISSION_CONFLICT",
-             "CREATIVE_EDIT_SOURCE_CONFLICT", "CREATIVE_MILESTONE_CONFLICT":
+        case "IDEMPOTENCY_CONFLICT", "INVALID_CURSOR":
             return .conflict
         case "PROTOCOL_UNSUPPORTED":
             return .protocolUnsupported
         case "RECONCILE_REQUIRED":
             return .reconcileRequired
         case "INVALID_CAPABILITY_INPUT", "REQUEST_TOO_LARGE", "IDEMPOTENCY_KEY_REQUIRED",
-             "TASK_NOT_FOUND", "ROUTE_NOT_FOUND", "CREATIVE_RUN_NOT_FOUND", "CREATIVE_STORAGE_LIMIT":
+             "TASK_NOT_FOUND", "ROUTE_NOT_FOUND":
             return .invalidRequest
         default:
             break

@@ -1,4 +1,4 @@
 import { defineConfig } from '@playwright/test'
-import creativeConfig from './creative-team.playwright.config'
+import fixtureConfig from './studio-fixture.playwright.config'
 
-export default defineConfig({ ...creativeConfig, testMatch: 'file-compensation.spec.ts' })
+export default defineConfig({ ...fixtureConfig, testMatch: 'file-compensation.spec.ts' })
