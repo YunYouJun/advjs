@@ -24,6 +24,16 @@ search: false
 - [节点编辑器（早期 WIP 构想）](./guide/editor-flow-wip)：早期拖拽式节点编程设想；当前说明见[叙事分支图](/guide/editor/flow)与 [AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map)。
 - [早期开发待办](./dev-todo-legacy)：早期零散备忘；当前任务与验收统一见[实施计划](/plans/)。
 
+## Studio 六角色创作伙伴（旧方案）
+
+2026-10 的六角色固定 DAG 编排、强制多阶段审批流与 A/B/C 托管试跑方案已于 2026-12-24 归档，现行权威入口为 [Studio 创作 Agent 架构规格](/specs/2026-12-24-studio-authoring-agent) 与 [渐进迁移实施计划](/plans/2026-12-24-studio-authoring-agent-migration)（Issue [#159](https://github.com/YunYouJun/advjs/issues/159)）：
+
+- [六角色创作伙伴实施计划（旧）](./2026-10-studio-creative-team/2026-10-27-studio-creative-team)：原 #38 主计划、任务编号与阶段进度快照。
+- [云乐坊真实 AI 积分试跑（旧）](./2026-10-studio-creative-team/2026-10-28-studio-creative-pilot)：小样本成本核验与实际费用审计记录。
+- [导演交付建议（旧）](./2026-10-studio-creative-team/2026-10-28-studio-creative-director-summary)：`director/summarize-production` 只读交付建议设计。
+- [创作能力模型执行契约与试跑记录（旧）](./2026-10-studio-creative-team/2026-10-28-studio-creative-execution)：模型执行配置、事务故障与跨日恢复历史记录。
+- [旧版创作伙伴原生 iOS 接入清单](./2026-10-studio-creative-team/2026-10-29-studio-creative-native-integration)：旧版跨端交接边界（其中「无完整原生 App」描述已过时）。
+
 ## Studio 托管 AI
 
 2026-08-14 的独立 Runtime 方案已被后续共享 Runtime 收敛方案取代。当前产品边界以 [AI 服务说明](/guide/studio/ai-service)为准，客户端实现职责见 [Studio 架构](/guide/studio/architecture)；原文中的跨仓库权威链接继续保留。

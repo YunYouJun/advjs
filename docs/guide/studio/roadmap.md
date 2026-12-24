@@ -1,6 +1,6 @@
 # Studio 开发路线 {#roadmap}
 
-更新日期：2026-12-06。本页统一维护 Studio 的功能边界和后续方向。实现细节、任务清单与测试结果分别引用架构、计划和验收记录，避免重复维护阶段表与测试数量。
+更新日期：2026-12-24。本页统一维护 Studio 的功能边界和后续方向。实现细节、任务清单与测试结果分别引用架构、计划和验收记录，避免重复维护阶段表与测试数量。
 
 ## 当前功能边界
 
@@ -25,7 +25,7 @@
 | 协作与社区   | 真实环境下的双客户端收敛、断线恢复、权限拒绝和发布流程                             | 区分确定性测试与真实云端验证，不再维护两份“已完成／未完成”清单。                                                                                          |
 | 原生移动端   | iPhone／iPad 已切换至 `apps/studio-ios` SwiftUI 原生 App；Android 暂沿用 Capacitor | 跟随[原生 App 实施计划](/plans/2026-10-21-studio-native-ios)与[验收报告](/reports/studio-native-ios-acceptance)；按平台记录实机／模拟器与服务端阻塞结果。 |
 | 音频演进     | 统一 AudioEngine 与 AI 配音资产协议                                                | 跟随[音频实施计划](/plans/2026-08-12-audio-system-implementation)，保留现有能力与目标协议的区别。                                                         |
-| 创作伙伴     | 导演、编剧、角色设计师、美术指导、配音导演、试玩员共同创作                         | 跟随[六角色实施计划](/plans/2026-10-27-studio-creative-team)；待实施，以实际交付与同预算评测决定协作策略。                                                |
+| 创作 Agent   | 单主创 Agent（`AuthoringMode`）+ 独立验证 + 异步媒体 + 统一候选采用                  | 候选采用、媒体恢复与确定性试玩已部分落地；正从旧六角色固定 DAG 编排渐进迁移，见[架构规格](/specs/2026-12-24-studio-authoring-agent)与[迁移计划](/plans/2026-12-24-studio-authoring-agent-migration)（Issue [#159](https://github.com/YunYouJun/advjs/issues/159)）。 |
 
 桌面 Electron 是 Editor 的独立交付线，任务与状态见 [Electron 计划](/plans/2026-10-06-electron-desktop)，不复制为 Studio 的另一份客户端计划。
 

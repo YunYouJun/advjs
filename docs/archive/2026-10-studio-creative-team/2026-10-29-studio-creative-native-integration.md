@@ -1,9 +1,18 @@
+---
+search: false
+---
+
 # Studio 创作伙伴原生 iOS 接入清单
+
+> [!NOTE]
+> 本文件已于 2026-12-24 归档，仅保留历史交接与兼容回归记录。
+> 原文中「本检出仅包含 P0／P1、没有完整原生 App」的描述**已过时**：当前仓库已存在完整 SwiftUI `apps/studio-ios` App 与 `StudioKit` Managed v2 客户端，原生 P5 不再要求实现独立的六角色 REST 客户端。
+> 现行权威架构见 [Studio 创作 Agent 架构规格](/specs/2026-12-24-studio-authoring-agent) 与 [渐进迁移实施计划](/plans/2026-12-24-studio-authoring-agent-migration)，跟踪 Issue 为 [#159](https://github.com/YunYouJun/advjs/issues/159)。
 
 - 日期：2026-10-29。
 - 状态：接入清单与文件兼容回归已提供；原生制作组客户端、完整 App 与 iOS 模拟器尚未验收。
-- 范围：[制作组主计划 T10](../plans/2026-10-27-studio-creative-team) 的跨端交接。原生 App 的实现与 N1–N16 验收继续以[原生计划](../plans/2026-10-21-studio-native-ios)为准，不因 Web 或本清单完成而勾选。
-- 结果：本地验收记录；文件采用与恢复继续遵循[采用协议](./2026-10-27-studio-creative-adoption)。
+- 范围：[制作组主计划 T10](./2026-10-27-studio-creative-team) 的跨端交接。原生 App 的实现与 N1–N16 验收继续以[原生计划](/plans/2026-10-21-studio-native-ios)为准，不因 Web 或本清单完成而勾选。
+- 结果：本地验收记录；文件采用与恢复继续遵循[采用协议](/specs/2026-10-27-studio-creative-adoption)。
 
 ## 当前代码边界
 
@@ -48,7 +57,7 @@
 
 `idempotency-key` 是 1–128 个 ASCII 字母、数字、下划线、点、冒号或连字符；同键重放须保留原请求。源码使用 UTF-8 字节计数，当前整份创作源上限为 48 KiB／256 个文本文件；媒体原始字节不塞进源码 JSON。费用、时间和修订字段按共享契约的安全整数范围解码；客户端显示 Runtime 回执，不自行补零、改写预占或把结算未知显示为免费。
 
-完整字段、可选兼容位与有限权限以 `packages/agent/src/creative-team/` 的解析器为准，避免在本清单复制另一份易失效的完整 schema。媒体、试玩、收尾的具体限制分别见其[采用协议](./2026-10-27-studio-creative-adoption)、[试玩协议](./2026-10-27-studio-creative-playtest)及[执行契约](./2026-10-28-studio-creative-execution)。
+完整字段、可选兼容位与有限权限以 `packages/agent/src/creative-team/` 的解析器为准，避免在本清单复制另一份易失效的完整 schema。媒体、试玩、收尾的具体限制分别见其[采用协议](/specs/2026-10-27-studio-creative-adoption)、[试玩协议](/specs/2026-10-27-studio-creative-playtest)及[执行契约](./2026-10-28-studio-creative-execution)。
 
 ## 文件兼容回归与复现
 

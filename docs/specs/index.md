@@ -19,18 +19,18 @@
 
 - [Studio iPhone／iPad 原生 App 设计规格](./2026-10-21-studio-native-ios-design)（已确认，模拟器验收中）：功能清单、P0 JavaScriptCore 可行性结论与架构决策。
 
-### 六角色创作伙伴专题
+### Studio 创作 Agent 与候选采用
 
-总任务分解与验收见[六角色创作伙伴实施计划](/plans/2026-10-27-studio-creative-team)，实际证据见各自文档及[实施报告](/reports/)：
+总架构决策见[Studio 创作 Agent 架构规格](./2026-12-24-studio-authoring-agent)，渐进任务分解见[渐进迁移实施计划](/plans/2026-12-24-studio-authoring-agent-migration)（Issue [#159](https://github.com/YunYouJun/advjs/issues/159)）。以下 5 份领域规格由新架构保留复用，实际证据见各自文档及[实施报告](/reports/)：
 
+- [Studio 创作 Agent 架构规格](./2026-12-24-studio-authoring-agent)（已确认，进入渐进迁移）：单主创 Agent（`AuthoringMode` on Managed v2）、独立验证器、异步媒体任务与统一候选采用契约。
 - [制作组候选采用与恢复协议](./2026-10-27-studio-creative-adoption)（部分实施）：不可变候选修订、事务写入、恢复与条件撤销。
 - [美术方案的本机图片回流](./2026-10-27-studio-creative-art-import)（部分实施）：本机候选、字节核验、Catalog／绑定审阅与正式试玩显示。
 - [配音方案的真实对白回流](./2026-10-27-studio-creative-voice-import)（部分实施）：真实对白导入、VoiceTake 试听选用与 Flow 稳定台词 ID 回流。
 - [图片与配音的本机中断恢复](./2026-10-27-studio-creative-media-recovery)（部分实施）：Web IndexedDB 中断恢复与统一里程碑回执。
 - [指定核心路径执行与报告](./2026-10-27-studio-creative-playtest)（部分实施）：隔离候选执行、源位置与配音检查报告。
-- [导演交付建议](./2026-10-28-studio-creative-director-summary)（部分实施）：`director/summarize-production` 只读交付建议与作者收尾。
-- [创作能力的具体模型执行契约](./2026-10-28-studio-creative-execution)（试跑收尾）：真实积分链路核验与失败封锁记录；公开制作组与生产 UI 仍未验收。
-- [创作伙伴原生 iOS 接入清单](./2026-10-29-studio-creative-native-integration)（接入清单）：跨端交接边界与文件兼容回归，原生客户端尚未验收。
+
+被取代的导演交付建议、试跑执行契约与旧版原生接入清单已归档至[历史资料](/archive/#studio-六角色创作伙伴旧方案)。
 
 ## 首页 AI 与旗舰示例
 
