@@ -94,7 +94,14 @@ describe('official audio plugin catalog', () => {
     const current = () => f.element.querySelector<HTMLButtonElement>('button[data-plugin-choice][aria-pressed="true"]')!
     expect(current()).toBe(f.choice('breeze-tts'))
     current().focus()
-    for (const [key, id] of [['ArrowDown', 'qwen-tts'], ['End', 'openai-tts'], ['ArrowUp', 'qwen-tts'], ['Home', 'breeze-tts'], ['ArrowUp', 'breeze-tts']] as const) {
+    for (const [key, id] of [
+      ['ArrowDown', 'qwen-tts'],
+      ['End', 'google-lyria'],
+      ['ArrowUp', 'openai-tts'],
+      ['ArrowUp', 'qwen-tts'],
+      ['Home', 'breeze-tts'],
+      ['ArrowUp', 'breeze-tts'],
+    ] as const) {
       current().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
       await nextTick()
       expect(current()).toBe(f.choice(id))
