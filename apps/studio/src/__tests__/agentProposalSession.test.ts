@@ -16,16 +16,16 @@ function createInMemoryFs(initial: Record<string, string>): IFileSystem & { file
   const blobs = new Map<string, Blob>()
   return {
     files,
-    async exists(path) { return files.has(path) || blobs.has(path) },
-    async readFile(path) {
+    async exists(path: string) { return files.has(path) || blobs.has(path) },
+    async readFile(path: string) {
       if (!files.has(path))
         throw new Error(`Missing file: ${path}`)
       return files.get(path)!
     },
-    async writeFile(path, content) { files.set(path, content) },
-    async readBlob(path) { return blobs.get(path) ?? new Blob([files.get(path) ?? '']) },
-    async writeBlob(path, blob) { blobs.set(path, blob) },
-    async deleteFile(path) {
+    async writeFile(path: string, content: string) { files.set(path, content) },
+    async readBlob(path: string) { return blobs.get(path) ?? new Blob([files.get(path) ?? '']) },
+    async writeBlob(path: string, blob: Blob) { blobs.set(path, blob) },
+    async deleteFile(path: string) {
       files.delete(path)
       blobs.delete(path)
     },

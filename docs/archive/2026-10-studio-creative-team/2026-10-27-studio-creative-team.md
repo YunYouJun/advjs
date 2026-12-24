@@ -27,14 +27,14 @@ search: false
 
 以下是制定计划时核对的源码和文档事实，实际部署仍需单独验证：
 
-| 已有基础       | 位置与约束                                                                                                                                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 五项托管能力   | `packages/agent/src/capabilities/catalog.ts`：大纲、章节草稿、情节建议、角色模拟、一致性检查；角色设计、制作计划与美术方案需要新增受控能力。                                                         |
-| 托管任务协议   | `packages/agent/src/core/contracts.ts`、`managed/v2.ts`；当前没有制作组任务图、六角色身份和协作产物契约。                                                                                            |
-| 单活跃任务     | `apps/studio/src/stores/useManagedAgentStore.ts` 和账户 `activeTask` 契约；前端展示多角色不等于服务端已支持并发。                                                                                    |
-| 提案审阅与写入 | `packages/agent/src/proposals/`；已有版本检查、编译诊断、应用及有条件撤销，应复用并补齐新内容类型。                                                                                                  |
+| 已有基础       | 位置与约束                                                                                                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 五项托管能力   | `packages/agent/src/capabilities/catalog.ts`：大纲、章节草稿、情节建议、角色模拟、一致性检查；角色设计、制作计划与美术方案需要新增受控能力。                                                       |
+| 托管任务协议   | `packages/agent/src/core/contracts.ts`、`managed/v2.ts`；当前没有制作组任务图、六角色身份和协作产物契约。                                                                                          |
+| 单活跃任务     | `apps/studio/src/stores/useManagedAgentStore.ts` 和账户 `activeTask` 契约；前端展示多角色不等于服务端已支持并发。                                                                                  |
+| 提案审阅与写入 | `packages/agent/src/proposals/`；已有版本检查、编译诊断、应用及有条件撤销，应复用并补齐新内容类型。                                                                                                |
 | 配音作者流程   | `apps/studio/src/utils/voiceDesigner.ts`、`managedVoiceClient.ts`、`nativeProjectMutation.ts` 与[音频服务](/guide/studio/audio-service)；可连接可信作者语音宿主，不能据此认定生产托管 TTS 已开放。 |
-| 试玩与项目语义 | `@advjs/core`、`apps/studio/src/utils/runtimeAuthoring.ts` 及项目预览；确定性诊断与实际运行轨迹可作为试玩报告的证据。                                                                                |
+| 试玩与项目语义 | `@advjs/core`、`apps/studio/src/utils/runtimeAuthoring.ts` 及项目预览；确定性诊断与实际运行轨迹可作为试玩报告的证据。                                                                              |
 | 跨仓库执行     | [AI 服务说明](/guide/studio/ai-service)指定共享 Runtime 在 `YunLeFun/api`；新增能力和制作组持久化需要配套交付，不能只改 Studio。                                                                   |
 
 `aiImageClient.ts` 等遗留浏览器直连代码不作为生产接入方案。模型选择、提示词、供应商凭证、定价和预算执行继续归受信 Runtime；本计划中的新契约名称均是设计目标。

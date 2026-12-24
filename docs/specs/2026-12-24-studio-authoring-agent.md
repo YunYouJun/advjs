@@ -62,14 +62,14 @@ flowchart TD
 
 ### 包与产品职责边界
 
-| 模块 / 产品                      | 权威职责                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------ |
-| `@advjs/core/project`            | 规范修订计算、叙事节点上下文构建、结构化编辑、编译与语义／结构 Diff                        |
-| `@advjs/core`                    | 确定性 `Runtime` 执行、指定路径回放与可复现轨迹                                            |
-| `@advjs/assets`、`@advjs/audio`  | Catalog、稳定媒体身份、`VoiceTake`、声音指纹与过期规则                                     |
-| `@advjs/agent`                   | 任务契约、上下文策略、候选生命周期、审阅、独立验证报告与采用协调                           |
-| `YunLeFun/api`（共享 Runtime）   | 模型执行、提示词、能力登记、权限、预算、幂等、结算与 Prompt Caching 优化                   |
-| Studio Web / Studio iOS / Editor | 本地工作区、草稿、真实媒体解码与试听、审阅交互与最终条件事务写入                           |
+| 模块 / 产品                      | 权威职责                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `@advjs/core/project`            | 规范修订计算、叙事节点上下文构建、结构化编辑、编译与语义／结构 Diff                            |
+| `@advjs/core`                    | 确定性 `Runtime` 执行、指定路径回放与可复现轨迹                                                |
+| `@advjs/assets`、`@advjs/audio`  | Catalog、稳定媒体身份、`VoiceTake`、声音指纹与过期规则                                         |
+| `@advjs/agent`                   | 任务契约、上下文策略、候选生命周期、审阅、独立验证报告与采用协调                               |
+| `YunLeFun/api`（共享 Runtime）   | 模型执行、提示词、能力登记、权限、预算、幂等、结算与 Prompt Caching 优化                       |
+| Studio Web / Studio iOS / Editor | 本地工作区、草稿、真实媒体解码与试听、审阅交互与最终条件事务写入                               |
 | `@advjs/mcp-server`              | 向外部 Agent 暴露只读上下文（`adv_story_node_context`）与提案规划（`adv_story_proposal_plan`） |
 
 跨端约束：
@@ -84,13 +84,13 @@ flowchart TD
 将原有角色身份收敛为单主创入口上的交互模式（以下为目标类型草案，非当前仓库已有导出）：
 
 ```ts
-type AuthoringMode =
-  | 'plan'
-  | 'write'
-  | 'character'
-  | 'art-brief'
-  | 'voice-brief'
-  | 'revise'
+type AuthoringMode
+  = | 'plan'
+    | 'write'
+    | 'character'
+    | 'art-brief'
+    | 'voice-brief'
+    | 'revise'
 ```
 
 - `mode` 仅用于选择上下文切片、提示词模板、允许的工具集与预期产物类型；服务端仍按 capability、工具、路径、产物类型与宿主能力做联合权限校验。
@@ -101,11 +101,11 @@ type AuthoringMode =
 
 复用 `packages/core/src/project/story-node-context.ts` 的 `buildStoryNodeContext()`（含 `chapterId`、`nodeId`、`choiceId`、`plotSummary`、源码窗口、入边／出边、关联诊断与 UTF-8 字节预算／截断标记）作为通用上下文底座，不再扩建旧版 `createCreativeTeamHandoff()`。
 
-| 层级 | 内容                                              | 变更频率       |
-| ---- | ------------------------------------------------- | -------------- |
-| L0   | AdvScript 规则、工具 schema、安全边界与输出规范   | 随版本变化     |
-| L1   | 世界观、已确认人物事实、大纲与风格约束            | 随相关文件变化 |
-| L2   | 目标节点、分支上下文、源码窗口与必要上游候选      | 随任务变化     |
+| 层级 | 内容                                               | 变更频率       |
+| ---- | -------------------------------------------------- | -------------- |
+| L0   | AdvScript 规则、工具 schema、安全边界与输出规范    | 随版本变化     |
+| L1   | 世界观、已确认人物事实、大纲与风格约束             | 随相关文件变化 |
+| L2   | 目标节点、分支上下文、源码窗口与必要上游候选       | 随任务变化     |
 | L3   | 作者指令、最新编译／试玩诊断、待修复问题与预算状态 | 随执行变化     |
 
 - **模型上下文与写入基线分离**：模型可仅读取目标切片，但可信宿主仍须持有足以完成编译、Diff 审阅与条件写入的完整快照。
@@ -145,12 +145,12 @@ interface AuthoringCandidate<TPayload = CandidatePayload> {
   payload: TPayload
 }
 
-type CandidatePayload =
-  | { kind: 'story', proposal: MarkdownStoryProposal }
-  | { kind: 'character', proposal: CharacterProposal }
-  | { kind: 'project', proposal: ProjectChangePlan }
-  | { kind: 'media', proposal: MediaAdoptionPlan }
-  | { kind: 'advisory', content: AuthoringAdvice }
+type CandidatePayload
+  = | { kind: 'story', proposal: MarkdownStoryProposal }
+    | { kind: 'character', proposal: CharacterProposal }
+    | { kind: 'project', proposal: ProjectChangePlan }
+    | { kind: 'media', proposal: MediaAdoptionPlan }
+    | { kind: 'advisory', content: AuthoringAdvice }
 ```
 
 核心不变量：
@@ -230,26 +230,26 @@ Art / Voice Brief
 
 ### MUST_FIX（M1–M6）
 
-| 编号 | 约束                     | 仓库现状与强制要求                                                                                                                                                                                                                                     |
-| ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 编号 | 约束                     | 仓库现状与强制要求                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | M1   | 拆分并统一修订／指纹语义 | 仓库现存四套哈希实现（`proposals/review.ts`、`creative-team/wire.ts`、`core/src/project/story-node-context.ts` 与 `AgentModels.swift`），文件覆盖范围与前缀不同。必须拆清 `projectRevision`、`contextFingerprint`、`candidateFingerprint`、`requestFingerprint` 与媒体原始字节 SHA-256；**禁止全局搜索替换 `computeAgentProjectRevision()`**——`apps/studio/src/stores/useCreativeTeamStore.ts:238` 与 `apps/studio/src/composables/useCreativePlaytest.ts:217` 正借用其计算 `{ request }` 与 `{ reference }` 意图键，直接替换到 `computeCanonicalProjectRevision()` 会导致不同请求撞成同一空集哈希。 |
-| M2   | 收敛 iOS 采用路径        | `apps/studio-ios/Packages/StudioKit/Sources/StudioKit/Projects/ProjectSession.swift` 中 `applyStoryProposalReview(_:)` 含草稿、冲突、规范修订与条件回滚保护，而 `ProposalReviewView.swift` 仍在调用较弱的 `applyProposal(summary:patches:)`。必须收敛为同一可信审阅提交原语；允许部分勾选时须对选定集合重新编译并生成新审阅。 |
-| M3   | 全链路身份绑定           | Web `useAgentProposalSession.ts` 与 iOS `AgentWorkspaceView.swift` 审阅入口须强制校验原始项目身份；相同内容的不同项目可能拥有相同 revision。全程绑定 `accountId + applicationId + projectId + workspace + taskId + generation`，覆盖 iPad 多窗口、换号、切项目与迟到 SSE。 |
-| M4   | 保留事务与四态恢复       | 统一候选层不得退化为 `createStudioAgentProjectWorkspace()` 的逐文件补偿，应复用 `commitStudioProjectFiles()` 的项目写队列、条件检查与补偿，并完整保留 `before / after / partial / conflict` 四态恢复。                                                   |
-| M5   | 跨仓兼容与 iOS 应用边界  | `scripts/sync-creative-team-contracts.mjs` 向外部 `YunLeFun/api` 同步 21 个 TS 文件与 4 个 fixture，迁移完成前禁止直接删除或移动 `packages/agent/src/creative-team/`；iOS 当前 SSO `clientID` 为 `advjs-studio-ios`、AI `applicationID` 为 `advjs-studio-web`，须由 Runtime 明确确认应用登记、audience 与来源策略。 |
-| M6   | iOS 请求持久化与对账阻断 | `AgentCoordinator.startTask()` 须在首次 POST 前持久化幂等键与请求指纹，防强杀丢任务；`AgentTaskStatus.reconcileRequired` 在 Swift 中属非 active 状态，新任务准入须独立检查账务状态与预占，对账完成前阻断新派发。关闭生成能力后仍须允许查询历史、取消与恢复。 |
+| M2   | 收敛 iOS 采用路径        | `apps/studio-ios/Packages/StudioKit/Sources/StudioKit/Projects/ProjectSession.swift` 中 `applyStoryProposalReview(_:)` 含草稿、冲突、规范修订与条件回滚保护，而 `ProposalReviewView.swift` 仍在调用较弱的 `applyProposal(summary:patches:)`。必须收敛为同一可信审阅提交原语；允许部分勾选时须对选定集合重新编译并生成新审阅。                                                                                                                                                                                                                                                                        |
+| M3   | 全链路身份绑定           | Web `useAgentProposalSession.ts` 与 iOS `AgentWorkspaceView.swift` 审阅入口须强制校验原始项目身份；相同内容的不同项目可能拥有相同 revision。全程绑定 `accountId + applicationId + projectId + workspace + taskId + generation`，覆盖 iPad 多窗口、换号、切项目与迟到 SSE。                                                                                                                                                                                                                                                                                                                           |
+| M4   | 保留事务与四态恢复       | 统一候选层不得退化为 `createStudioAgentProjectWorkspace()` 的逐文件补偿，应复用 `commitStudioProjectFiles()` 的项目写队列、条件检查与补偿，并完整保留 `before / after / partial / conflict` 四态恢复。                                                                                                                                                                                                                                                                                                                                                                                               |
+| M5   | 跨仓兼容与 iOS 应用边界  | `scripts/sync-creative-team-contracts.mjs` 向外部 `YunLeFun/api` 同步 21 个 TS 文件与 4 个 fixture，迁移完成前禁止直接删除或移动 `packages/agent/src/creative-team/`；iOS 当前 SSO `clientID` 为 `advjs-studio-ios`、AI `applicationID` 为 `advjs-studio-web`，须由 Runtime 明确确认应用登记、audience 与来源策略。                                                                                                                                                                                                                                                                                  |
+| M6   | iOS 请求持久化与对账阻断 | `AgentCoordinator.startTask()` 须在首次 POST 前持久化幂等键与请求指纹，防强杀丢任务；`AgentTaskStatus.reconcileRequired` 在 Swift 中属非 active 状态，新任务准入须独立检查账务状态与预占，对账完成前阻断新派发。关闭生成能力后仍须允许查询历史、取消与恢复。                                                                                                                                                                                                                                                                                                                                         |
 
 ### SHOULD_FIX（S1–S7）
 
-| 编号 | 关注点           | 要求                                                                                                                     |
-| ---- | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 编号 | 关注点           | 要求                                                                                                                              |
+| ---- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | S1   | 旧 Web 入口兼容  | 保留 `/tabs/workspace/creative-team` 兼容路由，渐进迁移 `CreativeTeamPage.vue`、`ContentEditorModal.vue` 与 `ProjectOverview.vue` |
-| S2   | Store 边界收敛   | 统一任务主干，候选、验证与媒体按领域分 Store，旧制作组 Store 隔离在兼容层                                                |
-| S3   | SSE 偏移语义对齐 | TS 使用 UTF-16 `.length`，Swift 使用 `String.count`，协议须明确偏移单位并补充 emoji、组合字符与断流恢复测试              |
-| S4   | iOS EngineParity | `apps/studio-ios/engine/golden/cases.ts` 保留旧 fixture，并补齐规范修订、上下文与提案审阅的跨引擎 golden                 |
-| S5   | 上下文与限额解耦 | 解除 `parseCreativeProject()` 48 KiB 整项目限制与本地验证逻辑之间的绑定，模型请求单独限额                                |
-| S6   | 联合权限校验     | 权限判定从角色名映射升级为 capability、工具、路径、产物类型与宿主能力的联合校验                                          |
-| S7   | 评测指标保留     | 保留冻结任务、固定结局、缺陷召回、误报、费用与作者修改量等离线指标，避免只看模型生成成功率                               |
+| S2   | Store 边界收敛   | 统一任务主干，候选、验证与媒体按领域分 Store，旧制作组 Store 隔离在兼容层                                                         |
+| S3   | SSE 偏移语义对齐 | TS 使用 UTF-16 `.length`，Swift 使用 `String.count`，协议须明确偏移单位并补充 emoji、组合字符与断流恢复测试                       |
+| S4   | iOS EngineParity | `apps/studio-ios/engine/golden/cases.ts` 保留旧 fixture，并补齐规范修订、上下文与提案审阅的跨引擎 golden                          |
+| S5   | 上下文与限额解耦 | 解除 `parseCreativeProject()` 48 KiB 整项目限制与本地验证逻辑之间的绑定，模型请求单独限额                                         |
+| S6   | 联合权限校验     | 权限判定从角色名映射升级为 capability、工具、路径、产物类型与宿主能力的联合校验                                                   |
+| S7   | 评测指标保留     | 保留冻结任务、固定结局、缺陷召回、误报、费用与作者修改量等离线指标，避免只看模型生成成功率                                        |
 
 ## 既有规格承接与归档映射
 
