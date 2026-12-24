@@ -23,6 +23,10 @@ Git 仅保存剧情、配置、素材清单、许可、提示与可复现生成/
 
 ## 历史发布记录
 
+2026-12-24 先上传 33 张新图，共 4,161,444 字节。逐个核对源站对象和公共地址后，最后发布 `manifests/assets.json`。公开清单 SHA-256 为 `fdafe17b17a8da1313fd28d8c85bf6a3db4c74ba79e2f671664dde093232ab56`。含清单在内的 74 个对象均通过 `assets:audit:remote`。旧版本哈希地址继续可用。
+
+19 个沿用的对象在部分缓存响应中缺少 `Access-Control-Expose-Headers`。确认原始内容与哈希一致后，按 URL 刷新这 19 个对象和切换后的清单。未修改存储桶策略或删除对象。
+
 2026-08-01 已按发布计划核对 68 个带哈希资源，补齐 8 首最终 BGM，并最后覆盖稳定 manifest。同时将公共桶 CORS 收紧为匿名 `GET/HEAD`、预检 Max-Age 86400，并暴露 catalog 审计所需头；补齐了每个 BGM 的 `advjs-id` 与 SHA-256 元数据。EdgeOne 仅因这次整体响应头策略修正执行了一次 `games/hamster/v1/` 目录缓存直接清除，未删除 COS 对象。
 
 该次发布的 69 个对象均通过 `assets:audit:remote`。公开自定义域名的完整 GET SHA-256、identity HEAD 字节数、MIME、缓存语义、逐对象 checksum 元数据、GET/HEAD 暴露头与 OPTIONS 预检校验全部为空错误列表。哈希资源保持一年 immutable，manifest 保持 60 秒并强制重新验证。旧哈希对象保留供已有缓存和历史构建使用，不被当前清单引用，也不在发布时破坏性删除。

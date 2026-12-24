@@ -54,4 +54,12 @@ pnpm -C demo/hamster run build:singlefile
 ADV_HAMSTER_ASSET_BASE_URL=local pnpm exec playwright test tests/e2e/hamster.spec.ts --project=chromium
 ```
 
-公共域名另用 `pnpm -C demo/hamster assets:audit:remote` 逐个核验响应内容、缓存与跨域头。
+## 公共域名复测
+
+2026-12-24 发布后，运行 `pnpm -C demo/hamster assets:audit:remote`。公共域名的 74 个对象全部通过内容哈希、字节数、缓存、元数据、GET 和 HEAD 跨域响应头及 OPTIONS 预检核对。上传顺序和缓存处理见[素材发布记录](https://github.com/YunYouJun/advjs/blob/main/demo/hamster/ASSETS.md#历史发布记录)。
+
+取消 `ADV_HAMSTER_ASSET_BASE_URL` 覆盖后，开发服务器的 11 项 Chromium 测试全部通过。另从本机启动生产构建预览，直接读取公共素材。开发版的移动端用例会打开调试面板，生产版没有这个入口。生产复测单独断言调试入口不存在，保留横竖屏插画、控件尺寸、活动、结局与读档检查，11 项均通过。
+
+缓存验证分三次进行。Chromium 通过开发者协议分别禁用和启用 HTTP 缓存，WebKit 使用默认缓存策略。三次均走完 16 章、17 次选择和 2 项活动，解锁 8 张 CG，写入 5 个自动存档槽，重新加载后从存档返回结局。另走第一个选择的另一条分支，确认好奇心增加 1。
+
+首次完整审计通过后，用同一个缩略图的两个全新缓存键交换请求顺序。带 `Origin` 的请求先到时，后续响应包含清单声明的 6 个可读头。普通图片请求先到时，后续跨域响应可能缺少 `Access-Control-Expose-Headers`。两种顺序的图片 SHA-256 均正确。单次刷新不能保证后续节点都保留这些头。
