@@ -1,9 +1,9 @@
 import type { MusicGenerationJob, MusicGenerationReceipt } from '@advjs/audio'
 import type { StudioMusicGenerationTransport } from '../utils/musicGeneration'
-import { createHash } from 'node:crypto'
+import { createHash, webcrypto } from 'node:crypto'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import AudioMusicGenerator from '../components/audio/AudioMusicGenerator.vue'
 import zh from '../i18n/locales/zh-CN.json'
@@ -86,8 +86,12 @@ describe('studio AI music generation', () => {
   })
 
   it('plans, confirms, verifies SHA-256 receipt, and imports generated music as pending', async () => {
+    vi.stubGlobal('crypto', webcrypto)
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
     const transport: StudioMusicGenerationTransport = {
-      read: vi.fn(async () => ({
+      read: vi.fn<StudioMusicGenerationTransport['read']>(async () => ({
         configured: true,
         defaultProvider: 'google-lyria',
         defaultModel: 'lyria-4',
@@ -137,11 +141,8 @@ describe('studio AI music generation', () => {
     expect(wrapper.find('[data-testid="studio-music-gen-review"]').exists()).toBe(true)
 
     await wrapper.get('[data-testid="studio-music-gen-confirm"]').trigger('click')
-    await flushPromises()
-
-    const emitted = wrapper.emitted('importGenerated')
-    expect(emitted).toHaveLength(1)
-    const [data, file, expectedRev] = emitted![0]! as [Record<string, any>, File, string]
+    await vi.waitFor(() => expect(wrapper.emitted('importGenerated')).toHaveLength(1))
+    const [data, file, expectedRev] = wrapper.emitted('importGenerated')![0]! as [Record<string, any>, File, string]
     expect(expectedRev).toBe('rev-1')
     expect(file.type).toBe('audio/wav')
     expect(data.music.source.type).toBe('provider-ai')
@@ -153,7 +154,7 @@ describe('studio AI music generation', () => {
 
   it('shows explicit unknown warning with poll action and never exposes retry for unknown charged jobs', async () => {
     const transport: StudioMusicGenerationTransport = {
-      read: vi.fn(async () => ({
+      read: vi.fn<StudioMusicGenerationTransport['read']>(async () => ({
         configured: true,
         defaultProvider: 'google-lyria',
         defaultModel: 'lyria-4',

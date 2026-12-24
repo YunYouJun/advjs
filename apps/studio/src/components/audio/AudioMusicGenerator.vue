@@ -4,7 +4,7 @@ import type { AdvMusicGenerationFormat, AdvMusicMetadata } from '@advjs/types'
 import type {
   EditorMusicJobsReviewedPlan,
   EditorMusicJobsSnapshot,
-} from '../../../../packages/advjs/shared/editor-audio'
+} from '../../../../../packages/advjs/shared/editor-audio'
 import type { StudioAudioMetadata } from './AudioAssetForm.vue'
 import { createMusicMetadata, musicPlaybackDefaults } from '@advjs/audio'
 import { computed, inject, shallowRef, useTemplateRef, watch } from 'vue'
@@ -124,12 +124,10 @@ async function importReceipt(receipt: MusicGenerationReceipt, briefMeta: AdvMusi
   })
   emit('importGenerated', {
     title: briefMeta.brief?.summary.trim().slice(0, 80) || receipt.assetId,
-    alt: '',
     kind: 'bgm',
     labels: [],
     license: briefMeta.rights?.license || '',
     loop: defaults.loop,
-    bundle: 'chapter',
     music,
   }, file, props.revision ?? '')
 }
