@@ -1,4 +1,4 @@
-import type { CreativePlaytestReport, CreativeTeamStartRequest } from '@advjs/agent'
+import type { CreativePlaytestReport, CreativeTeamStartRequest } from '@advjs/agent/creative-team-compat'
 import Dexie from 'dexie'
 
 export interface CreativePlaytestCacheEntry {

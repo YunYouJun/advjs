@@ -1,4 +1,5 @@
-import { computeAgentProjectRevision, createCreativeTeamRun, creativeOutputFileChanges, ManagedCreativeTeamClient } from '@advjs/agent'
+import { computeAgentProjectRevision } from '@advjs/agent'
+import { createCreativeTeamRun, creativeOutputFileChanges, ManagedCreativeTeamClient } from '@advjs/agent/creative-team-compat'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'

@@ -1,6 +1,7 @@
-import type { CreativeTeamCapability } from '../src'
+import type { CreativeTeamCapability } from '../src/creative-team'
 import { describe, expect, it } from 'vitest'
-import { computeAgentProjectRevision, createCreativeTeamRun, creativeTextEditOutput, parseCreativeCandidateEditRequest, parseCreativePartnerOutputSnapshot, parseCreativeTeamRun, parseCreativeTextEditOutput, prepareCreativeCandidateEdit, reduceCreativeTeamRun, requiredCreativeReviewCapabilities, runCreativePlaytest } from '../src'
+import { computeAgentProjectRevision } from '../src'
+import { createCreativeTeamRun, creativeTextEditOutput, parseCreativeCandidateEditRequest, parseCreativePartnerOutputSnapshot, parseCreativeTeamRun, parseCreativeTextEditOutput, prepareCreativeCandidateEdit, reduceCreativeTeamRun, requiredCreativeReviewCapabilities, runCreativePlaytest } from '../src/creative-team'
 import frozen from './fixtures/creative-team/v2/project.json'
 import { creativeArtifact, creativePlan } from './helpers/creative-team'
 

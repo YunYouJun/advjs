@@ -1140,7 +1140,7 @@ public final class ManagedAgentCoordinator {
     private func defaultEventsURL(for taskId: String, applicationID: String) -> String {
         let encodedApp = applicationID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? applicationID
         let encodedTask = taskId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? taskId
-        return "/ai/v2/apps/\(encodedApp)/tasks/\(encodedTask)/events"
+        return "/v2/ai/apps/\(encodedApp)/tasks/\(encodedTask)/events"
     }
 
     private func isSnapshotAllowed(

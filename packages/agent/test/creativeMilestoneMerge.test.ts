@@ -1,6 +1,7 @@
-import type { CreativeArtifact, CreativeMilestoneIntent, CreativeMilestoneRequest } from '../src'
+import type { CreativeArtifact, CreativeMilestoneIntent, CreativeMilestoneRequest } from '../src/creative-team'
 import { describe, expect, it } from 'vitest'
-import { computeAgentProjectRevision, createCreativeTeamRun, creativeMergeInvalidations, creativeMilestoneChanges, creativeMilestoneConflicts, mergeCreativeMilestoneChanges, overlayCreativeMilestone, parseCreativeMilestoneRequest, parseCreativeTeamRun, prepareCreativeMilestone, reduceCreativeTeamRun, reviewCreativeMilestone } from '../src'
+import { computeAgentProjectRevision } from '../src'
+import { createCreativeTeamRun, creativeMergeInvalidations, creativeMilestoneChanges, creativeMilestoneConflicts, mergeCreativeMilestoneChanges, overlayCreativeMilestone, parseCreativeMilestoneRequest, parseCreativeTeamRun, prepareCreativeMilestone, reduceCreativeTeamRun, reviewCreativeMilestone } from '../src/creative-team'
 import { creativeArtifact, creativePlan } from './helpers/creative-team'
 
 const path = 'adv/chapters/intro.adv.md'

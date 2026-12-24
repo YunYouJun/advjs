@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { CreativeTextEditOutput } from '@advjs/agent'
-import { parseCreativeTextEditOutput } from '@advjs/agent'
+import type { CreativeTextEditOutput } from '@advjs/agent/creative-team-compat'
+import { parseCreativeTextEditOutput } from '@advjs/agent/creative-team-compat'
 import { prepareMarkdownVoiceIdentities } from '@advjs/core'
 import { computed, onMounted, ref, shallowRef, toRaw, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'

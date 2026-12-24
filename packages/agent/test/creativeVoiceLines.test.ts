@@ -1,6 +1,6 @@
 import { compileProject } from '@advjs/core'
 import { describe, expect, it } from 'vitest'
-import { matchesCreativeVoiceLineSource, parseCreativePartnerOutput, parseCreativePartnerOutputSnapshot } from '../src'
+import { matchesCreativeVoiceLineSource, parseCreativePartnerOutput, parseCreativePartnerOutputSnapshot } from '../src/creative-team'
 import { creativePlan } from './helpers/creative-team'
 
 const lineId = 'line_01900400-0000-7000-8000-000000000001'

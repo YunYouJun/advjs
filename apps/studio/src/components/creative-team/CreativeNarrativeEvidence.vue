@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativeNarrativeConcern } from '@advjs/agent'
+import type { CreativeNarrativeConcern } from '@advjs/agent/creative-team-compat'
 import { useI18n } from 'vue-i18n'
 
 defineProps<{ concern: CreativeNarrativeConcern, navigable?: boolean }>()

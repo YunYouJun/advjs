@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { CreativeCandidateEditRequest, CreativePartnerId, CreativeTeamDecisionInput } from '@advjs/agent'
+import type { CreativeCandidateEditRequest, CreativePartnerId, CreativeTeamDecisionInput } from '@advjs/agent/creative-team-compat'
 import type { CreativeMediaSubmit } from '../../utils/creativeMediaCandidate'
-import { CREATIVE_PARTNER_DEFAULT_CAPABILITY, parseCreativeProject } from '@advjs/agent'
+import { CREATIVE_PARTNER_DEFAULT_CAPABILITY, parseCreativeProject } from '@advjs/agent/creative-team-compat'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'

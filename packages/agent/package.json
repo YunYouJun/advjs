@@ -13,6 +13,10 @@
       "types": "./dist/byok-dev/index.d.mts",
       "default": "./dist/byok-dev/index.mjs"
     },
+    "./creative-team-compat": {
+      "types": "./dist/creative-team/index.d.mts",
+      "default": "./dist/creative-team/index.mjs"
+    },
     "./package.json": "./package.json",
     "./evaluation": {
       "types": "./dist/evaluation/index.d.mts",

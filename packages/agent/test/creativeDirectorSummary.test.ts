@@ -1,6 +1,6 @@
-import type { CreativeArtifact, CreativeTeamRun } from '../src'
+import type { CreativeArtifact, CreativeTeamRun } from '../src/creative-team'
 import { describe, expect, it } from 'vitest'
-import { canRequestCreativeDirectorSummary, createCreativeTeamRun, creativeDirectorSummaryBriefs, creativeOutputFileChanges, isCreativeDirectorSummaryCurrent, nextCreativeTeamTask, parseCreativeDirectorSummaryContext, parseCreativePartnerOutput, parseCreativeTeamPlan, parseCreativeTeamRun, prepareCreativeDirectorSummaryEvidence, reduceCreativeTeamRun, runCreativePlaytest } from '../src'
+import { canRequestCreativeDirectorSummary, createCreativeTeamRun, creativeDirectorSummaryBriefs, creativeOutputFileChanges, isCreativeDirectorSummaryCurrent, nextCreativeTeamTask, parseCreativeDirectorSummaryContext, parseCreativePartnerOutput, parseCreativeTeamPlan, parseCreativeTeamRun, prepareCreativeDirectorSummaryEvidence, reduceCreativeTeamRun, runCreativePlaytest } from '../src/creative-team'
 import project from './fixtures/creative-team/v2/project.json'
 
 const usage = (chargedMicroPoints: number) => ({ inputTokens: 10, outputTokens: 10, totalTokens: 20, providerCostMicroCny: 1, chargedMicroPoints })

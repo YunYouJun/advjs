@@ -1,5 +1,6 @@
-import type { CreativeDeliveryRequest, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent'
-import { computeAgentProjectRevision, createCreativeTeamRun } from '@advjs/agent'
+import type { CreativeDeliveryRequest, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
+import { computeAgentProjectRevision } from '@advjs/agent'
+import { createCreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import { describe, expect, it, vi } from 'vitest'
 import { verifyStudioCreativeDelivery } from '../utils/creativeDelivery'
 

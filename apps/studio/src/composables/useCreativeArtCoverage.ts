@@ -1,4 +1,4 @@
-import type { CreativeTeamRun } from '@advjs/agent'
+import type { CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import type { CreativeArtCoverage } from '../utils/creativeArtCoverage'
 import type { CreativeArtImportHost } from './useCreativeArtImport'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'

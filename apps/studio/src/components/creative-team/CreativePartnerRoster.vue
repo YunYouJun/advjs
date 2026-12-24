@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { CreativePartnerId, CreativeTeamAvailability, CreativeTeamRun } from '@advjs/agent'
-import { CREATIVE_PARTNER_DEFAULT_CAPABILITY, CREATIVE_PARTNER_IDS } from '@advjs/agent'
+import type { CreativePartnerId, CreativeTeamAvailability, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
+import { CREATIVE_PARTNER_DEFAULT_CAPABILITY, CREATIVE_PARTNER_IDS } from '@advjs/agent/creative-team-compat'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { studioIcons } from '../ui/icons'

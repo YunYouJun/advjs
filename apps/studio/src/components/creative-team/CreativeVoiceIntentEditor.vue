@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativeVoiceIntent } from '@advjs/agent'
+import type { CreativeVoiceIntent } from '@advjs/agent/creative-team-compat'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{ id: string, speakerId: string, performance: string, busy: boolean }>()

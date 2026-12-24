@@ -1,5 +1,5 @@
-import type { CreativeDeliveryRequest, CreativePlaytestReport, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent'
-import { parseCreativeDeliveryRequest, prepareCreativeDelivery } from '@advjs/agent'
+import type { CreativeDeliveryRequest, CreativePlaytestReport, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
+import { parseCreativeDeliveryRequest, prepareCreativeDelivery } from '@advjs/agent/creative-team-compat'
 import { compileProject } from '@advjs/core'
 import { assertCreativeAdoptionsSettled } from './creativeAdoptionJournal'
 import { creativeImageJournalEntries, creativeVoiceJournalEntries } from './creativeMediaJournalStorage'

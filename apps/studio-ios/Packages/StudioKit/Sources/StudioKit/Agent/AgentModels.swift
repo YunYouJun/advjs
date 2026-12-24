@@ -780,7 +780,7 @@ public enum AgentV2Projector {
             throw AgentError(code: .protocolUnsupported, message: "Unsupported v2 task response", origin: .responseDecoding)
         }
         let encodedApp = applicationId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? applicationId
-        let expectedPrefix = "/ai/v2/apps/\(encodedApp)/tasks/"
+        let expectedPrefix = "/v2/ai/apps/\(encodedApp)/tasks/"
         guard raw.eventsUrl.hasPrefix(expectedPrefix), raw.eventsUrl.hasSuffix("/events") else {
             throw AgentError(code: .protocolUnsupported, message: "Event URL is outside the application boundary", origin: .responseDecoding)
         }

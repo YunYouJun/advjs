@@ -39,7 +39,7 @@ test('names the real nested creative dialog and preserves keyboard focus and the
     if (message.type() === 'warning')
       warnings.push(message.text())
   })
-  await page.route('**/ai/v2/apps/advjs-studio-web/creative-team/**', (route) => {
+  await page.route('**/v2/ai/apps/advjs-studio-web/creative-team/**', (route) => {
     if (route.request().method() === 'POST')
       mutations.push(route.request().url())
     return route.abort()

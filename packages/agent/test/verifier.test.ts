@@ -3,32 +3,8 @@ import type { CreativeEvaluationResult } from '../src/evaluation/creative-team'
 import * as advCore from '@advjs/core'
 import { compileProject } from '@advjs/core'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  assertVerifierNarrativeSource,
-  assertVerifierReadPath,
-  assertVerifierWritePath,
-  buildVerifierEvaluationMetrics,
-  computeAgentProjectRevision,
-  computeCanonicalProjectRevision,
-  createVerifierMediaCoverage,
-  createVerifierNarrativeReview,
-  createVerifierVoiceCoverage,
-  extractVerifierFindings,
-  parseCreativeProject,
-  parseVerifierMediaCoverage,
-  parseVerifierNarrativeConcern,
-  parseVerifierNarrativeReview,
-  parseVerifierReport,
-  parseVerifierVoiceCoverage,
-  summarizeVerifierEvaluationSuite,
-  summarizeVerifierReport,
-  VERIFIER_DEFAULT_LIMITS,
-  VERIFIER_HARD_LIMITS,
-  VERIFIER_OBSERVATION_LIMITS,
-  VERIFIER_UNVERIFIED_SCOPES,
-  VerifierError,
-  verifyProject,
-} from '../src'
+import { assertVerifierNarrativeSource, assertVerifierReadPath, assertVerifierWritePath, buildVerifierEvaluationMetrics, computeAgentProjectRevision, computeCanonicalProjectRevision, createVerifierMediaCoverage, createVerifierNarrativeReview, createVerifierVoiceCoverage, extractVerifierFindings, parseVerifierMediaCoverage, parseVerifierNarrativeConcern, parseVerifierNarrativeReview, parseVerifierReport, parseVerifierVoiceCoverage, summarizeVerifierEvaluationSuite, summarizeVerifierReport, VERIFIER_DEFAULT_LIMITS, VERIFIER_HARD_LIMITS, VERIFIER_OBSERVATION_LIMITS, VERIFIER_UNVERIFIED_SCOPES, VerifierError, verifyProject } from '../src'
+import { parseCreativeProject } from '../src/creative-team'
 import frozen from './fixtures/creative-team/v2/project.json'
 
 const stationScenarios: VerifierScenario[] = [

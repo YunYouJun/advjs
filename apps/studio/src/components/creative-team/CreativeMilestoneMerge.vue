@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativeMilestoneConflict } from '@advjs/agent'
+import type { CreativeMilestoneConflict } from '@advjs/agent/creative-team-compat'
 import { useI18n } from 'vue-i18n'
 import SButton from '../ui/SButton.vue'
 

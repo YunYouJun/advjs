@@ -138,10 +138,24 @@ export function projectV2TaskSnapshot(value: unknown, applicationId: string): Ag
   })
 }
 
+export function managedV2TasksPath(applicationId: string): string {
+  return `/v2/ai/apps/${encodeURIComponent(applicationId)}/tasks`
+}
+
+export function managedV2TaskEventsPrefix(applicationId: string): string {
+  return `${managedV2TasksPath(applicationId)}/`
+}
+
+export function managedV2PointsPath(applicationId?: string): string {
+  return applicationId
+    ? `/v2/ai/points/me?applicationId=${encodeURIComponent(applicationId)}`
+    : '/v2/ai/points/me'
+}
+
 export function projectV2CreateTaskResponse(value: unknown, applicationId: string): CreateTaskResponse {
   const source = record(value, 'task accepted')
   protocol(source.protocolVersion)
-  const expectedPrefix = `/ai/v2/apps/${encodeURIComponent(applicationId)}/tasks/`
+  const expectedPrefix = managedV2TaskEventsPrefix(applicationId)
   const eventsUrl = text(source.eventsUrl, 'task accepted.eventsUrl')
   if (!eventsUrl.startsWith(expectedPrefix) || !eventsUrl.endsWith('/events'))
     throw new TypeError('Managed Runtime returned an event URL outside the application boundary')

@@ -15,6 +15,7 @@ import { createAgentRunSession } from '../core/run-session'
 import { ManagedAgentTransport } from './transport'
 import {
   createV2TaskRequest,
+  managedV2TasksPath,
   projectV2CreateTaskResponse,
   projectV2EventEnvelope,
   projectV2TaskSnapshot,
@@ -98,7 +99,7 @@ export class ManagedAgentRuntime implements AgentRuntime {
 
   #tasksPath(): string {
     return this.#protocol === 'v2'
-      ? `/ai/v2/apps/${encodeURIComponent(this.#applicationId!)}/tasks`
+      ? managedV2TasksPath(this.#applicationId!)
       : '/v1/tasks'
   }
 

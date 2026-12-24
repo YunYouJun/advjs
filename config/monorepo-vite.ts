@@ -25,6 +25,7 @@ export const commonAlias: Alias[] = [
   { find: '@advjs/parser/fs', replacement: `${resolve(packagesDir, 'parser/src')}/fs.ts` },
   { find: '@advjs/plugin-babylon', replacement: `${resolve(pluginsDir, 'plugin-babylon/src')}/` },
 
+  { find: '@advjs/agent/creative-team-compat', replacement: resolve(packagesDir, 'agent/src/creative-team/index.ts') },
   { find: '@advjs/editor-sdk', replacement: resolve(packagesDir, 'editor-sdk/src/index.ts') },
   { find: '@advjs/core/authoring', replacement: `${resolve(packagesDir, 'core/src/authoring.ts')}` },
   { find: '@advjs/core/runtime', replacement: `${resolve(packagesDir, 'core/src/runtime/headless.ts')}` },

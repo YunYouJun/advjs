@@ -1,8 +1,9 @@
-import type { CreativePartnerOutput } from '../src'
+import type { CreativePartnerOutput } from '../src/creative-team'
 import { prepareVoiceSpokenText } from '@advjs/audio'
 import { compileProject } from '@advjs/core'
 import { describe, expect, it } from 'vitest'
-import { computeAgentProjectRevision, createCreativeTeamRun, creativeOutputFileChanges, overlayCreativeMilestone, parseCreativePartnerOutput, parseCreativeTeamAvailability, prepareCreativeCandidateEdit, reduceCreativeTeamRun, reviewCreativeMilestone } from '../src'
+import { computeAgentProjectRevision } from '../src'
+import { createCreativeTeamRun, creativeOutputFileChanges, overlayCreativeMilestone, parseCreativePartnerOutput, parseCreativeTeamAvailability, prepareCreativeCandidateEdit, reduceCreativeTeamRun, reviewCreativeMilestone } from '../src/creative-team'
 
 const profile = { intent: { pitch: 'low', temperament: ['耐心'], speakingStyle: '平静' }, locales: { 'zh-CN': { providers: { system: { voiceId: 'Tingting', source: 'system', model: 'macos-say', rights: { license: 'existing', subject: 'system', consentRecord: 'adv/audio/consent.json' } } } } } }
 const body = '# 林\n\n作者正文保持逐字节不变。\n'

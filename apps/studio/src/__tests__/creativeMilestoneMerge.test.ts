@@ -1,4 +1,4 @@
-import type { CreativeArtifact } from '@advjs/agent'
+import type { CreativeArtifact } from '@advjs/agent/creative-team-compat'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { effectScope, shallowRef } from 'vue'

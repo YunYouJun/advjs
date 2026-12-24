@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativeMediaEvidence } from '@advjs/agent'
+import type { CreativeMediaEvidence } from '@advjs/agent/creative-team-compat'
 import { useI18n } from 'vue-i18n'
 
 defineProps<{ media: CreativeMediaEvidence }>()

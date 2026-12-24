@@ -1,6 +1,6 @@
-import type { CreativeDeliveryRequest, CreativePlaytestReport } from '../src'
+import type { CreativeDeliveryRequest, CreativePlaytestReport } from '../src/creative-team'
 import { describe, expect, it } from 'vitest'
-import { createCreativeTeamRun, parseCreativeDeliveryRequest, parseCreativeTeamRun, prepareCreativeDelivery, prepareCreativeMilestone, reduceCreativeTeamRun } from '../src'
+import { createCreativeTeamRun, parseCreativeDeliveryRequest, parseCreativeTeamRun, prepareCreativeDelivery, prepareCreativeMilestone, reduceCreativeTeamRun } from '../src/creative-team'
 import { creativeArtifact, creativePlan } from './helpers/creative-team'
 
 function fixture() {

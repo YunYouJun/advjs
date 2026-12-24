@@ -1,6 +1,6 @@
-import type { CreativeArtifact, CreativeMilestoneMerge } from '@advjs/agent'
+import type { CreativeArtifact, CreativeMilestoneMerge } from '@advjs/agent/creative-team-compat'
 import type { Ref } from 'vue'
-import { creativeMilestoneConflicts } from '@advjs/agent'
+import { creativeMilestoneConflicts } from '@advjs/agent/creative-team-compat'
 import { computed, shallowRef, watch } from 'vue'
 
 /** Local author drafts only; changing the exact input versions discards their resolutions. */

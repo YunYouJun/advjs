@@ -1,4 +1,4 @@
-import type { CreativeArtifact, CreativeTeamPlan } from '../../src'
+import type { CreativeArtifact, CreativeTeamPlan } from '../../src/creative-team'
 
 export function creativePlan(): CreativeTeamPlan {
   return {

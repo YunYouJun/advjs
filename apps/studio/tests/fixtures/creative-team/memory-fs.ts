@@ -1,4 +1,4 @@
-import type { CreativeFileChange } from '@advjs/agent'
+import type { CreativeFileChange } from '@advjs/agent/creative-team-compat'
 import type { CloudSyncSnapshot } from '../../../src/utils/cloudSyncWorkspace'
 import type { StudioContentSource } from '../../../src/utils/projectContentMutation'
 import { useContentSave } from '../../../src/composables/useContentSave'

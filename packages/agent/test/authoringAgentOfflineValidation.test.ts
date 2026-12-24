@@ -4,16 +4,8 @@ import { resolve } from 'node:path'
 import { compileProject } from '@advjs/core'
 import { reviewMarkdownStoryProposal } from '@advjs/core/project'
 import { describe, expect, it } from 'vitest'
-import {
-  AgentProposalReviewService,
-  computeAgentProjectRevision,
-  computeCandidateFingerprint,
-  computeCanonicalProjectRevision,
-  computeContextFingerprint,
-  computeRequestFingerprint,
-  createStudioAgentProjectWorkspace,
-  runCreativePlaytest,
-} from '../src'
+import { AgentProposalReviewService, computeAgentProjectRevision, computeCandidateFingerprint, computeCanonicalProjectRevision, computeContextFingerprint, computeRequestFingerprint, createStudioAgentProjectWorkspace } from '../src'
+import { runCreativePlaytest } from '../src/creative-team'
 
 interface RainNightStationFixture {
   id: string

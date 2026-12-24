@@ -1,4 +1,4 @@
-import type { CreativePartnerOutput, CreativeTeamHandoff, CreativeTeamRun } from '@advjs/agent'
+import type { CreativePartnerOutput, CreativeTeamHandoff, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 
 /** Deterministic model substitute for starting at a real template; never creative-quality evidence. */
 export function productionStartFixtureOutput(run: CreativeTeamRun, handoff: CreativeTeamHandoff, options: { media?: boolean } = {}): CreativePartnerOutput {

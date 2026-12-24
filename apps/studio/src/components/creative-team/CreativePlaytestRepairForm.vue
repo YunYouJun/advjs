@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { CreativePlaytestReport, CreativeTeamRun } from '@advjs/agent'
-import { creativePlaytestFindings } from '@advjs/agent'
+import type { CreativePlaytestReport, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
+import { creativePlaytestFindings } from '@advjs/agent/creative-team-compat'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SButton from '../ui/SButton.vue'

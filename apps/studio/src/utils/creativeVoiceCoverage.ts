@@ -1,4 +1,4 @@
-import type { CreativePlaytestVoiceRow } from '@advjs/agent'
+import type { CreativePlaytestVoiceRow } from '@advjs/agent/creative-team-compat'
 import type { AdvProjectDiagnostic, VoiceAuthoringSnapshot } from '@advjs/types'
 import type { IFileSystem } from './fs'
 import { audioProjectMediaPath, createAudioPronunciationDictionary, createAudioVoiceProfiles, createVoiceLedger, normalizeAudioLocale, parseAudioPronunciationDictionary, parseAudioVoiceProfiles, parseVoiceLedger, resolveVoiceReviewRows, verifyVoiceCandidateBytes, voiceReviewContextFromProgram } from '@advjs/audio'

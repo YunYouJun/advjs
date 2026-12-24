@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { CreativeAdoptionRecovery, CreativeMilestoneRequest, CreativeMilestoneReview, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent'
-import { creativeMergeInvalidations, reviewCreativeMilestone } from '@advjs/agent'
+import type { CreativeAdoptionRecovery, CreativeMilestoneRequest, CreativeMilestoneReview, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
+import { creativeMergeInvalidations, reviewCreativeMilestone } from '@advjs/agent/creative-team-compat'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCreativeMilestoneMerge } from '../../composables/useCreativeMilestoneMerge'

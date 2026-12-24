@@ -1,4 +1,4 @@
-import type { CreativeMilestoneIntent, CreativeTeamRun } from '@advjs/agent'
+import type { CreativeMilestoneIntent, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import type { CreativeArtImportEntry, CreativeArtImportScope } from './creativeArtImportCache'
 import type { CreativeVoiceImportEntry } from './creativeVoiceImportCache'
 import { assertCreativeMediaJournalCapacity, creativeMediaJournalDatabase as database, creativeImageJournalEntries as images, creativeVoiceJournalEntries as voices } from './creativeMediaJournalStorage'

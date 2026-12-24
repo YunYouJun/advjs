@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createCreativeBootstrapPlan, parseCreativeTeamAvailability, parseCreativeTeamFeatureGate, parseCreativeTeamPublicDecision, parseCreativeTeamStartRequest } from '../src'
+import { createCreativeBootstrapPlan, parseCreativeTeamAvailability, parseCreativeTeamFeatureGate, parseCreativeTeamPublicDecision, parseCreativeTeamStartRequest } from '../src/creative-team'
 import project from './fixtures/creative-team/v2/project.json'
 
 const request = { protocolVersion: 1, project: { id: project.id, revision: 'r1', files: project.files }, goal: '两位人物、两个结局的雨夜车站', partner: 'director', locale: 'zh-CN', limits: { maxTasks: 8, maxToolCalls: 20, maxReworkRounds: 2, maxMicroPoints: 1000 } }

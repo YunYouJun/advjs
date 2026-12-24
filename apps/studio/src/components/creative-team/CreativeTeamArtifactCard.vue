@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativeArtifact, CreativeCandidateEditRequest, CreativeTeamDecisionInput, CreativeTextEditOutput } from '@advjs/agent'
+import type { CreativeArtifact, CreativeCandidateEditRequest, CreativeTeamDecisionInput, CreativeTextEditOutput } from '@advjs/agent/creative-team-compat'
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SButton from '../ui/SButton.vue'

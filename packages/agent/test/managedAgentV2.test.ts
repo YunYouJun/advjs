@@ -60,7 +60,7 @@ describe('managed Runtime protocol v2', () => {
       const url = new URL(String(input))
       paths.push(`${init?.method ?? 'GET'} ${url.pathname}`)
       expect(new Headers(init?.headers).get('authorization')).toBe('Bearer access-token-v2')
-      if (url.pathname === `/ai/v2/apps/${applicationId}/tasks` && init?.method === 'POST') {
+      if (url.pathname === `/v2/ai/apps/${applicationId}/tasks` && init?.method === 'POST') {
         expect(JSON.parse(String(init.body))).toMatchObject({
           protocolVersion: 2,
           context: { project: { revision: projectRevision } },
@@ -70,7 +70,7 @@ describe('managed Runtime protocol v2', () => {
           taskId,
           status: 'queued',
           reservedMicroPoints: 100,
-          eventsUrl: `/ai/v2/apps/${applicationId}/tasks/${taskId}/events`,
+          eventsUrl: `/v2/ai/apps/${applicationId}/tasks/${taskId}/events`,
         }, { status: 202 })
       }
       if (url.pathname.endsWith(`/${taskId}/events`)) {
@@ -108,7 +108,7 @@ describe('managed Runtime protocol v2', () => {
     await expect(runtime.getTask(taskId)).resolves.toMatchObject({ protocolVersion: 1, taskId, proposal })
     await runtime.cancel(taskId)
     expect(events).toEqual(['state.snapshot', 'proposal.ready', 'usage.settled', 'run.finished'])
-    expect(paths).toContain(`POST /ai/v2/apps/${applicationId}/tasks`)
+    expect(paths).toContain(`POST /v2/ai/apps/${applicationId}/tasks`)
   })
 
   it('uses the raw v2 points endpoint without weakening account parsing', async () => {
@@ -118,7 +118,8 @@ describe('managed Runtime protocol v2', () => {
       protocol: 'v2',
       applicationId,
       fetch: async (input) => {
-        expect(new URL(String(input)).pathname).toBe('/ai/v2/points/me')
+        expect(new URL(String(input)).pathname).toBe('/v2/ai/points/me')
+        expect(new URL(String(input)).searchParams.get('applicationId')).toBe(applicationId)
         return Response.json({
           availableMicroPoints: 1_000_000,
           reservedMicroPoints: 0,

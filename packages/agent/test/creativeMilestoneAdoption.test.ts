@@ -1,6 +1,7 @@
-import type { CreativeAdoptionJournalEntry, CreativeMilestoneRequest, CreativeTeamClient } from '../src'
+import type { CreativeAdoptionJournalEntry, CreativeMilestoneRequest, CreativeTeamClient } from '../src/creative-team'
 import { describe, expect, it } from 'vitest'
-import { computeAgentProjectRevision, createCreativeTeamRun, creativeMilestoneChanges, CreativeMilestoneCoordinator, invalidateCreativeArtifacts, nextCreativeTeamTask, overlayCreativeMilestone, parseCreativeTeamRun, prepareCreativeMilestone, reduceCreativeTeamRun, reviewCreativeMilestone } from '../src'
+import { computeAgentProjectRevision } from '../src'
+import { createCreativeTeamRun, creativeMilestoneChanges, CreativeMilestoneCoordinator, invalidateCreativeArtifacts, nextCreativeTeamTask, overlayCreativeMilestone, parseCreativeTeamRun, prepareCreativeMilestone, reduceCreativeTeamRun, reviewCreativeMilestone } from '../src/creative-team'
 import { creativeArtifact, creativePlan } from './helpers/creative-team'
 
 async function fixture() {
