@@ -29,7 +29,8 @@ export interface AdvRuntimeOptions {
   initialVariables?: JsonObject
   /** Keep the whole active route by default. Set 0 to disable history. */
   maxCheckpoints?: number
-  maxTraceEntries?: number
+  /** Defaults to 200 entries. Set 0 to disable trace, a positive integer to bound stored entries, or null / Infinity for unbounded tracing. */
+  maxTraceEntries?: number | null
   now?: () => number
   plugins?: readonly AdvRuntimePlugin[]
 }
@@ -71,13 +72,14 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
   if (program.schemaVersion !== RUNTIME_SCHEMA_VERSION)
     throw runtimeApiError('ADV_RUNTIME_UNSUPPORTED_PROGRAM', `RuntimeProgram schema ${String(program.schemaVersion)} requires explicit migration to ${RUNTIME_SCHEMA_VERSION}`)
   const maxCheckpoints = options.maxCheckpoints
-  const maxTraceEntries = options.maxTraceEntries ?? 200
+  const maxTraceEntries = options.maxTraceEntries === undefined ? 200 : options.maxTraceEntries
   const now = options.now ?? Date.now
   const registry = createRuntimeRegistry(options.plugins, program.requiredPlugins)
   if (maxCheckpoints !== undefined && (!Number.isInteger(maxCheckpoints) || maxCheckpoints < 0))
     throw new TypeError('maxCheckpoints must be a non-negative integer')
-  if (!Number.isInteger(maxTraceEntries) || maxTraceEntries < 0)
-    throw new TypeError('maxTraceEntries must be a non-negative integer')
+  const isUnboundedTrace = maxTraceEntries === null || maxTraceEntries === Number.POSITIVE_INFINITY
+  if (!isUnboundedTrace && (!Number.isInteger(maxTraceEntries) || maxTraceEntries < 0))
+    throw new TypeError('maxTraceEntries must be a non-negative integer, null, or Infinity')
 
   let state = createInitialRuntimeState(program, options.initialVariables)
   const timeline = createTimeline(state, maxCheckpoints, now, registry.activitySupportsRollback)
@@ -98,7 +100,13 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
       return {
         command: 'complete-activity',
         ...(previous.pendingActivity
-          ? { input: { activityType: previous.pendingActivity.type } }
+          ? {
+              input: {
+                activityId: previous.pendingActivity.id,
+                activityType: previous.pendingActivity.type,
+                activityResult: structuredClone(command.result),
+              },
+            }
           : {}),
       }
     }
@@ -122,7 +130,7 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
       variableChanges: diffRuntimeVariables(previous.variables, update.state.variables),
     }
     traceEntries.push(entry)
-    if (traceEntries.length > maxTraceEntries)
+    if (!isUnboundedTrace && maxTraceEntries !== null && traceEntries.length > maxTraceEntries)
       traceEntries.splice(0, traceEntries.length - maxTraceEntries)
     for (const subscriber of traceSubscribers)
       subscriber(structuredClone(entry))

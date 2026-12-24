@@ -18,17 +18,17 @@ pnpm add advjs
 adv [command] [options]
 ```
 
-| 命令              | 说明                                 |
-| ----------------- | ------------------------------------ |
-| `adv` / `adv dev` | 启动本地开发服务器（默认命令）       |
-| `adv init`        | 从模板初始化新项目                   |
-| `adv build`       | 构建可托管的 SPA                     |
-| `adv export`      | 导出为视频                           |
-| `adv config`      | 合并配置到单个 JSON 文件             |
-| `adv play`        | 互动叙事播放（含存档 / 回退）        |
-| `adv check`       | 验证剧本 / 角色 / 场景（可自动修复） |
-| `adv context`     | 导出项目上下文供 AI 使用             |
-| `adv debug`       | 分支图 / 覆盖率分析                  |
+| 命令              | 说明                                           |
+| ----------------- | ---------------------------------------------- |
+| `adv` / `adv dev` | 启动本地开发服务器（默认命令）                 |
+| `adv init`        | 从模板初始化新项目                             |
+| `adv build`       | 构建可托管的 SPA                               |
+| `adv export`      | 导出为视频 <FeatureStatus id="video-export" /> |
+| `adv config`      | 合并配置到单个 JSON 文件                       |
+| `adv play`        | 互动叙事播放（含存档 / 回退）                  |
+| `adv check`       | 验证剧本 / 角色 / 场景（可自动修复）           |
+| `adv context`     | 导出项目上下文供 AI 使用                       |
+| `adv debug`       | 分支图 / 覆盖率分析                            |
 
 其中 `adv play`、`adv check`、`adv context`、`adv debug` 主要面向 AI Agent 协作（[Work with AI](/ai/skills/)），同时也可供人工使用。
 
@@ -158,7 +158,7 @@ adv build --base /my-game/
 
 ## `adv export`
 
-把正在本机运行的游戏录成有声 WebM。命令在独立的 Chromium 标签页中运行玩家界面，使用游戏自带的自动播放，按路线处理分支与活动。实时录制需要等待剧情实际播完。
+<FeatureStatus id="video-export" /> 把正在本机运行的游戏录成有声 WebM。命令在独立的 Chromium 标签页中运行玩家界面，使用游戏自带的自动播放，按路线处理分支与活动。实时录制需要等待剧情实际播完。
 
 ### 录制《仓鼠》
 
@@ -201,7 +201,9 @@ pnpm exec adv export --url http://localhost:3457/ \
 ```
 
 - `choice` 填当前可选项的 ID。可选的 `chapter` 用于校验此步的章节 ID。
-- `activity` 填插件活动类型，`actions` 按顺序操作界面。每项包含 `selector`，有 `fill` 时填入字符串，否则点击。最后一步应使游戏离开当前活动。参见 [《仓鼠》完整路线](https://github.com/YunYouJun/advjs/blob/main/demo/hamster/export.json) 的星图比对与文明初始化。更换语言或界面后应检查选择器。
+- `activity` 填插件活动类型，支持两种互斥写法：
+  - `actions`：按顺序操作界面，每项包含 `selector`，有 `fill` 时填入字符串，否则点击，最后一步应使游戏离开当前活动（参见 [《仓鼠》完整路线](https://github.com/YunYouJun/advjs/blob/main/demo/hamster/export.json)，更换语言或界面后应检查选择器）；
+  - `result`：直接传入确定性 JSON 活动结果，经由 `runtime.completeActivity` 完成活动，不依赖界面选择器（不可与 `actions` 同时填写）。
 - 路线缺步、多步、章节不符、选项不可用或活动不匹配会报错。导出不会猜测答案或跳过活动。
 
 ### 录制参数与限制
@@ -209,6 +211,7 @@ pnpm exec adv export --url http://localhost:3457/ \
 | 参数                  | 默认值                  | 行为                                                                                |
 | --------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
 | `--output`            | `dist/videos/game.webm` | 新建文件，拒绝覆盖                                                                  |
+| `--record`            | 不输出                  | 导出成功后新建 `.json` 文件，保存完整 `trace`、`timeline` 与无选择器 `replayRoute`  |
 | `--width`、`--height` | 1920、1080              | 每边取 2 至 4096 的偶数，受当前 Chromium 支持能力限制                               |
 | `--delay`             | 2000                    | 文本和语音完成后的自动翻页等待毫秒数，可设 0 至 60000                               |
 | `--until`             | 播到结局                | 进入指定章节后停下，保留约 1.2 秒尾帧                                               |

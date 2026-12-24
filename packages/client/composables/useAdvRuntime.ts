@@ -23,7 +23,7 @@ import { readonly, shallowRef } from 'vue'
 export interface AdvRuntimeHostInstallOptions {
   initialVariables?: JsonObject
   maxCheckpoints?: number
-  maxTraceEntries?: number
+  maxTraceEntries?: number | null
   now?: () => number
   plugins?: readonly AdvRuntimePlugin[]
 }
@@ -105,7 +105,7 @@ export function createAdvRuntimeHost(options: CreateAdvRuntimeHostOptions): AdvR
       program: installedProgram,
       initialVariables: installOptions.initialVariables ?? options.initialVariables,
       maxCheckpoints: installOptions.maxCheckpoints ?? options.maxCheckpoints,
-      maxTraceEntries: installOptions.maxTraceEntries ?? options.maxTraceEntries,
+      maxTraceEntries: installOptions.maxTraceEntries !== undefined ? installOptions.maxTraceEntries : options.maxTraceEntries,
       now: installOptions.now ?? options.now,
       plugins: installOptions.plugins ?? options.plugins,
     }

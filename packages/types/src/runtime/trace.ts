@@ -16,7 +16,9 @@ export interface RuntimeTraceInput {
   checkpointId?: string
   choiceId?: string
   target?: RuntimeAddress
+  activityId?: string
   activityType?: string
+  activityResult?: JsonValue
 }
 
 export interface RuntimeVariableChange {

@@ -79,12 +79,14 @@
     "desc": "导出为视频",
     "url": "本地玩家页面 URL",
     "route": "JSON 路线文件",
+    "record": "输出可重放的执行记录 JSON 路径",
     "start": "开始按钮选择器",
     "until": "进入指定章节 ID 时停止",
     "offset": "音频偏移毫秒数（负值提前）",
     "delay": "自动翻页延迟（毫秒）",
     "timeout": "总超时（秒）",
-    "video_saved": "视频已保存到"
+    "video_saved": "视频已保存到",
+    "record_saved": "执行记录已保存到"
   },
   "config": {
     "desc": "合并配置到单个文件",
