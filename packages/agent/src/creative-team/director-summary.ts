@@ -64,6 +64,9 @@ function text(value: unknown, max = 200): string {
     throw new TypeError('Invalid director summary text')
   return value
 }
+function isSourceContent(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
+}
 function integer(value: unknown): number {
   if (!Number.isSafeInteger(value) || Number(value) < 0)
     throw new TypeError('Invalid director summary count')
@@ -272,7 +275,7 @@ export function parseCreativeDirectorSummaryContext(value: unknown): CreativeDir
     const item = object(value, ['path', 'before', 'after'])
     const path = text(item.path)
     assertCreativeSourcePath(path)
-    if ((item.before !== null && typeof item.before !== 'string') || (item.after !== null && typeof item.after !== 'string'))
+    if (!isSourceContent(item.before) || !isSourceContent(item.after))
       throw new TypeError('Invalid summary source content')
     return { path, before: item.before, after: item.after }
   })
