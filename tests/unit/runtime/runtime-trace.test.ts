@@ -119,6 +119,19 @@ describe('runtime trace variable diff', () => {
       { memories: ['one'], profile: { score: 1, mood: 'calm' } },
     )).toEqual([])
   })
+
+  it('reads own properties only when keys collide with Object.prototype names', () => {
+    const before = JSON.parse('{"score": 1}')
+    const after = JSON.parse('{"score": 1, "toString": "ok", "valueOf": 2}')
+    expect(diffRuntimeVariables(before, after)).toEqual([
+      { path: 'toString', after: 'ok' },
+      { path: 'valueOf', after: 2 },
+    ])
+    expect(diffRuntimeVariables(after, before)).toEqual([
+      { path: 'toString', before: 'ok' },
+      { path: 'valueOf', before: 2 },
+    ])
+  })
 })
 
 describe('core runtime command trace', () => {
@@ -158,7 +171,11 @@ describe('core runtime command trace', () => {
       expect.objectContaining({
         sequence: 4,
         command: 'complete-activity',
-        input: { activityType: 'test/run' },
+        input: expect.objectContaining({
+          activityId: expect.any(String),
+          activityType: 'test/run',
+          activityResult: { ok: true },
+        }),
         to: { chapterId: 'chapter-1', nodeId: 'result' },
         variableChanges: [{ path: 'activityDone', after: true }],
       }),
@@ -208,5 +225,54 @@ describe('core runtime command trace', () => {
     expect(published).toEqual([1])
     expect(runtime.trace().map(entry => entry.from.nodeId)).toEqual(['line', 'line'])
     expect(runtime.trace()[0].to.nodeId).toBe('line')
+  })
+
+  it('bounds default trace to 200 entries and supports unbounded null or Infinity trace', async () => {
+    const loopProgram = {
+      schemaVersion: 2 as const,
+      id: 'long-trace-fixture',
+      hash: 'long-trace-fixture-v1',
+      entry: { chapterId: 'chapter-1', nodeId: 'step-0' },
+      requiredPlugins: {},
+      chapters: {
+        'chapter-1': {
+          id: 'chapter-1',
+          entry: 'step-0',
+          order: Array.from({ length: 220 }, (_, i) => `step-${i}`).concat('end'),
+          nodes: {
+            ...Object.fromEntries(Array.from({ length: 220 }, (_, i) => [
+              `step-${i}`,
+              {
+                id: `step-${i}`,
+                kind: 'text',
+                next: { chapterId: 'chapter-1', nodeId: i === 219 ? 'end' : `step-${i + 1}` },
+              },
+            ])),
+            end: { id: 'end', kind: 'end' },
+          },
+        },
+      },
+    }
+
+    const defaultRuntime = createAdvRuntime({ program: loopProgram })
+    await defaultRuntime.start()
+    for (let i = 0; i < 220; i++)
+      await defaultRuntime.next()
+    expect(defaultRuntime.trace()).toHaveLength(200)
+    expect(defaultRuntime.trace()[0].sequence).toBe(22)
+    expect(defaultRuntime.trace().at(-1)?.sequence).toBe(221)
+
+    for (const option of [null, Number.POSITIVE_INFINITY] as const) {
+      const runtime = createAdvRuntime({ program: loopProgram, maxTraceEntries: option })
+      await runtime.start()
+      for (let i = 0; i < 220; i++)
+        await runtime.next()
+
+      const trace = runtime.trace()
+      expect(trace).toHaveLength(221)
+      expect(trace[0].sequence).toBe(1)
+      expect(trace.at(-1)?.sequence).toBe(221)
+      expect(trace.at(-1)?.status).toBe('ended')
+    }
   })
 })

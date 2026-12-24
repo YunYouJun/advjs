@@ -1,0 +1,484 @@
+{
+  "title": "卷宗",
+  "variables": {
+    "caseClosed": false,
+    "hasKeycard": false,
+    "hasPlatformLog": false,
+    "hasTicketStub": false
+  },
+  "chapters": [
+    {
+      "id": "archive",
+      "sources": [
+        "adv/chapters/archive/01-desk.adv.md"
+      ]
+    }
+  ],
+  "files": [
+    "adv.config.json",
+    "adv/chapters/archive/01-desk.adv.md",
+    "adv/settings/game.json"
+  ],
+  "nodes": {
+    "archive#desk": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "archive#node-2": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        3,
+        4,
+        5,
+        6,
+        8
+      ]
+    },
+    "archive#node-4": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        10,
+        11,
+        12,
+        13,
+        15
+      ]
+    },
+    "archive#node-6": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        17,
+        18,
+        19,
+        20,
+        22
+      ]
+    },
+    "archive#node-8": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        24,
+        25,
+        26,
+        27,
+        29
+      ]
+    },
+    "archive#node-10": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        31,
+        32,
+        33,
+        34,
+        36
+      ]
+    },
+    "archive#node-11": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74
+      ]
+    },
+    "archive#closed": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        76
+      ]
+    },
+    "archive#node-13": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        78
+      ]
+    },
+    "archive#node-14": {
+      "file": "adv/chapters/archive/01-desk.adv.md",
+      "lines": [
+        80,
+        81,
+        82
+      ]
+    }
+  },
+  "program": {
+    "schemaVersion": 2,
+    "id": "dossier",
+    "entry": {
+      "chapterId": "archive",
+      "nodeId": "desk"
+    },
+    "chapters": {
+      "archive": {
+        "id": "archive",
+        "title": "archive",
+        "entry": "desk",
+        "nodes": {
+          "desk": {
+            "id": "desk",
+            "kind": "anchor",
+            "data": {
+              "depth": 2,
+              "text": "值班室"
+            },
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "node-2"
+            }
+          },
+          "node-2": {
+            "id": "node-2",
+            "kind": "narration",
+            "data": {
+              "text": "末班车没有停靠。可值班员坚称，站台上少了一个人。",
+              "speakerId": "narrator"
+            },
+            "when": {
+              "type": "binary",
+              "operator": "&&",
+              "left": {
+                "type": "unary",
+                "operator": "!",
+                "argument": {
+                  "type": "variable",
+                  "path": [
+                    "hasTicketStub"
+                  ]
+                }
+              },
+              "right": {
+                "type": "unary",
+                "operator": "!",
+                "argument": {
+                  "type": "variable",
+                  "path": [
+                    "hasPlatformLog"
+                  ]
+                }
+              }
+            },
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "node-4"
+            }
+          },
+          "node-4": {
+            "id": "node-4",
+            "kind": "narration",
+            "data": {
+              "text": "票根背面写着「送站」。出站的半联，还好好地连在上面。",
+              "speakerId": "narrator"
+            },
+            "when": {
+              "type": "binary",
+              "operator": "&&",
+              "left": {
+                "type": "variable",
+                "path": [
+                  "hasTicketStub"
+                ]
+              },
+              "right": {
+                "type": "unary",
+                "operator": "!",
+                "argument": {
+                  "type": "variable",
+                  "path": [
+                    "hasPlatformLog"
+                  ]
+                }
+              }
+            },
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "node-6"
+            }
+          },
+          "node-6": {
+            "id": "node-6",
+            "kind": "narration",
+            "data": {
+              "text": "放行簿上，23:42 的「一人出站」被改成了「无人」。",
+              "speakerId": "narrator"
+            },
+            "when": {
+              "type": "binary",
+              "operator": "&&",
+              "left": {
+                "type": "variable",
+                "path": [
+                  "hasPlatformLog"
+                ]
+              },
+              "right": {
+                "type": "unary",
+                "operator": "!",
+                "argument": {
+                  "type": "variable",
+                  "path": [
+                    "hasTicketStub"
+                  ]
+                }
+              }
+            },
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "node-8"
+            }
+          },
+          "node-8": {
+            "id": "node-8",
+            "kind": "narration",
+            "data": {
+              "text": "没剪开的送站票，和一行改过的记录。把它们叠在灯下。",
+              "speakerId": "narrator"
+            },
+            "when": {
+              "type": "binary",
+              "operator": "&&",
+              "left": {
+                "type": "binary",
+                "operator": "&&",
+                "left": {
+                  "type": "variable",
+                  "path": [
+                    "hasTicketStub"
+                  ]
+                },
+                "right": {
+                  "type": "variable",
+                  "path": [
+                    "hasPlatformLog"
+                  ]
+                }
+              },
+              "right": {
+                "type": "unary",
+                "operator": "!",
+                "argument": {
+                  "type": "variable",
+                  "path": [
+                    "hasKeycard"
+                  ]
+                }
+              }
+            },
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "node-10"
+            }
+          },
+          "node-10": {
+            "id": "node-10",
+            "kind": "narration",
+            "data": {
+              "text": "夹层里滑出一张门卡。背面是值班员的字：「我替她开了侧门。她不想让人知道自己回来了。」",
+              "speakerId": "narrator"
+            },
+            "when": {
+              "type": "variable",
+              "path": [
+                "hasKeycard"
+              ]
+            },
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "node-11"
+            }
+          },
+          "node-11": {
+            "id": "node-11",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "翻看半张票根",
+                  "target": {
+                    "chapterId": "archive",
+                    "nodeId": "desk"
+                  },
+                  "actions": [
+                    {
+                      "type": "variables/set",
+                      "args": {
+                        "key": "hasTicketStub",
+                        "value": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "choice-2",
+                  "label": "查阅站台日志",
+                  "target": {
+                    "chapterId": "archive",
+                    "nodeId": "desk"
+                  },
+                  "actions": [
+                    {
+                      "type": "variables/set",
+                      "args": {
+                        "key": "hasPlatformLog",
+                        "value": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "choice-3",
+                  "label": "核对 23:42 站台放行记录",
+                  "target": {
+                    "chapterId": "archive",
+                    "nodeId": "desk"
+                  },
+                  "when": {
+                    "type": "binary",
+                    "operator": "&&",
+                    "left": {
+                      "type": "variable",
+                      "path": [
+                        "hasTicketStub"
+                      ]
+                    },
+                    "right": {
+                      "type": "variable",
+                      "path": [
+                        "hasPlatformLog"
+                      ]
+                    }
+                  },
+                  "actions": [
+                    {
+                      "type": "variables/set",
+                      "args": {
+                        "key": "hasKeycard",
+                        "value": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "choice-4",
+                  "label": "盖上结案印章",
+                  "target": {
+                    "chapterId": "archive",
+                    "nodeId": "closed"
+                  },
+                  "when": {
+                    "type": "variable",
+                    "path": [
+                      "hasKeycard"
+                    ]
+                  },
+                  "actions": [
+                    {
+                      "type": "variables/set",
+                      "args": {
+                        "key": "caseClosed",
+                        "value": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "closed"
+            }
+          },
+          "closed": {
+            "id": "closed",
+            "kind": "anchor",
+            "data": {
+              "depth": 2,
+              "text": "归档"
+            },
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "node-13"
+            }
+          },
+          "node-13": {
+            "id": "node-13",
+            "kind": "narration",
+            "data": {
+              "text": "抽屉里有一张新照片。失踪的母亲和长大的女儿，站在同一把透明伞下。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "node-14"
+            }
+          },
+          "node-14": {
+            "id": "node-14",
+            "kind": "end",
+            "next": {
+              "chapterId": "archive",
+              "nodeId": "end"
+            }
+          },
+          "end": {
+            "id": "end",
+            "kind": "end"
+          }
+        },
+        "order": [
+          "desk",
+          "node-2",
+          "node-4",
+          "node-6",
+          "node-8",
+          "node-10",
+          "node-11",
+          "closed",
+          "node-13",
+          "node-14",
+          "end"
+        ]
+      }
+    },
+    "requiredPlugins": {},
+    "hash": "f609614838879ab22f81d77b5f7cfe7a6af527c205aae52dd7b0e58dc5eec1cc"
+  }
+}

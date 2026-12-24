@@ -19,6 +19,27 @@ const editLinkPattern = 'https://github.com/YunYouJun/advjs/edit/main/docs/:path
 
 const nav: DefaultTheme.Config['nav'] = [
   { text: '指南', link: '/guide/' },
+  {
+    text: '案例',
+    items: [
+      { text: '案例展示', link: '/resources/showcases' },
+      {
+        text: '互动微作品',
+        items: [
+          { text: '失物招领处 · 双视图', link: '/resources/showcases#lost-and-found' },
+          { text: '卷宗 · 涂黑解密', link: '/resources/showcases#dossier' },
+          { text: '同一个房间 · 平面线稿', link: '/resources/showcases#same-room' },
+        ],
+      },
+      {
+        text: '完整示例',
+        items: [
+          { text: '仓鼠 · 16 章旗舰作品', link: '/resources/showcases#hamster' },
+          { text: 'Demo 与 Examples 指南', link: '/guide/demos' },
+        ],
+      },
+    ],
+  },
   { text: 'AI', link: '/ai/' },
   { text: 'API', link: '/api/' },
   {
@@ -94,14 +115,11 @@ const nav: DefaultTheme.Config['nav'] = [
   },
   {
     text: '资源',
+    activeMatch: '^/resources/(?!showcases)',
     items: [
       {
         text: '素材',
         link: '/resources/',
-      },
-      {
-        text: '案例',
-        link: '/resources/showcases',
       },
       {
         text: '学习资源',
@@ -130,7 +148,7 @@ const nav: DefaultTheme.Config['nav'] = [
         ],
       },
       {
-        text: 'Help',
+        text: '帮助',
         items: [
           {
             text: 'GitHub Issues',
@@ -148,31 +166,56 @@ const nav: DefaultTheme.Config['nav'] = [
 
 // Only the guide has an English entry so far; the other links point at the
 // Chinese pages until they are translated.
+function zhNav(label: string) {
+  return `${label}<span class="adv-nav-lang" aria-label=" (Chinese)">ZH</span>`
+}
+
 const enNav: DefaultTheme.Config['nav'] = [
   { text: 'Guide', link: '/en/guide/' },
-  { text: 'AI', link: '/ai/' },
-  { text: 'API', link: '/api/' },
   {
-    text: 'AGUI',
+    text: zhNav('Showcases'),
+    items: [
+      { text: 'Showcases', link: '/resources/showcases' },
+      {
+        text: 'Interactive stories',
+        items: [
+          { text: 'Lost and Found · Two views', link: '/resources/showcases#lost-and-found' },
+          { text: 'Dossier · Redactions', link: '/resources/showcases#dossier' },
+          { text: 'The Same Room · Floor plan', link: '/resources/showcases#same-room' },
+        ],
+      },
+      {
+        text: 'Full games',
+        items: [
+          { text: 'Hamster · 16 chapters', link: '/resources/showcases#hamster' },
+          { text: 'Demos and examples', link: '/guide/demos' },
+        ],
+      },
+    ],
+  },
+  { text: zhNav('AI'), link: '/ai/' },
+  { text: zhNav('API'), link: '/api/' },
+  {
+    text: zhNav('AGUI'),
     link: '/agui/',
   },
   {
     text: 'About',
     items: [
       {
-        text: 'ADV.JS',
+        text: zhNav('ADV.JS'),
         link: '/about/index',
       },
       {
-        text: 'Design',
+        text: zhNav('Design'),
         link: '/about/design/',
       },
       {
-        text: 'Development',
+        text: zhNav('Development'),
         link: '/about/dev/',
       },
       {
-        text: 'Vision',
+        text: zhNav('Vision'),
         link: '/about/future/',
       },
 
@@ -180,7 +223,7 @@ const enNav: DefaultTheme.Config['nav'] = [
         text: 'Roadmap',
         items: [
           {
-            text: 'Studio Roadmap',
+            text: zhNav('Studio Roadmap'),
             link: '/guide/studio/roadmap',
           },
         ],
@@ -190,19 +233,19 @@ const enNav: DefaultTheme.Config['nav'] = [
         text: 'Engineering',
         items: [
           {
-            text: 'Specs',
+            text: zhNav('Specs'),
             link: '/specs/',
           },
           {
-            text: 'Plans',
+            text: zhNav('Plans'),
             link: '/plans/',
           },
           {
-            text: 'Reports',
+            text: zhNav('Reports'),
             link: '/reports/',
           },
           {
-            text: 'Archive',
+            text: zhNav('Archive'),
             link: '/archive/',
           },
         ],
@@ -212,11 +255,11 @@ const enNav: DefaultTheme.Config['nav'] = [
         text: 'Contributing',
         items: [
           {
-            text: 'Contributing',
+            text: zhNav('Contributing'),
             link: '/contributing/',
           },
           {
-            text: 'Writing Guide',
+            text: zhNav('Writing Guide'),
             link: '/contributing/writing-guide',
           },
         ],
@@ -225,17 +268,14 @@ const enNav: DefaultTheme.Config['nav'] = [
   },
   {
     text: 'Resources',
+    activeMatch: '^/resources/(?!showcases)',
     items: [
       {
-        text: 'Assets',
+        text: zhNav('Assets'),
         link: '/resources/',
       },
       {
-        text: 'Showcases',
-        link: '/resources/showcases',
-      },
-      {
-        text: 'Learning',
+        text: zhNav('Learning'),
         link: '/resources/learning',
       },
     ],
@@ -244,7 +284,7 @@ const enNav: DefaultTheme.Config['nav'] = [
     text: 'Ecosystem',
     items: [
       {
-        text: 'Overview',
+        text: zhNav('Overview'),
         link: '/ecosystem/',
       },
       {
@@ -352,8 +392,8 @@ function sidebarAGUI(): DefaultTheme.SidebarItem[] {
       name: 'Sidebar 侧边栏',
     },
     {
-      key: 'switch',
-      name: 'Switch 开关',
+      key: 'slider',
+      name: 'Slider 滑块',
     },
     {
       key: 'tabs',
@@ -385,7 +425,7 @@ function sidebarAGUI(): DefaultTheme.SidebarItem[] {
       ],
     },
     {
-      text: 'AGUI Components',
+      text: 'AGUI 组件',
       collapsed: false,
       items:
         components.map(component => ({
@@ -399,221 +439,107 @@ function sidebarAGUI(): DefaultTheme.SidebarItem[] {
 function sidebarGuide(): DefaultTheme.SidebarItem[] {
   return [
     {
-      text: '指南',
+      text: '开始',
       collapsed: false,
       items: [
-        {
-          text: '介绍',
-          link: '/guide/',
-        },
-        {
-          text: '快速开始',
-          link: '/guide/quick-start',
-        },
-        {
-          text: 'Demo 与 Examples',
-          link: '/guide/demos',
-        },
-        {
-          text: '项目结构',
-          link: '/guide/project-structure',
-        },
-        {
-          text: '资源目录协议',
-          link: '/guide/assets/catalog',
-        },
-        {
-          text: 'COS 素材发布规范',
-          link: '/guide/assets/cos',
-        },
-        {
-          text: '用 YunBox 管理源素材',
-          link: '/guide/assets/yunbox',
-        },
-        {
-          text: '音频创作与 AI 配音',
-          link: '/guide/audio',
-        },
-        {
-          text: '作者语音与 TTS 插件',
-          link: '/guide/authoring-voice',
-        },
-        {
-          text: '背景音乐与主题曲创作',
-          link: '/guide/authoring-music',
-        },
-        {
-          text: 'Studio 配音服务部署',
-          link: '/guide/studio/audio-service',
-        },
-        {
-          text: '序列化 Flow 项目',
-          link: '/guide/flow-projects',
-        },
-        {
-          text: '自定义开始界面',
-          link: '/guide/customization/start-screen',
-        },
-        {
-          text: '运行与编译',
-          link: '/guide/mode',
-        },
-        {
-          text: '功能',
-          link: '/guide/features',
-        },
-        {
-          text: 'CLI',
-          link: '/guide/cli',
-        },
-        {
-          text: 'Cloudflare 外部源站代理',
-          link: '/guide/deployment/cloudflare-origin-proxy',
-        },
-        {
-          text: '统一运行时',
-          link: '/guide/runtime/navigation-and-saves',
-          items: [
-            {
-              text: '轻量运行时与 Web 游戏嵌入',
-              link: '/guide/runtime/embedding',
-            },
-            {
-              text: '导航与存档',
-              link: '/guide/runtime/navigation-and-saves',
-            },
-            {
-              text: '玩家操作与已读',
-              link: '/guide/runtime/controls',
-            },
-            {
-              text: '场景演出与素材',
-              link: '/guide/runtime/presentation',
-            },
-            {
-              text: '条件与动作',
-              link: '/guide/runtime/conditions-and-actions',
-            },
-            {
-              text: '跨周目进度',
-              link: '/guide/runtime/meta-progression',
-            },
-            {
-              text: '附录：结局、成就与回想',
-              link: '/guide/runtime/extras',
-            },
-            {
-              text: '插件与活动',
-              link: '/guide/runtime/plugins-and-activities',
-            },
-            {
-              text: 'Three.js 与游戏地图',
-              link: '/guide/runtime/three',
-            },
-            {
-              text: '调试与迁移',
-              link: '/guide/runtime/debugging-and-migration',
-            },
-            {
-              text: 'DevTools',
-              link: '/guide/runtime/devtools',
-            },
-          ],
-        },
-        {
-          text: '录制视频',
-          link: '/guide/record/video',
-        },
-        {
-          text: 'Studio',
-          link: '/guide/studio/',
-          items: [
-            {
-              text: '技术架构',
-              link: '/guide/studio/architecture',
-            },
-            {
-              text: '开发路线',
-              link: '/guide/studio/roadmap',
-            },
-          ],
-        },
+        { text: '介绍', link: '/guide/' },
+        { text: '快速开始', link: '/guide/quick-start' },
+        { text: 'Demo 与 Examples', link: '/guide/demos' },
+        { text: '项目结构', link: '/guide/project-structure' },
+        { text: '运行与编译', link: '/guide/mode' },
+        { text: 'CLI', link: '/guide/cli' },
+        { text: '功能', link: '/guide/features' },
       ],
     },
     {
-      text: '配置',
-      collapsed: false,
-      items: [
-        {
-          text: '基础配置',
-          link: '/guide/config/',
-        },
-
-        {
-          text: '动画',
-          link: '/guide/config/animation',
-        },
-      ],
-    },
-    {
-      text: '编辑器',
-      collapsed: false,
-      items: [
-        {
-          text: '核心编辑器',
-          link: '/guide/editor/',
-
-          items: [
-            {
-              text: '基础操作',
-              link: '/guide/editor/basic',
-            },
-            {
-              text: '剧本编辑器',
-              link: '/guide/editor/script',
-            },
-            {
-              text: '角色管理',
-              link: '/guide/editor/character',
-            },
-            {
-              text: '叙事分支图',
-              link: '/guide/editor/flow',
-            },
-            {
-              text: 'UI 插件',
-              link: '/guide/editor/ui-plugins',
-            },
-            {
-              text: '官方插件目录',
-              link: '/guide/editor/plugins',
-            },
-            {
-              text: 'Electron 桌面客户端',
-              link: '/guide/editor/desktop',
-            },
-          ],
-        },
-        {
-          text: 'VRM 模型编辑器',
-          link: '/guide/editor/vrm',
-        },
-      ],
-    },
-    {
-      text: 'AdvScript',
-      collapsed: false,
+      text: 'AdvScript 剧本',
+      collapsed: true,
       items: [
         { text: '什么是 AdvScript?', link: '/guide/advscript/' },
         { text: '基础语法', link: '/guide/advscript/syntax' },
         { text: '对话术语', link: '/guide/advscript/glossary' },
         { text: '扩展语法', link: '/guide/advscript/code' },
         { text: '常见问题', link: '/guide/advscript/faq' },
-
+        { text: '与 TypeScript 使用', link: '/guide/typescript/how' },
+        { text: '序列化 Flow 项目', link: '/guide/flow-projects' },
+      ],
+    },
+    {
+      text: '统一运行时',
+      collapsed: false,
+      items: [
+        { text: '轻量运行时与 Web 游戏嵌入', link: '/guide/runtime/embedding' },
+        { text: '导航与存档', link: '/guide/runtime/navigation-and-saves' },
+        { text: '玩家操作与已读', link: '/guide/runtime/controls' },
+        { text: '场景演出与素材', link: '/guide/runtime/presentation' },
+        { text: '条件与动作', link: '/guide/runtime/conditions-and-actions' },
+        { text: '跨周目进度', link: '/guide/runtime/meta-progression' },
+        { text: '附录：结局、成就与回想', link: '/guide/runtime/extras' },
+        { text: '插件与活动', link: '/guide/runtime/plugins-and-activities' },
+        { text: 'Three.js 与游戏地图', link: '/guide/runtime/three' },
+        { text: '静态检查', link: '/guide/runtime/static-diagnostics' },
+        { text: '调试与迁移', link: '/guide/runtime/debugging-and-migration' },
+        { text: 'DevTools', link: '/guide/runtime/devtools' },
+      ],
+    },
+    {
+      text: '素材与音频',
+      collapsed: true,
+      items: [
+        { text: '资源目录协议', link: '/guide/assets/catalog' },
+        { text: 'COS 素材发布规范', link: '/guide/assets/cos' },
+        { text: '用 YunBox 管理源素材', link: '/guide/assets/yunbox' },
+        { text: '音频创作与 AI 配音', link: '/guide/audio' },
+        { text: '作者语音与 TTS 插件', link: '/guide/authoring-voice' },
+        { text: '背景音乐与主题曲创作', link: '/guide/authoring-music' },
+      ],
+    },
+    {
+      text: '配置与界面',
+      collapsed: true,
+      items: [
+        { text: '基础配置', link: '/guide/config/' },
+        { text: '动画', link: '/guide/config/animation' },
+        { text: '自定义开始界面', link: '/guide/customization/start-screen' },
+      ],
+    },
+    {
+      text: '编辑器',
+      collapsed: true,
+      items: [
         {
-          text: '与 TypeScript 使用',
-          link: '/guide/typescript/how',
+          text: '核心编辑器',
+          link: '/guide/editor/',
+          items: [
+            { text: '基础操作', link: '/guide/editor/basic' },
+            { text: '剧本编辑器', link: '/guide/editor/script' },
+            { text: '角色管理', link: '/guide/editor/character' },
+            { text: '叙事分支图', link: '/guide/editor/flow' },
+            { text: 'UI 插件', link: '/guide/editor/ui-plugins' },
+            { text: '官方插件目录', link: '/guide/editor/plugins' },
+            { text: 'Electron 桌面客户端', link: '/guide/editor/desktop' },
+          ],
         },
+        { text: 'VRM 模型编辑器', link: '/guide/editor/vrm' },
+      ],
+    },
+    {
+      text: 'Studio',
+      collapsed: true,
+      items: [
+        { text: '介绍', link: '/guide/studio/' },
+        { text: '技术架构', link: '/guide/studio/architecture' },
+        { text: '开发路线', link: '/guide/studio/roadmap' },
+        { text: 'Studio 托管 AI', link: '/guide/studio/ai-service' },
+        { text: 'Studio 配音服务部署', link: '/guide/studio/audio-service' },
+      ],
+    },
+    {
+      text: '发布与录制',
+      collapsed: true,
+      items: [
+        { text: 'Cloudflare 外部源站代理', link: '/guide/deployment/cloudflare-origin-proxy' },
+        { text: '录制视频', link: '/guide/record' },
       ],
     },
   ]
@@ -775,6 +701,16 @@ function sidebarAbout(): DefaultTheme.SidebarItem[] {
 }
 
 const sidebar: DefaultTheme.Config['sidebar'] = {
+  '/en/guide/': [
+    {
+      text: 'Guide',
+      items: [
+        { text: 'Introduction', link: '/en/guide/' },
+        { text: zhNav('Full guide'), link: '/guide/' },
+        { text: zhNav('Quick start'), link: '/guide/quick-start' },
+      ],
+    },
+  ],
   '/ai/': sidebarAI(),
   '/api/': typedocSidebar,
   '/guide/': sidebarGuide(),
@@ -789,12 +725,22 @@ const sidebar: DefaultTheme.Config['sidebar'] = {
   '/agui/': sidebarAGUI(),
   '/resources/': [
     {
-      text: 'Resources',
-      collapsed: true,
+      text: '资源',
+      collapsed: false,
       items: [
         { text: '相关资源', link: '/resources/' },
         { text: '案例展示', link: '/resources/showcases' },
         { text: '学习资源', link: '/resources/learning' },
+      ],
+    },
+    {
+      text: '互动个展',
+      collapsed: false,
+      items: [
+        { text: '失物招领处', link: '/resources/showcases#lost-and-found' },
+        { text: '卷宗', link: '/resources/showcases#dossier' },
+        { text: '同一个房间', link: '/resources/showcases#same-room' },
+        { text: '仓鼠旗舰', link: '/resources/showcases#hamster' },
       ],
     },
   ],
@@ -823,25 +769,24 @@ const userConfig = defineConfig({
     'about/privacy.md': 'privacy.md',
   },
 
-  // todo
-  // algolia: {
-  //   appId: "",
-  //   apiKey: "",
-  //   indexName: "",
-  // },
-  // iconClass: 'i-ri-video-chat-line',
-
   lastUpdated: true,
+  transformPageData({ relativePath, frontmatter }) {
+    if (relativePath.startsWith('api/')) {
+      frontmatter.pageClass ??= 'adv-api-page'
+      frontmatter.lastUpdated = false
+      frontmatter.editLink ??= false
+      // VitePress has already resolved the Git timestamp before this hook.
+      return { lastUpdated: undefined }
+    }
+    else if (relativePath.startsWith('agui/components/')) {
+      frontmatter.pageClass ??= 'adv-agui-page'
+    }
+  },
 
   themeConfig: {
     ...vpConfig.themeConfig,
     logo: '/favicon.svg',
-    outline: 'deep',
-
-    editLink: {
-      pattern: editLinkPattern,
-      text: '✍️ 帮助改善此页面',
-    },
+    i18nRouting: true,
 
     socialLinks: [
       {
@@ -870,13 +815,49 @@ const userConfig = defineConfig({
     root: {
       label: '简体中文',
       lang: 'zh-CN',
+      themeConfig: {
+        outline: { level: 'deep', label: '本页目录' },
+        docFooter: { prev: '上一页', next: '下一页' },
+        lastUpdated: {
+          text: '最后更新于',
+          formatOptions: { dateStyle: 'medium', timeStyle: 'short', forceLocale: true },
+        },
+        darkModeSwitchLabel: '外观',
+        lightModeSwitchTitle: '切换到浅色模式',
+        darkModeSwitchTitle: '切换到深色模式',
+        sidebarMenuLabel: '菜单',
+        returnToTopLabel: '回到顶部',
+        langMenuLabel: '切换语言',
+        editLink: { pattern: editLinkPattern, text: '在 GitHub 上编辑此页' },
+        search: {
+          provider: 'local',
+          options: {
+            translations: {
+              button: { buttonText: '搜索', buttonAriaLabel: '搜索文档' },
+              modal: {
+                displayDetails: '显示详细列表',
+                resetButtonTitle: '清空搜索',
+                backButtonTitle: '关闭搜索',
+                noResultsText: '未找到相关结果',
+                footer: {
+                  selectText: '选择',
+                  selectKeyAriaLabel: '回车键',
+                  navigateText: '切换',
+                  navigateUpKeyAriaLabel: '向上键',
+                  navigateDownKeyAriaLabel: '向下键',
+                  closeText: '关闭',
+                  closeKeyAriaLabel: '退出键',
+                },
+              },
+            },
+          },
+        },
+      },
     },
     en: {
       label: 'English',
       lang: 'en-US',
       description: 'The Markdown visual novel engine for the AI era.',
-      // Locale themeConfig is deep-merged over the root one, but arrays and
-      // non-object values such as `nav` and `outline: 'deep'` are replaced.
       themeConfig: {
         nav: enNav,
         outline: {
@@ -885,7 +866,7 @@ const userConfig = defineConfig({
         },
         editLink: {
           pattern: editLinkPattern,
-          text: '✍️ Edit this page on GitHub',
+          text: 'Edit this page on GitHub',
         },
         docFooter: {
           prev: 'Previous page',
@@ -896,7 +877,7 @@ const userConfig = defineConfig({
           // Format the date in the page language instead of the browser's.
           formatOptions: {
             dateStyle: 'medium',
-            timeStyle: 'medium',
+            timeStyle: 'short',
             forceLocale: true,
           },
         },

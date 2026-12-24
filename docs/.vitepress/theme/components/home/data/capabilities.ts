@@ -20,7 +20,7 @@ export interface Capability {
   feature?: string
 }
 
-const SOURCE = 'https://github.com/YunYouJun/advjs/blob/dev/'
+export const SOURCE = 'https://github.com/YunYouJun/advjs/blob/main/'
 
 export const capabilities: Capability[] = [
   // Shown on this page
@@ -30,7 +30,7 @@ export const capabilities: Capability[] = [
   { id: 'conditions', status: 'shown', href: '/guide/runtime/conditions-and-actions#条件' },
   { id: 'choiceActions', status: 'shown', href: '/guide/runtime/conditions-and-actions#条件选择与选择动作' },
   { id: 'snapshots', status: 'shown', href: '/guide/runtime/navigation-and-saves#snapshot-与-checkpoint' },
-  { id: 'backlog', status: 'shown', href: `${SOURCE}packages/client/composables/useAdvAuto.ts` },
+  { id: 'backlog', status: 'shown', href: '/guide/runtime/controls' },
   { id: 'transitions', status: 'shown', href: '/guide/runtime/presentation#场景转场' },
   { id: 'hostUi', status: 'shown', href: '/guide/runtime/embedding#对接游戏规则与对白-ui' },
   { id: 'program', status: 'shown', href: '/guide/runtime/embedding#编译与运行分开' },
@@ -45,7 +45,9 @@ export const capabilities: Capability[] = [
   { id: 'glossary', status: 'engine', href: '/guide/advscript/glossary' },
   { id: 'richText', status: 'engine', href: '/guide/features#富文本' },
   { id: 'settings', status: 'engine', href: '/guide/runtime/presentation#自定义设置界面' },
-  { id: 'skip', status: 'engine', href: `${SOURCE}packages/client/composables/useAdvKeys.ts` },
+  { id: 'skip', status: 'engine', href: '/guide/runtime/controls#快进与已读文本' },
+  { id: 'controls', status: 'engine', href: '/guide/runtime/controls' },
+  { id: 'extras', status: 'engine', href: '/guide/runtime/extras' },
   { id: 'themes', status: 'engine', href: '/guide/customization/start-screen' },
   { id: 'activities', status: 'engine', href: '/guide/runtime/plugins-and-activities' },
   { id: 'embedding', status: 'engine', href: '/guide/runtime/embedding' },

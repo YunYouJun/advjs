@@ -45,8 +45,9 @@ const playerEl = ref<HTMLElement>()
 // Watch the stage, not the section: stacked on narrow screens, the section is taller than the viewport.
 const inView = useInView(playerEl, 0.35)
 const tab = ref<'stage' | 'json'>('stage')
-const player = useStoryPlayer(story, computed(() => inView.value && tab.value === 'stage'))
+const player = useStoryPlayer(story, computed(() => inView.value && tab.value === 'stage'), playerEl)
 const { currentId, chapterId, current, variables, file: playingFile, lines: litLines, jump } = player
+const { xrayActive, xray, toggleXray, pulseRole, beat, recentChanges, stage, when } = player
 provide(playerKey, player)
 ai.attach(player)
 
@@ -195,8 +196,8 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
       <HomeSkinSwitcher compact class="switcher" />
     </header>
 
-    <div class="demo">
-      <div class="source h-ink h-skinned" :style="paletteVars">
+    <div class="demo" :style="paletteVars">
+      <div class="source h-ink h-skinned">
         <div class="pane-bar">
           <span class="file">
             <span class="i-vscode-icons-default-root-folder-opened" aria-hidden="true" />
@@ -270,6 +271,13 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
               RuntimeProgram
             </button>
           </div>
+          <button
+            v-show="tab === 'stage'"
+            type="button" class="xray" :aria-pressed="xray" :title="t.ui.xrayHint"
+            @click="toggleXray"
+          >
+            {{ t.ui.xray }}
+          </button>
           <span class="h-hud node-id">{{ currentId }}</span>
         </div>
 
@@ -277,10 +285,22 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           v-show="tab === 'stage'"
           id="script-panel-stage"
           class="screen-slot"
+          :class="{ 'is-xray': xrayActive }"
           role="tabpanel"
           aria-labelledby="script-tab-stage"
         >
           <component :is="skinComponents[skin].stage" class="h-skinned h-stage" :still="!inView" />
+          <span v-if="pulseRole" :key="beat" class="beat-ring" :style="{ color: `var(--adv-${pulseRole})` }" aria-hidden="true" />
+          <div class="stage-notes">
+            <template v-if="xrayActive">
+              <span class="h-insight">#{{ currentId }}</span>
+              <span v-if="when" class="h-insight">when {{ when }} ✓</span>
+              <span v-if="stage.background" class="h-insight">stage.background = "{{ stage.background }}"</span>
+            </template>
+            <span role="status" class="changes">
+              <span v-for="delta in recentChanges" :key="delta" class="h-insight">{{ delta }}</span>
+            </span>
+          </div>
           <HomeTransitionCue />
         </div>
 
@@ -375,6 +395,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 }
 
 .player .pane-bar {
+  gap: 8px;
   margin-bottom: 12px;
 }
 
@@ -409,6 +430,17 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   font-size: 12px;
   color: var(--h-lamp);
   cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .player .h-seg > button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+
+  .player .node-id {
+    letter-spacing: 0;
+  }
 }
 
 /* Explorer: the project tree beside the open file */
@@ -529,6 +561,10 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .beat-ring {
+    display: none;
+  }
+
   .writing {
     animation: none;
   }
@@ -561,8 +597,32 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   }
 }
 
+.xray {
+  flex: none;
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+}
+
+.xray[aria-pressed='true'],
+.xray:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.xray[aria-pressed='true'] {
+  background: var(--vp-c-brand-soft);
+}
+
 .node-id {
-  color: var(--vp-c-text-3);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vp-c-text-2);
 }
 
 /* Source */
@@ -693,6 +753,16 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   position: relative;
 }
 
+.screen-slot.is-xray::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px var(--vp-c-brand-1);
+  pointer-events: none;
+}
+
 .screen-slot,
 .json {
   box-sizing: border-box;
@@ -705,6 +775,48 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
     height: auto;
     aspect-ratio: 4 / 3;
   }
+}
+
+.beat-ring {
+  position: absolute;
+  inset: 1px;
+  z-index: 4;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px currentColor;
+  animation: beat 320ms ease-out both;
+  pointer-events: none;
+}
+
+@keyframes beat {
+  from {
+    opacity: 0.64;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.stage-notes,
+.changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.stage-notes {
+  position: absolute;
+  z-index: 3;
+  inset: auto 14px 6px;
+}
+
+.is-xray .stage-notes {
+  inset: 12px 14px auto;
+}
+
+.changes {
+  margin-left: auto;
+  color: var(--adv-choice);
 }
 
 /* JSON */
@@ -785,6 +897,10 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .beat-ring {
+    display: none;
+  }
+
   .code-line,
   .code-line::before {
     transition: none;

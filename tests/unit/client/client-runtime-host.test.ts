@@ -114,6 +114,15 @@ describe('client runtime host', () => {
     host.dispose()
   })
 
+  it('allows reinstall to override bounded maxTraceEntries with null', async () => {
+    const host = createAdvRuntimeHost({ program, maxTraceEntries: 1 })
+    host.install(program, { maxTraceEntries: null })
+    await host.start()
+    await host.next()
+    expect(host.trace()).toHaveLength(2)
+    host.dispose()
+  })
+
   it('forwards activity completion through the host', async () => {
     const plugin = defineAdvPlugin({
       name: 'test',

@@ -16,7 +16,13 @@ function equal(left: JsonValue | undefined, right: JsonValue | undefined): boole
     const leftKeys = Object.keys(left).sort()
     const rightKeys = Object.keys(right).sort()
     return leftKeys.length === rightKeys.length
-      && leftKeys.every((key, index) => key === rightKeys[index] && equal(left[key], right[key]))
+      && leftKeys.every((key, index) => {
+        if (key !== rightKeys[index])
+          return false
+        const leftValue = Object.hasOwn(left, key) ? left[key] : undefined
+        const rightValue = Object.hasOwn(right, key) ? right[key] : undefined
+        return equal(leftValue, rightValue)
+      })
   }
   return false
 }
@@ -50,7 +56,9 @@ export function diffRuntimeVariables(
       const keys = [...new Set([...Object.keys(left), ...Object.keys(right)])].sort()
       for (const key of keys) {
         const childPath = path ? `${path}.${escapeSegment(key)}` : escapeSegment(key)
-        visit(childPath, left[key], right[key])
+        const leftValue = Object.hasOwn(left, key) ? left[key] : undefined
+        const rightValue = Object.hasOwn(right, key) ? right[key] : undefined
+        visit(childPath, leftValue, rightValue)
       }
       return
     }

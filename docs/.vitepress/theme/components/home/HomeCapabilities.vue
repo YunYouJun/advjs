@@ -37,7 +37,7 @@ const total = capabilities.length
       </p>
     </header>
 
-    <!-- The whole picture at a glance: one bar, split by status -->
+    <!-- The column headings below give the same counts to screen readers. -->
     <div class="tally" aria-hidden="true">
       <span
         v-for="group in groups"
@@ -45,9 +45,7 @@ const total = capabilities.length
         class="tally-part"
         :class="`is-${group.status}`"
         :style="{ flexGrow: group.items.length }"
-      >
-        <span class="tally-count">{{ group.items.length }}</span>
-      </span>
+      />
     </div>
 
     <div class="ledger">
@@ -99,29 +97,18 @@ const total = capabilities.length
 .tally {
   display: flex;
   gap: 3px;
-  height: 22px;
-  margin-bottom: 40px;
-}
-
-.tally-part {
-  display: flex;
-  align-items: center;
-  min-width: 36px;
-  padding: 0 8px;
-  border-radius: 3px;
-  font-family: var(--h-mono);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+  height: 8px;
+  margin-bottom: 32px;
+  border-radius: 4px;
+  overflow: hidden;
 }
 
 .tally-part.is-shown {
-  color: var(--vp-c-bg);
   background: var(--shown);
 }
 
 .tally-part.is-engine {
-  color: var(--vp-c-text-1);
-  box-shadow: inset 0 0 0 1.5px var(--engine);
+  background: color-mix(in srgb, var(--engine) 20%, var(--vp-c-bg-soft));
 }
 
 .ledger {

@@ -1,9 +1,9 @@
 import type { JsonObject, JsonValue, RuntimeActionCall, RuntimeAddress, RuntimeChoice, RuntimeExpression, RuntimeNode, RuntimeSnapshot, RuntimeState } from '@advjs/types'
 import type { InjectionKey, Ref } from 'vue'
 import type { Story } from '../components/home/data/skins'
-import { computed, inject, ref, shallowRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { createAdvRuntime, runtimeConditionMatches } from '../../../../packages/core/src/runtime/headless'
-import { useTimer } from './home'
+import { prefersReducedMotion, useTimer } from './home'
 
 const SCENE_HOLD = 1700
 const LINE_HOLD = 2400
@@ -34,6 +34,18 @@ export interface VariableChange {
   key: string
   from?: JsonValue
   to?: JsonValue
+}
+
+function formatChange({ key, from, to }: VariableChange) {
+  if (typeof from === 'number' && typeof to === 'number')
+    return `${key} ${to > from ? '+' : ''}${to - from}`
+  if (Array.isArray(from) && Array.isArray(to)) {
+    const added = to.filter(item => !from.includes(item))
+    const removed = from.filter(item => !to.includes(item))
+    if (added.length + removed.length === 1)
+      return `${key} ${added.length ? '+' : '-'} ${JSON.stringify((added.length ? added : removed)[0])}`
+  }
+  return `${key} = ${JSON.stringify(to)}`
 }
 
 /** Writes a compiled condition back the way the script spells it. */
@@ -81,8 +93,50 @@ export const addressKey = (address: RuntimeAddress) => `${address.chapterId}#${a
  * scene heading it passed as its own beat, and remembers which nodes it went through so the
  * project explorer can light up the file and lines that ran, across files and chapters.
  */
-export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
+export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: Ref<HTMLElement | undefined>) {
   const timer = useTimer()
+  const pulseTimer = useTimer()
+  const changeTimer = useTimer()
+  const selectionTimer = useTimer()
+  const selectingId = ref<string | null>(null)
+  const pulseRole = ref<'scene' | 'speaker' | 'choice' | 'narration' | null>(null)
+  const recentChanges = ref<string[]>([])
+  const xray = ref(false)
+  const altHeld = ref(false)
+  const xrayActive = computed(() => xray.value || altHeld.value)
+
+  function toggleXray() {
+    xray.value = !xray.value
+  }
+
+  function onAlt(event: KeyboardEvent) {
+    if (event.key !== 'Alt' || event.repeat)
+      return
+    const target = event.target
+    if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select')))
+      return
+    altHeld.value = active.value || !!scope?.value?.contains(document.activeElement)
+  }
+
+  function releaseAlt() {
+    altHeld.value = false
+  }
+
+  function onKeyup(event: KeyboardEvent) {
+    if (event.key === 'Alt')
+      releaseAlt()
+  }
+
+  onMounted(() => {
+    window.addEventListener('keydown', onAlt)
+    window.addEventListener('keyup', onKeyup)
+    window.addEventListener('blur', releaseAlt)
+  })
+  onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onAlt)
+    window.removeEventListener('keyup', onKeyup)
+    window.removeEventListener('blur', releaseAlt)
+  })
 
   const program = computed(() => story.value.program)
   const nodeAt = (address: RuntimeAddress | undefined): RuntimeNode | undefined =>
@@ -102,7 +156,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
   const passed = ref<string[]>([])
   /** Anchors passed since the story last returned to its entry. */
   const trail = ref<string[]>([])
-  const changes = ref<VariableChange[]>([])
+  const changes = shallowRef<VariableChange[]>([])
   /** The last choice taken, and the chapter it was offered in. */
   const lastChoice = ref<{ chapterId: string, id: string, label: string }>()
   /** Lines shown so far, oldest first: the backlog. */
@@ -166,6 +220,14 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
   function show(record = true) {
     beat.value++
     const node = current.value
+    if (!prefersReducedMotion()) {
+      pulseRole.value = node?.kind === 'dialog'
+        ? 'speaker'
+        : node?.kind === 'choices'
+          ? 'choice'
+          : node?.kind === 'scene' || node?.kind === 'narration' ? node.kind : null
+      pulseTimer.start(() => pulseRole.value = null, 360)
+    }
     if (node?.kind === 'dialog' || node?.kind === 'narration') {
       typed.value = false
       instant.value = false
@@ -214,6 +276,10 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
       .filter(key => JSON.stringify(previous.variables[key]) !== JSON.stringify(next.variables[key]))
       .map(key => ({ key, from: previous.variables[key], to: next.variables[key] }))
 
+    if (record && changes.value.length) {
+      recentChanges.value = changes.value.map(formatChange)
+      changeTimer.start(() => recentChanges.value = [], 1800)
+    }
     show(record)
   }
 
@@ -256,15 +322,44 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
     await run(node.next, () => runtime.next())
   }
 
+  function choiceClass(choice: PlayerChoice) {
+    return {
+      'is-locked': choice.locked,
+      'is-selected': selectingId.value === choice.id,
+      'is-fading': !!selectingId.value && selectingId.value !== choice.id,
+    }
+  }
+
+  let finishSelection: (() => void) | undefined
+  function cancelSelection() {
+    selectionTimer.clear()
+    selectingId.value = null
+    finishSelection?.()
+    finishSelection = undefined
+  }
+
+  onBeforeUnmount(cancelSelection)
   async function choose(choice: PlayerChoice) {
-    if (choice.locked)
+    if (busy || selectingId.value || choice.locked)
       return
+    if (!prefersReducedMotion()) {
+      selectingId.value = choice.id
+      await new Promise<void>((resolve) => {
+        finishSelection = resolve
+        selectionTimer.start(resolve, 220)
+      })
+      if (!selectingId.value)
+        return
+      finishSelection = undefined
+      selectingId.value = null
+    }
     lastChoice.value = { chapterId: chapterId.value, id: choice.id, label: choice.label }
     await run(choice.to, () => runtime.choose(choice.id))
   }
 
   /** Jumps to any node, the way `go()` does: variables stay, the cursor moves. */
   async function jump(to: RuntimeAddress) {
+    cancelSelection()
     if (!started.value)
       await start()
     await run(to, () => runtime.go(to))
@@ -277,6 +372,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
 
   /** Restores a snapshot; the runtime checks it belongs to this story before it accepts it. */
   function load(snapshot: RuntimeSnapshot) {
+    cancelSelection()
     timer.clear()
     try {
       runtime.restore(snapshot)
@@ -292,6 +388,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
    * program starts at `to` with `variables`. The backlog, trail and playhead stay.
    */
   async function continueAt(to: RuntimeAddress, variables: JsonObject) {
+    cancelSelection()
     timer.clear()
     runtime = createAdvRuntime({ program: story.value.program, initialVariables: variables })
     started.value = true
@@ -299,7 +396,12 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
   }
 
   function reset() {
+    cancelSelection()
     timer.clear()
+    pulseTimer.clear()
+    changeTimer.clear()
+    pulseRole.value = null
+    recentChanges.value = []
     runtime = create()
     state.value = runtime.state
     started.value = false
@@ -324,6 +426,8 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
 
   // Start once the stage is on screen, then keep playing while it is.
   watch(active, (on) => {
+    if (!on)
+      releaseAlt()
     if (on && !started.value)
       start()
   })
@@ -340,6 +444,15 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>) {
 
   return {
     story,
+    beat,
+    pulseRole,
+    selectingId,
+    choiceClass,
+    recentChanges,
+    xray,
+    altHeld,
+    xrayActive,
+    toggleXray,
     program,
     state,
     started,

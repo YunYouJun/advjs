@@ -5,6 +5,7 @@ import { preloadAi, useAiMode } from '../../../../composables/ai-mode'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
 import { stationOf, stations } from '../../data/last-tram'
+import HomeChoiceHint from '../../HomeChoiceHint.vue'
 import HomeCity from '../../HomeCity.vue'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 
@@ -14,7 +15,7 @@ defineProps<{ still?: boolean }>()
 const TramAiLayer = defineAsyncComponent(() => import('../../ai/TramAiLayer.vue'))
 
 const t = useHomeCopy()
-const { current, currentId, currentKey, choices, said, typed, instant, auto, trail, next, choose } = usePlayer()
+const { current, currentId, currentKey, choices, choiceClass, said, typed, instant, auto, trail, next, choose } = usePlayer()
 const ai = useAiMode()
 const aiOn = computed(() => !!ai?.on.value)
 
@@ -119,7 +120,6 @@ watch([current, said], () => {
           <span>{{ current.data!.time }}</span>
           <span v-if="current.data!.inOrOut">{{ current.data!.inOrOut }}</span>
         </p>
-        <span class="h-hud scene-anchor">{#{{ currentId }}}</span>
       </div>
     </Transition>
 
@@ -129,12 +129,13 @@ watch([current, said], () => {
         :key="`${currentId}-${choice.id}`"
         type="button"
         class="h-sign"
+        :class="choiceClass(choice)"
         :disabled="choice.locked"
         @click="choose(choice)"
       >
         <span class="h-sign-text">
           <span class="h-sign-label">{{ choice.label }}</span>
-          <span class="h-sign-sub">{{ choice.open ? t.ui.nextStop : choice.target }}</span>
+          <HomeChoiceHint :choice="choice" />
         </span>
         <span class="h-sign-arrow i-ri-arrow-right-line" aria-hidden="true" />
       </button>
@@ -144,6 +145,7 @@ watch([current, said], () => {
       <span v-if="said.speaker" class="h-plate">{{ said.speaker }}</span>
       <HomeTypewriter
         :key="said.key"
+        cadence="default"
         as="p"
         class="said"
         :text="said.text"
@@ -350,10 +352,6 @@ watch([current, said], () => {
   line-height: 1.3;
   letter-spacing: 0.08em;
   white-space: nowrap;
-}
-
-.scene-anchor {
-  color: rgba(255, 177, 59, 0.7);
 }
 
 .scene-enter-active,

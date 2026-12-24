@@ -80,6 +80,9 @@ docs/api
 # and cite them by name in docs/reports/. Prefer an evidence/ directory for local dumps.
 evidence/
 *.xcresult
+Screenshot *.png
+Screen Shot *.png
+截屏*.png
 Screen Recording *.mov
 屏幕录制 *.mov
 

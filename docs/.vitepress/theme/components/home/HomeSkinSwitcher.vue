@@ -131,7 +131,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
   gap: 10px;
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 1240px) {
   .shelf:not(.is-compact) {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
@@ -184,7 +184,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
     box-shadow 0.3s ease;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 960px) {
   .card {
     flex-direction: row;
     gap: 10px;
@@ -217,12 +217,14 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 @media (min-width: 640px) {
   .still {
+    align-self: center;
     width: 64px;
   }
 }
 
 .text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   min-width: 0;
 }
@@ -232,11 +234,12 @@ function onKeydown(event: KeyboardEvent, index: number) {
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+  text-wrap: balance;
+  hyphens: auto;
+  overflow-wrap: break-word;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 960px) {
   .name {
     overflow: hidden;
     font-size: 14px;
@@ -253,9 +256,24 @@ function onKeydown(event: KeyboardEvent, index: number) {
   opacity: 0.65;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 960px) {
   .genre {
     display: block;
+  }
+}
+
+@media (960px <= width < 1360px) {
+  .card {
+    gap: 8px;
+    padding-right: 8px;
+  }
+
+  .still {
+    width: 48px;
+  }
+
+  .name {
+    font-size: 13px;
   }
 }
 
@@ -294,6 +312,21 @@ function onKeydown(event: KeyboardEvent, index: number) {
   font-family: var(--h-mono);
   font-size: 12.5px;
   letter-spacing: 0.04em;
+}
+
+@media (width < 640px) {
+  .adv-home[data-locale='en'] .cards {
+    grid-template-columns: 1fr 1.35fr repeat(3, 1fr);
+  }
+
+  .card {
+    padding-inline: 4px;
+  }
+
+  .is-scifi .name {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
 }
 
 .is-scifi[aria-checked='true']::before,
@@ -390,8 +423,26 @@ function onKeydown(event: KeyboardEvent, index: number) {
   animation: card-hop 0.5s ease-in-out infinite alternate;
 }
 
-:root.dark .card {
+:root:not(.dark) .card:is(.is-tram, .is-scifi):not([aria-checked='true'], :hover, :focus-visible) {
+  filter: saturate(0.45);
+  opacity: 0.92;
+}
+
+:root:not(.dark) .card:is(.is-tram, .is-scifi)[aria-checked='false'] .genre {
+  opacity: 0.86;
+}
+
+:root.dark .card:not([aria-checked='true']) {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+:root.dark .card:not([aria-checked='true'], :hover, :focus-visible) {
+  filter: saturate(0.28) brightness(0.76);
+  opacity: 1;
+}
+
+:root.dark .card[aria-checked='false'] .genre {
+  opacity: 0.94;
 }
 
 /* Compact: the script demo's header */
@@ -414,6 +465,21 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 .is-compact .name {
   font-size: 13px;
+}
+
+@media (min-width: 960px) {
+  .is-compact .cards {
+    gap: 6px;
+  }
+
+  .is-compact .card {
+    gap: 5px;
+    padding-right: 7px;
+  }
+
+  .is-compact .still {
+    width: 36px;
+  }
 }
 
 @media (max-width: 639px) {

@@ -79,12 +79,14 @@
     "desc": "Export to Video",
     "url": "Local player URL",
     "route": "JSON route file",
+    "record": "Write replayable execution record JSON",
     "start": "Start button selector",
     "until": "Stop on entering chapter ID",
     "offset": "Audio offset in ms (negative advances)",
     "delay": "Auto delay (ms)",
     "timeout": "Total timeout (s)",
-    "video_saved": "Video saved to"
+    "video_saved": "Video saved to",
+    "record_saved": "Execution record saved to"
   },
   "config": {
     "desc": "Merge Config to a single file",

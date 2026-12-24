@@ -72,6 +72,8 @@ describe('activity renderer registry', () => {
       'packages/client/components/adv/activity/UnsupportedActivity.vue',
       'plugins/plugin-interactions/client/StarMapActivity.vue',
       'plugins/plugin-interactions/client/CivilizationActivity.vue',
+      'plugins/plugin-interactions/client/DiceCheckActivity.vue',
+      'plugins/plugin-interactions/client/RandomEncounterActivity.vue',
     ]
 
     for (const relPath of activitySfcs) {

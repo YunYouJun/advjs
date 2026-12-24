@@ -1,0 +1,508 @@
+{
+  "title": "同一个房间",
+  "variables": {},
+  "chapters": [
+    {
+      "id": "apartment",
+      "sources": [
+        "adv/chapters/apartment/01-summer.adv.md",
+        "adv/chapters/apartment/02-autumn.adv.md",
+        "adv/chapters/apartment/03-winter.adv.md"
+      ]
+    }
+  ],
+  "files": [
+    "adv.config.json",
+    "adv/chapters/apartment/01-summer.adv.md",
+    "adv/chapters/apartment/02-autumn.adv.md",
+    "adv/chapters/apartment/03-winter.adv.md",
+    "adv/settings/game.json"
+  ],
+  "nodes": {
+    "apartment#living-1996": {
+      "file": "adv/chapters/apartment/01-summer.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "apartment#node-1": {
+      "file": "adv/chapters/apartment/01-summer.adv.md",
+      "lines": [
+        3
+      ]
+    },
+    "apartment#node-2": {
+      "file": "adv/chapters/apartment/01-summer.adv.md",
+      "lines": [
+        5,
+        6
+      ]
+    },
+    "apartment#balcony-1996": {
+      "file": "adv/chapters/apartment/01-summer.adv.md",
+      "lines": [
+        8
+      ]
+    },
+    "apartment#node-4": {
+      "file": "adv/chapters/apartment/01-summer.adv.md",
+      "lines": [
+        10
+      ]
+    },
+    "apartment#node-5": {
+      "file": "adv/chapters/apartment/01-summer.adv.md",
+      "lines": [
+        12,
+        13
+      ]
+    },
+    "apartment#living-2008": {
+      "file": "adv/chapters/apartment/02-autumn.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "apartment#node-7": {
+      "file": "adv/chapters/apartment/02-autumn.adv.md",
+      "lines": [
+        3
+      ]
+    },
+    "apartment#node-8": {
+      "file": "adv/chapters/apartment/02-autumn.adv.md",
+      "lines": [
+        5,
+        6,
+        7
+      ]
+    },
+    "apartment#crib-2008": {
+      "file": "adv/chapters/apartment/02-autumn.adv.md",
+      "lines": [
+        9
+      ]
+    },
+    "apartment#node-10": {
+      "file": "adv/chapters/apartment/02-autumn.adv.md",
+      "lines": [
+        11
+      ]
+    },
+    "apartment#node-11": {
+      "file": "adv/chapters/apartment/02-autumn.adv.md",
+      "lines": [
+        13,
+        14
+      ]
+    },
+    "apartment#living-2026": {
+      "file": "adv/chapters/apartment/03-winter.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "apartment#node-13": {
+      "file": "adv/chapters/apartment/03-winter.adv.md",
+      "lines": [
+        3
+      ]
+    },
+    "apartment#node-14": {
+      "file": "adv/chapters/apartment/03-winter.adv.md",
+      "lines": [
+        5,
+        6
+      ]
+    },
+    "apartment#window-2026": {
+      "file": "adv/chapters/apartment/03-winter.adv.md",
+      "lines": [
+        8
+      ]
+    },
+    "apartment#node-16": {
+      "file": "adv/chapters/apartment/03-winter.adv.md",
+      "lines": [
+        10
+      ]
+    },
+    "apartment#node-17": {
+      "file": "adv/chapters/apartment/03-winter.adv.md",
+      "lines": [
+        12,
+        13
+      ]
+    }
+  },
+  "program": {
+    "schemaVersion": 2,
+    "id": "same-room",
+    "entry": {
+      "chapterId": "apartment",
+      "nodeId": "living-1996"
+    },
+    "chapters": {
+      "apartment": {
+        "id": "apartment",
+        "title": "apartment",
+        "entry": "living-1996",
+        "nodes": {
+          "living-1996": {
+            "id": "living-1996",
+            "kind": "scene",
+            "data": {
+              "place": "客厅",
+              "time": "1996 · 夏",
+              "inOrOut": "内景"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-1"
+            }
+          },
+          "node-1": {
+            "id": "node-1",
+            "kind": "narration",
+            "data": {
+              "text": "电扇转到沙发这一边，电视里的雪花也跟着晃了一下。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-2"
+            }
+          },
+          "node-2": {
+            "id": "node-2",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "去阳台收衣服",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "balcony-1996"
+                  }
+                },
+                {
+                  "id": "choice-2",
+                  "label": "走到 2008 年",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-2008"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "balcony-1996"
+            }
+          },
+          "balcony-1996": {
+            "id": "balcony-1996",
+            "kind": "scene",
+            "data": {
+              "place": "阳台",
+              "time": "1996 · 夏",
+              "inOrOut": "外景"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-4"
+            }
+          },
+          "node-4": {
+            "id": "node-4",
+            "kind": "narration",
+            "data": {
+              "text": "晒衣绳上，父亲的白衬衫在风里鼓起来，像要抱我。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-5"
+            }
+          },
+          "node-5": {
+            "id": "node-5",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "回到沙发旁",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-1996"
+                  }
+                },
+                {
+                  "id": "choice-2",
+                  "label": "走到 2008 年",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-2008"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "living-2008"
+            }
+          },
+          "living-2008": {
+            "id": "living-2008",
+            "kind": "scene",
+            "data": {
+              "place": "客厅",
+              "time": "2008 · 秋",
+              "inOrOut": "内景"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-7"
+            }
+          },
+          "node-7": {
+            "id": "node-7",
+            "kind": "narration",
+            "data": {
+              "text": "书架挤满了。父亲把挂钟的电池取下来，说别吵醒孩子。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-8"
+            }
+          },
+          "node-8": {
+            "id": "node-8",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "轻轻走近摇篮",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "crib-2008"
+                  }
+                },
+                {
+                  "id": "choice-2",
+                  "label": "走到 2026 年",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-2026"
+                  }
+                },
+                {
+                  "id": "choice-3",
+                  "label": "回到 1996 年",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-1996"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "crib-2008"
+            }
+          },
+          "crib-2008": {
+            "id": "crib-2008",
+            "kind": "scene",
+            "data": {
+              "place": "摇篮边",
+              "time": "2008 · 秋",
+              "inOrOut": "内景"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-10"
+            }
+          },
+          "node-10": {
+            "id": "node-10",
+            "kind": "narration",
+            "data": {
+              "text": "她睡着了，小手还攥着外公白衬衫的一角。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-11"
+            }
+          },
+          "node-11": {
+            "id": "node-11",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "回到书架旁",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-2008"
+                  }
+                },
+                {
+                  "id": "choice-2",
+                  "label": "走到 2026 年",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-2026"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "living-2026"
+            }
+          },
+          "living-2026": {
+            "id": "living-2026",
+            "kind": "scene",
+            "data": {
+              "place": "客厅",
+              "time": "2026 · 冬",
+              "inOrOut": "内景"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-13"
+            }
+          },
+          "node-13": {
+            "id": "node-13",
+            "kind": "narration",
+            "data": {
+              "text": "女儿把书桌移到窗前。唱针落下，沙发那头传来父亲年轻时的歌声。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-14"
+            }
+          },
+          "node-14": {
+            "id": "node-14",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "走到窗前",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "window-2026"
+                  }
+                },
+                {
+                  "id": "choice-2",
+                  "label": "回到 2008 年",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-2008"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "window-2026"
+            }
+          },
+          "window-2026": {
+            "id": "window-2026",
+            "kind": "scene",
+            "data": {
+              "place": "窗前",
+              "time": "2026 · 冬",
+              "inOrOut": "内景"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-16"
+            }
+          },
+          "node-16": {
+            "id": "node-16",
+            "kind": "narration",
+            "data": {
+              "text": "她给那盆薄荷留了一盏灯。窗玻璃上，我们三个的影子叠在一起。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "node-17"
+            }
+          },
+          "node-17": {
+            "id": "node-17",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "回到唱机旁",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-2026"
+                  }
+                },
+                {
+                  "id": "choice-2",
+                  "label": "回到 1996 年",
+                  "target": {
+                    "chapterId": "apartment",
+                    "nodeId": "living-1996"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "apartment",
+              "nodeId": "end"
+            }
+          },
+          "end": {
+            "id": "end",
+            "kind": "end"
+          }
+        },
+        "order": [
+          "living-1996",
+          "node-1",
+          "node-2",
+          "balcony-1996",
+          "node-4",
+          "node-5",
+          "living-2008",
+          "node-7",
+          "node-8",
+          "crib-2008",
+          "node-10",
+          "node-11",
+          "living-2026",
+          "node-13",
+          "node-14",
+          "window-2026",
+          "node-16",
+          "node-17",
+          "end"
+        ]
+      }
+    },
+    "requiredPlugins": {},
+    "hash": "cfad9f97d0d54f6676e54d3bb25f5c0c3bbda700675701f1250e0ab4a010ddfd"
+  }
+}

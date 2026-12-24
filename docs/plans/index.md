@@ -37,6 +37,8 @@
 
 ## 运行时、阅读体验与示例
 
+- [交互叙事与视频演化实验计划](./2026-12-24-interactive-narrative-video-experiments)（进行中）：确立可执行交互叙事定位、暂缓公共 Shot IR、补齐可重放执行记录底座并定义四项可终止视频验证实验。
+- [《仓鼠》第一章视频改编实验包](./2026-12-24-hamster-ch1-video-experiment-kit)（待执行）：实验一手工改编材料包，提供第一章锚点、建议镜头表与返工记录表。
 - [阅读跳过与玩家操作移植](./2026-11-18-reading-skip-controls)（已完成，[报告](/reports/2026-11-18-reading-skip-controls)）：浏览器、Editor、Studio 内嵌预览与 Extras 回想控制。
 - [统一运行时基础](./2026-07-16-unified-runtime-foundation)（已完成）：纯数据 `RuntimeProgram` 契约、编译器与确定性 Runtime。
 - [运行时导航、持久化与宿主统一](./2026-07-16-runtime-navigation-persistence-hosts)（基线计划）：精确跳转、快照检查点与 CLI／浏览器宿主统一。

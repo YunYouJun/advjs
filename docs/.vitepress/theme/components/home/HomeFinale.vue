@@ -12,6 +12,7 @@ const { skin } = useHomeSkin()
     <component :is="skinComponents[skin].finale" class="h-skinned" />
 
     <footer class="colophon">
+      <p><a href="/resources/showcases">{{ t.ui.exhibition }}</a></p>
       <p class="thanks">
         So Long, and Thanks for All the <a href="https://sponsors.yunyoujun.cn" target="_blank" rel="noreferrer">Sponsors</a>.
       </p>

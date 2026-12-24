@@ -1,0 +1,9 @@
+{
+  "title": "失物招领处",
+  "entryChapterId": "station",
+  "variables": {
+    "umbrellaStatus": "waiting",
+    "waterRing": false,
+    "claimant": ""
+  }
+}

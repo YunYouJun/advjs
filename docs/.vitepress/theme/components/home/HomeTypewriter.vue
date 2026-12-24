@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import type { TypewriterCadence } from '../../composables/typewriter'
 import { computed, onMounted, watch } from 'vue'
 import { prefersReducedMotion } from '../../composables/home'
+import { computeTypewriterSchedule } from '../../composables/typewriter'
 
 /**
  * Reveals text one character at a time with CSS only, so the text is
@@ -12,6 +14,7 @@ const props = withDefaults(defineProps<{
   as?: string
   /** ms per character */
   speed?: number
+  cadence?: TypewriterCadence
   /** ms before the first character */
   delay?: number
   /** show everything at once */
@@ -19,12 +22,14 @@ const props = withDefaults(defineProps<{
 }>(), {
   as: 'span',
   speed: 36,
+  cadence: 'default',
   delay: 0,
   instant: false,
 })
 
 const emit = defineEmits<{ done: [] }>()
 
+const schedule = computed(() => computeTypewriterSchedule(props.text, props.speed, props.delay, props.cadence))
 const chars = computed(() => Array.from(props.text))
 
 function onEnd(index: number) {
@@ -33,7 +38,7 @@ function onEnd(index: number) {
 }
 
 onMounted(() => {
-  if (props.instant || prefersReducedMotion())
+  if (!chars.value.length || props.instant || prefersReducedMotion())
     emit('done')
 })
 
@@ -55,7 +60,7 @@ watch(() => props.instant, (instant) => {
       v-for="(char, i) in chars"
       :key="i"
       class="h-char"
-      :style="{ '--i': i }"
+      :style="{ '--i': i, '--d': `${schedule.delays[i]}ms` }"
       @animationend="onEnd(i)"
     >{{ char }}</span></span>
   </component>

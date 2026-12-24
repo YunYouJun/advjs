@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useHomeCopy } from '../../composables/home'
 import HomeRich from './HomeRich.vue'
+import LostAndFoundDemo from './LostAndFoundDemo.vue'
 
 type Mode = 'game' | 'embed'
 
@@ -68,6 +69,12 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
         {{ t.modular.lead }}
       </p>
     </header>
+
+    <div class="example">
+      <h3>{{ t.locale === 'en' ? 'Lost and Found' : '失物招领处' }}</h3>
+      <LostAndFoundDemo />
+      <a class="h-link" href="/resources/showcases">{{ t.locale === 'en' ? 'Visit the exhibition' : '前往互动个展查看更多案例' }} →</a>
+    </div>
 
     <div class="modes h-seg" role="tablist" :aria-label="t.modular.modes">
       <button
@@ -163,6 +170,24 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 </template>
 
 <style scoped>
+.example {
+  max-width: 680px;
+  margin: 0 auto 40px;
+}
+
+.example:has(> .lost.both) {
+  max-width: 960px;
+}
+
+.example h3 {
+  margin: 0;
+  font: 600 24px/1.5 var(--h-story);
+}
+
+.example .h-link {
+  margin-top: 12px;
+}
+
 .modes {
   margin-bottom: 20px;
 }

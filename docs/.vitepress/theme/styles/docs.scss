@@ -1,70 +1,331 @@
-// Docs pages share the home page's two type voices, kept quiet enough for reading.
-
+// Shared navigation and reading surfaces
 ::selection {
   background: rgba(37, 149, 233, 0.24);
 }
 
-// Site title in the engine voice
+html {
+  scrollbar-color: color-mix(in srgb, var(--vp-c-text-3) 32%, var(--vp-c-border)) transparent;
+}
+
+html,
+.VPSidebar,
+.VPDoc .aside-container,
+.vp-doc :is(pre, table, .tabs) {
+  scrollbar-width: thin;
+}
+
+.VPNavBar {
+  --vp-nav-bg-color: color-mix(in srgb, var(--vp-c-bg) 96%, transparent);
+  --vp-c-gutter: var(--vp-c-divider);
+  -webkit-backdrop-filter: saturate(1.5) blur(12px);
+  backdrop-filter: saturate(1.5) blur(12px);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    --vp-nav-bg-color: var(--vp-c-bg);
+  }
+}
+
 .VPNavBarTitle .title {
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
 
-// Page and section titles in the story voice.
-.vp-doc h1,
-.vp-doc h2 {
+.adv-nav-lang {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  padding: 0 4px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 4px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  color: var(--vp-c-text-3);
+  vertical-align: 1px;
+}
+
+// Keep search keys concise on narrower desktop viewports alongside ZH badges.
+html[lang^='en'] .VPNavBar {
+  @media (768px <= width < 1400px) {
+    .VPNavBarSearchButton .keys {
+      display: none;
+    }
+  }
+}
+
+// Keep the language badges and all eight navigation entries on one row.
+@media (768px <= width < 1040px) {
+  .VPNavBar .VPNavBarSearchButton .keys {
+    display: none;
+  }
+
+  .VPNavBar .VPNavBarMenu :is(.VPNavBarMenuLink, .VPNavBarMenuGroup > .button) {
+    padding-inline: 7px;
+  }
+}
+
+@media (768px <= width < 960px) {
+  html[lang^='en'] .VPNavBar {
+    .wrapper {
+      padding-inline: 16px;
+    }
+
+    .VPNavBarSearch {
+      padding-left: 8px;
+    }
+
+    .VPNavBarSearchButton .text {
+      display: none;
+    }
+
+    .VPNavBarMenu :is(.VPNavBarMenuLink, .VPNavBarMenuGroup > .button) {
+      padding-inline: 4px;
+    }
+
+    .VPNavBarMenu :is(.VPNavBarMenuLink, .VPNavBarMenuGroup > .button > .text) {
+      font-size: 13px;
+    }
+
+    .adv-nav-lang {
+      margin-left: 3px;
+      padding-inline: 2px;
+    }
+  }
+}
+
+.adv-showcase-page .VPDoc .content-container {
+  max-width: 960px;
+}
+
+.VPSidebar .group + .group {
+  padding-top: 6px;
+}
+
+.VPSidebar .VPSidebarItem.level-0 {
+  padding-bottom: 8px;
+}
+
+.VPSidebarItem.is-link > .item > .link {
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 6px;
+
+  > .text {
+    padding-block: 3px;
+    line-height: 22px;
+  }
+}
+
+.VPSidebarItem.is-active > .item {
+  > .link {
+    background: var(--vp-c-brand-soft);
+
+    > .text {
+      font-weight: 600;
+    }
+  }
+
+  > .indicator {
+    left: -8px;
+    width: 3px;
+    background: var(--vp-c-brand-1);
+  }
+}
+
+.VPDocAsideOutline {
+  .outline-marker {
+    left: -2px;
+    width: 3px;
+    background-color: var(--vp-c-brand-1);
+  }
+
+  .outline-link.active {
+    color: var(--vp-c-brand-1);
+    font-weight: 600;
+  }
+}
+
+.VPDocFooter .pager-link:is(:hover, :focus-visible) {
+  border-color: var(--vp-c-border);
+  background:
+    linear-gradient(90deg, var(--vp-c-brand-3), transparent 80%) top left / 100% 2px no-repeat,
+    var(--vp-c-bg-alt);
+}
+
+// Guide headings use the story voice. Identifiers stay in the system face.
+.vp-doc :is(h1, h2) {
   font-family: var(--adv-font-story);
   letter-spacing: 0.02em;
 }
 
+html[lang^='en'] .vp-doc :is(h1, h2) {
+  font-family: var(--adv-font-story-latin);
+}
+
+html .Layout:is(.adv-api-page, .adv-agui-page) .vp-doc :is(h1, h2) {
+  font-family: var(--adv-font-system);
+  letter-spacing: -0.02em;
+}
+
 .vp-doc h1 {
+  margin-bottom: 20px;
   font-size: 34px;
   font-weight: 900;
   line-height: 1.3;
 }
 
-// Section rule starts in brand blue, like the top line of a dialogue box.
 .vp-doc h2 {
-  position: relative;
-  padding-top: 28px;
-  border-top: 0;
+  --section-inset: 24px;
+  margin-top: 40px;
+  padding-top: var(--section-inset);
   font-size: 25px;
   font-weight: 700;
 
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 1px;
-    background: linear-gradient(90deg, var(--vp-c-brand-3), var(--vp-c-divider) 18%);
+  .header-anchor {
+    top: var(--section-inset);
   }
 }
 
-// Custom containers: a coloured edge instead of a flat tint
-.vp-doc .custom-block {
-  border-width: 0 0 0 3px;
-  border-radius: 4px 12px 12px 4px;
+.Layout:not(.adv-product-page, .adv-api-page) .vp-doc h2 {
+  border-top: 0;
+  background: linear-gradient(90deg, var(--vp-c-brand-3), var(--vp-c-divider) 18%) top left / 100% 1px no-repeat;
 }
 
-.vp-doc .custom-block.tip {
-  border-color: var(--vp-c-brand-3);
+.vp-doc h1 + h2 {
+  --section-inset: 16px;
+  margin-top: 24px;
 }
 
-.vp-doc .custom-block.warning {
-  border-color: var(--vp-c-warning-3);
+:is(.adv-api-page, .adv-agui-page) .vp-doc h1 {
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-.vp-doc .custom-block.danger {
-  border-color: var(--vp-c-danger-3);
+.adv-api-page .vp-doc {
+  li + li {
+    margin-top: 4px;
+  }
+
+  li > a {
+    line-height: 1.8;
+    text-underline-offset: 3px;
+  }
 }
 
-.vp-doc .custom-block.info {
-  border-color: var(--vp-c-default-3);
+.vp-doc {
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 10px 16px;
+  }
+
+  th {
+    border-bottom: 1.5px solid color-mix(in srgb, var(--vp-c-brand-3) 35%, var(--vp-c-divider));
+    background-color: var(--vp-c-bg-soft);
+    color: var(--vp-c-text-1);
+    font-weight: 600;
+  }
+
+  tr:nth-child(2n) {
+    background-color: color-mix(in srgb, var(--vp-c-bg-soft) 55%, var(--vp-c-bg));
+  }
+
+  kbd {
+    display: inline-block;
+    padding: 2px 6px;
+    border: 1px solid var(--vp-c-border);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: var(--vp-c-bg-elv);
+    font: 500 0.875em/1.35 var(--vp-font-family-mono);
+    white-space: nowrap;
+  }
+
+  :not(pre) > code,
+  .vp-code-group .tabs,
+  .vp-code-block-title-bar {
+    border: 1px solid var(--vp-c-divider);
+  }
+
+  @media (min-width: 640px) {
+    div[class*='language-'] {
+      border: 1px solid var(--vp-c-divider);
+    }
+  }
+
+  .vp-code-group {
+    --vp-code-tab-active-bar-color: var(--vp-c-brand-1);
+  }
+
+  .vp-code-group .tabs,
+  .vp-code-block-title-bar {
+    border-bottom: 0;
+    box-shadow: none;
+  }
+
+  blockquote {
+    border-left: 3px solid color-mix(in srgb, var(--vp-c-brand-3) 35%, var(--vp-c-divider));
+  }
+
+  .custom-block {
+    border-width: 0 0 0 3px;
+    border-radius: 4px 12px 12px 4px;
+
+    &.info,
+    &.details {
+      border-left-color: var(--vp-c-text-3);
+    }
+
+    @each $type in tip, note, important, warning, danger, caution {
+      &.#{$type} {
+        border-left-color: var(--vp-c-#{$type}-3);
+      }
+    }
+  }
+
+  .custom-block-title {
+    letter-spacing: 0.04em;
+  }
 }
 
-.vp-doc .custom-block-title {
-  letter-spacing: 0.04em;
+// Mermaid emits ID-scoped rules inside the SVG. Keep explicitly styled nodes intact.
+.vp-doc .mermaid svg {
+  display: block;
+  margin: 24px auto;
+  background: transparent !important;
+
+  .node :is(rect, polygon, circle, ellipse, path):not([style*='fill']),
+  .cluster rect:not([style*='fill']) {
+    fill: var(--vp-c-bg-soft) !important;
+    stroke: var(--vp-c-border) !important;
+  }
+
+  .flowchart-link {
+    stroke: var(--vp-c-text-3) !important;
+  }
+
+  .marker {
+    fill: var(--vp-c-text-3) !important;
+    stroke: var(--vp-c-text-3) !important;
+  }
+
+  :is(.nodeLabel, .edgeLabel, .label text, .cluster-label):not(
+    [style*='color'],
+    [style*='fill'],
+    :is(.node, .cluster):has([style*='fill']) *
+  ) {
+    fill: var(--vp-c-text-1) !important;
+    color: var(--vp-c-text-1) !important;
+  }
+
+  .edgeLabel,
+  .edgeLabel p {
+    background-color: var(--vp-c-bg) !important;
+  }
 }
