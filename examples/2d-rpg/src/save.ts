@@ -6,6 +6,7 @@ export interface Progress {
   position: Point
   signal: Signal | null
   story?: RuntimeSnapshot
+  mail?: { snapshot: RuntimeSnapshot, open: boolean }
 }
 
 export const saveKey = 'advjs:example:fog-harbor:1'
@@ -27,5 +28,8 @@ export function readProgress(raw: string | null): Progress {
     throw new Error('Invalid map save')
   }
   // openQuest delegates story schema, program hash and cursor checks to runtime.restore().
-  return { position: { x: position.x, y: position.y }, signal: data.signal, story: data.story }
+  const mail = data.signal && !data.story && data.mail?.snapshot
+    ? { snapshot: data.mail.snapshot, open: data.mail.open === true }
+    : undefined
+  return { position: { x: position.x, y: position.y }, signal: data.signal, story: data.story, mail }
 }

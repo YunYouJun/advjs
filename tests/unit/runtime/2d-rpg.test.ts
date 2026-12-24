@@ -1,8 +1,10 @@
-import type { RuntimeProgram } from '@advjs/types'
+import type { RuntimeProgram, RuntimeSnapshot } from '@advjs/types'
 import type { Point, Signal } from '../../../examples/2d-rpg/src/map'
 import { readFile } from 'node:fs/promises'
+import { visibleRuntimeChoices } from '@advjs/core/runtime'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { compileHarbor } from '../../../examples/2d-rpg/compile'
+import { compileDelivery, compileHarbor } from '../../../examples/2d-rpg/compile'
+import { letterSnapshot, openLetter, rereadLetter } from '../../../examples/2d-rpg/src/letter'
 import { approach, near, places, route, spawn, step, tile } from '../../../examples/2d-rpg/src/map'
 import { openQuest } from '../../../examples/2d-rpg/src/quest'
 import { fresh, readProgress } from '../../../examples/2d-rpg/src/save'
@@ -10,8 +12,12 @@ import { createWalker } from '../../../examples/2d-rpg/src/walker'
 
 const source = new URL('../../../examples/2d-rpg/src/harbor.adv.md', import.meta.url)
 let program: RuntimeProgram
+let original: RuntimeProgram
+let delivery: RuntimeProgram
 beforeAll(async () => {
   program = await compileHarbor(await readFile(source, 'utf8'))
+  original = await compileHarbor(await readFile(new URL('../../fixtures/harbor/v1.adv.md', import.meta.url), 'utf8'))
+  delivery = await compileDelivery(await readFile(new URL('./delivery.adv.md', source), 'utf8'))
 })
 
 async function begin() {
@@ -22,7 +28,132 @@ async function begin() {
   return quest
 }
 
+describe('the letter at the window', () => {
+  it('keeps repeated readings inside the shared save budget without losing the clue or cursor', async () => {
+    const route = await rereadLetter(delivery, 'lamp')
+    for (let i = 0; i < 23; i++) {
+      for (const id of ['inspect-postcard', 'remember-postcard', 'reread-letter']) {
+        while (route.state.status === 'playing')
+          await route.next()
+        await route.choose(id)
+        letterSnapshot(route)
+      }
+    }
+    expect(route.state.choices.length).toBeLessThan(64)
+    const raw = JSON.stringify({ signal: 'lamp', position: approach.lamp, mail: { snapshot: letterSnapshot(route), open: true } })
+    const loaded = await openLetter(delivery, 'lamp', readProgress(raw).mail?.snapshot)
+    expect(loaded.state).toEqual(route.state)
+    expect(loaded.state.variables).toMatchObject({ readCount: 23, signal: 'lamp', clueFound: true })
+  })
+
+  it.each(['lamp', 'bell'] as const)('keeps both Starter endings reachable after %s', async (signal) => {
+    const route = await openLetter(delivery, signal)
+    const lamp = signal === 'lamp'
+    expect(route.current?.data?.text).toContain(lamp ? '小灯' : '船舷')
+    await expect(openLetter(delivery, lamp ? 'bell' : 'lamp', route.snapshot())).rejects.toThrow()
+    async function choose(id: string) {
+      while (route.state.status === 'playing')
+        await route.next()
+      expect(route.state.status).toBe('waiting-choice')
+      expect(visibleRuntimeChoices(route.current?.data, route.state).map(option => option.id)).toContain(id)
+      await route.choose(id)
+    }
+    await choose('deliver')
+    expect(route.current?.data?.text).toContain('「云乐」小蓝印')
+    await route.next()
+    expect(route.current?.data?.text).toContain(lamp ? '两颗星' : '敲门')
+    await choose('read-letter')
+    expect(route.state.cursor.chapterId).toBe('letter')
+    expect(route.current?.data?.text).toContain('替明天的我保存一点今天的光')
+    await choose('read-faint-writing')
+    await choose('finish-reading')
+    while (route.state.status === 'playing')
+      await route.next()
+    expect(visibleRuntimeChoices(route.current?.data, route.state).map(choice => choice.id)).toEqual(['reread-letter', 'keep-letter'])
+    const progress = readProgress(JSON.stringify({ position: approach[signal], signal, mail: { snapshot: route.snapshot(), open: true } }))
+    const deferred = await openLetter(delivery, signal, progress.mail?.snapshot)
+    expect(deferred.state).toEqual(route.state)
+    expect(deferred.timeline()).toEqual(route.timeline())
+    await deferred.choose('keep-letter')
+    while (deferred.state.status === 'playing')
+      await deferred.next()
+    expect(deferred.state.status).toBe('ended')
+    expect(deferred.state.variables.ending).toBe('keep-letter')
+    expect(deferred.current?.data?.text).toContain('留一封未拆的信')
+
+    await choose('reread-letter')
+    await choose('inspect-postcard')
+    expect(route.current?.data?.text).toContain('邮戳没有城市名')
+    await choose('remember-postcard')
+    await choose('understand-letter')
+    await choose('confirm-letter')
+    await choose('understand-letter')
+    await choose('send-light')
+    while (route.state.status === 'playing')
+      await route.next()
+    expect(route.state.status).toBe('ended')
+    expect(route.state.variables).toMatchObject({ ending: 'send-light', clueFound: true, readCount: 2, signal })
+    expect(route.current?.data?.text).toContain('把光寄回明天')
+    expect(route.state.variables.echo).toContain(lamp ? '碎金' : '笃、笃')
+    expect(route.state.variables.echo).toBe(deferred.state.variables.echo)
+    const reread = await rereadLetter(delivery, signal)
+    expect(reread.state.cursor.chapterId).toBe('letter')
+    expect(reread.state.variables).toMatchObject({ clueFound: false, readCount: 0, ending: '', signal, echo: route.state.variables.echo })
+  })
+})
+
 describe('harbor RPG host', () => {
+  it('only migrates the published program pair, whose execution graphs differ solely in dialogue', async () => {
+    function graph(input: RuntimeProgram) {
+      const copy = structuredClone(input)
+      copy.hash = ''
+      for (const node of Object.values(copy.chapters.pier.nodes)) {
+        if (node.kind === 'dialog' && node.data)
+          delete node.data.text
+      }
+      return copy
+    }
+    expect(original.hash).not.toBe(program.hash)
+    expect(graph(original)).toEqual(graph(program))
+    const v1 = (await openQuest(original)).snapshot()
+    await expect(openQuest({ ...program, hash: 'future' }, v1)).rejects.toThrow()
+    await expect(openQuest(program, { ...v1, program: { id: 'other', hash: original.hash } })).rejects.toThrow()
+    v1.state.cursor.nodeId = 'unknown'
+    await expect(openQuest(program, v1)).rejects.toThrow()
+  })
+
+  it('preserves the exact cursor, choices and outstanding request across the prequel release', async () => {
+    async function upgrade(before: RuntimeSnapshot) {
+      const restored = await openQuest(program, before)
+      expect(restored.snapshot().state).toEqual(before.state)
+      expect(restored.snapshot().program.hash).toBe(program.hash)
+      expect(before.program.hash).toBe(original.hash)
+      return restored
+    }
+
+    const v1 = await openQuest(original)
+    await upgrade(v1.snapshot())
+    await v1.next()
+    const choice = v1.snapshot()
+    await upgrade(choice)
+    await v1.choose('later')
+    await upgrade(v1.snapshot())
+    const guide = await openQuest(original, choice)
+    await guide.choose('guide')
+    await upgrade(guide.snapshot())
+    await guide.next()
+    const pending = guide.snapshot()
+    const request = pending.state.pendingActivity!
+    for (const signal of ['lamp', 'bell'] as const) {
+      const active = await upgrade(pending)
+      expect(await active.signal(request.id, signal, approach[signal])).toBe(true)
+      expect(await active.signal(request.id, signal, approach[signal])).toBe(false)
+      const result = await openQuest(original, pending)
+      await result.signal(request.id, signal, approach[signal])
+      expect((await upgrade(result.snapshot())).frame()).toEqual(active.frame())
+    }
+  })
+
   it('resumes the choice and leaves without requesting a signal', async () => {
     const initial = await begin()
     const saved = readProgress(JSON.stringify({ ...fresh(), story: initial.snapshot() }))

@@ -26,6 +26,19 @@ export type Frame
     | { kind: 'explore', requestId: string }
     | { kind: 'end' }
 
+// Only the dialogue changed between these two shipped versions. The fixture
+// test compares the complete graphs, including activity and choice IDs.
+const firstRelease = '2db4abc1d07e94d47fcafc8abaca9b8af42ab98c57cb74e27e71fdfcde989eee'
+const prequel = 'b13b318a308c8f2149a2901a442845fc41e93b1e02fde39b6061af35c3f64d3b'
+
+function upgradePier(save: RuntimeSnapshot, program: RuntimeProgram): RuntimeSnapshot {
+  if (program.id !== 'fog-harbor' || program.hash !== prequel
+    || save.program.id !== program.id || save.program.hash !== firstRelease) {
+    return save
+  }
+  return { ...save, program: { id: program.id, hash: program.hash } }
+}
+
 export async function openQuest(program: RuntimeProgram, save?: RuntimeSnapshot) {
   const runtime = createAdvRuntime({
     program,
@@ -35,7 +48,7 @@ export async function openQuest(program: RuntimeProgram, save?: RuntimeSnapshot)
     maxTraceEntries: 0,
   })
   if (save)
-    runtime.restore(save)
+    runtime.restore(upgradePier(save, program))
   else
     await runtime.start()
 

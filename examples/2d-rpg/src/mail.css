@@ -1,0 +1,224 @@
+#mail {
+  --ink: #1a203f;
+  --border: repeating-linear-gradient(
+    135deg,
+    #e97767 0 11px,
+    transparent 11px 20px,
+    #6789c0 20px 31px,
+    transparent 31px 40px
+  );
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--night);
+  grid-template-rows: minmax(84px, 1fr) auto;
+}
+#mail[open] {
+  display: grid;
+}
+#mail-scene {
+  background: center 76% / cover url('./assets/dawn.webp');
+}
+#mail:not([data-chapter='delivery']) #mail-scene {
+  background-image: url('./assets/afternoon.webp');
+}
+.mail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) var(--pad) 36px max(var(--pad), env(safe-area-inset-left));
+  background: linear-gradient(#0e112bf2, #0e112b99 55%, transparent);
+}
+#chapter {
+  outline: none;
+  font-size: clamp(17px, 5vw, 26px);
+  color: #fff9ef;
+  text-shadow: 0 1px 4px var(--night);
+}
+#return {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 16px;
+  color: var(--gold);
+  border: 1.5px solid;
+  background: #161931db;
+  box-shadow: none;
+}
+#return::before,
+#responses .next::after {
+  content: '';
+  display: inline-block;
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 0.15em solid;
+  border-top: 0.15em solid;
+}
+#return::before {
+  transform: rotate(-135deg);
+  margin-right: 5px;
+}
+.paper {
+  --gutter: clamp(18px, 5vw, 48px);
+  position: relative;
+  background: #fff1da;
+  color: var(--ink);
+  padding: calc(var(--gutter) + 8px) var(--gutter) max(var(--gutter), env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: clamp(248px, 35dvh, 388px);
+  line-height: 1.55;
+  font-size: clamp(17px, 4.6vw, 21px);
+  font-weight: 500;
+}
+.paper::before {
+  content: '';
+  position: absolute;
+  inset: 3px 0 auto;
+  height: 8px;
+  background: var(--border);
+}
+.paper h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 1.2em;
+  line-height: 1.3;
+  letter-spacing: 0.035em;
+}
+#xiaoyun {
+  width: clamp(52px, 17vw, 82px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #bbc9f3;
+}
+.receipt h3::after {
+  content: '云乐';
+  margin-left: auto;
+  margin-right: 4px;
+  padding: 3px 6px;
+  color: #395e96;
+  border: 3px double;
+  border-radius: 3px;
+  transform: rotate(-7deg);
+  font:
+    800 0.85em/1.1 'Songti SC',
+    serif;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+#passage:not(:empty) {
+  margin-top: 10px;
+}
+#responses {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#responses button {
+  color: var(--ink);
+  border-color: #b06c29;
+  background: #ffca6e;
+  box-shadow:
+    inset 0 0 0 2px #ffde8e,
+    0 3px 0 #77462a55;
+}
+#responses button:only-child {
+  align-self: flex-end;
+  min-width: 124px;
+  font-size: 1.1em;
+}
+#responses button:focus-visible {
+  outline-color: #244e80;
+}
+#responses .secondary {
+  background: transparent;
+  border-color: #aa9371;
+  box-shadow: none;
+}
+#responses button:active {
+  background: #ebb160;
+}
+#responses .next {
+  filter: none;
+  transform: none;
+}
+#responses .next::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+#responses .next::after {
+  transform: rotate(45deg);
+  margin-left: 10px;
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 380px) {
+  #mail {
+    grid-template-rows: 1fr;
+    grid-template-columns: min(52%, 86dvh) 1fr;
+  }
+  .paper {
+    --gutter: clamp(16px, 4vw, 56px);
+    padding: max(var(--gutter), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
+      max(var(--gutter), env(safe-area-inset-bottom)) calc(var(--gutter) + 8px);
+    justify-content: center;
+    gap: clamp(24px, 5vh, 60px);
+  }
+  .paper::before {
+    inset: 0 auto 0 3px;
+    height: auto;
+    width: 8px;
+  }
+  .paper > div {
+    width: min(100%, 32em);
+    margin-inline: auto;
+  }
+  @media (max-width: 479px) {
+    #mail {
+      grid-template-columns: 42% 1fr;
+    }
+  }
+}
+@media (max-height: 500px), (max-width: 349px) {
+  #chapter {
+    font-size: 17px;
+  }
+  #return {
+    padding-inline: 10px;
+    font-size: 15px;
+  }
+  .paper {
+    --gutter: 16px;
+    font-size: 17px;
+    line-height: 1.45;
+    gap: 12px;
+    min-height: 224px;
+  }
+  #xiaoyun {
+    width: 46px;
+  }
+  .receipt h3 {
+    gap: 6px;
+    font-size: 18px;
+  }
+  #responses button {
+    min-height: 44px;
+    font-size: 16px;
+    padding: 7px 10px;
+  }
+  #responses button:only-child {
+    font-size: 17px;
+  }
+}

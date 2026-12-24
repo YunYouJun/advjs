@@ -12,6 +12,7 @@ function element<T extends HTMLElement = HTMLElement>(id: string) {
 }
 const canvas = element<HTMLCanvasElement>('world')
 const story = element<HTMLDialogElement>('story')
+const mail = element<HTMLDialogElement>('mail')
 const menu = element<HTMLDialogElement>('menu')
 const scene = createScene(canvas)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -59,7 +60,7 @@ function task() {
   return progress.signal ? 'done' : frame?.kind === 'explore' ? 'signal' : 'talk'
 }
 function canWalk() {
-  return !busy && !menu.open && !story.open
+  return !busy && !menu.open && !story.open && !mail.open
 }
 function button(label: string, action: () => void) {
   const el = document.createElement('button')
@@ -79,6 +80,8 @@ const controls = {
   bell: button('', () => interact('bell')),
 }
 const replay = button('再玩一次', () => openMenu(true))
+const deliver = button('', visit)
+deliver.className = 'primary'
 function destinations(): Destination[] {
   if (progress.signal)
     return []
@@ -91,7 +94,7 @@ function touchHint(walking: boolean, ready?: Destination) {
   if (walking)
     return destination ? `正在${labels[destination].travel}，抵达后再点一次` : '沿路标行走，可随时点别处改道'
   if (progress.signal)
-    return '邮船已靠岸，点地面继续探索'
+    return progress.mail ? '回到窗边，或点地面继续探索' : '带上邮袋，去云乐坊找小云'
   if (!ready)
     return '点按钮自动前往，到达后再点一次'
   if (ready === 'keeper' && !destination)
@@ -146,7 +149,8 @@ function show() {
     done: progress.signal === 'lamp' ? '灯火引航 · 邮船已靠岸' : '钟声引航 · 邮船已靠岸',
   }[task()]
   updateLabels()
-  const actions = progress.signal ? [replay] : destinations().map(place => controls[place])
+  deliver.textContent = !progress.mail ? '送信给小云' : progress.mail.snapshot.state?.status === 'ended' ? '重读来信' : '继续读信'
+  const actions = progress.signal ? [deliver, replay] : destinations().map(place => controls[place])
   element('actions').replaceChildren(...actions)
   const current = frame
   if (current?.kind === 'dialog' || current?.kind === 'choice') {
@@ -226,6 +230,36 @@ function talk() {
     }
   })
 }
+
+async function visit() {
+  if (!canWalk() || !progress.signal || progress.story)
+    return
+  stop()
+  busy = true
+  try {
+    const { showLetter } = await import('./mail')
+    if (controller.signal.aborted)
+      return
+    await showLetter(mail, progress.signal, progress.mail, (snapshot) => {
+      progress.mail = { snapshot, open: true }
+      save()
+    })
+  }
+  catch {
+    notify('暂时无法打开来信，请稍后再试。')
+  }
+  finally {
+    busy = false
+  }
+}
+mail.onclose = () => {
+  if (mail.open || !progress.mail)
+    return
+  progress.mail.open = false
+  save()
+  show()
+}
+
 function interact(place: Destination) {
   if (!canWalk() || !destinations().includes(place))
     return
@@ -290,6 +324,8 @@ canvas.addEventListener('keydown', (event) => {
   const place = destinations().find(target => near(walker.position, target))
   if (place)
     interact(place)
+  else if (progress.signal)
+    void visit()
 }, events)
 canvas.addEventListener('keyup', event => walker.keyUp(event.code), events)
 canvas.addEventListener('blur', (event) => {
@@ -369,7 +405,7 @@ function paint(now: number) {
   }
   if (wasMoving && !moving)
     save()
-  if (redraw || moving || wasMoving || !reduced.matches)
+  if (!mail.open && (redraw || moving || wasMoving || !reduced.matches))
     draw(now, moving)
   wasMoving = moving
   handle = requestAnimationFrame(paint)
@@ -386,10 +422,14 @@ resize.observe(canvas)
 scene.resize()
 draw(previous, false)
 handle = requestAnimationFrame(paint)
-if (progress.story)
+if (progress.story) {
   void talk()
-else
+}
+else {
   show()
+  if (progress.mail?.open)
+    void visit()
+}
 
 import.meta.hot?.dispose(() => {
   controller.abort()
