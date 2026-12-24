@@ -1,9 +1,10 @@
 import type { MediaJobAdmissionDecision, MediaJobAdmissionRequest, MediaJobAdmissionState } from './contracts'
-import { DEFAULT_VERIFIER_ROOT, isSafeVerifierReadPath, isSafeVerifierWritePath, resolveVerifierProjectRoot } from '../verifier/paths'
+import { isSafeVerifierReadPath, isSafeVerifierWritePath } from '../verifier/paths'
 import {
   deepFreezeMedia,
   MEDIA_ORIGIN_KINDS,
   MediaLifecycleError,
+  normalizeStrictMediaRoot,
   readBoolean,
   readMember,
   readNonEmptyString,
@@ -84,10 +85,10 @@ const TOOL_ALLOWED_ARTIFACTS: Readonly<Record<JointAuthorityTool, readonly Joint
   'dispatch-media-job': Object.freeze(['media-image', 'media-voice-take'] as const),
 })
 
-/** Explicit capability → permitted tools mapping (S6). Prevents cross-capability authorization. */
-const CAPABILITY_ALLOWED_TOOLS: Readonly<Record<string, readonly JointAuthorityTool[]>> = Object.freeze({
+/** Explicit capability → permitted tools mapping (S6). Null-prototype prevents inherited-property lookups. */
+const CAPABILITY_ALLOWED_TOOLS: Readonly<Record<string, readonly JointAuthorityTool[]>> = Object.freeze(Object.assign(Object.create(null), {
   'manual-import': Object.freeze(['stage-media', 'adopt-media', 'adopt-voice-take', 'edit-voice-settings', 'run-verifier', 'read-project'] as const),
-  'generate-outline': Object.freeze(['read-project', 'edit-project', 'edit-story', 'run-verifier'] as const),
+  'generate-outline': Object.freeze(['read-project', 'edit-story', 'run-verifier'] as const),
   'generate-chapter-draft': Object.freeze(['read-project', 'edit-story', 'run-verifier'] as const),
   'suggest-plot': Object.freeze(['read-project', 'run-verifier'] as const),
   'simulate-roleplay': Object.freeze(['read-project', 'run-verifier'] as const),
@@ -95,25 +96,13 @@ const CAPABILITY_ALLOWED_TOOLS: Readonly<Record<string, readonly JointAuthorityT
   'edit-character': Object.freeze(['read-project', 'edit-character', 'run-verifier'] as const),
   'edit-voice': Object.freeze(['read-project', 'edit-voice-settings', 'run-verifier'] as const),
   'dispatch-media-job': Object.freeze(['read-project', 'stage-media', 'dispatch-media-job', 'adopt-media', 'adopt-voice-take', 'run-verifier'] as const),
-})
+}))
 
 const READ_ONLY_TOOLS = new Set<JointAuthorityTool>(['read-project', 'run-verifier'])
 const VOICE_SETTINGS_FILES = new Set(['audio/pronunciation.json', 'audio/voice-profiles.json'])
+const PROJECT_SETTINGS_FILES = new Set(['world.md', 'glossary.md', 'settings/game.json', 'game.config.json'])
 const ADMISSION_OPERATIONS = Object.freeze(['dispatch', 'query', 'cancel', 'reconcile'] as const)
 const OPERATION_KINDS = Object.freeze(['create', 'modify', 'delete'] as const)
-
-function normalizeRootOnce(rawRoot: unknown): string {
-  if (rawRoot === undefined)
-    return DEFAULT_VERIFIER_ROOT
-  if (typeof rawRoot !== 'string' || !rawRoot.trim())
-    throw new MediaLifecycleError('invalid_authority', 'Invalid project root')
-  if (rawRoot.startsWith('/') || rawRoot.includes('\\') || /^[a-z]:/iu.test(rawRoot))
-    throw new MediaLifecycleError('invalid_authority', `Unsafe project root: ${rawRoot}`)
-  const segments = rawRoot.split('/')
-  if (segments.includes('..'))
-    throw new MediaLifecycleError('invalid_authority', `Unsafe project root: ${rawRoot}`)
-  return resolveVerifierProjectRoot({ 'adv.config.json': JSON.stringify({ root: rawRoot }) })
-}
 
 function relativeToRoot(path: string, root: string): string | undefined {
   const prefix = `${root}/`
@@ -130,6 +119,15 @@ function isCatalogPath(path: string, root: string): boolean {
 function isScenePath(path: string, root: string): boolean {
   const rel = relativeToRoot(path, root)
   return Boolean(rel && /^scenes\/[^/]+\.md$/.test(rel))
+}
+
+function isOutlinePath(path: string, root: string): boolean {
+  return relativeToRoot(path, root) === 'outline.md'
+}
+
+function isProjectSettingsPath(path: string, root: string): boolean {
+  const rel = relativeToRoot(path, root)
+  return Boolean(rel && PROJECT_SETTINGS_FILES.has(rel))
 }
 
 function isCharacterPath(path: string, root: string): boolean {
@@ -167,24 +165,13 @@ function captureOperationsMap(raw: unknown): Record<string, 'create' | 'modify' 
   return ops
 }
 
-/**
- * Derive host capabilities required for a given tool, artifact kind, and path set.
- * Uses normalized root consistently across path validation and capability derivation.
- */
-export function deriveRequiredHostCapabilities(input: {
-  tool: JointAuthorityTool
-  artifactKind: JointAuthorityArtifactKind
-  paths: readonly string[]
-  root?: string
-  operations?: Readonly<Record<string, 'create' | 'modify' | 'delete'>>
-}): readonly JointHostCapability[] {
-  const source = readPlainRecord(input, 'deriveRequiredHostCapabilities', ['tool', 'artifactKind', 'paths', 'root', 'operations'])
-  const tool = readMember(source.tool, JOINT_AUTHORITY_TOOLS, 'tool')
-  const artifactKind = readMember(source.artifactKind, JOINT_AUTHORITY_ARTIFACT_KINDS, 'artifactKind')
-  const paths = readPlainArray(source.paths, 'paths', 256).map((item, i) => readNonEmptyString(item, `paths[${i}]`, 512))
-  const root = normalizeRootOnce(source.root)
-  const operations = captureOperationsMap(source.operations)
-
+function deriveRequiredHostCapabilitiesNormalized(
+  tool: JointAuthorityTool,
+  artifactKind: JointAuthorityArtifactKind,
+  paths: readonly string[],
+  root: string,
+  operations: Readonly<Record<string, 'create' | 'modify' | 'delete'>>,
+): readonly JointHostCapability[] {
   const needed = new Set<JointHostCapability>()
   if (READ_ONLY_TOOLS.has(tool)) {
     needed.add('read-source')
@@ -226,10 +213,32 @@ export function deriveRequiredHostCapabilities(input: {
   return Object.freeze([...needed].sort())
 }
 
+/**
+ * Derive host capabilities required for a given tool, artifact kind, and path set.
+ * Uses normalized root consistently across path validation and capability derivation.
+ */
+export function deriveRequiredHostCapabilities(input: {
+  tool: JointAuthorityTool
+  artifactKind: JointAuthorityArtifactKind
+  paths: readonly string[]
+  root?: string
+  operations?: Readonly<Record<string, 'create' | 'modify' | 'delete'>>
+}): readonly JointHostCapability[] {
+  const source = readPlainRecord(input, 'deriveRequiredHostCapabilities', ['tool', 'artifactKind', 'paths', 'root', 'operations'])
+  const tool = readMember(source.tool, JOINT_AUTHORITY_TOOLS, 'tool')
+  const artifactKind = readMember(source.artifactKind, JOINT_AUTHORITY_ARTIFACT_KINDS, 'artifactKind')
+  const paths = readPlainArray(source.paths, 'paths', 256).map((item, i) => readNonEmptyString(item, `paths[${i}]`, 512))
+  const root = normalizeStrictMediaRoot(source.root)
+  const operations = captureOperationsMap(source.operations)
+  return deriveRequiredHostCapabilitiesNormalized(tool, artifactKind, paths, root, operations)
+}
+
 function validateToolPathScope(
+  capability: string,
   tool: JointAuthorityTool,
   artifactKind: JointAuthorityArtifactKind,
   path: string,
+  operation: 'create' | 'modify' | 'delete',
   root: string,
 ): string | undefined {
   if (READ_ONLY_TOOLS.has(tool)) {
@@ -242,6 +251,11 @@ function validateToolPathScope(
     return `Write path is not allowed for ${tool}: ${path}`
 
   if (tool === 'edit-story' || (tool === 'edit-project' && artifactKind === 'story')) {
+    if (capability === 'generate-outline') {
+      return isOutlinePath(path, root)
+        ? undefined
+        : `generate-outline may only modify ${root}/outline.md, got ${path}`
+    }
     return isChapterPath(path, root)
       ? undefined
       : `${tool} with story artifact may only modify chapter files: ${path}`
@@ -271,14 +285,16 @@ function validateToolPathScope(
       : `adopt-voice-take may only write catalog or voice-ledger files: ${path}`
   }
   if (tool === 'stage-media' || tool === 'dispatch-media-job') {
-    return isCatalogPath(path, root) || isScenePath(path, root) || isVoiceLedgerPath(path, root) || isCharacterPath(path, root) || isChapterPath(path, root)
+    if (operation === 'delete')
+      return `${tool} cannot delete project files: ${path}`
+    return isCatalogPath(path, root) || isScenePath(path, root) || isVoiceLedgerPath(path, root)
       ? undefined
       : `Path is outside media brief/staging scope: ${path}`
   }
-  // edit-project with artifactKind === 'project' still requires dedicated authority for catalog/audio/consent files.
-  if (isCatalogPath(path, root) || isAudioPath(path, root))
-    return `edit-project cannot directly modify catalog or audio records: ${path}`
-  return undefined
+  // edit-project with artifactKind === 'project' may only touch project-level narrative settings files.
+  return isProjectSettingsPath(path, root)
+    ? undefined
+    : `edit-project cannot modify non-settings path: ${path}`
 }
 
 function denied(
@@ -327,7 +343,7 @@ export function evaluateJointAuthority(
     tool = readMember(req.tool, JOINT_AUTHORITY_TOOLS, 'tool')
     artifactKind = readMember(req.artifactKind, JOINT_AUTHORITY_ARTIFACT_KINDS, 'artifactKind')
     paths = readPlainArray(req.paths, 'paths', 256).map((item, i) => readNonEmptyString(item, `paths[${i}]`, 512))
-    root = normalizeRootOnce(req.root)
+    root = normalizeStrictMediaRoot(req.root)
     hostCapabilities = readPlainArray(req.hostCapabilities, 'hostCapabilities', 32).map(
       (item, i) => readMember(item, JOINT_HOST_CAPABILITIES, `hostCapabilities[${i}]`),
     )
@@ -337,19 +353,13 @@ export function evaluateJointAuthority(
     return denied(cause instanceof Error ? cause.message : 'Invalid authority request')
   }
 
-  const requiredHostCapabilities = deriveRequiredHostCapabilities({
-    tool,
-    artifactKind,
-    paths,
-    root,
-    operations,
-  })
+  const requiredHostCapabilities = deriveRequiredHostCapabilitiesNormalized(tool, artifactKind, paths, root, operations)
   const hostSet = new Set(hostCapabilities)
   const missingHostCapabilities = Object.freeze(
     requiredHostCapabilities.filter(cap => !hostSet.has(cap)),
   )
 
-  const permittedTools = CAPABILITY_ALLOWED_TOOLS[capability]
+  const permittedTools = Object.hasOwn(CAPABILITY_ALLOWED_TOOLS, capability) ? CAPABILITY_ALLOWED_TOOLS[capability] : undefined
   if (!permittedTools)
     return denied(`Unknown or unregistered capability: ${capability}`, requiredHostCapabilities, missingHostCapabilities)
 
@@ -368,7 +378,7 @@ export function evaluateJointAuthority(
     return denied(`Mutating tool ${tool} requires at least one validated target path`, requiredHostCapabilities, missingHostCapabilities)
 
   for (const path of paths) {
-    const scopeError = validateToolPathScope(tool, artifactKind, path, root)
+    const scopeError = validateToolPathScope(capability, tool, artifactKind, path, operations[path] ?? 'modify', root)
     if (scopeError)
       return denied(scopeError, requiredHostCapabilities, missingHostCapabilities)
   }

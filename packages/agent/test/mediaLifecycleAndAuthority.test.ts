@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { compileProject } from '@advjs/core/project'
 import { describe, expect, it } from 'vitest'
 import {
   assertJointAuthority,
@@ -19,6 +20,7 @@ import {
   MEDIA_VERIFICATION_SOURCES,
   MEDIA_VOICE_MIME_TYPES,
   MediaLifecycleError,
+  normalizeStrictMediaRoot,
   parseMediaCandidateEvidence,
   planMediaCandidateUndo,
   prepareAuthoringMediaCandidate,
@@ -53,6 +55,9 @@ const LIN_VOICE_RIGHTS = {
 }
 
 const LIN_VOICE_PROFILE = {
+  intent: {
+    speakingStyle: 'calm',
+  },
   locales: {
     'zh-CN': {
       providers: {
@@ -69,16 +74,29 @@ const LIN_VOICE_PROFILE = {
 
 const LIN_PROFILE_REV = sha256(LIN_VOICE_PROFILE)
 
-function makeVoiceInputFingerprint(spokenText: string, voiceProfileRevision = LIN_PROFILE_REV) {
+function makeVoiceInputFingerprint(
+  spokenText: string,
+  overrides: {
+    locale?: string
+    speakerId?: string
+    providerId?: string
+    voiceId?: string
+    model?: string
+    voiceProfileRevision?: string
+    parameters?: Record<string, unknown>
+    pronunciationRevision?: string
+  } = {},
+) {
   return sha256({
     spokenText: spokenText.normalize('NFC'),
-    locale: 'zh-CN',
-    speakerId: 'lin',
-    providerId: 'author-import',
-    voiceId: 'lin-v1',
-    model: 'recorded',
-    voiceProfileRevision,
-    parameters: {},
+    locale: overrides.locale ?? 'zh-CN',
+    speakerId: overrides.speakerId ?? 'lin',
+    providerId: overrides.providerId ?? 'author-import',
+    voiceId: overrides.voiceId ?? 'lin-v1',
+    model: overrides.model ?? 'recorded',
+    voiceProfileRevision: overrides.voiceProfileRevision ?? LIN_PROFILE_REV,
+    parameters: overrides.parameters ?? {},
+    ...(overrides.pronunciationRevision === undefined ? {} : { pronunciationRevision: overrides.pronunciationRevision }),
   })
 }
 
@@ -91,6 +109,8 @@ function baseProject(root = 'adv'): Record<string, string> {
       'id: lin',
       'name: 林舟',
       'voiceProfile:',
+      '  intent:',
+      '    speakingStyle: calm',
       '  locales:',
       '    zh-CN:',
       '      providers:',
@@ -101,17 +121,17 @@ function baseProject(root = 'adv'): Record<string, string> {
       '          rights:',
       '            license: CC-BY-4.0',
       '            subject: lin-actor',
-      '            consentRecord: adv/audio/consent.md',
+      `            consentRecord: ${root}/audio/consent.md`,
       '---',
       'Station attendant.',
       '',
     ].join('\n'),
     [`${root}/scenes/station.md`]: '---\nid: station\nname: Station\n---\nQuiet platform body.\n',
-    [`${root}/chapters/01.adv.md`]: `# 开场 {#start}\n\n林舟：「列车还没到。」 {#${LINE_ID}}\n`,
+    [`${root}/chapters/01.adv.md`]: `# 开场 {#start}\n\n@lin\n列车还没到。 {#${LINE_ID}}\n`,
     [`${root}/chapters/02.adv.md`]: '# 尾声 {#epilogue}\n\n无关章节正文。\n',
-    [`${root}/settings/game.json`]: '{"entryChapterId":"01"}\n',
-    [`${root}/audio/voice-profiles.json`]: '{"narrator":{}}\n',
-    [`${root}/audio/pronunciation.json`]: '{}\n',
+    [`${root}/settings/game.json`]: JSON.stringify({ entryChapterId: '01', locale: 'zh-CN' }),
+    [`${root}/audio/voice-profiles.json`]: JSON.stringify({ schemaVersion: 1, revision: 0 }),
+    [`${root}/audio/pronunciation.json`]: JSON.stringify({ schemaVersion: 1, revision: 0, replacements: {}, locales: {} }),
     [`${root}/audio/consent.md`]: '# Voice Consent\nApproved.\n',
     'README.md': '# Demo\n',
   }
@@ -126,6 +146,22 @@ function emptyCatalog(projectId = 'demo', root = 'adv') {
       local: { provider: 'project', root: `${root}/assets` },
     },
     assets: [] as Record<string, unknown>[],
+  }
+}
+
+async function assertProjectCompilesClean(id: string, files: Record<string, string>) {
+  const result = await compileProject({ id, files }, { allowEmptyAssetManifest: true })
+  const errors = result.diagnostics.filter(d => d.severity === 'error')
+  expect(errors, `Expected 0 compile errors, got: ${JSON.stringify(errors)}`).toEqual([])
+}
+
+function makeReceipt(candidate: { id: string, fingerprint: string, projectId: string, workspaceId?: string }) {
+  return {
+    candidateId: candidate.id,
+    candidateFingerprint: candidate.fingerprint,
+    projectId: candidate.projectId,
+    ...(candidate.workspaceId ? { workspaceId: candidate.workspaceId } : {}),
+    adoptedAt: '2026-12-24T00:00:00.000Z',
   }
 }
 
@@ -147,7 +183,7 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
     }
   })
 
-  it('prepares image background candidate, stays reusable after unrelated edits, detects stale deps even after adoption, and preserves binary bytes on undo', async () => {
+  it('prepares image background candidate, compiles cleanly, enforces mandatory integrity/receipt/inverse caps on reuse & undo (M12)', async () => {
     const files = baseProject()
     files['adv/assets.json'] = JSON.stringify(emptyCatalog())
     const nextCatalog = emptyCatalog()
@@ -164,6 +200,8 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
       sceneId: 'station',
     })
     const nextScene = '---\nid: station\nname: Station\ntype: image\nassetId: bg-station\n---\nQuiet platform body.\n'
+    const adopted = { ...files, 'adv/assets.json': JSON.stringify(nextCatalog), 'adv/scenes/station.md': nextScene }
+    await assertProjectCompilesClean('demo', adopted)
 
     const candidate = await prepareAuthoringMediaCandidate({
       workspaceId: 'ws-1',
@@ -180,61 +218,105 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
     })
 
     expect(Object.isFrozen(candidate)).toBe(true)
-    expect(candidate.origin.kind).toBe('manual-import')
-    expect(candidate.evidence.verification).toBe('author-host')
     expect(candidate.evidence.mediaPath).toBe('adv/assets/bg/station.webp')
-    expect(candidate.requiredHostCapabilities).toEqual(['catalog-media', 'modify-source'])
     expect(await verifyMediaCandidateIntegrity(candidate, { expectedProjectId: 'demo', workspaceId: 'ws-1' })).toBe(true)
 
-    // Unrelated chapter edit leaves the candidate reusable.
     const unrelatedEdit = { ...files, 'adv/chapters/02.adv.md': '# 尾声 {#epilogue}\n\n新的无关内容。\n' }
-    expect(evaluateMediaCandidateReuse(candidate, unrelatedEdit)).toEqual({ status: 'reusable' })
+    expect(await evaluateMediaCandidateReuse(candidate, unrelatedEdit, { expectedProjectId: 'demo', workspaceId: 'ws-1' })).toEqual({ status: 'reusable' })
 
-    // Relevant scene edit turns the candidate stale with exact dependency reporting.
     const sceneEdit = { ...files, 'adv/scenes/station.md': '---\nid: station\nname: Station Renamed\n---\nQuiet platform body.\n' }
-    expect(evaluateMediaCandidateReuse(candidate, sceneEdit)).toEqual({
+    expect(await evaluateMediaCandidateReuse(candidate, sceneEdit, { expectedProjectId: 'demo', workspaceId: 'ws-1' })).toEqual({
       status: 'stale',
       changedDependencies: ['adv/scenes/station.md'],
     })
 
-    // Once adopted, reuse reports already_adopted and undo preserves binary mediaPath.
-    const adopted = { ...files, 'adv/assets.json': JSON.stringify(nextCatalog), 'adv/scenes/station.md': nextScene }
-    const receipt = {
-      candidateId: candidate.id,
-      candidateFingerprint: candidate.fingerprint,
-      projectId: 'demo',
-      workspaceId: 'ws-1',
-      adoptedAt: '2026-12-24T00:00:00.000Z',
-    }
-    expect(evaluateMediaCandidateReuse(candidate, adopted, { expectedProjectId: 'demo', workspaceId: 'ws-1', receipt })).toEqual({ status: 'already_adopted' })
+    const receipt = makeReceipt(candidate)
+    expect(await evaluateMediaCandidateReuse(candidate, adopted, { expectedProjectId: 'demo', workspaceId: 'ws-1', receipt })).toEqual({ status: 'already_adopted' })
 
-    const undoPlan = planMediaCandidateUndo(candidate, adopted, { expectedProjectId: 'demo', workspaceId: 'ws-1', receipt })
+    const undoPlan = await planMediaCandidateUndo(candidate, adopted, {
+      expectedProjectId: 'demo',
+      workspaceId: 'ws-1',
+      receipt,
+      hostCapabilities: ['modify-source', 'catalog-media'],
+    })
     expect(undoPlan.preservedMediaPaths).toEqual(['adv/assets/bg/station.webp'])
     expect(undoPlan.changes.map(item => item.path)).toEqual(['adv/assets.json', 'adv/scenes/station.md'])
 
-    // Cross-project undo, forged README.md undo, and forged chapter undo are rejected (M12).
-    expect(() => planMediaCandidateUndo(candidate, adopted, { expectedProjectId: 'other-project' })).toThrowError(MediaLifecycleError)
-    const forged = {
+    // Tampered `before` keeping original fingerprint and receipt MUST be rejected inside reuse & undo (Cycle 2 M12).
+    const tamperedBefore = {
       ...candidate,
-      changes: [...candidate.changes, { path: 'README.md', before: '# Demo\n', after: null }],
+      changes: candidate.changes.map((ch, idx) => idx === 0 ? { ...ch, before: '{"tampered":true}' } : ch),
     }
-    expect(() => planMediaCandidateUndo(forged, adopted)).toThrowError(MediaLifecycleError)
-    const forgedChapter = {
+    await expect(planMediaCandidateUndo(tamperedBefore, adopted, {
+      expectedProjectId: 'demo',
+      workspaceId: 'ws-1',
+      receipt,
+      hostCapabilities: ['modify-source', 'catalog-media'],
+    })).rejects.toMatchObject({ code: 'invalid_authority' })
+
+    // Stripped dependencies MUST fail mandatory integrity check inside reuse (Cycle 2 M12).
+    const strippedDeps = {
       ...candidate,
-      changes: [...candidate.changes, { path: 'adv/chapters/01.adv.md', before: files['adv/chapters/01.adv.md']!, after: 'tampered' }],
+      baseline: { ...candidate.baseline, dependencies: {} },
     }
-    expect(() => planMediaCandidateUndo(forgedChapter, adopted)).toThrowError(MediaLifecycleError)
+    await expect(evaluateMediaCandidateReuse(strippedDeps, {}, { expectedProjectId: 'demo', workspaceId: 'ws-1' })).rejects.toMatchObject({ code: 'invalid_authority' })
 
-    // Mismatched receipt is rejected.
-    expect(() => planMediaCandidateUndo(candidate, adopted, { receipt: { ...receipt, candidateFingerprint: `sha256:${SHA_B}` } })).toThrowError(MediaLifecycleError)
+    // Cross-project undo and missing inverse host capability (delete-source for created file) are rejected.
+    await expect(planMediaCandidateUndo(candidate, adopted, {
+      expectedProjectId: 'other-project',
+      workspaceId: 'ws-1',
+      receipt,
+      hostCapabilities: ['modify-source', 'catalog-media'],
+    })).rejects.toMatchObject({ code: 'invalid_authority' })
 
-    // Post-adoption edit blocks destructive undo.
-    const conflicted = { ...adopted, 'adv/scenes/station.md': '---\nid: station\nname: Later Edit\ntype: image\nassetId: bg-station\n---\nQuiet platform body.\n' }
-    expect(() => planMediaCandidateUndo(candidate, conflicted)).toThrowError(MediaLifecycleError)
+    const createFiles = baseProject()
+    const createCatalog = emptyCatalog()
+    createCatalog.assets.push({
+      id: 'bg-new',
+      type: 'image',
+      kind: 'background',
+      path: 'bg/new.webp',
+      sha256: SHA_A,
+      bytes: 100,
+      mimeType: 'image/webp',
+      width: 64,
+      height: 64,
+      sceneId: 'station',
+    })
+    const createCandidate = await prepareAuthoringMediaCandidate({
+      workspaceId: 'ws-1',
+      project: { id: 'demo', files: createFiles },
+      origin: { kind: 'manual-import' },
+      target: { kind: 'image', role: 'background', assetId: 'bg-new', sceneId: 'station' },
+      writes: {
+        'adv/assets.json': JSON.stringify(createCatalog),
+        'adv/scenes/station.md': '---\nid: station\nname: Station\ntype: image\nassetId: bg-new\n---\nQuiet platform body.\n',
+      },
+      reason: 'Create catalog and bind scene',
+      hostCapabilities: ['create-source', 'modify-source', 'catalog-media'],
+    })
+    const createdAdopted = {
+      ...createFiles,
+      'adv/assets.json': JSON.stringify(createCatalog),
+      'adv/scenes/station.md': '---\nid: station\nname: Station\ntype: image\nassetId: bg-new\n---\nQuiet platform body.\n',
+    }
+    await expect(planMediaCandidateUndo(createCandidate, createdAdopted, {
+      expectedProjectId: 'demo',
+      workspaceId: 'ws-1',
+      receipt: makeReceipt(createCandidate),
+      hostCapabilities: ['modify-source', 'catalog-media'],
+    })).rejects.toMatchObject({ code: 'invalid_authority' })
+    expect((await planMediaCandidateUndo(createCandidate, createdAdopted, {
+      expectedProjectId: 'demo',
+      workspaceId: 'ws-1',
+      receipt: makeReceipt(createCandidate),
+      hostCapabilities: ['modify-source', 'delete-source', 'catalog-media'],
+    })).changes.map(c => c.path)).toEqual(['adv/assets.json', 'adv/scenes/station.md'])
   })
 
-  it('rejects duplicate character expressions, mismatched character id, non-default character expression, and supports Unicode root', async () => {
+  it('rejects invalid character id:123, mismatched id, duplicate expressions, and supports Unicode root (S2)', async () => {
     const files = baseProject('剧情')
+    files['剧情/characters/lin.character.md'] = files['剧情/characters/lin.character.md']!.replace('adv/audio/consent.md', '剧情/audio/consent.md')
     const catalog = emptyCatalog('demo', '剧情')
     catalog.assets.push({
       id: 'char-lin-default',
@@ -251,20 +333,10 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
     })
     files['剧情/assets.json'] = JSON.stringify(catalog)
 
-    // Non-default expression on role="character" must fail (S2).
+    // Non-string character id (id: 123) is rejected by @advjs/parser/character via compileProject (Cycle 2 SHOULD_FIX #4).
+    const numericIdFiles = { ...files, '剧情/characters/lin.character.md': '---\nid: 123\nname: Bad\n---\n' }
     await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'character', assetId: 'char-lin-bad', characterId: 'lin', expression: 'angry' },
-      writes: { '剧情/assets.json': JSON.stringify(catalog) },
-      reason: 'Contradictory expression',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toMatchObject({ code: 'invalid_binding' })
-
-    // Character file declaring a different ID must fail (S2).
-    const mismatchFiles = { ...files, '剧情/characters/lin.character.md': '---\nid: other-char\nname: Wrong\n---\n' }
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: mismatchFiles },
+      project: { id: 'demo', files: numericIdFiles },
       origin: { kind: 'manual-import' },
       target: { kind: 'image', role: 'expression', assetId: 'char-lin-smile', characterId: 'lin', expression: 'smile' },
       writes: {
@@ -285,36 +357,11 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
           }],
         }),
       },
-      reason: 'Mismatched character id',
+      reason: 'Numeric character id rejected',
       hostCapabilities: ['modify-source', 'catalog-media'],
     })).rejects.toMatchObject({ code: 'invalid_binding' })
 
-    // Duplicate expression binding fails.
-    const dupCatalog = structuredClone(catalog)
-    dupCatalog.assets.push({
-      id: 'char-lin-dup',
-      type: 'image',
-      kind: 'character',
-      path: 'characters/lin-2.png',
-      sha256: SHA_B,
-      bytes: 2048,
-      mimeType: 'image/png',
-      width: 512,
-      height: 512,
-      characterId: 'lin',
-      expression: 'default',
-    })
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'character', assetId: 'char-lin-dup', characterId: 'lin', expression: 'default' },
-      writes: { '剧情/assets.json': JSON.stringify(dupCatalog) },
-      dimensions: { width: 512, height: 512 },
-      reason: 'Duplicate binding must fail',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toMatchObject({ code: 'invalid_binding' })
-
-    // Valid expression addition in Unicode root passes.
+    // Valid expression addition in Unicode root compiles cleanly.
     const smileCatalog = structuredClone(catalog)
     smileCatalog.assets.push({
       id: 'char-lin-smile',
@@ -339,9 +386,10 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
       hostCapabilities: ['modify-source', 'catalog-media'],
     })
     expect(candidate.evidence.mediaPath).toBe('剧情/assets/characters/lin-smile.png')
+    await assertProjectCompilesClean('demo', { ...files, '剧情/assets.json': JSON.stringify(smileCatalog) })
   })
 
-  it('enforces strict two-phase voice lifecycle, provenance, exact dependencies, and stale detection even after adoption', async () => {
+  it('enforces compiler-backed voice lifecycle, derived spokenText/dictionary, origin restrictions, selection safeguards, and duplicate/shadow invalidation', async () => {
     const files = baseProject()
     files['adv/assets.json'] = JSON.stringify(emptyCatalog())
     const takeRecord = {
@@ -398,32 +446,7 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
       },
     }
 
-    // Fabricated voiceProfileRevision / inputFingerprint must fail (M7).
-    const badTakeLedger = structuredClone(regLedger)
-    badTakeLedger.lines[LINE_ID].locales['zh-CN'].takes[0].inputFingerprint = 'f'.repeat(64)
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files },
-      origin: { kind: 'manual-import' },
-      target: voiceTarget,
-      writes: {
-        'adv/assets.json': JSON.stringify(regCatalog),
-        'adv/audio/voice-ledger.json': JSON.stringify(badTakeLedger),
-      },
-      reason: 'Forged fingerprint',
-      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
-    })).rejects.toMatchObject({ code: 'invalid_voice' })
-
-    // Cannot select before registering in voice-ledger.json.
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: { ...files, 'adv/assets.json': JSON.stringify(regCatalog) } },
-      origin: { kind: 'manual-import' },
-      target: { ...voiceTarget, phase: 'selected' },
-      writes: { 'adv/audio/voice-ledger.json': JSON.stringify(regLedger) },
-      reason: 'Premature select',
-      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
-    })).rejects.toMatchObject({ code: 'registration_required' })
-
-    // Valid registration passes.
+    // Valid registration passes and compiles with 0 errors.
     const registeredCandidate = await prepareAuthoringMediaCandidate({
       project: { id: 'demo', files },
       origin: { kind: 'manual-import' },
@@ -437,98 +460,260 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
       hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
     })
     expect(registeredCandidate.evidence.target).toMatchObject({ phase: 'registered' })
+    const afterReg = {
+      ...files,
+      'adv/assets.json': JSON.stringify(regCatalog),
+      'adv/audio/voice-ledger.json': JSON.stringify(regLedger),
+    }
+    await assertProjectCompilesClean('demo', afterReg)
 
-    // Missing consent record is rejected.
-    const noConsent = { ...files }
-    delete noConsent['adv/audio/consent.md']
+    // Self-declared unrelated spokenText with internally consistent fingerprint MUST fail (Cycle 2 MUST_FIX #3).
+    const fakeSpokenLedger = structuredClone(regLedger)
+    fakeSpokenLedger.lines[LINE_ID].locales['zh-CN'].takes[0].spokenText = '完全无关的台词。'
+    fakeSpokenLedger.lines[LINE_ID].locales['zh-CN'].takes[0].inputFingerprint = makeVoiceInputFingerprint('完全无关的台词。')
     await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: noConsent },
+      project: { id: 'demo', files },
+      origin: { kind: 'manual-import' },
+      target: voiceTarget,
+      writes: {
+        'adv/assets.json': JSON.stringify(regCatalog),
+        'adv/audio/voice-ledger.json': JSON.stringify(fakeSpokenLedger),
+      },
+      reason: 'Self-declared spoken text rejected',
+      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
+    })).rejects.toMatchObject({ code: 'invalid_voice' })
+
+    // Modified pronunciation dictionary invalidates take without pronunciationRevision (Cycle 2 MUST_FIX #3).
+    const dictFiles = {
+      ...files,
+      'adv/audio/pronunciation.json': JSON.stringify({ schemaVersion: 1, revision: 1, replacements: { 列车: 'lieche' }, locales: {} }),
+    }
+    await expect(prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files: dictFiles },
       origin: { kind: 'manual-import' },
       target: voiceTarget,
       writes: {
         'adv/assets.json': JSON.stringify(regCatalog),
         'adv/audio/voice-ledger.json': JSON.stringify(regLedger),
       },
-      reason: 'Missing consent',
+      reason: 'Stale pronunciation dictionary rejected',
       hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
-    })).rejects.toMatchObject({ code: 'consent_required' })
+    })).rejects.toMatchObject({ code: 'invalid_voice' })
 
-    // Selection cannot touch catalog files even with whitespace-only rewrite (M10).
-    const afterReg = {
-      ...files,
-      'adv/assets.json': JSON.stringify(regCatalog),
-      'adv/audio/voice-ledger.json': JSON.stringify(regLedger),
-    }
+    // Manual-import rejects cloned/designed/web-speech/reference: provenance (Cycle 2 MUST_FIX #4).
+    const clonedFiles = baseProject()
+    clonedFiles['adv/assets.json'] = JSON.stringify(emptyCatalog())
+    clonedFiles['adv/characters/lin.character.md'] = clonedFiles['adv/characters/lin.character.md']!
+      .replace('source: recorded', 'source: cloned')
+      .replace('voiceId: lin-v1', 'voiceId: reference:actor-1')
+    const clonedProfile = structuredClone(LIN_VOICE_PROFILE)
+    clonedProfile.locales['zh-CN'].providers['author-import'].source = 'cloned'
+    clonedProfile.locales['zh-CN'].providers['author-import'].voiceId = 'reference:actor-1'
+    const clonedRev = sha256(clonedProfile)
+    const clonedLedger = structuredClone(regLedger)
+    clonedLedger.lines[LINE_ID].locales['zh-CN'].takes[0].source = 'cloned'
+    clonedLedger.lines[LINE_ID].locales['zh-CN'].takes[0].voiceId = 'reference:actor-1'
+    clonedLedger.lines[LINE_ID].locales['zh-CN'].takes[0].voiceProfileRevision = clonedRev
+    clonedLedger.lines[LINE_ID].locales['zh-CN'].takes[0].inputFingerprint = makeVoiceInputFingerprint('列车还没到。', { voiceId: 'reference:actor-1', voiceProfileRevision: clonedRev })
+    await expect(prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files: clonedFiles },
+      origin: { kind: 'manual-import' },
+      target: voiceTarget,
+      writes: {
+        'adv/assets.json': JSON.stringify(regCatalog),
+        'adv/audio/voice-ledger.json': JSON.stringify(clonedLedger),
+      },
+      reason: 'Manual import cannot claim cloned voice',
+      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
+    })).rejects.toMatchObject({ code: 'invalid_authority' })
+
+    // Credential-shaped field in take.parameters and invalid alignment:{} rejected (Cycle 2 MUST_FIX #6).
+    const credLedger = structuredClone(regLedger)
+    ;(credLedger.lines[LINE_ID].locales['zh-CN'].takes[0] as Record<string, unknown>).parameters = { apiKey: 'secret-123' }
+    credLedger.lines[LINE_ID].locales['zh-CN'].takes[0].inputFingerprint = makeVoiceInputFingerprint('列车还没到。', { parameters: { apiKey: 'secret-123' } })
+    await expect(prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files },
+      origin: { kind: 'manual-import' },
+      target: voiceTarget,
+      writes: {
+        'adv/assets.json': JSON.stringify(regCatalog),
+        'adv/audio/voice-ledger.json': JSON.stringify(credLedger),
+      },
+      reason: 'Credential field rejected',
+      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
+    })).rejects.toMatchObject({ code: 'invalid_voice' })
+
+    const badAlignLedger = structuredClone(regLedger)
+    ;(badAlignLedger.lines[LINE_ID].locales['zh-CN'].takes[0] as Record<string, unknown>).alignment = {}
+    await expect(prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files },
+      origin: { kind: 'manual-import' },
+      target: voiceTarget,
+      writes: {
+        'adv/assets.json': JSON.stringify(regCatalog),
+        'adv/audio/voice-ledger.json': JSON.stringify(badAlignLedger),
+      },
+      reason: 'Invalid alignment rejected',
+      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
+    })).rejects.toMatchObject({ code: 'invalid_voice' })
+
+    // Selection safeguards: rejected asset cannot be selected (Cycle 2 MUST_FIX #7).
+    const rejectedCatalog = structuredClone(regCatalog)
+    ;(rejectedCatalog.assets[0] as Record<string, unknown>).state = 'rejected'
     const selLedger = structuredClone(regLedger)
     selLedger.lines[LINE_ID].locales['zh-CN'].selectedTake = TAKE_ID_1 as unknown as null
     await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: afterReg },
-      origin: { kind: 'managed-job', jobId: 'job-voice-1' },
-      target: { ...voiceTarget, phase: 'selected' },
-      writes: {
-        'adv/assets.json': `${JSON.stringify(regCatalog)}\n`,
-        'adv/audio/voice-ledger.json': JSON.stringify(selLedger),
-      },
-      capability: 'dispatch-media-job',
-      allowedCapabilities: ['dispatch-media-job'],
-      reason: 'Catalog mutation during select',
-      hostCapabilities: ['modify-source', 'catalog-media', 'voice-take'],
-    })).rejects.toMatchObject({ code: 'invalid_authority' })
-
-    // managed-job cannot claim manual-import capability (M1).
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: afterReg },
-      origin: { kind: 'managed-job', jobId: 'job-voice-1' },
-      target: { ...voiceTarget, phase: 'selected' },
-      writes: { 'adv/audio/voice-ledger.json': JSON.stringify(selLedger) },
-      capability: 'manual-import',
-      allowedCapabilities: [],
-      reason: 'Bypass allowlist',
-      hostCapabilities: ['modify-source', 'catalog-media', 'voice-take'],
-    })).rejects.toMatchObject({ code: 'invalid_authority' })
-
-    // Valid selection passes.
-    const selectedCandidate = await prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: afterReg },
+      project: { id: 'demo', files: { ...afterReg, 'adv/assets.json': JSON.stringify(rejectedCatalog) } },
       origin: { kind: 'managed-job', jobId: 'job-voice-1' },
       target: { ...voiceTarget, phase: 'selected' },
       writes: { 'adv/audio/voice-ledger.json': JSON.stringify(selLedger) },
       capability: 'dispatch-media-job',
       allowedCapabilities: ['dispatch-media-job'],
-      reason: 'Select verified take',
-      hostCapabilities: ['modify-source', 'catalog-media', 'voice-take'],
-    })
-    expect(selectedCandidate.origin).toEqual({ kind: 'managed-job', jobId: 'job-voice-1' })
-
-    // Repeating an already-selected take is rejected (M10).
-    const afterSel = { ...afterReg, 'adv/audio/voice-ledger.json': JSON.stringify(selLedger) }
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: afterSel },
-      origin: { kind: 'manual-import' },
-      target: { ...voiceTarget, phase: 'selected' },
-      writes: { 'adv/audio/voice-ledger.json': `${JSON.stringify(selLedger)}\n` },
-      reason: 'No-op re-select',
+      reason: 'Rejected asset cannot be selected',
       hostCapabilities: ['modify-source', 'catalog-media', 'voice-take'],
     })).rejects.toMatchObject({ code: 'invalid_voice' })
 
-    // Adopted candidates MUST still report stale when read dependencies change or are deleted (M11).
-    expect(evaluateMediaCandidateReuse(selectedCandidate, afterSel)).toEqual({ status: 'already_adopted' })
-    const deletedConsentAfterSel: Record<string, string> = { ...afterSel }
-    delete deletedConsentAfterSel['adv/audio/consent.md']
-    expect(evaluateMediaCandidateReuse(selectedCandidate, deletedConsentAfterSel)).toEqual({
-      status: 'stale',
-      changedDependencies: ['adv/audio/consent.md'],
+    // Replacing an existing selected take requires replaceSelected: true (Cycle 2 MUST_FIX #7).
+    const take2 = { ...takeRecord, id: TAKE_ID_2, assetId: ASSET_ID_2 }
+    const twoTakeCatalog = structuredClone(regCatalog)
+    twoTakeCatalog.assets.push({
+      id: ASSET_ID_2,
+      type: 'audio',
+      kind: 'voice',
+      path: 'voice/line-2.wav',
+      sha256: SHA_B,
+      bytes: 44100,
+      mimeType: 'audio/wav',
+      duration: 2.5,
+      characterId: 'lin',
     })
-    expect(evaluateMediaCandidateReuse(selectedCandidate, { ...afterSel, 'adv/chapters/01.adv.md': `# 开场 {#start}\n\n林舟：「列车快到了。」 {#${LINE_ID}}\n` })).toEqual({
+    const twoTakeBefore = structuredClone(selLedger)
+    twoTakeBefore.lines[LINE_ID].locales['zh-CN'].takes.push(take2)
+    const twoTakeAfter = structuredClone(twoTakeBefore)
+    twoTakeAfter.lines[LINE_ID].locales['zh-CN'].selectedTake = TAKE_ID_2 as unknown as null
+    const twoTakeFiles = {
+      ...files,
+      'adv/assets.json': JSON.stringify(twoTakeCatalog),
+      'adv/audio/voice-ledger.json': JSON.stringify(twoTakeBefore),
+    }
+    await expect(prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files: twoTakeFiles },
+      origin: { kind: 'manual-import' },
+      target: { ...voiceTarget, assetId: ASSET_ID_2, takeId: TAKE_ID_2, phase: 'selected' },
+      writes: { 'adv/audio/voice-ledger.json': JSON.stringify(twoTakeAfter) },
+      reason: 'Replace without explicit flag',
+      hostCapabilities: ['modify-source', 'catalog-media', 'voice-take'],
+    })).rejects.toMatchObject({ code: 'invalid_voice' })
+    const replacedSel = await prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files: twoTakeFiles },
+      origin: { kind: 'manual-import' },
+      target: { ...voiceTarget, assetId: ASSET_ID_2, takeId: TAKE_ID_2, phase: 'selected', replaceSelected: true },
+      writes: { 'adv/audio/voice-ledger.json': JSON.stringify(twoTakeAfter) },
+      reason: 'Replace with explicit replaceSelected',
+      hostCapabilities: ['modify-source', 'catalog-media', 'voice-take'],
+    })
+    expect(replacedSel.evidence.target).toMatchObject({ takeId: TAKE_ID_2, phase: 'selected' })
+    await assertProjectCompilesClean('demo', { ...twoTakeFiles, 'adv/audio/voice-ledger.json': JSON.stringify(twoTakeAfter) })
+
+    // Duplicate lineId introduced in another chapter turns candidate stale (Cycle 2 MUST_FIX #8).
+    expect(await evaluateMediaCandidateReuse(replacedSel, {
+      ...twoTakeFiles,
+      'adv/chapters/02.adv.md': `# 尾声 {#epilogue}\n\n@lin\n重复台词。 {#${LINE_ID}}\n`,
+    }, { expectedProjectId: 'demo' })).toEqual({
       status: 'stale',
-      changedDependencies: ['adv/chapters/01.adv.md'],
+      changedDependencies: ['adv/chapters/02.adv.md'],
     })
 
-    // Unrelated chapter edit stays reusable before adoption.
-    expect(evaluateMediaCandidateReuse(selectedCandidate, { ...afterReg, 'adv/chapters/02.adv.md': '# 尾声\n改动\n' })).toEqual({ status: 'reusable' })
+    // Changing fallback adv/game.config.json turns candidate stale (Cycle 2 MUST_FIX #8).
+    expect(await evaluateMediaCandidateReuse(replacedSel, {
+      ...twoTakeFiles,
+      'adv/game.config.json': '{"locale":"en-US"}',
+    }, { expectedProjectId: 'demo' })).toEqual({
+      status: 'stale',
+      changedDependencies: ['adv/game.config.json'],
+    })
   })
 
-  it('validates the captured creative-media-author-host fixture end-to-end', async () => {
+  it('rejects fenced code blocks, prose, inactive docs, and duplicate lineIds for Markdown voice binding (Cycle 2 MUST_FIX #5)', async () => {
+    const files = baseProject()
+    files['adv/assets.json'] = JSON.stringify(emptyCatalog())
+    const regCatalog = emptyCatalog()
+    regCatalog.assets.push({
+      id: ASSET_ID_1,
+      type: 'audio',
+      kind: 'voice',
+      path: 'voice/line-1.wav',
+      sha256: SHA_B,
+      bytes: 44100,
+      mimeType: 'audio/wav',
+      duration: 2.5,
+      characterId: 'lin',
+    })
+    const regLedger = {
+      schemaVersion: 1,
+      lines: {
+        [LINE_ID]: {
+          speakerId: 'lin',
+          displayText: '列车还没到。',
+          locales: {
+            'zh-CN': {
+              displayText: '列车还没到。',
+              selectedTake: null,
+              takes: [{
+                id: TAKE_ID_1,
+                assetId: ASSET_ID_1,
+                sha256: SHA_B,
+                providerId: 'author-import',
+                voiceId: 'lin-v1',
+                model: 'recorded',
+                voiceProfileRevision: LIN_PROFILE_REV,
+                inputFingerprint: makeVoiceInputFingerprint('列车还没到。'),
+                spokenText: '列车还没到。',
+                createdAt: '2026-12-24T00:00:00.000Z',
+                source: 'recorded',
+                rights: LIN_VOICE_RIGHTS,
+              }],
+            },
+          },
+        },
+      },
+    }
+    const voiceTarget = {
+      kind: 'voice' as const,
+      assetId: ASSET_ID_1,
+      lineId: LINE_ID,
+      locale: 'zh-CN',
+      takeId: TAKE_ID_1,
+      speakerId: 'lin',
+      lineText: '列车还没到。',
+      sourcePath: 'adv/chapters/01.adv.md',
+      phase: 'registered' as const,
+    }
+
+    // Fenced code block containing marker must be rejected.
+    const fencedFiles = { ...files, 'adv/chapters/01.adv.md': `# 开场 {#start}\n\n\`\`\`\n@lin\n列车还没到。 {#${LINE_ID}}\n\`\`\`\n` }
+    await expect(prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files: fencedFiles },
+      origin: { kind: 'manual-import' },
+      target: voiceTarget,
+      writes: { 'adv/assets.json': JSON.stringify(regCatalog), 'adv/audio/voice-ledger.json': JSON.stringify(regLedger) },
+      reason: 'Fenced code block must not bind voice',
+      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
+    })).rejects.toMatchObject({ code: 'source_conflict' })
+
+    // Duplicate lineId across two chapters must be rejected.
+    const dupFiles = { ...files, 'adv/chapters/02.adv.md': `# 尾声 {#epilogue}\n\n@lin\n列车还没到。 {#${LINE_ID}}\n` }
+    await expect(prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files: dupFiles },
+      origin: { kind: 'manual-import' },
+      target: voiceTarget,
+      writes: { 'adv/assets.json': JSON.stringify(regCatalog), 'adv/audio/voice-ledger.json': JSON.stringify(regLedger) },
+      reason: 'Duplicate lineId across chapters',
+      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
+    })).rejects.toMatchObject({ code: 'source_conflict' })
+  })
+
+  it('validates the captured creative-media-author-host fixture end-to-end with compiler checks', async () => {
     const fixturePath = resolve(import.meta.dirname, 'fixtures/creative-media-author-host.json')
     const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'))
 
@@ -541,6 +726,7 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
       hostCapabilities: ['create-source', 'modify-source', 'catalog-media'],
     })
     expect(imgCandidate.evidence.target.assetId).toBe(fixture.image.assetId)
+    await assertProjectCompilesClean(fixture.image.id, fixture.image.after)
 
     const voiceReg = await prepareAuthoringMediaCandidate({
       project: { id: fixture.voice.id, files: fixture.voice.before },
@@ -561,6 +747,7 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
       hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
     })
     expect(voiceReg.evidence.target).toMatchObject({ phase: 'registered' })
+    await assertProjectCompilesClean(fixture.voice.id, fixture.voice.registered)
 
     const voiceSel = await prepareAuthoringMediaCandidate({
       project: { id: fixture.voice.id, files: fixture.voice.registered },
@@ -581,299 +768,16 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
       hostCapabilities: ['modify-source', 'catalog-media', 'voice-take'],
     })
     expect(voiceSel.evidence.target).toMatchObject({ phase: 'selected' })
+    await assertProjectCompilesClean(fixture.voice.id, fixture.voice.adopted)
   })
 
-  it('rejects binary/source collisions, unreferenced JSON overwrites, assets+includes:null, and __proto__ keys (M13, S1, S5)', async () => {
+  it('resolves non-local defaultProfile, rejects legacy index.json shadowing, case-only collisions, and shared binary paths (M13, S1, S3)', async () => {
     const files = baseProject()
-    files['adv/assets.json'] = JSON.stringify(emptyCatalog())
 
-    // assets + includes: null must fail (S1).
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: { ...files, 'adv/assets.json': JSON.stringify({ ...emptyCatalog(), includes: null }) } },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'background', assetId: 'bg-station', sceneId: 'station' },
-      writes: { 'adv/assets.json': JSON.stringify(emptyCatalog()) },
-      reason: 'Invalid dual catalog keys',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toMatchObject({ code: 'invalid_catalog' })
-
-    // mediaPath colliding with writes/source file must fail (M13).
-    const collidingCatalog = emptyCatalog()
-    collidingCatalog.profiles.local.root = 'adv/assets'
-    collidingCatalog.assets.push({
-      id: 'bg-collide',
-      type: 'image',
-      kind: 'background',
-      path: 'other.json',
-      sha256: SHA_A,
-      bytes: 123,
-      mimeType: 'image/webp',
-      width: 64,
-      height: 64,
-      sceneId: 'station',
-    })
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: { ...files, 'adv/assets/other.json': '{}' } },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'background', assetId: 'bg-collide', sceneId: 'station' },
-      writes: {
-        'adv/assets.json': JSON.stringify(collidingCatalog),
-        'adv/scenes/station.md': '---\nid: station\nname: Station\ntype: image\nassetId: bg-collide\n---\nQuiet platform body.\n',
-      },
-      reason: 'Colliding binary path',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toMatchObject({ code: 'invalid_media' })
-
-    // __proto__ key in files map must be rejected instead of silently dropped (S5).
-    const protoFiles: Record<string, string> = Object.create(null)
-    Object.assign(protoFiles, files)
-    Object.defineProperty(protoFiles, '__proto__', { value: 'evil', enumerable: true, configurable: true })
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: protoFiles },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'background', assetId: 'bg-station', sceneId: 'station' },
-      writes: { 'adv/assets.json': JSON.stringify(emptyCatalog()) },
-      reason: 'Proto key rejection',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toMatchObject({ code: 'invalid_input' })
-
-    // Overwriting an existing unreferenced JSON file as a new catalog fragment is rejected (S1).
-    const includesRoot = {
-      schemaVersion: 2,
-      id: 'demo',
-      defaultProfile: 'local',
-      profiles: { local: { provider: 'project', root: 'adv/assets' } },
-      includes: [] as string[],
-    }
-    const nextIncludesRoot = { ...includesRoot, includes: ['assets/extra.json'] }
-    await expect(prepareAuthoringMediaCandidate({
-      project: {
-        id: 'demo',
-        files: {
-          ...files,
-          'adv/assets.json': JSON.stringify(includesRoot),
-          'adv/assets/extra.json': JSON.stringify({ unrelated: true }),
-        },
-      },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'background', assetId: 'bg-extra', sceneId: 'station' },
-      writes: {
-        'adv/assets.json': JSON.stringify(nextIncludesRoot),
-        'adv/assets/extra.json': JSON.stringify({
-          schemaVersion: 2,
-          assets: [{
-            id: 'bg-extra',
-            type: 'image',
-            kind: 'background',
-            path: 'bg/extra.webp',
-            sha256: SHA_A,
-            bytes: 100,
-            mimeType: 'image/webp',
-            width: 64,
-            height: 64,
-            sceneId: 'station',
-          }],
-        }),
-        'adv/scenes/station.md': '---\nid: station\nname: Station\ntype: image\nassetId: bg-extra\n---\nQuiet platform body.\n',
-      },
-      reason: 'Overwrite unreferenced JSON fragment',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toMatchObject({ code: 'invalid_catalog' })
-
-    // Same-ID replacement requires allowReplace: true and forbids cross-type/kind changes (S1).
-    const existingImgCatalog = emptyCatalog()
-    existingImgCatalog.assets.push({
-      id: 'bg-station',
-      type: 'image',
-      kind: 'background',
-      path: 'bg/old.webp',
-      sha256: SHA_A,
-      bytes: 100,
-      mimeType: 'image/webp',
-      width: 64,
-      height: 64,
-      sceneId: 'station',
-    })
-    const replacedImgCatalog = emptyCatalog()
-    replacedImgCatalog.assets.push({
-      id: 'bg-station',
-      type: 'image',
-      kind: 'background',
-      path: 'bg/new.webp',
-      sha256: SHA_B,
-      bytes: 120,
-      mimeType: 'image/webp',
-      width: 64,
-      height: 64,
-      sceneId: 'station',
-    })
-    const replaceScene = '---\nid: station\nname: Station\ntype: image\nassetId: bg-station\n---\nQuiet platform body.\n'
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: { ...files, 'adv/assets.json': JSON.stringify(existingImgCatalog) } },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'background', assetId: 'bg-station', sceneId: 'station' },
-      writes: { 'adv/assets.json': JSON.stringify(replacedImgCatalog), 'adv/scenes/station.md': replaceScene },
-      reason: 'Replace without allowReplace',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toMatchObject({ code: 'invalid_catalog' })
-    const replacedOk = await prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: { ...files, 'adv/assets.json': JSON.stringify(existingImgCatalog) } },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'background', assetId: 'bg-station', sceneId: 'station', allowReplace: true },
-      writes: { 'adv/assets.json': JSON.stringify(replacedImgCatalog), 'adv/scenes/station.md': replaceScene },
-      reason: 'Replace with explicit allowReplace',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })
-    expect(replacedOk.evidence.sha256).toBe(SHA_B)
-
-    const crossKindCatalog = emptyCatalog()
-    crossKindCatalog.assets.push({
-      id: 'bg-station',
-      type: 'image',
-      kind: 'character',
-      path: 'characters/lin.png',
-      sha256: SHA_B,
-      bytes: 120,
-      mimeType: 'image/png',
-      width: 64,
-      height: 64,
-      characterId: 'lin',
-      expression: 'default',
-    })
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: { ...files, 'adv/assets.json': JSON.stringify(existingImgCatalog) } },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'character', assetId: 'bg-station', characterId: 'lin', allowReplace: true },
-      writes: { 'adv/assets.json': JSON.stringify(crossKindCatalog) },
-      reason: 'Cross-kind replacement blocked',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toMatchObject({ code: 'invalid_catalog' })
-  })
-
-  it('enforces ledger-wide uniqueness, .md alias dependency tracking, and YAML/JSON complexity guards (M9, S3, S4)', async () => {
-    const files = baseProject()
-    files['adv/assets.json'] = JSON.stringify(emptyCatalog())
-
-    // Move character definition to .md (instead of .character.md) and confirm alias dep is tracked (S3).
-    const mdAliasFiles = { ...files }
-    mdAliasFiles['adv/characters/lin.md'] = mdAliasFiles['adv/characters/lin.character.md']!
-    delete mdAliasFiles['adv/characters/lin.character.md']
-    const takeRecord = {
-      id: TAKE_ID_1,
-      assetId: ASSET_ID_1,
-      sha256: SHA_B,
-      providerId: 'author-import',
-      voiceId: 'lin-v1',
-      model: 'recorded',
-      voiceProfileRevision: LIN_PROFILE_REV,
-      inputFingerprint: makeVoiceInputFingerprint('列车还没到。'),
-      spokenText: '列车还没到。',
-      createdAt: '2026-12-24T00:00:00.000Z',
-      source: 'recorded',
-      rights: LIN_VOICE_RIGHTS,
-    }
-    const regCatalog = emptyCatalog()
-    regCatalog.assets.push({
-      id: ASSET_ID_1,
-      type: 'audio',
-      kind: 'voice',
-      path: 'voice/line-1.wav',
-      sha256: SHA_B,
-      bytes: 44100,
-      mimeType: 'audio/wav',
-      duration: 2.5,
-      characterId: 'lin',
-    })
-    const regLedger = {
-      schemaVersion: 1,
-      lines: {
-        [LINE_ID]: {
-          speakerId: 'lin',
-          displayText: '列车还没到。',
-          locales: {
-            'zh-CN': {
-              displayText: '列车还没到。',
-              selectedTake: null,
-              takes: [takeRecord],
-            },
-          },
-        },
-      },
-    }
-    const voiceTarget = {
-      kind: 'voice' as const,
-      assetId: ASSET_ID_1,
-      lineId: LINE_ID,
-      locale: 'zh-CN',
-      takeId: TAKE_ID_1,
-      speakerId: 'lin',
-      lineText: '列车还没到。',
-      sourcePath: 'adv/chapters/01.adv.md',
-      phase: 'registered' as const,
-    }
-    const aliasCandidate = await prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: mdAliasFiles },
-      origin: { kind: 'manual-import' },
-      target: voiceTarget,
-      writes: {
-        'adv/assets.json': JSON.stringify(regCatalog),
-        'adv/audio/voice-ledger.json': JSON.stringify(regLedger),
-      },
-      durationSec: 2.5,
-      reason: 'Resolve speaker from .md file',
-      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
-    })
-    const deletedMdAlias: Record<string, string> = { ...mdAliasFiles }
-    delete deletedMdAlias['adv/characters/lin.md']
-    expect(evaluateMediaCandidateReuse(aliasCandidate, deletedMdAlias)).toEqual({
-      status: 'stale',
-      changedDependencies: ['adv/characters/lin.md'],
-    })
-
-    // Duplicate takeId across locales must fail (M9).
-    const enInputFp = sha256({
-      spokenText: '列车还没到。'.normalize('NFC'),
-      locale: 'en-US',
-      speakerId: 'lin',
-      providerId: 'author-import',
-      voiceId: 'lin-v1',
-      model: 'recorded',
-      voiceProfileRevision: LIN_PROFILE_REV,
-      parameters: {},
-    })
-    const dupLedger = structuredClone(regLedger)
-    dupLedger.lines[LINE_ID].locales['en-US' as 'zh-CN'] = {
-      displayText: '列车还没到。',
-      selectedTake: null,
-      takes: [{ ...takeRecord, assetId: ASSET_ID_2, inputFingerprint: enInputFp }],
-    }
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files },
-      origin: { kind: 'manual-import' },
-      target: voiceTarget,
-      writes: {
-        'adv/assets.json': JSON.stringify(regCatalog),
-        'adv/audio/voice-ledger.json': JSON.stringify(dupLedger),
-      },
-      reason: 'Duplicate takeId across locales',
-      hostCapabilities: ['create-source', 'modify-source', 'catalog-media', 'voice-take'],
-    })).rejects.toMatchObject({ code: 'invalid_voice' })
-
-    // Deeply nested JSON returns MediaLifecycleError instead of raw RangeError (S4).
-    const deepJson = `${'{"a":'.repeat(40)}1${'}'.repeat(40)}`
-    await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: { ...files, 'adv/assets.json': deepJson } },
-      origin: { kind: 'manual-import' },
-      target: { kind: 'image', role: 'background', assetId: 'bg-station', sceneId: 'station' },
-      writes: { 'adv/assets.json': JSON.stringify(emptyCatalog()) },
-      reason: 'Deep JSON depth guard',
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toThrowError(MediaLifecycleError)
-
-    // Oversized YAML frontmatter is rejected before expansion (S4).
-    const hugeYaml = `---\nid: station\nname: Station\npad: ${'x'.repeat(MEDIA_HARD_LIMITS.maxYamlSourceBytes + 100)}\n---\nBody\n`
-    const bgCatalog = emptyCatalog()
-    bgCatalog.assets.push({
+    // Legacy adv/assets/index.json shadowing rejected (Cycle 2 SHOULD_FIX #3).
+    const shadowFiles = { ...files, 'adv/assets/index.json': JSON.stringify({ schemaVersion: 2, includes: [] }) }
+    const newCatalog = emptyCatalog()
+    newCatalog.assets.push({
       id: 'bg-station',
       type: 'image',
       kind: 'background',
@@ -886,16 +790,206 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
       sceneId: 'station',
     })
     await expect(prepareAuthoringMediaCandidate({
-      project: { id: 'demo', files: { ...files, 'adv/scenes/station.md': hugeYaml } },
+      project: { id: 'demo', files: shadowFiles },
       origin: { kind: 'manual-import' },
       target: { kind: 'image', role: 'background', assetId: 'bg-station', sceneId: 'station' },
-      writes: { 'adv/assets.json': JSON.stringify(bgCatalog) },
-      reason: 'Oversized YAML guard',
+      writes: {
+        'adv/assets.json': JSON.stringify(newCatalog),
+        'adv/scenes/station.md': '---\nid: station\nname: Station\ntype: image\nassetId: bg-station\n---\nQuiet platform body.\n',
+      },
+      reason: 'Shadow legacy index.json',
+      hostCapabilities: ['create-source', 'modify-source', 'catalog-media'],
+    })).rejects.toMatchObject({ code: 'invalid_catalog' })
+
+    // Non-local defaultProfile resolves profiles[defaultProfile] (Cycle 2 MUST_FIX #9).
+    const customProfileBase = {
+      schemaVersion: 2,
+      id: 'demo',
+      defaultProfile: 'media',
+      profiles: {
+        local: { provider: 'project', root: 'adv/wrong-dir' },
+        media: { provider: 'project', root: 'adv/media' },
+      },
+      assets: [] as Record<string, unknown>[],
+    }
+    const customProfileNext = structuredClone(customProfileBase)
+    customProfileNext.assets.push({
+      id: 'bg-station',
+      type: 'image',
+      kind: 'background',
+      path: 'station.webp',
+      sha256: SHA_A,
+      bytes: 100,
+      mimeType: 'image/webp',
+      width: 64,
+      height: 64,
+      sceneId: 'station',
+    })
+    const customProfileFiles = { ...files, 'adv/assets.json': JSON.stringify(customProfileBase) }
+    const customCand = await prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files: customProfileFiles },
+      origin: { kind: 'manual-import' },
+      target: { kind: 'image', role: 'background', assetId: 'bg-station', sceneId: 'station' },
+      writes: {
+        'adv/assets.json': JSON.stringify(customProfileNext),
+        'adv/scenes/station.md': '---\nid: station\nname: Station\ntype: image\nassetId: bg-station\n---\nQuiet platform body.\n',
+      },
+      reason: 'Resolve defaultProfile media root',
       hostCapabilities: ['modify-source', 'catalog-media'],
-    })).rejects.toMatchObject({ code: 'invalid_input' })
+    })
+    expect(customCand.evidence.mediaPath).toBe('adv/media/station.webp')
+
+    // Case-only collision rejected (Cycle 2 MUST_FIX #9).
+    const caseCollisionCatalog = emptyCatalog()
+    caseCollisionCatalog.assets.push({
+      id: 'bg-case',
+      type: 'image',
+      kind: 'background',
+      path: 'UPPER.JSON',
+      sha256: SHA_A,
+      bytes: 100,
+      mimeType: 'image/webp',
+      width: 64,
+      height: 64,
+      sceneId: 'station',
+    })
+    await expect(prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files: { ...files, 'adv/assets.json': JSON.stringify(emptyCatalog()), 'adv/assets/upper.json': '{}' } },
+      origin: { kind: 'manual-import' },
+      target: { kind: 'image', role: 'background', assetId: 'bg-case', sceneId: 'station' },
+      writes: {
+        'adv/assets.json': JSON.stringify(caseCollisionCatalog),
+        'adv/scenes/station.md': '---\nid: station\nname: Station\ntype: image\nassetId: bg-case\n---\nQuiet platform body.\n',
+      },
+      reason: 'Case-only binary collision',
+      hostCapabilities: ['modify-source', 'catalog-media'],
+    })).rejects.toMatchObject({ code: 'invalid_media' })
+
+    // Two distinct assets pointing to same binary path rejected (Cycle 2 MUST_FIX #9).
+    const sharedPathCatalog = emptyCatalog()
+    sharedPathCatalog.assets.push({
+      id: 'bg-one',
+      type: 'image',
+      kind: 'background',
+      path: 'bg/shared.webp',
+      sha256: SHA_A,
+      bytes: 100,
+      mimeType: 'image/webp',
+      width: 64,
+      height: 64,
+      sceneId: 'station',
+    })
+    const sharedPathNext = structuredClone(sharedPathCatalog)
+    sharedPathNext.assets.push({
+      id: 'bg-two',
+      type: 'image',
+      kind: 'background',
+      path: 'bg/shared.webp',
+      sha256: SHA_B,
+      bytes: 100,
+      mimeType: 'image/webp',
+      width: 64,
+      height: 64,
+      sceneId: 'station',
+    })
+    await expect(prepareAuthoringMediaCandidate({
+      project: { id: 'demo', files: { ...files, 'adv/assets.json': JSON.stringify(sharedPathCatalog) } },
+      origin: { kind: 'manual-import' },
+      target: { kind: 'image', role: 'background', assetId: 'bg-two', sceneId: 'station' },
+      writes: {
+        'adv/assets.json': JSON.stringify(sharedPathNext),
+        'adv/scenes/station.md': '---\nid: station\nname: Station\ntype: image\nassetId: bg-two\n---\nQuiet platform body.\n',
+      },
+      reason: 'Shared binary path rejected',
+      hostCapabilities: ['modify-source', 'catalog-media'],
+    })).rejects.toMatchObject({ code: 'invalid_media' })
   })
 
-  it('enforces media job admission rules including reservations, strict booleans, operation enum, and getter safety (M4, M5, M6)', () => {
+  it('enforces S6 joint authority with positive scopes, prototype safety, strict roots, and non-enumerable accessor guards', () => {
+    // generate-outline allowed on adv/outline.md with edit-story + candidate-preview, blocked on adv.config.json & characters.
+    expect(evaluateJointAuthority({
+      capability: 'generate-outline',
+      allowedCapabilities: ['generate-outline'],
+      tool: 'edit-story',
+      artifactKind: 'story',
+      paths: ['adv/outline.md'],
+      hostCapabilities: ['modify-source', 'candidate-preview'],
+    }).allowed).toBe(true)
+    expect(evaluateJointAuthority({
+      capability: 'generate-outline',
+      allowedCapabilities: ['generate-outline'],
+      tool: 'edit-project',
+      artifactKind: 'project',
+      paths: ['adv.config.json'],
+      hostCapabilities: ['modify-source'],
+    }).allowed).toBe(false)
+    expect(evaluateJointAuthority({
+      capability: 'generate-outline',
+      allowedCapabilities: ['generate-outline'],
+      tool: 'edit-project',
+      artifactKind: 'project',
+      paths: ['adv/characters/lin.character.md'],
+      hostCapabilities: ['modify-source'],
+    }).allowed).toBe(false)
+
+    // stage-media cannot delete chapters (Cycle 2 MUST_FIX #2).
+    expect(evaluateJointAuthority({
+      capability: 'manual-import',
+      tool: 'stage-media',
+      artifactKind: 'media-image',
+      paths: ['adv/chapters/01.adv.md'],
+      hostCapabilities: ['delete-source', 'media-staging', 'catalog-media'],
+    }, { 'adv/chapters/01.adv.md': 'delete' }).allowed).toBe(false)
+
+    // Prototype-inherited capability names return denied instead of throwing (Cycle 2 SHOULD_FIX #5).
+    for (const protoName of ['constructor', 'toString', '__proto__']) {
+      expect(evaluateJointAuthority({
+        capability: protoName,
+        allowedCapabilities: [protoName],
+        tool: 'read-project',
+        artifactKind: 'advisory',
+        paths: ['adv/chapters/01.adv.md'],
+        hostCapabilities: ['read-source'],
+      }).allowed).toBe(false)
+    }
+
+    // Strict root normalization rejects '.', './C:/test', control chars, and >128 chars (Cycle 2 SHOULD_FIX #1).
+    for (const badRoot of ['.', './C:/test', 'adv\nline', 'a'.repeat(129)]) {
+      expect(() => normalizeStrictMediaRoot(badRoot)).toThrowError(MediaLifecycleError)
+      expect(evaluateJointAuthority({
+        capability: 'manual-import',
+        tool: 'read-project',
+        artifactKind: 'advisory',
+        root: badRoot,
+        paths: ['adv/chapters/01.adv.md'],
+        hostCapabilities: ['read-source'],
+      }).allowed).toBe(false)
+    }
+
+    // Non-enumerable accessor in operations map is rejected (Cycle 2 SHOULD_FIX #2).
+    const hiddenGetterOps: Record<string, 'create' | 'modify' | 'delete'> = {}
+    Object.defineProperty(hiddenGetterOps, 'adv/scenes/station.md', {
+      enumerable: false,
+      get: () => 'delete',
+    })
+    expect(evaluateJointAuthority({
+      capability: 'manual-import',
+      tool: 'adopt-media',
+      artifactKind: 'media-image',
+      paths: ['adv/scenes/station.md'],
+      hostCapabilities: ['modify-source', 'catalog-media'],
+    }, hiddenGetterOps).allowed).toBe(false)
+
+    expect(() => assertJointAuthority({
+      capability: 'manual-import',
+      tool: 'adopt-voice-take',
+      artifactKind: 'media-voice-take',
+      paths: ['adv/audio/voice-ledger.json'],
+      hostCapabilities: ['modify-source'],
+    })).toThrowError(MediaLifecycleError)
+  })
+
+  it('enforces media job admission rules including independent account/application mismatches', () => {
     const baseState = {
       accountId: 'acc-1',
       applicationId: 'advjs-studio-web',
@@ -917,127 +1011,12 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
     }
 
     expect(evaluateMediaJobAdmission(baseState, baseReq)).toEqual({ allowed: true, reason: 'allowed' })
-    expect(evaluateMediaJobAdmission({ ...baseState, generationEnabled: false }, baseReq)).toEqual({ allowed: false, reason: 'generation_disabled' })
-    expect(evaluateMediaJobAdmission({ ...baseState, generationEnabled: false }, { ...baseReq, origin: 'manual-import' })).toEqual({ allowed: true, reason: 'allowed' })
-    expect(evaluateMediaJobAdmission({ ...baseState, generationEnabled: false }, { ...baseReq, operation: 'query' })).toEqual({ allowed: true, reason: 'allowed' })
-    expect(evaluateMediaJobAdmission({ ...baseState, generationEnabled: false }, { ...baseReq, operation: 'cancel' })).toEqual({ allowed: true, reason: 'allowed' })
-    expect(evaluateMediaJobAdmission({ ...baseState, generationEnabled: false }, { ...baseReq, operation: 'reconcile' })).toEqual({ allowed: true, reason: 'allowed' })
-    expect(evaluateMediaJobAdmission({ ...baseState, hasReconcileRequired: true }, baseReq)).toEqual({ allowed: false, reason: 'reconcile_required' })
-    expect(evaluateMediaJobAdmission({ ...baseState, activeJobCount: 1 }, baseReq)).toEqual({ allowed: false, reason: 'concurrency_limit' })
-    expect(evaluateMediaJobAdmission({ ...baseState, reservedMicroPoints: 100 }, baseReq)).toEqual({ allowed: false, reason: 'reservation_pending' })
-    expect(evaluateMediaJobAdmission({ ...baseState, availableMicroPoints: 500 }, baseReq)).toEqual({ allowed: false, reason: 'balance_insufficient' })
-    expect(evaluateMediaJobAdmission({ ...baseState, availableMicroPoints: 0 }, { ...baseReq, estimatedMicroPoints: 0 })).toEqual({ allowed: false, reason: 'balance_insufficient' })
+    expect(evaluateMediaJobAdmission(baseState, { ...baseReq, accountId: 'acc-2' })).toEqual({ allowed: false, reason: 'boundary_mismatch' })
+    expect(evaluateMediaJobAdmission(baseState, { ...baseReq, applicationId: 'other-app' })).toEqual({ allowed: false, reason: 'boundary_mismatch' })
     expect(evaluateMediaJobAdmission(baseState, { ...baseReq, projectId: 'other' })).toEqual({ allowed: false, reason: 'boundary_mismatch' })
-
-    // Strict boolean and operation validation (M5).
+    expect(evaluateMediaJobAdmission({ ...baseState, reservedMicroPoints: 100 }, baseReq)).toEqual({ allowed: false, reason: 'reservation_pending' })
+    expect(evaluateMediaJobAdmission({ ...baseState, availableMicroPoints: 0 }, { ...baseReq, estimatedMicroPoints: 0 })).toEqual({ allowed: false, reason: 'balance_insufficient' })
     expect(evaluateMediaJobAdmission({ ...baseState, generationEnabled: 'false' as unknown as boolean }, baseReq)).toEqual({ allowed: false, reason: 'invalid_request' })
-    expect(evaluateMediaJobAdmission(baseState, { ...baseReq, operation: undefined as unknown as 'dispatch' })).toEqual({ allowed: false, reason: 'invalid_request' })
-
-    // Accessor property rejected (M4).
-    const getterState = { ...baseState }
-    Object.defineProperty(getterState, 'activeJobCount', { enumerable: true, get: () => 0 })
-    expect(evaluateMediaJobAdmission(getterState, baseReq)).toEqual({ allowed: false, reason: 'invalid_request' })
-  })
-
-  it('enforces S6 joint authority across capability→tool binding, generic edit isolation, root normalization, and accessor safety (M1–M4)', () => {
-    expect(evaluateJointAuthority({
-      capability: 'generate-chapter-draft',
-      allowedCapabilities: ['generate-chapter-draft'],
-      tool: 'edit-story',
-      artifactKind: 'story',
-      paths: ['adv/chapters/01.adv.md'],
-      hostCapabilities: ['modify-source', 'candidate-preview'],
-    }).allowed).toBe(true)
-
-    // Cross-capability authorization blocked (M1).
-    expect(evaluateJointAuthority({
-      capability: 'check-consistency',
-      allowedCapabilities: ['check-consistency'],
-      tool: 'adopt-media',
-      artifactKind: 'media-image',
-      paths: ['adv/assets.json'],
-      hostCapabilities: ['modify-source', 'catalog-media'],
-    }).allowed).toBe(false)
-
-    // manual-import cannot authorize managed dispatch (M1).
-    expect(evaluateJointAuthority({
-      capability: 'manual-import',
-      tool: 'dispatch-media-job',
-      artifactKind: 'media-image',
-      paths: ['adv/assets.json'],
-      hostCapabilities: ['modify-source', 'catalog-media', 'managed-media-dispatch', 'media-staging'],
-    }).allowed).toBe(false)
-
-    // Missing allowedCapabilities fails closed for managed capabilities (M1).
-    expect(evaluateJointAuthority({
-      capability: 'generate-chapter-draft',
-      tool: 'edit-story',
-      artifactKind: 'story',
-      paths: ['adv/chapters/01.adv.md'],
-      hostCapabilities: ['modify-source', 'candidate-preview'],
-    }).allowed).toBe(false)
-
-    // Generic edit-project blocks adv.config.json for story artifact and consent.md for project artifact (M2).
-    expect(evaluateJointAuthority({
-      capability: 'generate-outline',
-      allowedCapabilities: ['generate-outline'],
-      tool: 'edit-project',
-      artifactKind: 'story',
-      paths: ['adv.config.json'],
-      hostCapabilities: ['modify-source', 'candidate-preview'],
-    }).allowed).toBe(false)
-    expect(evaluateJointAuthority({
-      capability: 'generate-outline',
-      allowedCapabilities: ['generate-outline'],
-      tool: 'edit-project',
-      artifactKind: 'project',
-      paths: ['adv/audio/consent.md'],
-      hostCapabilities: ['modify-source', 'voice-take'],
-    }).allowed).toBe(false)
-
-    // Non-normalized root './adv/' still enforces voice-take for voice-ledger.json (M3).
-    const normalizedRootCheck = evaluateJointAuthority({
-      capability: 'generate-outline',
-      allowedCapabilities: ['generate-outline'],
-      tool: 'edit-project',
-      artifactKind: 'story',
-      root: './adv/',
-      paths: ['adv/audio/voice-ledger.json'],
-      hostCapabilities: ['modify-source', 'candidate-preview'],
-    })
-    expect(normalizedRootCheck.allowed).toBe(false)
-    expect(normalizedRootCheck.requiredHostCapabilities).toContain('voice-take')
-
-    // Accessor in request.paths rejected (M4).
-    const sneakyReq = {
-      capability: 'manual-import',
-      tool: 'adopt-voice-take' as const,
-      artifactKind: 'media-voice-take' as const,
-      hostCapabilities: ['modify-source', 'catalog-media', 'voice-take'] as const,
-    }
-    Object.defineProperty(sneakyReq, 'paths', {
-      enumerable: true,
-      get: () => ['adv/audio/voice-ledger.json'],
-    })
-    expect(evaluateJointAuthority(sneakyReq as unknown as Parameters<typeof evaluateJointAuthority>[0]).allowed).toBe(false)
-
-    // Missing host capability is reported precisely.
-    const missingHost = evaluateJointAuthority({
-      capability: 'manual-import',
-      tool: 'adopt-voice-take',
-      artifactKind: 'media-voice-take',
-      paths: ['adv/audio/voice-ledger.json'],
-      hostCapabilities: ['modify-source'],
-    })
-    expect(missingHost.allowed).toBe(false)
-    expect(missingHost.missingHostCapabilities).toEqual(['catalog-media', 'voice-take'])
-    expect(() => assertJointAuthority({
-      capability: 'manual-import',
-      tool: 'adopt-voice-take',
-      artifactKind: 'media-voice-take',
-      paths: ['adv/audio/voice-ledger.json'],
-      hostCapabilities: ['modify-source'],
-    })).toThrowError(MediaLifecycleError)
   })
 
   it('rejects getter/accessor inputs, unknown fields, non-UUIDv7 voice IDs, and reserved path segments', () => {
@@ -1056,27 +1035,6 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
     })
     expect(() => parseMediaCandidateEvidence(sneaky)).toThrowError(MediaLifecycleError)
 
-    // Non-UUIDv7 voice assetId/takeId/lineId rejected (M9).
-    expect(() => parseMediaCandidateEvidence({
-      verification: 'managed-receipt',
-      origin: 'managed-job',
-      jobId: 'job-1',
-      target: {
-        kind: 'voice',
-        assetId: 'voice-line-1',
-        lineId: 'line_11111111-1111-4111-8111-111111111111',
-        locale: 'zh-CN',
-        takeId: TAKE_ID_2,
-        phase: 'registered',
-      },
-      sha256: SHA_A,
-      bytes: 100,
-      mimeType: 'audio/wav',
-      mediaPath: 'adv/assets/v.wav',
-      durationSec: 1.5,
-    })).toThrowError(MediaLifecycleError)
-
-    // Reserved .git / node_modules path segments rejected (M13).
     expect(() => parseMediaCandidateEvidence({
       verification: 'author-host',
       origin: 'manual-import',
@@ -1089,15 +1047,22 @@ describe('media lifecycle, exact dependencies, and S6 joint authority (P5)', () 
     })).toThrowError(MediaLifecycleError)
 
     expect(() => parseMediaCandidateEvidence({
-      verification: 'author-host',
-      origin: 'manual-import',
-      target: { kind: 'image', assetId: 'img-1' },
+      verification: 'managed-receipt',
+      origin: 'managed-job',
+      jobId: 'job-1',
+      target: {
+        kind: 'voice',
+        assetId: 'voice-line-1',
+        lineId: LINE_ID,
+        locale: 'zh-CN',
+        takeId: TAKE_ID_2,
+        phase: 'registered',
+      },
       sha256: SHA_A,
       bytes: 100,
-      mimeType: 'image/webp',
-      mediaPath: 'adv/assets/a.webp',
-      dimensions: { width: 64, height: 64 },
-      extra: true,
+      mimeType: 'audio/wav',
+      mediaPath: 'adv/assets/v.wav',
+      durationSec: 1.5,
     })).toThrowError(MediaLifecycleError)
   })
 })

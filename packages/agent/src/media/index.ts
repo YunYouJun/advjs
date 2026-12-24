@@ -24,6 +24,7 @@ export {
   MEDIA_VERIFICATION_SOURCES,
   MEDIA_VOICE_MIME_TYPES,
   MediaLifecycleError,
+  normalizeStrictMediaRoot,
   parseMediaCandidateEvidence,
   parseMediaRights,
 } from './contracts'
@@ -55,6 +56,7 @@ export {
 export type {
   MediaCandidateReuseResult,
   MediaCandidateUndoPlan,
-  MediaLifecycleValidationOptions,
+  MediaReuseOptions,
+  MediaUndoOptions,
   PrepareAuthoringMediaCandidateInput,
 } from './lifecycle'

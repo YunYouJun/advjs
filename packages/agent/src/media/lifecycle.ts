@@ -1,3 +1,4 @@
+import type { AdvProjectDiagnostic } from '@advjs/types'
 import type { AgentRevisionScheme } from '../proposals/fingerprints'
 import type { JointHostCapability } from './authority'
 import type {
@@ -5,15 +6,22 @@ import type {
   MediaAdoptionReceipt,
   MediaDimensions,
   MediaFileChange,
+  MediaLifecycleErrorCode,
   MediaOriginKind,
   MediaRights,
   MediaTarget,
   MediaVerificationSource,
 } from './contracts'
-import { JSON_SCHEMA, load } from 'js-yaml'
+import { compileProject } from '@advjs/core/project'
+import {
+  canonicalAudioJson,
+  normalizeAudioLocale,
+  validateCharacterVoiceProfile,
+  validateVoiceRights,
+} from '@advjs/types'
 import { computeCandidateFingerprint, computeCanonicalProjectRevision } from '../proposals/fingerprints'
 import { computeAgentProjectRevision } from '../proposals/review'
-import { isSafeVerifierReadPath, isSafeVerifierWritePath, resolveVerifierProjectRoot } from '../verifier/paths'
+import { isSafeVerifierReadPath, isSafeVerifierWritePath } from '../verifier/paths'
 import { assertJointAuthority, JOINT_HOST_CAPABILITIES } from './authority'
 import {
   AUDIO_ASSET_ID_RE,
@@ -28,6 +36,7 @@ import {
   MEDIA_VERIFICATION_SOURCES,
   MEDIA_VOICE_MIME_TYPES,
   MediaLifecycleError,
+  normalizeStrictMediaRoot,
   parseMediaCandidateEvidence,
   parseMediaRights,
   readMember,
@@ -65,10 +74,17 @@ export interface PrepareAuthoringMediaCandidateInput {
   readonly hostCapabilities: readonly JointHostCapability[]
 }
 
-export interface MediaLifecycleValidationOptions {
-  readonly expectedProjectId?: string
+export interface MediaReuseOptions {
+  readonly expectedProjectId: string
   readonly workspaceId?: string
   readonly receipt?: MediaAdoptionReceipt
+}
+
+export interface MediaUndoOptions {
+  readonly expectedProjectId: string
+  readonly workspaceId?: string
+  readonly receipt: MediaAdoptionReceipt
+  readonly hostCapabilities: readonly JointHostCapability[]
 }
 
 export type MediaCandidateReuseResult
@@ -122,6 +138,7 @@ const VOICE_TAKE_KEYS = Object.freeze([
   'alignment',
 ] as const)
 const VOICE_TAKE_SOURCES = Object.freeze(['system', 'designed', 'recorded', 'cloned'] as const)
+const MANUAL_VOICE_SOURCES = new Set<string>(['system', 'recorded'])
 const UTC_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u
 const PROTOTYPE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
@@ -145,6 +162,15 @@ function parseJsonObject(content: string, label: string): Record<string, unknown
   return record
 }
 
+function parseRawJson(content: string, label: string): unknown {
+  try {
+    return JSON.parse(content)
+  }
+  catch (cause) {
+    throw new MediaLifecycleError('invalid_catalog', `Malformed JSON in ${label}`, { cause })
+  }
+}
+
 function sameCanonical(left: unknown, right: unknown): boolean {
   return boundedCanonicalJson(left) === boundedCanonicalJson(right)
 }
@@ -163,28 +189,15 @@ function omitKeys(source: Record<string, unknown>, omitted: readonly string[]): 
   return result
 }
 
-function parseFrontmatter(content: string | undefined, label: string): { data?: Record<string, unknown>, body: string } {
-  if (content === undefined)
-    return { data: undefined, body: '' }
-  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)
-  if (!match)
-    throw new MediaLifecycleError('invalid_binding', `Missing YAML frontmatter in ${label}`)
-  const yamlSource = match[1]!
-  if (textEncoder.encode(yamlSource).byteLength > MEDIA_HARD_LIMITS.maxYamlSourceBytes)
-    throw new MediaLifecycleError('invalid_input', `YAML frontmatter exceeds byte limit in ${label}`)
-  let parsed: unknown
-  try {
-    parsed = load(yamlSource, { schema: JSON_SCHEMA })
-  }
-  catch (cause) {
-    throw new MediaLifecycleError('invalid_binding', `Invalid YAML frontmatter in ${label}`, { cause })
-  }
-  const data = readPlainRecord(parsed, `${label} frontmatter`)
-  boundedCanonicalJson(data)
-  return {
-    data,
-    body: content.slice(match[0].length),
-  }
+function toPlainObjectTree(value: unknown): unknown {
+  if (value === null || typeof value !== 'object')
+    return value
+  if (Array.isArray(value))
+    return value.map(toPlainObjectTree)
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(value as Record<string, unknown>))
+    out[key] = toPlainObjectTree((value as Record<string, unknown>)[key])
+  return out
 }
 
 function snapshotFileMap(value: unknown, label: string, maxFiles: number, maxTotalBytes: number): Record<string, string> {
@@ -224,10 +237,6 @@ function pronunciationPathForRoot(root: string): string {
   return `${root}/audio/pronunciation.json`
 }
 
-function gameSettingsPathForRoot(root: string): string {
-  return `${root}/settings/game.json`
-}
-
 function validateUtcIso(value: unknown, label: string): string {
   const createdAt = readNonEmptyString(value, label, 64)
   if (!UTC_ISO_RE.test(createdAt)
@@ -241,7 +250,7 @@ function validateUtcIso(value: unknown, label: string): string {
 function validateSpeakerSlug(value: unknown, label: string): string {
   const speakerId = readNonEmptyString(value, label, 64)
   if (!VOICE_SPEAKER_SLUG_RE.test(speakerId) || speakerId === '.' || speakerId === '..')
-    throw new MediaLifecycleError('invalid_voice', `${label} must be a stable character ID or narrator`)
+    throw new MediaLifecycleError('invalid_voice', `${label} must be a stable lowercase ASCII character ID or narrator`)
   return speakerId
 }
 
@@ -249,12 +258,23 @@ function isCanonicalLocale(locale: string): boolean {
   if (!locale || locale.length > MEDIA_HARD_LIMITS.maxLocaleLength)
     return false
   try {
-    const canonical = Intl.getCanonicalLocales(locale)
-    return canonical.length === 1 && canonical[0] === locale
+    return normalizeAudioLocale(locale) === locale
   }
   catch {
     return false
   }
+}
+
+function mapDiagnosticCode(diagnostic: AdvProjectDiagnostic): MediaLifecycleErrorCode {
+  if (diagnostic.code.startsWith('ADV_AUDIO_'))
+    return 'invalid_voice'
+  if (diagnostic.code === 'ADV_RUNTIME_DUPLICATE_LINE_ID')
+    return 'source_conflict'
+  if (diagnostic.code === 'ADV_PROJECT_INVALID_ASSET_MANIFEST' || diagnostic.code === 'ADV_PROJECT_ASSET_FRAGMENT_NOT_FOUND')
+    return 'invalid_catalog'
+  if (diagnostic.code.includes('CHARACTER') || diagnostic.code.includes('SCENE'))
+    return 'invalid_binding'
+  return 'invalid_input'
 }
 
 function readCatalog(files: Readonly<Record<string, string>>, root: string) {
@@ -313,6 +333,27 @@ function readCatalog(files: Readonly<Record<string, string>>, root: string) {
   return { mainPath, rootDoc, documents, fragmentAssets, assets }
 }
 
+/** Resolve binary destination using `profiles[defaultProfile]` (matching `audioProjectMediaPath`). */
+function resolveDefaultProfileMediaPath(rootDoc: Record<string, unknown>, assetPath: string): string {
+  const defaultProfile = readNonEmptyString(rootDoc.defaultProfile, 'catalog.defaultProfile')
+  const profiles = readPlainRecord(rootDoc.profiles, 'catalog.profiles')
+  if (!Object.hasOwn(profiles, defaultProfile))
+    throw new MediaLifecycleError('invalid_catalog', `Catalog defaultProfile "${defaultProfile}" is missing from profiles`)
+  const profile = readPlainRecord(profiles[defaultProfile], `catalog.profiles.${defaultProfile}`)
+  if (profile.provider !== 'project')
+    throw new MediaLifecycleError('invalid_catalog', `Catalog defaultProfile "${defaultProfile}" must use provider "project"`)
+  const rawProfileRoot = profile.root === undefined
+    ? ''
+    : (typeof profile.root === 'string'
+        ? profile.root
+        : (() => {
+            throw new MediaLifecycleError('invalid_catalog', 'Catalog profile root must be a string')
+          })())
+  const normalizedRoot = rawProfileRoot === '.' ? '' : rawProfileRoot.replace(/\/$/u, '')
+  const combined = [normalizedRoot, assetPath].filter(Boolean).join('/')
+  return readSafeMediaPath(combined, 'mediaPath')
+}
+
 function validateCatalogTransition(
   before: ReturnType<typeof readCatalog>,
   after: ReturnType<typeof readCatalog>,
@@ -320,11 +361,13 @@ function validateCatalogTransition(
   projectId: string,
   root: string,
   beforeFiles: Readonly<Record<string, string>>,
-): string {
+): void {
   if (!after.rootDoc)
     throw new MediaLifecycleError('invalid_catalog', `Missing resulting catalog ${after.mainPath}`)
   if (!before.rootDoc && after.mainPath !== 'assets.json' && Object.hasOwn(beforeFiles, 'assets.json'))
     throw new MediaLifecycleError('invalid_catalog', 'Cannot create root-scoped assets.json that shadows existing top-level assets.json')
+  if (!before.rootDoc && Object.hasOwn(beforeFiles, `${root}/assets/index.json`))
+    throw new MediaLifecycleError('invalid_catalog', `Cannot create ${after.mainPath} that shadows legacy ${root}/assets/index.json`)
 
   const expectedBase: Record<string, unknown> = before.rootDoc
     ? omitKeys(before.rootDoc, ['assets', 'includes'])
@@ -357,7 +400,7 @@ function validateCatalogTransition(
   if (before.rootDoc && Object.hasOwn(before.rootDoc, 'assets') !== Object.hasOwn(after.rootDoc, 'assets'))
     throw new MediaLifecycleError('invalid_catalog', 'Catalog storage layout (assets vs includes) cannot change')
 
-  // Validate each fragment individually and forbid overwriting unreferenced existing JSON files.
+  // Validate each fragment individually; newly introduced fragments may only carry the target asset.
   for (const [path, doc] of Object.entries(after.documents)) {
     if (path === after.mainPath)
       continue
@@ -366,10 +409,17 @@ function validateCatalogTransition(
       throw new MediaLifecycleError('invalid_catalog', `Cannot overwrite existing unreferenced JSON file as catalog fragment: ${path}`)
     if (!sameCanonical(omitKeys(doc, ['assets']), prevDoc ? omitKeys(prevDoc, ['assets']) : { schemaVersion: 2 }))
       throw new MediaLifecycleError('invalid_catalog', `Unrelated metadata changed in catalog fragment: ${path}`)
-    const prevEntries = (before.fragmentAssets[path] ?? []).filter(item => item.id !== target.assetId)
-    const nextEntries = (after.fragmentAssets[path] ?? []).filter(item => item.id !== target.assetId)
-    if (!sameCanonical(prevEntries, nextEntries))
-      throw new MediaLifecycleError('invalid_catalog', `Unrelated assets changed in catalog fragment: ${path}`)
+    if (!prevDoc) {
+      const nextEntries = after.fragmentAssets[path] ?? []
+      if (nextEntries.length !== 1 || nextEntries[0]!.id !== target.assetId)
+        throw new MediaLifecycleError('invalid_catalog', `New catalog fragment ${path} must contain only target asset ${target.assetId}`)
+    }
+    else {
+      const prevEntries = (before.fragmentAssets[path] ?? []).filter(item => item.id !== target.assetId)
+      const nextEntries = (after.fragmentAssets[path] ?? []).filter(item => item.id !== target.assetId)
+      if (!sameCanonical(prevEntries, nextEntries))
+        throw new MediaLifecycleError('invalid_catalog', `Unrelated assets changed in catalog fragment: ${path}`)
+    }
   }
 
   if (Object.hasOwn(after.rootDoc, 'assets')) {
@@ -379,7 +429,6 @@ function validateCatalogTransition(
       throw new MediaLifecycleError('invalid_catalog', 'Unrelated catalog asset entries cannot change')
   }
 
-  // Validate same-ID asset replacement rules.
   const existingAsset = before.assets.find(item => item.id === target.assetId)
   const nextAsset = after.assets.find(item => item.id === target.assetId)
   if (existingAsset && nextAsset) {
@@ -387,89 +436,6 @@ function validateCatalogTransition(
       throw new MediaLifecycleError('invalid_catalog', `Cannot replace asset ${target.assetId} with a different type/kind`)
     if (target.kind === 'image' && target.allowReplace !== true && !sameCanonical(existingAsset, nextAsset))
       throw new MediaLifecycleError('invalid_catalog', `Replacing existing asset ${target.assetId} requires explicit allowReplace: true`)
-  }
-
-  const localProfile = readPlainRecord(readPlainRecord(after.rootDoc.profiles, 'catalog.profiles').local, 'catalog.profiles.local')
-  if (localProfile.provider !== 'project')
-    throw new MediaLifecycleError('invalid_catalog', 'Local catalog profile must use provider "project"')
-  return typeof localProfile.root === 'string' && localProfile.root ? readSafeMediaPath(localProfile.root, 'catalog.profiles.local.root') : ''
-}
-
-function validateCompleteVoiceLedger(ledger: Record<string, unknown>, label: string) {
-  readPlainRecord(ledger, label, ['schemaVersion', 'lines'])
-  if (ledger.schemaVersion !== 1)
-    throw new MediaLifecycleError('invalid_voice', `${label} must use schemaVersion 1`)
-  const lines = readPlainRecord(ledger.lines, `${label}.lines`)
-  const seenTakeIds = new Set<string>()
-  const seenAssetIds = new Set<string>()
-
-  for (const [lineId, rawLine] of Object.entries(lines)) {
-    if (!AUDIO_LINE_ID_RE.test(lineId))
-      throw new MediaLifecycleError('invalid_voice', `Invalid voice lineId (requires prefixed UUIDv7): ${lineId}`)
-    const line = readPlainRecord(rawLine, `${label}.lines.${lineId}`, ['speakerId', 'displayText', 'spokenText', 'locales'])
-    validateSpeakerSlug(line.speakerId, `${label}.lines.${lineId}.speakerId`)
-    readNonEmptyString(line.displayText, `${label}.lines.${lineId}.displayText`, MEDIA_HARD_LIMITS.maxTextLength)
-    if (line.spokenText !== undefined)
-      readNonEmptyString(line.spokenText, `${label}.lines.${lineId}.spokenText`, MEDIA_HARD_LIMITS.maxTextLength)
-    const locales = readPlainRecord(line.locales, `${label}.lines.${lineId}.locales`)
-    for (const [localeKey, rawLocale] of Object.entries(locales)) {
-      if (!isCanonicalLocale(localeKey))
-        throw new MediaLifecycleError('invalid_voice', `Non-canonical locale key in voice ledger: ${localeKey}`)
-      const binding = readPlainRecord(rawLocale, `${label}.lines.${lineId}.locales.${localeKey}`, ['selectedTake', 'takes', 'displayText', 'spokenText'])
-      if (binding.displayText !== undefined)
-        readNonEmptyString(binding.displayText, `${label}.locales.${localeKey}.displayText`, MEDIA_HARD_LIMITS.maxTextLength)
-      if (binding.spokenText !== undefined)
-        readNonEmptyString(binding.spokenText, `${label}.locales.${localeKey}.spokenText`, MEDIA_HARD_LIMITS.maxTextLength)
-      if (binding.selectedTake !== null) {
-        const selected = readNonEmptyString(binding.selectedTake, `${label}.selectedTake`)
-        if (!AUDIO_TAKE_ID_RE.test(selected))
-          throw new MediaLifecycleError('invalid_voice', `Invalid selectedTake (requires prefixed UUIDv7): ${selected}`)
-      }
-      const takes = readPlainArray(binding.takes, `${label}.locales.${localeKey}.takes`, MEDIA_HARD_LIMITS.maxVoiceTakesPerLineLocale)
-      const localTakeIds = new Set<string>()
-      for (let i = 0; i < takes.length; i++) {
-        const take = readPlainRecord(takes[i], `${label}.takes[${i}]`, VOICE_TAKE_KEYS)
-        const takeId = readNonEmptyString(take.id, 'take.id')
-        const assetId = readNonEmptyString(take.assetId, 'take.assetId')
-        if (!AUDIO_TAKE_ID_RE.test(takeId))
-          throw new MediaLifecycleError('invalid_voice', `Invalid take.id (requires prefixed UUIDv7): ${takeId}`)
-        if (!AUDIO_ASSET_ID_RE.test(assetId))
-          throw new MediaLifecycleError('invalid_voice', `Invalid take.assetId (requires prefixed UUIDv7): ${assetId}`)
-        if (seenTakeIds.has(takeId) || seenAssetIds.has(assetId))
-          throw new MediaLifecycleError('invalid_voice', 'Voice take IDs and asset IDs must be unique across the entire ledger')
-        seenTakeIds.add(takeId)
-        seenAssetIds.add(assetId)
-        localTakeIds.add(takeId)
-        for (const hashField of ['sha256', 'voiceProfileRevision', 'inputFingerprint'] as const) {
-          const val = readNonEmptyString(take[hashField], `take.${hashField}`, 64)
-          if (!SHA256_HEX_RE.test(val))
-            throw new MediaLifecycleError('invalid_voice', `take.${hashField} must be a 64-char SHA-256 hex digest`)
-        }
-        if (take.pronunciationRevision !== undefined) {
-          const val = readNonEmptyString(take.pronunciationRevision, 'take.pronunciationRevision', 64)
-          if (!SHA256_HEX_RE.test(val))
-            throw new MediaLifecycleError('invalid_voice', 'take.pronunciationRevision must be a 64-char SHA-256 hex digest')
-        }
-        for (const textField of ['providerId', 'voiceId', 'model', 'spokenText'] as const)
-          readNonEmptyString(take[textField], `take.${textField}`, MEDIA_HARD_LIMITS.maxTextLength)
-        validateUtcIso(take.createdAt, 'take.createdAt')
-        const source = readMember(take.source, VOICE_TAKE_SOURCES, 'take.source')
-        if (take.rights !== undefined)
-          parseMediaRights(take.rights)
-        if (source === 'cloned' && take.rights === undefined)
-          throw new MediaLifecycleError('consent_required', 'Cloned voice takes require rights and consentRecord metadata')
-        if (take.parameters !== undefined)
-          readPlainRecord(take.parameters, 'take.parameters')
-        if (take.alignment !== undefined)
-          readPlainRecord(take.alignment, 'take.alignment')
-        for (const optField of ['modelRevision', 'projectVoiceId', 'projectVoiceVersion'] as const) {
-          if (take[optField] !== undefined)
-            readNonEmptyString(take[optField], `take.${optField}`)
-        }
-      }
-      if (binding.selectedTake !== null && !localTakeIds.has(binding.selectedTake as string))
-        throw new MediaLifecycleError('invalid_voice', `Selected take ${String(binding.selectedTake)} is missing from ${lineId}/${localeKey}`)
-    }
   }
 }
 
@@ -482,8 +448,14 @@ function readVoiceLedgerBinding(
   const ledger = exists
     ? parseJsonObject(files[ledgerPath]!, ledgerPath)
     : { schemaVersion: 1, lines: Object.create(null) }
-  if (exists)
-    validateCompleteVoiceLedger(ledger, ledgerPath)
+  if (exists) {
+    try {
+      canonicalAudioJson(parseRawJson(files[ledgerPath]!, ledgerPath))
+    }
+    catch (cause) {
+      throw new MediaLifecycleError('invalid_voice', `Voice ledger violates shared audio JSON rules: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
+    }
+  }
   const lines = readPlainRecord(ledger.lines ?? Object.create(null), 'voiceLedger.lines')
   const line = Object.hasOwn(lines, target.lineId)
     ? readPlainRecord(lines[target.lineId], `voiceLedger.lines.${target.lineId}`)
@@ -495,179 +467,80 @@ function readVoiceLedgerBinding(
     ? readPlainRecord(locales[target.locale], `voiceLedger.locales.${target.locale}`)
     : { selectedTake: null, takes: [] }
   const takes = readPlainArray(locale.takes ?? [], 'voiceLedger.takes', MEDIA_HARD_LIMITS.maxVoiceTakesPerLineLocale)
-    .map((item, i) => readPlainRecord(item, `voiceLedger.takes[${i}]`))
+    .map((item, i) => readPlainRecord(item, `voiceLedger.takes[${i}]`, VOICE_TAKE_KEYS))
   return { exists, ledger, lines, line, locales, locale, takes }
 }
 
-function resolveCharacterFilePath(
-  speakerId: string,
+/**
+ * Derive prepared spoken text and active pronunciation revision mirroring `packages/audio/src/spoken-text.ts`.
+ */
+async function deriveAuthoritativeSpokenText(
+  displayText: string,
+  override: string | undefined,
+  locale: string,
   files: Readonly<Record<string, string>>,
   root: string,
-): string | undefined {
-  const primary = `${root}/characters/${speakerId}.character.md`
-  if (Object.hasOwn(files, primary))
-    return primary
-  const alt = `${root}/characters/${speakerId}.md`
-  if (Object.hasOwn(files, alt))
-    return alt
-  return undefined
-}
-
-function speakerMatches(
-  declared: string,
-  speakerId: string,
-  files: Readonly<Record<string, string>>,
-  root: string,
-  dependencyPaths: Set<string>,
-): boolean {
-  if (declared === speakerId)
-    return true
-  const prefix = `${root}/characters/`
-  const matches: string[] = []
-  for (const [path, source] of Object.entries(files)) {
-    if (!path.startsWith(prefix))
-      continue
-    const relChar = path.slice(prefix.length)
-    if (!/^[^/]+\.(?:character\.)?md$/.test(relChar))
-      continue
-    const fileSlug = relChar.replace(/\.(?:character\.)?md$/, '')
-    dependencyPaths.add(path)
-    const header = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(source)
-    if (!header)
-      continue
+): Promise<{ text: string, pronunciationRevision?: string }> {
+  const pronunciationPath = pronunciationPathForRoot(root)
+  let rawDictionary: Record<string, unknown> = { schemaVersion: 1, revision: 0, replacements: {}, locales: {} }
+  if (Object.hasOwn(files, pronunciationPath)) {
+    const parsed = parseRawJson(files[pronunciationPath]!, pronunciationPath)
     try {
-      const data = parseFrontmatter(source, path).data
-      if (!data)
-        continue
-      const id = typeof data.id === 'string' ? data.id : fileSlug
-      const aliases = Array.isArray(data.aliases) ? data.aliases : []
-      if ([id, data.name, ...aliases].includes(declared))
-        matches.push(id)
+      canonicalAudioJson(parsed)
     }
-    catch {
-      continue
+    catch (cause) {
+      throw new MediaLifecycleError('invalid_voice', `Pronunciation dictionary is invalid: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
     }
+    rawDictionary = readPlainRecord(parsed, pronunciationPath, ['schemaVersion', 'revision', 'replacements', 'locales'])
   }
-  return matches.length === 1 && matches[0] === speakerId
-}
+  const revision = typeof rawDictionary.revision === 'number' ? rawDictionary.revision : 0
+  const globalReplacements = readPlainRecord(rawDictionary.replacements ?? {}, `${pronunciationPath}.replacements`)
+  const localesObj = readPlainRecord(rawDictionary.locales ?? {}, `${pronunciationPath}.locales`)
+  const active = revision > 0 || Object.keys(globalReplacements).length > 0 || Object.keys(localesObj).length > 0
+  const localeEntry = Object.hasOwn(localesObj, locale)
+    ? readPlainRecord(localesObj[locale], `${pronunciationPath}.locales.${locale}`, ['replacements'])
+    : undefined
+  const localeReplacements = localeEntry ? readPlainRecord(localeEntry.replacements ?? {}, `${pronunciationPath}.locales.${locale}.replacements`) : {}
+  const mergedReplacements: Record<string, string> = Object.create(null)
+  for (const key of Object.keys(globalReplacements))
+    mergedReplacements[key] = String(globalReplacements[key])
+  for (const key of Object.keys(localeReplacements))
+    mergedReplacements[key] = String(localeReplacements[key])
 
-function extractMarkdownLineBinding(
-  rows: readonly string[],
-  markerRowIndex: number,
-  marker: string,
-): { speaker?: string, text: string } {
-  const rawLine = rows[markerRowIndex]!.trim()
-  const markerIndex = rawLine.indexOf(marker)
-  const beforeMarker = markerIndex >= 0 ? rawLine.slice(0, markerIndex).trim() : rawLine
-  const afterMarker = markerIndex >= 0 ? rawLine.slice(markerIndex + marker.length).trim() : ''
-  if (afterMarker.length > 0)
-    return { text: '' }
-
-  // Pattern 1: Speaker：「dialogue」 {#line_...} or Speaker: "dialogue" {#line_...}
-  const colonQuoteMatch = /^([^：:]+)[：:]\s*[「“"](.*)[」”"]$/.exec(beforeMarker)
-  if (colonQuoteMatch) {
-    return {
-      speaker: colonQuoteMatch[1]!.trim(),
-      text: colonQuoteMatch[2]!.trim(),
+  let text = override ?? displayText
+  if (override === undefined && /\{\{[^}]+\}\}|\$\{[^}]+\}/u.test(text))
+    throw new MediaLifecycleError('invalid_voice', 'Dialogue with runtime variables requires an explicit spokenText override')
+  text = text
+    .replace(/\s*\{#line_[^}]+\}\s*$/u, '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/gu, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/gu, '$1')
+    .replace(/<[^>]+>/gu, '')
+    .replace(/[*_~`]/gu, '')
+    .replace(/^\s*>\s?/gmu, '')
+    .replace(/[ \t]+/gu, ' ')
+    .replace(/\s*\n\s*/gu, '\n')
+    .trim()
+    .normalize('NFC')
+  if (override === undefined) {
+    const keys = Object.keys(mergedReplacements).sort((left, right) => right.length - left.length || (left < right ? -1 : left > right ? 1 : 0))
+    if (keys.length > 0) {
+      const pattern = keys.map(key => key.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|')
+      text = text.replace(new RegExp(pattern, 'gu'), key => mergedReplacements[key]!)
     }
   }
-  // Pattern 2: preceding `@speaker` directive line
-  for (let i = markerRowIndex - 1; i >= 0; i--) {
-    const prev = rows[i]!.trim()
-    if (!prev)
-      break
-    if (prev.startsWith('@')) {
-      return {
-        speaker: prev.slice(1).trim(),
-        text: beforeMarker,
-      }
+  if (!text)
+    throw new MediaLifecycleError('invalid_voice', 'Derived spoken text must not be empty')
+  if (override === undefined && active) {
+    const normalizedDict = {
+      schemaVersion: 1,
+      revision,
+      replacements: toPlainObjectTree(globalReplacements),
+      locales: toPlainObjectTree(localesObj),
     }
-    if (prev.startsWith('#'))
-      break
+    const pronunciationRevision = await sha256Hex(canonicalAudioJson(normalizedDict))
+    return { text, pronunciationRevision }
   }
-  // Pattern 3: narration line
-  return {
-    speaker: 'narrator',
-    text: beforeMarker,
-  }
-}
-
-function matchesVoiceLineSource(
-  target: Extract<MediaTarget, { kind: 'voice' }>,
-  files: Readonly<Record<string, string>>,
-  root: string,
-  dependencyPaths: Set<string>,
-): boolean {
-  const source = Object.hasOwn(files, target.sourcePath) ? files[target.sourcePath] : undefined
-  if (source === undefined)
-    return false
-  try {
-    if (target.sourcePath.endsWith('.adv.md')) {
-      const marker = `{#${target.lineId}}`
-      if (source.split(marker).length !== 2)
-        return false
-      const rows = source.split(/\r?\n/)
-      if (target.sourceSpan) {
-        const quoted = target.sourceSpan.text.replace(/\r?\n/g, '\n')
-        if (target.sourceSpan.line < 1
-          || target.sourceSpan.endLine < target.sourceSpan.line
-          || target.sourceSpan.endLine > rows.length
-          || rows.slice(target.sourceSpan.line - 1, target.sourceSpan.endLine).join('\n') !== quoted
-          || quoted.split(marker).length !== 2) {
-          return false
-        }
-      }
-      const markerRowIndex = rows.findIndex(row => row.includes(marker))
-      if (markerRowIndex < 0)
-        return false
-      if (target.sourceSpan && (markerRowIndex + 1 < target.sourceSpan.line || markerRowIndex + 1 > target.sourceSpan.endLine))
-        return false
-      const binding = extractMarkdownLineBinding(rows, markerRowIndex, marker)
-      if (binding.text !== target.lineText)
-        return false
-      if (!binding.speaker)
-        return false
-      return speakerMatches(binding.speaker, target.speakerId, files, root, dependencyPaths)
-    }
-    if (!target.sourcePath.endsWith('.chapter.json'))
-      return false
-    const chapter = parseJsonObject(source, target.sourcePath)
-    if (!Array.isArray(chapter.nodes))
-      return false
-    const matches: { lineId: unknown, text: unknown, speakerId: unknown }[] = []
-    for (const rawNode of chapter.nodes) {
-      if (!rawNode || typeof rawNode !== 'object' || Array.isArray(rawNode))
-        continue
-      const node = rawNode as Record<string, unknown>
-      if (node.type === 'narration') {
-        if (node.lineId === target.lineId)
-          matches.push({ lineId: node.lineId, text: node.text, speakerId: 'narrator' })
-      }
-      else if ((node.type === 'dialogues' || node.type === undefined) && Array.isArray(node.dialogues)) {
-        for (const rawRow of node.dialogues) {
-          if (!rawRow || typeof rawRow !== 'object' || Array.isArray(rawRow))
-            continue
-          const row = rawRow as Record<string, unknown>
-          if (row.lineId === target.lineId) {
-            matches.push({
-              lineId: row.lineId,
-              text: row.text,
-              speakerId: row.speakerId || row.speaker || 'narrator',
-            })
-          }
-        }
-      }
-    }
-    if (matches.length !== 1)
-      return false
-    const row = matches[0]!
-    return row.text === target.lineText
-      && typeof row.speakerId === 'string'
-      && speakerMatches(row.speakerId, target.speakerId, files, root, dependencyPaths)
-  }
-  catch {
-    return false
-  }
+  return { text }
 }
 
 function snapshotTarget(rawTarget: unknown): MediaTarget {
@@ -717,7 +590,10 @@ function snapshotTarget(rawTarget: unknown): MediaTarget {
     'sourcePath',
     'sourceSpan',
     'phase',
+    'replaceSelected',
   ])
+  if (checked.replaceSelected !== undefined && typeof checked.replaceSelected !== 'boolean')
+    throw new MediaLifecycleError('invalid_input', 'target.replaceSelected must be a boolean')
   const assetId = readNonEmptyString(checked.assetId, 'target.assetId')
   const lineId = readNonEmptyString(checked.lineId, 'target.lineId')
   const takeId = readNonEmptyString(checked.takeId, 'target.takeId')
@@ -746,6 +622,7 @@ function snapshotTarget(rawTarget: unknown): MediaTarget {
     sourcePath: readSafeMediaPath(checked.sourcePath, 'target.sourcePath'),
     ...(sourceSpan ? { sourceSpan } : {}),
     phase: readMember(checked.phase, ['registered', 'selected'] as const, 'target.phase'),
+    ...(checked.replaceSelected === true ? { replaceSelected: true } : {}),
   }
 }
 
@@ -793,7 +670,12 @@ function capturePrepareInput(rawInput: PrepareAuthoringMediaCandidateInput) {
     ? undefined
     : readMember(projectObj.revisionScheme, ['canonical-v1', 'legacy-all-files-v1'] as const, 'project.revisionScheme')
   const files = snapshotFileMap(projectObj.files, 'project.files', MEDIA_HARD_LIMITS.maxFiles, MEDIA_HARD_LIMITS.maxTotalBytes)
-  const root = resolveVerifierProjectRoot(files)
+  let rawRootFromConfig: unknown
+  if (Object.hasOwn(files, 'adv.config.json')) {
+    const configDoc = parseJsonObject(files['adv.config.json']!, 'adv.config.json')
+    rawRootFromConfig = configDoc.root
+  }
+  const root = normalizeStrictMediaRoot(rawRootFromConfig)
   for (const path of Object.keys(files)) {
     if (!isSafeVerifierReadPath(path, root))
       throw new MediaLifecycleError('invalid_input', `Unsupported source path in media project snapshot: ${path}`)
@@ -864,40 +746,60 @@ function capturePrepareInput(rawInput: PrepareAuthoringMediaCandidateInput) {
   }
 }
 
-async function resolveVoiceProfileAndVerifyTake(
+async function resolveAndVerifyVoiceProvenance(
   take: Record<string, unknown>,
   target: Extract<MediaTarget, { kind: 'voice' }>,
+  originKind: MediaOriginKind,
+  verification: MediaVerificationSource,
+  compiledCharacters: ReadonlyArray<{ id: string, voiceProfile?: unknown }>,
   files: Readonly<Record<string, string>>,
   root: string,
+  displayText: string,
+  spokenOverride: string | undefined,
   dependencyPaths: Set<string>,
 ): Promise<MediaRights | undefined> {
-  let profile: Record<string, unknown>
-  if (target.speakerId === 'narrator') {
-    const profilesPath = voiceProfilesPathForRoot(root)
-    if (!Object.hasOwn(files, profilesPath))
-      throw new MediaLifecycleError('invalid_voice', `Missing narrator voice profile file: ${profilesPath}`)
-    const parsed = parseJsonObject(files[profilesPath]!, profilesPath)
-    profile = readPlainRecord(parsed.narrator, `${profilesPath}.narrator`)
-    dependencyPaths.add(profilesPath)
-  }
-  else {
-    const charPath = resolveCharacterFilePath(target.speakerId, files, root)
-    if (!charPath)
-      throw new MediaLifecycleError('invalid_voice', `Missing character file for voice speaker: ${target.speakerId}`)
-    dependencyPaths.add(charPath)
-    const { data } = parseFrontmatter(files[charPath], charPath)
-    const declaredId = typeof data?.id === 'string' ? data.id : charPath.slice(`${root}/characters/`.length).replace(/\.(?:character\.)?md$/, '')
-    if (declaredId !== target.speakerId)
-      throw new MediaLifecycleError('invalid_voice', `Character file ${charPath} id ${declaredId} does not match speakerId ${target.speakerId}`)
-    profile = readPlainRecord(data?.voiceProfile, `${charPath}.voiceProfile`)
-  }
-
   const providerId = readNonEmptyString(take.providerId, 'take.providerId')
   const voiceId = readNonEmptyString(take.voiceId, 'take.voiceId')
   const model = readNonEmptyString(take.model, 'take.model')
   const takeSource = readMember(take.source, VOICE_TAKE_SOURCES, 'take.source')
-  const spokenText = readNonEmptyString(take.spokenText, 'take.spokenText', MEDIA_HARD_LIMITS.maxTextLength).normalize('NFC')
 
+  if (providerId === 'web-speech')
+    throw new MediaLifecycleError('invalid_voice', 'Web Speech is preview-only and cannot be registered as a publishable voice take')
+  if (voiceId.startsWith('reference:') && takeSource !== 'cloned')
+    throw new MediaLifecycleError('invalid_voice', 'reference: voice IDs must preserve source "cloned" and rights metadata')
+  if (voiceId.startsWith('design:') && takeSource !== 'designed')
+    throw new MediaLifecycleError('invalid_voice', 'design: voice IDs must preserve source "designed"')
+  if (originKind === 'manual-import' && !MANUAL_VOICE_SOURCES.has(takeSource))
+    throw new MediaLifecycleError('invalid_authority', `manual-import only permits system or recorded voice sources, got ${takeSource}`)
+  if ((takeSource === 'cloned' || takeSource === 'designed') && (originKind !== 'managed-job' || verification !== 'managed-receipt'))
+    throw new MediaLifecycleError('invalid_authority', `Voice source "${takeSource}" requires managed-job with managed-receipt verification`)
+
+  let rawProfile: unknown
+  if (target.speakerId === 'narrator') {
+    const profilesPath = voiceProfilesPathForRoot(root)
+    if (!Object.hasOwn(files, profilesPath))
+      throw new MediaLifecycleError('invalid_voice', `Missing narrator voice profile file: ${profilesPath}`)
+    const parsedProfiles = readPlainRecord(parseRawJson(files[profilesPath]!, profilesPath), profilesPath)
+    rawProfile = parsedProfiles.narrator
+    dependencyPaths.add(profilesPath)
+  }
+  else {
+    const character = compiledCharacters.find(item => item.id === target.speakerId)
+    if (!character || character.voiceProfile === undefined)
+      throw new MediaLifecycleError('invalid_voice', `Missing compiled voiceProfile for speaker: ${target.speakerId}`)
+    rawProfile = character.voiceProfile
+    dependencyPaths.add(`${root}/characters/${target.speakerId}.character.md`)
+    dependencyPaths.add(`${root}/characters/${target.speakerId}.md`)
+  }
+
+  try {
+    validateCharacterVoiceProfile(toPlainObjectTree(rawProfile))
+  }
+  catch (cause) {
+    throw new MediaLifecycleError('invalid_voice', `Invalid voiceProfile: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
+  }
+
+  const profile = readPlainRecord(rawProfile, 'voiceProfile')
   const locales = readPlainRecord(profile.locales, 'voiceProfile.locales')
   const localeProfile = readPlainRecord(locales[target.locale], `voiceProfile.locales.${target.locale}`)
   const providers = readPlainRecord(localeProfile.providers, `voiceProfile.locales.${target.locale}.providers`)
@@ -909,30 +811,43 @@ async function resolveVoiceProfileAndVerifyTake(
   if (!sameCanonical(binding.rights ?? null, take.rights ?? null))
     throw new MediaLifecycleError('invalid_voice', 'Voice take rights metadata does not match voiceProfile binding')
 
-  const expectedProfileRevision = await sha256Hex(boundedCanonicalJson(profile))
+  const expectedProfileRevision = await sha256Hex(canonicalAudioJson(toPlainObjectTree(profile)))
   if (expectedProfileRevision !== take.voiceProfileRevision)
     throw new MediaLifecycleError('invalid_voice', 'Voice take voiceProfileRevision does not match resolved voiceProfile')
 
+  // Derive authoritative spokenText & pronunciationRevision from project files (never trust caller self-declaration).
+  const derived = await deriveAuthoritativeSpokenText(displayText, spokenOverride, target.locale, files, root)
+  if (take.spokenText !== derived.text)
+    throw new MediaLifecycleError('invalid_voice', 'Voice take spokenText does not match derived authoritative dialogue text')
+  if ((take.pronunciationRevision ?? undefined) !== derived.pronunciationRevision)
+    throw new MediaLifecycleError('invalid_voice', 'Voice take pronunciationRevision does not match current pronunciation dictionary')
+
   const parameters = take.parameters === undefined ? Object.create(null) : readPlainRecord(take.parameters, 'take.parameters')
   const voiceInput: Record<string, unknown> = {
-    spokenText,
+    spokenText: derived.text,
     locale: target.locale,
     speakerId: target.speakerId,
     providerId,
     voiceId,
     model,
-    voiceProfileRevision: take.voiceProfileRevision,
-    parameters,
-    ...(take.pronunciationRevision === undefined ? {} : { pronunciationRevision: take.pronunciationRevision }),
+    voiceProfileRevision: expectedProfileRevision,
+    parameters: toPlainObjectTree(parameters),
+    ...(derived.pronunciationRevision === undefined ? {} : { pronunciationRevision: derived.pronunciationRevision }),
   }
-  const expectedInputFingerprint = await sha256Hex(boundedCanonicalJson(voiceInput))
+  const expectedInputFingerprint = await sha256Hex(canonicalAudioJson(voiceInput))
   if (expectedInputFingerprint !== take.inputFingerprint)
-    throw new MediaLifecycleError('invalid_voice', 'Voice take inputFingerprint does not match prepared voice input')
+    throw new MediaLifecycleError('invalid_voice', 'Voice take inputFingerprint does not match derived voice input')
 
   if (takeSource === 'cloned' && take.rights === undefined)
     throw new MediaLifecycleError('consent_required', 'Cloned voice takes require consent record and rights metadata')
 
   if (take.rights !== undefined) {
+    try {
+      validateVoiceRights(toPlainObjectTree(take.rights))
+    }
+    catch (cause) {
+      throw new MediaLifecycleError('consent_required', `Invalid voice rights metadata: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
+    }
     const rights = parseMediaRights(take.rights)
     if (!Object.hasOwn(files, rights.consentRecord))
       throw new MediaLifecycleError('consent_required', `Missing consent record: ${rights.consentRecord}`)
@@ -944,12 +859,12 @@ async function resolveVoiceProfileAndVerifyTake(
 
 /**
  * Prepare and validate an immutable media candidate completely decoupled from `CreativeTeamRun`.
- * Records only exact dependency files so unrelated chapter edits leave the candidate reusable.
+ * Validates the resulting project through the shared `@advjs/core/project` compiler and
+ * `@advjs/types` audio validators while recording exact read/write dependencies.
  */
 export async function prepareAuthoringMediaCandidate(
   rawInput: PrepareAuthoringMediaCandidateInput,
 ): Promise<AuthoringMediaCandidate> {
-  // Capture and validate all caller-owned inputs synchronously before the first await.
   const input = capturePrepareInput(rawInput)
   const { root, files, writes, target } = input
   const mergedFiles: Record<string, string> = Object.create(null)
@@ -960,7 +875,7 @@ export async function prepareAuthoringMediaCandidate(
 
   const beforeCatalog = readCatalog(files, root)
   const afterCatalog = readCatalog(mergedFiles, root)
-  const localRoot = validateCatalogTransition(beforeCatalog, afterCatalog, target, input.projectId, root, files)
+  validateCatalogTransition(beforeCatalog, afterCatalog, target, input.projectId, root, files)
   const asset = afterCatalog.assets.find(item => item.id === target.assetId)
   if (!asset)
     throw new MediaLifecycleError('invalid_catalog', `Catalog is missing target asset: ${target.assetId}`)
@@ -970,11 +885,38 @@ export async function prepareAuthoringMediaCandidate(
   const assetSha = readNonEmptyString(checkedAsset.sha256, 'asset.sha256', 64)
   if (!SHA256_HEX_RE.test(assetSha))
     throw new MediaLifecycleError('invalid_media', 'asset.sha256 must be 64 lowercase hex characters')
-  const mediaPath = readSafeMediaPath([localRoot, assetPath].filter(Boolean).join('/'), 'mediaPath')
 
-  // Binary media destination must never collide with source files or metadata writes (M13).
-  if (Object.hasOwn(files, mediaPath) || Object.hasOwn(writes, mediaPath))
-    throw new MediaLifecycleError('invalid_media', `Resolved mediaPath collides with a source or write file: ${mediaPath}`)
+  // Resolve binary path from defaultProfile (matching audioProjectMediaPath), NOT hardcoded profiles.local (M13).
+  const mediaPath = resolveDefaultProfileMediaPath(afterCatalog.rootDoc!, assetPath)
+  const mediaPathLower = mediaPath.toLowerCase()
+  for (const path of Object.keys(files)) {
+    if (path.toLowerCase() === mediaPathLower)
+      throw new MediaLifecycleError('invalid_media', `Resolved mediaPath collides with source file: ${mediaPath}`)
+  }
+  for (const path of Object.keys(writes)) {
+    if (path.toLowerCase() === mediaPathLower)
+      throw new MediaLifecycleError('invalid_media', `Resolved mediaPath collides with write file: ${mediaPath}`)
+  }
+  for (const other of afterCatalog.assets) {
+    if (other.id === target.assetId)
+      continue
+    const otherPath = readSafeMediaPath(other.path, 'other.asset.path')
+    const otherResolved = resolveDefaultProfileMediaPath(afterCatalog.rootDoc!, otherPath)
+    if (otherResolved.toLowerCase() === mediaPathLower)
+      throw new MediaLifecycleError('invalid_media', `Binary destination ${mediaPath} collides with existing asset ${String(other.id)}`)
+  }
+
+  // Compile resulting project with shared @advjs/core/project compiler (M7, M8, M9, S2).
+  const compiledFiles: Record<string, string> = {}
+  for (const [k, v] of Object.entries(mergedFiles))
+    compiledFiles[k] = v
+  const compiled = await compileProject(
+    { id: input.projectId, files: compiledFiles },
+    { allowEmptyAssetManifest: true },
+  )
+  const errorDiag = compiled.diagnostics.find(diag => diag.severity === 'error')
+  if (errorDiag)
+    throw new MediaLifecycleError(mapDiagnosticCode(errorDiag), `${errorDiag.code}: ${errorDiag.message}`)
 
   const allowedWritePaths = new Set<string>(
     target.kind === 'voice' && target.phase === 'selected'
@@ -987,6 +929,9 @@ export async function prepareAuthoringMediaCandidate(
     'adv.config.json',
     'assets.json',
     'game.config.json',
+    `${root}/game.config.json`,
+    `${root}/settings/game.json`,
+    `${root}/assets/index.json`,
   ])
 
   let evidenceDimensions: MediaDimensions | undefined
@@ -1011,34 +956,31 @@ export async function prepareAuthoringMediaCandidate(
       const scenePath = `${root}/scenes/${target.sceneId}.md`
       allowedWritePaths.add(scenePath)
       dependencyPaths.add(scenePath)
-      const beforeScene = parseFrontmatter(Object.hasOwn(files, scenePath) ? files[scenePath] : undefined, scenePath)
-      const afterScene = parseFrontmatter(Object.hasOwn(mergedFiles, scenePath) ? mergedFiles[scenePath] : undefined, scenePath)
+      const beforeCompiled = await compileProject(
+        { id: input.projectId, files: { ...files } },
+        { allowEmptyAssetManifest: true },
+      )
+      const beforeScene = beforeCompiled.project.scenes.find(scene => scene.id === target.sceneId)
+      const afterScene = compiled.project.scenes.find(scene => scene.id === target.sceneId)
+      if (!afterScene || afterScene.assetId !== target.assetId || afterScene.type !== 'image')
+        throw new MediaLifecycleError('invalid_binding', `Scene binding mismatch in ${scenePath}`)
+      const beforeLinked = (beforeScene as { linkedLocation?: unknown } | undefined)?.linkedLocation
+      const afterLinked = (afterScene as { linkedLocation?: unknown }).linkedLocation
       if (target.locationId !== undefined
-        && beforeScene.data?.linkedLocation !== undefined
-        && beforeScene.data.linkedLocation !== target.locationId) {
+        && beforeLinked !== undefined
+        && beforeLinked !== target.locationId) {
         throw new MediaLifecycleError('invalid_binding', `Background target locationId conflicts with existing linkedLocation in ${scenePath}`)
       }
-      const expectedData: Record<string, unknown> = {
-        ...(beforeScene.data ?? { id: target.sceneId, name: target.sceneId }),
-        type: 'image',
-        assetId: target.assetId,
-      }
-      if (target.locationId && expectedData.linkedLocation === undefined)
-        expectedData.linkedLocation = target.locationId
-      delete expectedData.src
-      if (!sameCanonical(afterScene.data, expectedData) || afterScene.body !== beforeScene.body || afterScene.data?.id !== target.sceneId)
-        throw new MediaLifecycleError('invalid_binding', `Scene binding mismatch in ${scenePath}`)
+      if (target.locationId !== undefined && afterLinked !== target.locationId)
+        throw new MediaLifecycleError('invalid_binding', `Scene linkedLocation mismatch in ${scenePath}`)
     }
     else {
-      const characterPath = resolveCharacterFilePath(target.characterId, files, root)
-      if (!characterPath)
-        throw new MediaLifecycleError('invalid_binding', `Missing character file for ${target.characterId}`)
-      dependencyPaths.add(characterPath)
-      const charFrontmatter = parseFrontmatter(files[characterPath], characterPath).data
-      const fallbackId = characterPath.slice(`${root}/characters/`.length).replace(/\.(?:character\.)?md$/, '')
-      const declaredId = typeof charFrontmatter?.id === 'string' ? charFrontmatter.id : fallbackId
-      if (declaredId !== target.characterId)
-        throw new MediaLifecycleError('invalid_binding', `Character file ${characterPath} id (${declaredId}) does not match target.characterId (${target.characterId})`)
+      // Rely on @advjs/parser/character validation via compileProject (rejects non-string id/name etc.).
+      const character = compiled.project.characters.find(item => item.id === target.characterId)
+      if (!character)
+        throw new MediaLifecycleError('invalid_binding', `Missing valid compiled character for ${target.characterId}`)
+      dependencyPaths.add(`${root}/characters/${target.characterId}.character.md`)
+      dependencyPaths.add(`${root}/characters/${target.characterId}.md`)
       const expectedExpression = target.role === 'expression' ? target.expression : 'default'
       if (checkedAsset.kind !== 'character'
         || checkedAsset.characterId !== target.characterId
@@ -1059,22 +1001,59 @@ export async function prepareAuthoringMediaCandidate(
     const ledgerPath = voiceLedgerPathForRoot(root)
     const profilesPath = voiceProfilesPathForRoot(root)
     const pronunciationPath = pronunciationPathForRoot(root)
-    const settingsPath = gameSettingsPathForRoot(root)
     dependencyPaths.add(ledgerPath)
     dependencyPaths.add(profilesPath)
     dependencyPaths.add(pronunciationPath)
-    dependencyPaths.add(settingsPath)
     dependencyPaths.add(target.sourcePath)
     if (target.speakerId !== 'narrator') {
-      const charPath = resolveCharacterFilePath(target.speakerId, files, root)
-      if (charPath)
-        dependencyPaths.add(charPath)
+      dependencyPaths.add(`${root}/characters/${target.speakerId}.character.md`)
+      dependencyPaths.add(`${root}/characters/${target.speakerId}.md`)
     }
     if (target.phase === 'registered')
       allowedWritePaths.add(ledgerPath)
 
-    if (!matchesVoiceLineSource(target, files, root, dependencyPaths))
-      throw new MediaLifecycleError('source_conflict', `Target voice line source does not match ${target.sourcePath}`)
+    // Bind target strictly to ONE compiled dialog/narration node and sourceMap entry (M8).
+    const program = compiled.project.program
+    if (!program)
+      throw new MediaLifecycleError('source_conflict', 'Compiled program is unavailable for voice binding verification')
+    const matchedNodes: Array<{ address: string, kind: string, speakerId: string, text: string, location?: { path: string, line?: number, endLine?: number } }> = []
+    for (const [chapterId, chapter] of Object.entries(program.chapters)) {
+      for (const [nodeId, node] of Object.entries(chapter.nodes)) {
+        if ((node.kind === 'dialog' || node.kind === 'narration') && node.data?.lineId === target.lineId) {
+          const address = `${chapterId}#${nodeId}`
+          const speakerId = node.kind === 'narration' ? 'narrator' : String(node.data?.speakerId ?? '')
+          const text = typeof node.data?.text === 'string' ? node.data.text : ''
+          const loc = compiled.sourceMap.nodes?.[address]
+          matchedNodes.push({ address, kind: node.kind, speakerId, text, location: loc })
+        }
+      }
+    }
+    if (matchedNodes.length !== 1)
+      throw new MediaLifecycleError('source_conflict', `Expected exactly 1 compiled node for ${target.lineId}, found ${matchedNodes.length}`)
+    const matched = matchedNodes[0]!
+    if (!matched.location || matched.location.path !== target.sourcePath)
+      throw new MediaLifecycleError('source_conflict', `Voice line ${target.lineId} resolves to ${matched.location?.path ?? 'unknown'}, not ${target.sourcePath}`)
+    if (matched.speakerId !== target.speakerId || matched.text !== target.lineText)
+      throw new MediaLifecycleError('source_conflict', `Voice line ${target.lineId} speaker/text does not match compiled node`)
+    if (target.sourceSpan) {
+      const sourceText = Object.hasOwn(files, target.sourcePath) ? files[target.sourcePath]! : ''
+      const rows = sourceText.split(/\r?\n/)
+      const quoted = target.sourceSpan.text.replace(/\r?\n/g, '\n')
+      const spanMatchesFile = target.sourceSpan.line >= 1
+        && target.sourceSpan.endLine >= target.sourceSpan.line
+        && target.sourceSpan.endLine <= rows.length
+        && rows.slice(target.sourceSpan.line - 1, target.sourceSpan.endLine).join('\n') === quoted
+      const expectedEndLine = matched.location.endLine ?? matched.location.line
+      if (!spanMatchesFile || matched.location.line !== target.sourceSpan.line || expectedEndLine !== target.sourceSpan.endLine)
+        throw new MediaLifecycleError('source_conflict', `target.sourceSpan does not match compiled node span for ${target.lineId}`)
+    }
+
+    // Reject stale voice warnings for this line.
+    const staleWarn = compiled.diagnostics.find(
+      diag => diag.code === 'VOICE_STALE' && diag.message.includes(target.lineId),
+    )
+    if (staleWarn)
+      throw new MediaLifecycleError('invalid_voice', staleWarn.message)
 
     const beforeVoice = readVoiceLedgerBinding(files, ledgerPath, target)
     const afterVoice = readVoiceLedgerBinding(mergedFiles, ledgerPath, target)
@@ -1098,7 +1077,25 @@ export async function prepareAuthoringMediaCandidate(
       throw new MediaLifecycleError('invalid_voice', 'Voice take metadata does not match catalog asset or speaker')
     }
 
-    evidenceRights = await resolveVoiceProfileAndVerifyTake(take, target, files, root, dependencyPaths)
+    const displayText = typeof afterVoice.locale.displayText === 'string'
+      ? afterVoice.locale.displayText
+      : (typeof afterVoice.line.displayText === 'string' ? afterVoice.line.displayText : target.lineText)
+    const spokenOverride = typeof afterVoice.locale.spokenText === 'string'
+      ? afterVoice.locale.spokenText
+      : (typeof afterVoice.line.spokenText === 'string' ? afterVoice.line.spokenText : undefined)
+
+    evidenceRights = await resolveAndVerifyVoiceProvenance(
+      take,
+      target,
+      input.originKind,
+      input.verification,
+      compiled.project.characters,
+      files,
+      root,
+      displayText,
+      spokenOverride,
+      dependencyPaths,
+    )
 
     const priorTake = beforeVoice.takes.find(item => item.id === target.takeId)
     if (target.phase === 'registered') {
@@ -1123,11 +1120,11 @@ export async function prepareAuthoringMediaCandidate(
         displayText: target.lineText,
         takes: [...beforeVoice.takes, take],
       }
-      const spokenOverride = beforeVoice.locale.spokenText ?? expExisting.spokenText
-      if (spokenOverride === undefined)
+      const prevSpokenOverride = beforeVoice.locale.spokenText ?? expExisting.spokenText
+      if (prevSpokenOverride === undefined)
         delete expLocale.spokenText
       else
-        expLocale.spokenText = spokenOverride
+        expLocale.spokenText = prevSpokenOverride
       expLines[target.lineId] = {
         ...expExisting,
         speakerId: target.speakerId,
@@ -1144,6 +1141,8 @@ export async function prepareAuthoringMediaCandidate(
     else {
       if (!priorTake)
         throw new MediaLifecycleError('registration_required', 'Voice take must be registered before selection')
+      if (checkedAsset.state === 'rejected')
+        throw new MediaLifecycleError('invalid_voice', 'Rejected voice takes cannot be selected')
       if (beforeVoice.line.speakerId !== target.speakerId)
         throw new MediaLifecycleError('invalid_voice', 'Existing voice ledger speakerId does not match target speakerId')
       const existingDisplayText = beforeVoice.locale.displayText ?? beforeVoice.line.displayText
@@ -1151,9 +1150,10 @@ export async function prepareAuthoringMediaCandidate(
         throw new MediaLifecycleError('invalid_voice', 'Existing voice ledger displayText does not match target lineText')
       if (beforeVoice.locale.selectedTake === target.takeId)
         throw new MediaLifecycleError('invalid_voice', 'Voice take is already selected')
+      if (beforeVoice.locale.selectedTake !== null && beforeVoice.locale.selectedTake !== target.takeId && target.replaceSelected !== true)
+        throw new MediaLifecycleError('invalid_voice', 'Replacing an existing selected take requires explicit replaceSelected: true')
       if (!sameCanonical(priorTake, take) || afterVoice.locale.selectedTake !== target.takeId)
         throw new MediaLifecycleError('invalid_voice', 'Selecting a voice take must only update selectedTake to the registered take')
-      // Selection MUST leave all catalog files byte-for-byte untouched (M10).
       for (const path of Object.keys(writes)) {
         if (path !== ledgerPath)
           throw new MediaLifecycleError('invalid_authority', `Voice selection may only modify ${ledgerPath}, got ${path}`)
@@ -1187,7 +1187,6 @@ export async function prepareAuthoringMediaCandidate(
   if (changes.length === 0)
     throw new MediaLifecycleError('empty_change', 'Media candidate produced no file changes')
 
-  // Enforce S6 joint authority across capability × tool × paths × artifactKind × hostCapabilities.
   const tool = target.kind === 'image' ? 'adopt-media' : 'adopt-voice-take'
   const artifactKind = target.kind === 'image' ? 'media-image' : 'media-voice-take'
   const authority = assertJointAuthority({
@@ -1266,7 +1265,9 @@ export async function prepareAuthoringMediaCandidate(
 
 function validateCandidateEnvelope(
   rawCandidate: AuthoringMediaCandidate,
-  options?: MediaLifecycleValidationOptions,
+  options: { readonly expectedProjectId?: string, readonly workspaceId?: string, readonly receipt?: MediaAdoptionReceipt } | undefined,
+  requireIdentity: boolean,
+  requireReceipt: boolean,
 ) {
   const candidate = readPlainRecord(rawCandidate, 'candidate', [
     'schemaVersion',
@@ -1294,12 +1295,31 @@ function validateCandidateEnvelope(
   const baseline = readPlainRecord(candidate.baseline, 'candidate.baseline', ['revisionScheme', 'projectRevision', 'root', 'dependencies'])
   const projectRevision = readNonEmptyString(baseline.projectRevision, 'candidate.baseline.projectRevision', 200)
   const rawRoot = readNonEmptyString(baseline.root, 'candidate.baseline.root', 128)
-  if (rawRoot.startsWith('/') || rawRoot.includes('\\') || /^[a-z]:/iu.test(rawRoot) || rawRoot.split('/').includes('..'))
-    throw new MediaLifecycleError('invalid_authority', `Unsafe candidate.baseline.root: ${rawRoot}`)
-  const root = resolveVerifierProjectRoot({ 'adv.config.json': JSON.stringify({ root: rawRoot }) })
+  const root = normalizeStrictMediaRoot(rawRoot)
   if (root !== rawRoot)
     throw new MediaLifecycleError('invalid_authority', `Non-normalized candidate.baseline.root: ${rawRoot}`)
-  const dependencies = readPlainRecord(baseline.dependencies, 'candidate.baseline.dependencies')
+
+  // Strictly validate persisted dependencies as bounded string | null records (no nested objects/accessors).
+  const rawDeps = readPlainRecord(baseline.dependencies, 'candidate.baseline.dependencies')
+  const depKeys = Object.keys(rawDeps).sort((left, right) => left < right ? -1 : left > right ? 1 : 0)
+  if (depKeys.length > MEDIA_HARD_LIMITS.maxFiles)
+    throw new MediaLifecycleError('invalid_input', 'candidate.baseline.dependencies exceeds file limit')
+  const dependencies: Record<string, string | null> = Object.create(null)
+  let totalDepBytes = 0
+  for (const key of depKeys) {
+    if (PROTOTYPE_KEYS.has(key) || key.split('/').some(seg => PROTOTYPE_KEYS.has(seg)))
+      throw new MediaLifecycleError('invalid_input', `Unsafe dependency key: ${key}`)
+    const val = rawDeps[key]
+    if (val !== null && typeof val !== 'string')
+      throw new MediaLifecycleError('invalid_input', `Dependency value for ${key} must be string or null`)
+    if (typeof val === 'string') {
+      totalDepBytes += textEncoder.encode(val).byteLength
+      if (totalDepBytes > MEDIA_HARD_LIMITS.maxTotalBytes)
+        throw new MediaLifecycleError('invalid_input', 'candidate.baseline.dependencies exceeds byte budget')
+    }
+    dependencies[key] = val
+  }
+
   const evidence = parseMediaCandidateEvidence(candidate.evidence)
   const rawChanges = readPlainArray(candidate.changes, 'candidate.changes', MEDIA_HARD_LIMITS.maxWritesPerCandidate)
   if (rawChanges.length === 0)
@@ -1322,7 +1342,7 @@ function validateCandidateEnvelope(
         : (isCatalogForRoot(path) || path === ledgerForRoot)
     if (!domainAllowed)
       throw new MediaLifecycleError('invalid_authority', `Candidate change path is outside ${evidence.target.kind} target domain: ${path}`)
-    if (path === evidence.mediaPath)
+    if (path.toLowerCase() === evidence.mediaPath.toLowerCase())
       throw new MediaLifecycleError('invalid_media', `Candidate change path collides with preserved mediaPath: ${path}`)
     let before: string | null
     if (ch.before === null || typeof ch.before === 'string')
@@ -1337,14 +1357,22 @@ function validateCandidateEnvelope(
     changes.push({ path, before, after })
   }
 
+  if (requireIdentity) {
+    if (!options || typeof options !== 'object')
+      throw new MediaLifecycleError('invalid_authority', 'Trusted project identity options are required')
+  }
   if (options !== undefined) {
-    const opts = readPlainRecord(options, 'options', ['expectedProjectId', 'workspaceId', 'receipt'])
-    if (opts.expectedProjectId !== undefined && opts.expectedProjectId !== projectId)
+    const expectedProjectId = options.expectedProjectId
+    if (requireIdentity && typeof expectedProjectId !== 'string')
+      throw new MediaLifecycleError('invalid_authority', 'expectedProjectId is required')
+    if (expectedProjectId !== undefined && expectedProjectId !== projectId)
       throw new MediaLifecycleError('invalid_authority', 'Candidate projectId does not match expectedProjectId')
-    if (opts.workspaceId !== undefined && opts.workspaceId !== workspaceId)
+    if (options.workspaceId !== undefined && options.workspaceId !== workspaceId)
       throw new MediaLifecycleError('invalid_authority', 'Candidate workspaceId does not match expected workspaceId')
-    if (opts.receipt !== undefined) {
-      const receipt = readPlainRecord(opts.receipt, 'receipt', ['candidateId', 'candidateFingerprint', 'projectId', 'workspaceId', 'adoptedAt'])
+    if (requireReceipt && options.receipt === undefined)
+      throw new MediaLifecycleError('invalid_authority', 'Adoption receipt is required for undo')
+    if (options.receipt !== undefined) {
+      const receipt = readPlainRecord(options.receipt, 'receipt', ['candidateId', 'candidateFingerprint', 'projectId', 'workspaceId', 'adoptedAt'])
       if (receipt.candidateId !== id
         || receipt.candidateFingerprint !== fingerprint
         || receipt.projectId !== projectId
@@ -1364,9 +1392,9 @@ function validateCandidateEnvelope(
  */
 export async function verifyMediaCandidateIntegrity(
   candidate: AuthoringMediaCandidate,
-  options?: MediaLifecycleValidationOptions,
+  options?: { readonly expectedProjectId?: string, readonly workspaceId?: string, readonly receipt?: MediaAdoptionReceipt },
 ): Promise<boolean> {
-  const checked = validateCandidateEnvelope(candidate, options)
+  const checked = validateCandidateEnvelope(candidate, options, false, false)
   const expected = await computeCandidateFingerprint({
     schemaVersion: MEDIA_SCHEMA_VERSION,
     projectId: checked.projectId,
@@ -1375,24 +1403,57 @@ export async function verifyMediaCandidateIntegrity(
     baselineRoot: checked.root,
     evidence: checked.evidence,
     changes: checked.changes,
-    dependencies: checked.dependencies,
+    dependencies: toPlainObjectTree(checked.dependencies),
   })
   return expected === checked.fingerprint
 }
 
+function findDuplicateLineIdFiles(
+  lineId: string,
+  root: string,
+  files: Readonly<Record<string, string>>,
+  dependencies: Readonly<Record<string, string | null>>,
+): string[] {
+  const chapterPrefix = `${root}/chapters/`
+  const marker = `{#${lineId}}`
+  const extraFiles: string[] = []
+  for (const path of Object.keys(files)) {
+    if (!path.startsWith(chapterPrefix) || (!path.endsWith('.adv.md') && !path.endsWith('.chapter.json')))
+      continue
+    if (Object.hasOwn(dependencies, path))
+      continue
+    const content = files[path]
+    if (typeof content === 'string' && (content.includes(marker) || content.includes(`"${lineId}"`)))
+      extraFiles.push(path)
+  }
+  return extraFiles
+}
+
 /**
  * Determine whether a media candidate can still be reused after subsequent project edits.
- * Evaluates read-only dependencies BEFORE returning `already_adopted` so deleted profiles,
- * dictionaries, dialogue, or revoked consent records are always surfaced as `stale` (M11).
+ * Mandatory cryptographic integrity verification runs first, and read-only dependencies
+ * are checked even when all writes match their after-images (M11, M12).
  */
-export function evaluateMediaCandidateReuse(
+export async function evaluateMediaCandidateReuse(
   candidate: AuthoringMediaCandidate,
   currentFiles: Readonly<Record<string, string>>,
-  options?: MediaLifecycleValidationOptions,
-): MediaCandidateReuseResult {
-  const checked = validateCandidateEnvelope(candidate, options)
+  options: MediaReuseOptions,
+): Promise<MediaCandidateReuseResult> {
+  const opts = readPlainRecord(options, 'options', ['expectedProjectId', 'workspaceId', 'receipt'])
+  const validatedOpts = {
+    expectedProjectId: readNonEmptyString(opts.expectedProjectId, 'options.expectedProjectId'),
+    ...(opts.workspaceId === undefined ? {} : { workspaceId: readNonEmptyString(opts.workspaceId, 'options.workspaceId') }),
+    ...(opts.receipt === undefined ? {} : { receipt: opts.receipt as MediaAdoptionReceipt }),
+  }
+  const checked = validateCandidateEnvelope(candidate, validatedOpts, true, false)
+  if (!(await verifyMediaCandidateIntegrity(candidate, validatedOpts)))
+    throw new MediaLifecycleError('invalid_authority', 'Media candidate integrity verification failed')
+
   const files = readPlainRecord(currentFiles, 'currentFiles')
   const changePathSet = new Set(checked.changes.map(change => change.path))
+  const duplicateLineFiles = checked.evidence.target.kind === 'voice'
+    ? findDuplicateLineIdFiles(checked.evidence.target.lineId, checked.root, files as Record<string, string>, checked.dependencies)
+    : []
 
   const allWritesAdopted = checked.changes.every((change) => {
     const actual = Object.hasOwn(files, change.path) ? readOwnDataProperty(files, change.path) : null
@@ -1400,7 +1461,7 @@ export function evaluateMediaCandidateReuse(
   })
 
   if (allWritesAdopted) {
-    const changedReadDeps: string[] = []
+    const changedReadDeps: string[] = [...duplicateLineFiles]
     for (const path of Object.keys(checked.dependencies)) {
       if (changePathSet.has(path))
         continue
@@ -1415,7 +1476,7 @@ export function evaluateMediaCandidateReuse(
     return Object.freeze({ status: 'already_adopted' })
   }
 
-  const changedDependencies: string[] = []
+  const changedDependencies: string[] = [...duplicateLineFiles]
   for (const path of Object.keys(checked.dependencies)) {
     const expected = checked.dependencies[path]
     const actual = Object.hasOwn(files, path) ? readOwnDataProperty(files, path) : null
@@ -1430,19 +1491,32 @@ export function evaluateMediaCandidateReuse(
 
 /**
  * Compute a conditional undo plan for an adopted media candidate.
- * Refuses cross-project/forged candidates, refuses to overwrite subsequent external edits,
- * and unconditionally preserves binary media bytes.
+ * Enforces mandatory cryptographic integrity verification, matching adoption receipt,
+ * inverse joint host authority, and unconditional binary media preservation (M12, M13).
  */
-export function planMediaCandidateUndo(
+export async function planMediaCandidateUndo(
   candidate: AuthoringMediaCandidate,
   currentFiles: Readonly<Record<string, string>>,
-  options?: MediaLifecycleValidationOptions,
-): MediaCandidateUndoPlan {
-  const checked = validateCandidateEnvelope(candidate, options)
+  options: MediaUndoOptions,
+): Promise<MediaCandidateUndoPlan> {
+  const opts = readPlainRecord(options, 'options', ['expectedProjectId', 'workspaceId', 'receipt', 'hostCapabilities'])
+  const validatedOpts = {
+    expectedProjectId: readNonEmptyString(opts.expectedProjectId, 'options.expectedProjectId'),
+    ...(opts.workspaceId === undefined ? {} : { workspaceId: readNonEmptyString(opts.workspaceId, 'options.workspaceId') }),
+    receipt: opts.receipt as MediaAdoptionReceipt,
+  }
+  const hostCapabilities = readPlainArray(opts.hostCapabilities, 'options.hostCapabilities', 32).map(
+    (item, i) => readMember(item, JOINT_HOST_CAPABILITIES, `options.hostCapabilities[${i}]`),
+  )
+  const checked = validateCandidateEnvelope(candidate, validatedOpts, true, true)
+  if (!(await verifyMediaCandidateIntegrity(candidate, validatedOpts)))
+    throw new MediaLifecycleError('invalid_authority', 'Media candidate integrity verification failed')
+
   const files = readPlainRecord(currentFiles, 'currentFiles')
   const changes: MediaFileChange[] = []
+  const inverseOperations: Record<string, 'create' | 'modify' | 'delete'> = Object.create(null)
   for (const change of checked.changes) {
-    if (change.path === checked.evidence.mediaPath)
+    if (change.path.toLowerCase() === checked.evidence.mediaPath.toLowerCase())
       throw new MediaLifecycleError('invalid_media', `Undo cannot target preserved mediaPath: ${change.path}`)
     const actual = Object.hasOwn(files, change.path) ? readOwnDataProperty(files, change.path) : null
     if (actual !== change.after)
@@ -1452,7 +1526,19 @@ export function planMediaCandidateUndo(
       before: change.after,
       after: change.before,
     })
+    inverseOperations[change.path] = change.before === null ? 'delete' : 'modify'
   }
+
+  // Verify inverse host capabilities before returning any destructive undo plan (M12).
+  assertJointAuthority({
+    capability: 'manual-import',
+    tool: checked.evidence.target.kind === 'image' ? 'adopt-media' : 'adopt-voice-take',
+    artifactKind: checked.evidence.target.kind === 'image' ? 'media-image' : 'media-voice-take',
+    paths: changes.map(change => change.path),
+    root: checked.root,
+    hostCapabilities,
+  }, inverseOperations)
+
   return deepFreezeMedia({
     changes,
     preservedMediaPaths: [checked.evidence.mediaPath],

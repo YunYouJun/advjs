@@ -123,6 +123,7 @@ export type MediaTarget
     readonly sourcePath: string
     readonly sourceSpan?: { readonly line: number, readonly endLine: number, readonly text: string }
     readonly phase: 'registered' | 'selected'
+    readonly replaceSelected?: boolean
   }
 
 export interface MediaDimensions {
@@ -235,10 +236,43 @@ const UUID_V7_BODY = '[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 export const AUDIO_LINE_ID_RE = new RegExp(`^line_${UUID_V7_BODY}$`, 'u')
 export const AUDIO_TAKE_ID_RE = new RegExp(`^take_${UUID_V7_BODY}$`, 'u')
 export const AUDIO_ASSET_ID_RE = new RegExp(`^audio_${UUID_V7_BODY}$`, 'u')
-export const VOICE_SPEAKER_SLUG_RE = /^[a-z0-9][\w-]{0,63}$/i
+export const VOICE_SPEAKER_SLUG_RE = /^[a-z0-9][a-z0-9._-]*$/u
 export const RESERVED_MEDIA_SEGMENTS = Object.freeze(['.', '..', '.git', 'node_modules'] as const)
 const UNSAFE_MEDIA_SEGMENT_RE = /[\p{Cc}\\/]/u
+const CONTROL_CHAR_RE = /\p{Cc}/u
 const WINDOWS_DRIVE_RE = /^[a-z]:/iu
+
+/**
+ * Strictly validate and normalize a project root directory once.
+ * Never silently falls back to `adv` on malformed input.
+ */
+export function normalizeStrictMediaRoot(rawRoot: unknown): string {
+  if (rawRoot === undefined)
+    return 'adv'
+  if (typeof rawRoot !== 'string' || !rawRoot.trim() || CONTROL_CHAR_RE.test(rawRoot))
+    throw new MediaLifecycleError('invalid_authority', 'Invalid project root')
+  if (rawRoot.startsWith('/') || rawRoot.includes('\\'))
+    throw new MediaLifecycleError('invalid_authority', `Unsafe project root: ${rawRoot}`)
+  let trimmed = rawRoot
+  while (trimmed.startsWith('./'))
+    trimmed = trimmed.slice(2)
+  while (trimmed.endsWith('/'))
+    trimmed = trimmed.slice(0, -1)
+  if (!trimmed || trimmed === '.')
+    throw new MediaLifecycleError('invalid_authority', `Invalid project root: ${rawRoot}`)
+  const segments = trimmed.split('/')
+  if (segments.some(seg => !seg
+    || !seg.trim()
+    || WINDOWS_DRIVE_RE.test(seg)
+    || RESERVED_MEDIA_SEGMENTS.includes(seg.toLowerCase() as typeof RESERVED_MEDIA_SEGMENTS[number])
+    || UNSAFE_MEDIA_SEGMENT_RE.test(seg))) {
+    throw new MediaLifecycleError('invalid_authority', `Unsafe project root: ${rawRoot}`)
+  }
+  const normalized = segments.join('/')
+  if (normalized.length > 128)
+    throw new MediaLifecycleError('invalid_authority', `Project root exceeds 128 characters: ${normalized.length}`)
+  return normalized
+}
 
 /** Deeply freeze plain object/array values so callers cannot mutate invariants. */
 export function deepFreezeMedia<T>(value: T): T {
@@ -276,7 +310,19 @@ export function readPlainRecord(value: unknown, label: string, allowedKeys?: rea
   const proto = Object.getPrototypeOf(value)
   if (proto !== Object.prototype && proto !== null)
     throw new MediaLifecycleError('invalid_input', `${label} must be a plain object`)
-  const keys = Object.keys(value)
+  if (Object.getOwnPropertySymbols(value).length > 0)
+    throw new MediaLifecycleError('invalid_input', `Symbol properties are not allowed in ${label}`)
+  const allNames = Object.getOwnPropertyNames(value)
+  const keys: string[] = []
+  for (const name of allNames) {
+    const desc = Object.getOwnPropertyDescriptor(value, name)
+    if (!desc)
+      continue
+    if ('get' in desc || 'set' in desc)
+      throw new MediaLifecycleError('invalid_input', `Accessor property is not allowed: ${name}`)
+    if (desc.enumerable)
+      keys.push(name)
+  }
   if (allowedKeys) {
     const allowedSet = new Set(allowedKeys)
     for (const key of keys) {
@@ -371,14 +417,27 @@ export function boundedCanonicalJson(value: unknown): string {
       return append(JSON.stringify(input))
     if (Array.isArray(input)) {
       const items = readPlainArray(input, 'canonical array', MEDIA_HARD_LIMITS.maxCatalogAssets)
-      const encoded = items.map(item => encode(item, depth + 1))
       append('[]')
+      const encoded: string[] = []
+      for (let i = 0; i < items.length; i++) {
+        if (i > 0)
+          append(',')
+        encoded.push(encode(items[i], depth + 1))
+      }
       return `[${encoded.join(',')}]`
     }
     const record = readPlainRecord(input, 'canonical object')
     const keys = Object.keys(record).sort((left, right) => left < right ? -1 : left > right ? 1 : 0)
-    const entries = keys.map(key => `${append(JSON.stringify(key))}:${encode(record[key], depth + 1)}`)
     append('{}')
+    const entries: string[] = []
+    for (let i = 0; i < keys.length; i++) {
+      if (i > 0)
+        append(',')
+      const key = keys[i]!
+      const encodedKey = append(JSON.stringify(key))
+      append(':')
+      entries.push(`${encodedKey}:${encode(record[key], depth + 1)}`)
+    }
     return `{${entries.join(',')}}`
   }
   return encode(value, 0)
