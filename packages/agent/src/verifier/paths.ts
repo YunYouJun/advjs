@@ -3,7 +3,7 @@ export const MAX_VERIFIER_PATH_LENGTH = 512
 
 const CONTROL_CHAR_RE = /\p{Cc}/u
 const WINDOWS_DRIVE_RE = /^[a-z]:/iu
-const SAFE_SEGMENT_RE = /^[\w.-]+$/
+const UNSAFE_SEGMENT_RE = /[\p{Cc}\\/]/u
 const ROOT_READ_FILES = new Set([
   'adv.config.json',
   'game.config.json',
@@ -48,7 +48,7 @@ function isSafeRelativeSegments(path: string): string[] | undefined {
     return undefined
   }
   const segments = path.split('/')
-  if (segments.some(segment => !segment || segment === '.' || segment === '..' || !SAFE_SEGMENT_RE.test(segment)))
+  if (segments.some(segment => !segment || !segment.trim() || segment === '.' || segment === '..' || UNSAFE_SEGMENT_RE.test(segment)))
     return undefined
   return segments
 }
@@ -62,7 +62,7 @@ function normalizeConfiguredRoot(rawRoot: string): string | undefined {
   for (const segment of rawRoot.split('/')) {
     if (!segment || segment === '.')
       continue
-    if (segment === '..' || !SAFE_SEGMENT_RE.test(segment))
+    if (!segment.trim() || segment === '..' || UNSAFE_SEGMENT_RE.test(segment))
       return undefined
     segments.push(segment)
   }

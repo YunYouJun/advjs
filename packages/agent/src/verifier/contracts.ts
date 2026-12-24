@@ -238,11 +238,33 @@ export interface VerifierFinding {
   scenario?: VerifierScenario
 }
 
+export const MAX_VERIFIER_ADDRESS_LENGTH = 200
+export const MAX_VERIFIER_CHAPTER_REFS = 256
+export const MAX_VERIFIER_REPORT_OVERHEAD_BYTES = VERIFIER_DEFAULT_LIMITS.maxDiagnosticBytes + 131072
+
+export interface ParseVerifierReportOptions {
+  /**
+   * Trusted artifact references materialized and verified by the caller/host.
+   * `artifactProvenance: 'verified'` is rejected unless every reported artifact
+   * matches this set exactly.
+   */
+  trustedArtifacts?: readonly VerifierArtifactRef[]
+}
+
 const RUNTIME_ADDRESS_RE = /^[\w.-]+#[\w.$-]+$/
 const ENDING_ADDRESS_RE = /^(?!_)\w[\w.-]*#(?!_)\w[\w.-]*$/u
 const SCENARIO_ID_RE = /^[a-z][\w-]*$/i
 const SHA256_PREFIXED_RE = /^sha256:[a-f0-9]{64}$/
 const CONTROL_CHAR_RE = /\p{Cc}/u
+const WINDOWS_DRIVE_RE = /^[a-z]:/iu
+
+/** Check whether a value conforms to the bounded verifier runtime address grammar. */
+export function isValidVerifierAddress(value: unknown): value is string {
+  return typeof value === 'string'
+    && value.length > 0
+    && value.length <= MAX_VERIFIER_ADDRESS_LENGTH
+    && RUNTIME_ADDRESS_RE.test(value)
+}
 const EXECUTION_CODES: readonly VerifierExecutionCode[] = Object.freeze([
   'completed',
   'compile_failed',
@@ -336,9 +358,150 @@ function asMember<const T extends string>(value: unknown, values: readonly T[], 
   return value as T
 }
 
+function normalizeBasicProjectPath(input: string): string {
+  const slashPath = input.replaceAll('\\', '/')
+  if (slashPath.startsWith('/') || WINDOWS_DRIVE_RE.test(slashPath))
+    return input
+  const segments: string[] = []
+  for (const segment of slashPath.split('/')) {
+    if (!segment || segment === '.')
+      continue
+    if (segment === '..')
+      return input
+    segments.push(segment)
+  }
+  return segments.length === 0 ? input : segments.join('/')
+}
+
+function resolveChapterSourcePath(
+  reference: string,
+  root: string,
+  files: Readonly<Record<string, string>>,
+): string {
+  const absolute = reference.startsWith('/')
+  const unprefixed = reference.replace(/^\/+/, '')
+  const candidates = absolute
+    ? [`public/${unprefixed}`, unprefixed]
+    : [`${root}/${unprefixed}`, unprefixed, `public/${unprefixed}`]
+  const normalized = [...new Set(candidates.map(normalizeBasicProjectPath))]
+  return normalized.find(candidate => Object.hasOwn(files, candidate)) ?? normalized[0]!
+}
+
+function extractChapterRefsFromConfig(
+  chapter: Record<string, unknown>,
+  format: string,
+): string[] {
+  if (format === 'flow') {
+    if (Array.isArray(chapter.nodes))
+      return []
+    return Array.isArray(chapter.sources)
+      ? chapter.sources.filter((item): item is string => typeof item === 'string')
+      : []
+  }
+  if (Array.isArray(chapter.sources))
+    return chapter.sources.filter((item): item is string => typeof item === 'string')
+  if (Array.isArray(chapter.paths))
+    return chapter.paths.filter((item): item is string => typeof item === 'string')
+  if (Array.isArray(chapter.nodes)) {
+    return chapter.nodes
+      .filter((node): node is Record<string, unknown> => Boolean(node && typeof node === 'object' && !Array.isArray(node)))
+      .filter(node => node.type === 'fountain' && typeof node.src === 'string')
+      .map(node => node.src as string)
+  }
+  return []
+}
+
+function parseOptionalConfigObject(
+  files: Readonly<Record<string, string>>,
+  path: string,
+): Record<string, unknown> | undefined {
+  if (!Object.hasOwn(files, path))
+    return undefined
+  try {
+    const parsed: unknown = JSON.parse(files[path]!)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : undefined
+  }
+  catch {
+    return undefined
+  }
+}
+
+/**
+ * Guard canonical revision discovery and compilation against chapter reference
+ * multiplication (duplicate source references or expanded byte inflation) (M3).
+ */
+export function assertBoundedChapterExpansion(
+  files: Readonly<Record<string, string>>,
+  maxTotalBytes: number = VERIFIER_DEFAULT_LIMITS.maxTotalBytes,
+): void {
+  const root = resolveVerifierProjectRoot(files)
+  const advConfig = parseOptionalConfigObject(files, 'adv.config.json')
+  const rawFormat = typeof advConfig?.format === 'string' ? advConfig.format : 'adv-md'
+  const format = rawFormat === 'fountain' ? 'adv-md' : rawFormat
+
+  const gameConfigPath = [`${root}/settings/game.json`, `${root}/game.config.json`, 'game.config.json']
+    .find(path => Object.hasOwn(files, path))
+  const configPaths = new Set<string>()
+  if (gameConfigPath)
+    configPaths.add(gameConfigPath)
+  if (Object.hasOwn(files, 'game.config.json'))
+    configPaths.add('game.config.json')
+  if (Array.isArray(advConfig?.chapters))
+    configPaths.add('adv.config.json')
+
+  for (const configPath of configPaths) {
+    const configObj = configPath === 'adv.config.json' ? advConfig : parseOptionalConfigObject(files, configPath)
+    const chapters = configObj?.chapters
+    if (!Array.isArray(chapters))
+      continue
+    if (chapters.length > MAX_VERIFIER_CHAPTER_REFS) {
+      throw new VerifierError(
+        'resource_limit',
+        `Verifier project exceeds configured chapter reference limit (${chapters.length} > ${MAX_VERIFIER_CHAPTER_REFS}) in ${configPath}`,
+      )
+    }
+    const seenPaths = new Set<string>()
+    let totalRefs = 0
+    let expandedBytes = 0
+    for (const rawChapter of chapters) {
+      if (!rawChapter || typeof rawChapter !== 'object' || Array.isArray(rawChapter))
+        continue
+      const refs = extractChapterRefsFromConfig(rawChapter as Record<string, unknown>, format)
+      for (let index = 0; index < refs.length; index++) {
+        totalRefs += 1
+        if (totalRefs > MAX_VERIFIER_CHAPTER_REFS) {
+          throw new VerifierError(
+            'resource_limit',
+            `Verifier project exceeds chapter source reference limit (${totalRefs} > ${MAX_VERIFIER_CHAPTER_REFS}) in ${configPath}`,
+          )
+        }
+        const resolvedPath = resolveChapterSourcePath(refs[index]!, root, files)
+        if (seenPaths.has(resolvedPath)) {
+          throw new VerifierError(
+            'resource_limit',
+            `Duplicate chapter source reference in ${configPath}: ${resolvedPath}`,
+          )
+        }
+        seenPaths.add(resolvedPath)
+        if (Object.hasOwn(files, resolvedPath)) {
+          expandedBytes += textEncoder.encode(files[resolvedPath]!).byteLength + (index > 0 ? 2 : 0)
+          if (expandedBytes > maxTotalBytes) {
+            throw new VerifierError(
+              'resource_limit',
+              `Expanded chapter sources exceed total byte limit (${expandedBytes} > ${maxTotalBytes}) in ${configPath}`,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
 function asAddress(value: unknown): string {
-  const result = asText(value, 200, 'verifier runtime address')
-  if (!RUNTIME_ADDRESS_RE.test(result))
+  const result = asText(value, MAX_VERIFIER_ADDRESS_LENGTH, 'verifier runtime address')
+  if (!isValidVerifierAddress(result))
     throw new TypeError('Invalid verifier runtime address')
   return result
 }
@@ -398,9 +561,10 @@ function assertEndingTraceConsistency(
   trace: readonly VerifierObservation[],
   actualEnding: string,
   terminalAddress: string,
+  declaredEndings: ReadonlySet<string>,
 ): void {
   const endingChapter = addressChapter(actualEnding)
-  if (addressChapter(terminalAddress) !== endingChapter)
+  if (addressChapter(terminalAddress) !== endingChapter || !declaredEndings.has(actualEnding))
     throw new TypeError('Inconsistent reported verifier ending evidence')
   const enterStepIndex = trace.findIndex(step => step.entered.includes(actualEnding))
   if (enterStepIndex < 0)
@@ -413,21 +577,28 @@ function assertEndingTraceConsistency(
       throw new TypeError('Inconsistent reported verifier ending evidence')
     const startOffset = i === enterStepIndex ? step.entered.indexOf(actualEnding) : 0
     for (let j = startOffset; j < step.entered.length; j++) {
-      if (addressChapter(step.entered[j]!) !== endingChapter)
+      const enteredAddress = step.entered[j]!
+      if (addressChapter(enteredAddress) !== endingChapter)
+        throw new TypeError('Inconsistent reported verifier ending evidence')
+      if (enteredAddress !== actualEnding && declaredEndings.has(enteredAddress))
         throw new TypeError('Inconsistent reported verifier ending evidence')
     }
     if (addressChapter(step.address) !== endingChapter)
+      throw new TypeError('Inconsistent reported verifier ending evidence')
+    if (step.address !== actualEnding && (declaredEndings.has(step.address) || step.kind === 'anchor' || step.kind === 'choices' || Boolean(step.kind?.includes('/'))))
       throw new TypeError('Inconsistent reported verifier ending evidence')
   }
 }
 
 /**
- * Validate a verifier report's structural, trace-transition, digest, and `unverified`
- * invariants without granting authority to forged or contradictory payloads.
- * Note: confirming an unambiguous same-chapter ending tail against the program
- * graph still requires re-running `verifyProject()` with the compiled `RuntimeProgram`.
+ * Validate a verifier report's structural, trace-transition, digest, identity,
+ * artifact-provenance, and `unverified` invariants without granting authority to
+ * forged or contradictory payloads.
+ * Note: confirming an unambiguous same-chapter ending tail against undeclared
+ * intermediate anchors in the program graph still requires re-running
+ * `verifyProject()` with the compiled `RuntimeProgram`.
  */
-export function parseVerifierReport(value: unknown): VerifierReport {
+export function parseVerifierReport(value: unknown, options: ParseVerifierReportOptions = {}): VerifierReport {
   const root = asObject(value, [
     'schemaVersion',
     'producer',
@@ -484,7 +655,7 @@ export function parseVerifierReport(value: unknown): VerifierReport {
   }
 
   const reportBytes = textEncoder.encode(JSON.stringify(value)).byteLength
-  if (reportBytes > limits.maxEvidenceBytes + VERIFIER_DEFAULT_LIMITS.maxDiagnosticBytes + 131072)
+  if (reportBytes > limits.maxEvidenceBytes + MAX_VERIFIER_REPORT_OVERHEAD_BYTES)
     throw new TypeError('Verifier report exceeds the declared evidence budget')
 
   const diagnostics = asArray(root.diagnostics, VERIFIER_DEFAULT_LIMITS.maxDiagnostics, 0, 'verifier diagnostics').map((raw): VerifierDiagnostic => {
@@ -505,11 +676,15 @@ export function parseVerifierReport(value: unknown): VerifierReport {
     }
   })
 
-  const executions = asArray(root.executions, VERIFIER_HARD_LIMITS.maxScenarios, 1, 'verifier executions').map((raw): VerifierExecution => {
-    const item = asObject(raw, ['scenario', 'status', 'code', 'reachedExpected', 'terminalAddress', 'actualEnding', 'commands', 'trace', 'error'], 'verifier execution')
+  const rawExecutions = asArray(root.executions, VERIFIER_HARD_LIMITS.maxScenarios, 1, 'verifier executions')
+  const executionItems = rawExecutions.map(raw => asObject(raw, ['scenario', 'status', 'code', 'reachedExpected', 'terminalAddress', 'actualEnding', 'commands', 'trace', 'error'], 'verifier execution'))
+  const scenarios = executionItems.map(item => parseVerifierScenarios([item.scenario])[0]!)
+  const declaredEndings = new Set(scenarios.map(item => item.expectedEnding))
+
+  const executions = executionItems.map((item, executionIndex): VerifierExecution => {
     if (typeof item.reachedExpected !== 'boolean')
       throw new TypeError('Invalid verifier reachedExpected flag')
-    const scenario = parseVerifierScenarios([item.scenario])[0]!
+    const scenario = scenarios[executionIndex]!
     const trace = asArray(item.trace, limits.maxCommandsPerScenario, 0, 'verifier trace').map((rawStep): VerifierObservation => {
       const step = asObject(rawStep, ['sequence', 'command', 'choice', 'address', 'source', 'kind', 'status', 'text', 'options', 'effects', 'variablesChanged', 'entered'], 'verifier observation')
       const choice = step.choice === undefined ? undefined : asObject(step.choice, ['index', 'id', 'label'], 'verifier choice')
@@ -590,7 +765,7 @@ export function parseVerifierReport(value: unknown): VerifierReport {
     const lastStep = trace.at(-1)
     if (lastStep?.status === 'ended' && terminalAddress !== lastStep.address)
       throw new TypeError('Inconsistent reported verifier ending evidence')
-    if (terminalAddress !== undefined && (lastStep?.status !== 'ended' || lastStep.address !== terminalAddress))
+    if (terminalAddress !== undefined && (lastStep?.status !== 'ended' || lastStep.address !== terminalAddress || !allEntered.has(terminalAddress)))
       throw new TypeError('Inconsistent reported verifier ending evidence')
 
     const chosen = trace.flatMap(step => step.choice ? [step.choice.index] : [])
@@ -615,10 +790,12 @@ export function parseVerifierReport(value: unknown): VerifierReport {
     if (actualEnding !== undefined) {
       if (terminalAddress === undefined)
         throw new TypeError('Inconsistent reported verifier ending evidence')
-      assertEndingTraceConsistency(trace, actualEnding, terminalAddress)
+      assertEndingTraceConsistency(trace, actualEnding, terminalAddress, declaredEndings)
     }
 
     const error = item.error === undefined ? undefined : asObject(item.error, ['code', 'message'], 'execution error')
+    if (error && (status === 'passed' || code === 'completed'))
+      throw new TypeError('Passing verifier execution cannot carry an error')
     return {
       scenario,
       status,
@@ -686,11 +863,27 @@ export function parseVerifierReport(value: unknown): VerifierReport {
       throw new TypeError('Candidate artifacts require explicit artifactProvenance')
     if (artifacts.length === 0 && artifactProvenance !== undefined)
       throw new TypeError('Empty candidate artifacts cannot carry artifactProvenance')
+    if (artifactProvenance === 'verified') {
+      if (options.trustedArtifacts === undefined)
+        throw new TypeError('Unverified artifactProvenance cannot claim verified without matching trustedArtifacts')
+      const trusted = parseVerifierArtifactRefs(options.trustedArtifacts)
+      const trustedById = new Map(trusted.map(item => [item.artifactId, item.fingerprint]))
+      if (trusted.length !== artifacts.length || artifacts.some(item => trustedById.get(item.artifactId) !== item.fingerprint))
+        throw new TypeError('artifactProvenance verified does not match trustedArtifacts')
+    }
   }
+
+  const projectId = asText(root.projectId, 200, 'projectId')
+  const parsedProgram = program
+    ? { id: asText(program.id, 200, 'program id'), hash: asText(program.hash, 200, 'program hash') }
+    : undefined
+  // compileProject sets program.id directly from the caller's source.id (projectId).
+  if (parsedProgram && parsedProgram.id !== projectId)
+    throw new TypeError('Verifier program.id must match projectId')
 
   const startedAt = asInteger(root.startedAt, Number.MAX_SAFE_INTEGER, 'startedAt')
   const finishedAt = asInteger(root.finishedAt, Number.MAX_SAFE_INTEGER, 'finishedAt')
-  if (finishedAt < startedAt || (!program && executions.some(item => item.commands > 0 || item.status === 'passed')))
+  if (finishedAt < startedAt || (!parsedProgram && executions.some(item => item.commands > 0 || item.status === 'passed')))
     throw new TypeError('Invalid verifier execution metadata')
   if (diagnostics.some(item => item.severity === 'error') && executions.some(item => item.status === 'passed'))
     throw new TypeError('Blocking diagnostics cannot be presented as a passing execution')
@@ -699,7 +892,7 @@ export function parseVerifierReport(value: unknown): VerifierReport {
     schemaVersion: VERIFIER_SCHEMA_VERSION,
     producer: 'advjs-verifier',
     runnerVersion: VERIFIER_RUNNER_VERSION,
-    projectId: asText(root.projectId, 200, 'projectId'),
+    projectId,
     revisionScheme,
     baselineRevision,
     snapshotRevision,
@@ -707,7 +900,7 @@ export function parseVerifierReport(value: unknown): VerifierReport {
     compilationMode,
     artifacts,
     ...(artifactProvenance ? { artifactProvenance } : {}),
-    ...(program ? { program: { id: asText(program.id, 200, 'program id'), hash: asText(program.hash, 200, 'program hash') } } : {}),
+    ...(parsedProgram ? { program: parsedProgram } : {}),
     startedAt,
     finishedAt,
     limits,

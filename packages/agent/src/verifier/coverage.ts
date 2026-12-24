@@ -1,6 +1,11 @@
 import type { AgentRevisionScheme } from '../proposals/fingerprints'
 import type { VerifierSourceLocation } from './contracts'
-import { assertSafeVerifierReportPath, MAX_VERIFIER_PATH_LENGTH } from './paths'
+import {
+  assertSafeVerifierReportPath,
+  assertVerifierReadPath,
+  MAX_VERIFIER_PATH_LENGTH,
+  resolveVerifierProjectRoot,
+} from './paths'
 
 export const VERIFIER_VOICE_STATUSES = Object.freeze(['missing', 'unselected', 'stale', 'unavailable', 'ready', 'unresolved'] as const)
 export const VERIFIER_MEDIA_STATUSES = Object.freeze(['missing', 'unselected', 'stale', 'unavailable', 'ready', 'unresolved'] as const)
@@ -186,7 +191,15 @@ export function createVerifierVoiceCoverage(
   })
 }
 
-export function parseVerifierMediaCoverage(value: unknown): VerifierMediaCoverage {
+export interface ParseVerifierMediaCoverageSnapshot {
+  files: Readonly<Record<string, string>>
+  root?: string
+}
+
+export function parseVerifierMediaCoverage(
+  value: unknown,
+  snapshot?: ParseVerifierMediaCoverageSnapshot,
+): VerifierMediaCoverage {
   const root = asObject(value, ['verification', 'snapshotRevision', 'complete', 'rows', 'rowsOmitted'], 'verifier media coverage')
   if (root.verification !== 'author-host-byte-check'
     || typeof root.complete !== 'boolean'
@@ -196,6 +209,7 @@ export function parseVerifierMediaCoverage(value: unknown): VerifierMediaCoverag
     || textEncoder.encode(JSON.stringify(value)).byteLength > MAX_COVERAGE_BYTES) {
     throw new TypeError('Invalid verifier media coverage')
   }
+  const activeRoot = snapshot ? (snapshot.root ?? resolveVerifierProjectRoot(snapshot.files)) : undefined
   const rows = root.rows.map((raw): VerifierMediaRow => {
     const item = asObject(raw, ['assetId', 'kind', 'status', 'bindingPath', 'source', 'sha256', 'dimensions', 'durationMs', 'note'], 'verifier media row')
     const kind = item.kind as VerifierMediaKind
@@ -220,6 +234,11 @@ export function parseVerifierMediaCoverage(value: unknown): VerifierMediaCoverag
         throw new TypeError('Ready media row requires a verified sha256 digest')
       if (!bindingPath)
         throw new TypeError('Ready media row requires a bindingPath')
+      if (snapshot) {
+        assertVerifierReadPath(bindingPath, activeRoot)
+        if (!Object.hasOwn(snapshot.files, bindingPath))
+          throw new TypeError(`Ready media bindingPath does not exist in snapshot: ${bindingPath}`)
+      }
       if (kind === 'image' && !dimensions)
         throw new TypeError('Ready image row requires positive decoded dimensions')
       if ((kind === 'audio' || kind === 'voice') && (durationMs === undefined || durationMs < 1))

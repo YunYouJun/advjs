@@ -49,6 +49,7 @@ export interface VerifierMeasuredAuthorEffort {
 
 export type VerifierCostMode = 'measured' | 'declared-zero-offline-fixture' | 'unmeasured'
 export type VerifierFalsePositiveBasis = 'inferred-from-dismissed-narrative' | 'explicitly-supplied'
+export type VerifierDefectCountBasis = 'matcher-derived' | 'explicitly-supplied'
 
 export interface VerifierAccountingStatus {
   consumptionComplete: boolean
@@ -62,8 +63,8 @@ export interface VerifierFrozenEvaluationCase {
   projectId: string
   /** Exact expected scenario set derived from the frozen evaluation fixture. */
   scenarios: readonly VerifierScenario[]
-  /** Optional expected evaluation input fingerprint. */
-  inputFingerprint?: string
+  /** Required expected evaluation input fingerprint for comparable S7 metrics. */
+  inputFingerprint: string
   /** Optional expected report baselineRevision hash. */
   expectedBaselineRevision?: string
 }
@@ -77,9 +78,18 @@ export interface VerifierEvaluationCaseInput {
   inputFingerprint: string
   outcome: CreativeEvaluationResult['outcome']
   report: VerifierReport
-  /** Optional independently established frozen case used to verify exact scenario alignment (S7). */
+  /**
+   * Optional independent strict compilation report (`compilationMode: 'strict'`).
+   * Lets S7 pair strict `compiled` status with relaxed playtest ending execution
+   * (matching `evaluation/execution.ts`), e.g. empty-manifest projects reporting
+   * `compiled: false` and `specifiedEndingsReached: 2`.
+   */
+  strictReport?: VerifierReport
+  /** Independently established frozen case required for comparable S7 metrics. */
   frozenCase?: VerifierFrozenEvaluationCase
-  /** Allow relaxed compilation reports when explicitly running non-baseline evaluations. */
+  /** Explicitly opt into a non-comparable result when `frozenCase` is omitted. */
+  allowNonComparable?: boolean
+  /** Allow relaxed compilation reports without `strictReport` for non-baseline evaluations. */
   allowRelaxedCompilation?: boolean
   /** Either an expected count or non-empty matchers matched one-to-one against extracted verifier findings. */
   expectedDefects?: number | readonly VerifierExpectedDefectMatcher[]
@@ -104,14 +114,20 @@ export interface VerifierNarrativeMetrics {
 }
 
 export interface VerifierEvaluationMetrics {
-  /** Present when consumption and author measurements are all recorded without silent zero-filling. */
+  /** Present only when frozen case, strict compilation, accounting, and evidence are all established. */
   result?: CreativeEvaluationResult
+  /** True when the entry is fully comparable in the S7 baseline suite. */
+  comparable: boolean
+  /** True when the entry has a frozen case and strict compilation backing (eligible for suite aggregation). */
+  baselineEligible: boolean
+  nonComparableReasons: readonly string[]
   outcome: CreativeEvaluationResult['outcome']
   usability: CreativeEvaluationResult['usability']
   defects: CreativeEvaluationResult['defects']
   consumption: VerifierMeasuredConsumption
   author: VerifierMeasuredAuthorEffort
   accounting: VerifierAccountingStatus
+  defectCountBasis: VerifierDefectCountBasis
   falsePositiveBasis: VerifierFalsePositiveBasis
   endings: {
     passed: number
@@ -129,6 +145,8 @@ export interface VerifierEvaluationMetrics {
 
 export interface VerifierEvaluationSuiteSummary {
   caseCount: number
+  comparableCount: number
+  excludedNonComparableCount: number
   completedCount: number
   compiledCount: number
   referencesValidCount: number
@@ -269,16 +287,19 @@ function assertFrozenCaseAlignment(
   report: VerifierReport,
   frozenCase: VerifierFrozenEvaluationCase,
   inputFingerprint: string,
+  hasStrictCompilationBacking: boolean,
   allowRelaxedCompilation: boolean,
 ): readonly VerifierScenario[] {
+  if (typeof frozenCase.inputFingerprint !== 'string' || !frozenCase.inputFingerprint.trim())
+    throw new TypeError('Frozen evaluation case requires a non-empty inputFingerprint')
   if (report.projectId !== frozenCase.projectId)
     throw new TypeError(`Evaluation report projectId (${report.projectId}) does not match frozen case (${frozenCase.projectId})`)
-  if (frozenCase.inputFingerprint !== undefined && inputFingerprint !== frozenCase.inputFingerprint)
+  if (inputFingerprint !== frozenCase.inputFingerprint)
     throw new TypeError('Evaluation inputFingerprint does not match frozen case')
   if (frozenCase.expectedBaselineRevision !== undefined && report.baselineRevision !== frozenCase.expectedBaselineRevision)
     throw new TypeError('Evaluation report baselineRevision does not match frozen case')
-  if (report.compilationMode === 'relaxed' && !allowRelaxedCompilation)
-    throw new TypeError('S7 evaluation metrics require strict compilation (allowEmptyAssetManifest: false)')
+  if (report.compilationMode === 'relaxed' && !hasStrictCompilationBacking && !allowRelaxedCompilation)
+    throw new TypeError('S7 evaluation metrics require strict compilation (allowEmptyAssetManifest: false) or paired strictReport')
 
   const expectedScenarios = parseVerifierScenarios(frozenCase.scenarios)
   if (report.executions.length !== expectedScenarios.length)
@@ -296,6 +317,31 @@ function assertFrozenCaseAlignment(
   return expectedScenarios
 }
 
+function assertStrictReportAlignment(
+  strictReport: VerifierReport,
+  playtestReport: VerifierReport,
+): void {
+  if (strictReport.compilationMode !== 'strict')
+    throw new TypeError('strictReport must use strict compilation mode')
+  if (strictReport.projectId !== playtestReport.projectId
+    || strictReport.baselineRevision !== playtestReport.baselineRevision
+    || strictReport.snapshotRevision !== playtestReport.snapshotRevision) {
+    throw new TypeError('strictReport identity or revision does not match playtest report')
+  }
+  if (strictReport.executions.length !== playtestReport.executions.length)
+    throw new TypeError('strictReport scenario count does not match playtest report')
+  const strictById = new Map(strictReport.executions.map(item => [item.scenario.id, item.scenario]))
+  for (const expected of playtestReport.executions.map(item => item.scenario)) {
+    const actual = strictById.get(expected.id)
+    if (!actual
+      || actual.expectedEnding !== expected.expectedEnding
+      || actual.choices.length !== expected.choices.length
+      || actual.choices.some((choice, index) => choice !== expected.choices[index])) {
+      throw new TypeError(`strictReport scenario mismatch: ${expected.id}`)
+    }
+  }
+}
+
 function computeNarrativeMetrics(report: VerifierReport): VerifierNarrativeMetrics {
   const rows = report.narrativeReview?.rows ?? []
   return {
@@ -311,37 +357,52 @@ function computeNarrativeMetrics(report: VerifierReport): VerifierNarrativeMetri
 
 /**
  * Convert a validated VerifierReport plus frozen task metadata into S7 evaluation
- * metrics. Preserves unmeasured accounting fields as `undefined`, uses one-to-one
- * defect matching, enforces frozen scenario alignment when provided, downgrades
- * failed `'completed'` outcomes, and exposes `falseDiscoveryRate` (`FP / (TP + FP)`)
- * rather than mislabeling it as false-positive rate (`FP / (FP + TN)`).
+ * metrics. Requires `frozenCase` (unless `allowNonComparable: true`), preserves
+ * independent strict compilation (`strictReport`) vs relaxed playtest execution,
+ * rejects conflicting explicit defect counts against matchers, refuses evidence-free
+ * comparable `'completed'` results, and exposes `falseDiscoveryRate` (`FP / (TP + FP)`).
  */
 export function buildVerifierEvaluationMetrics(input: VerifierEvaluationCaseInput): VerifierEvaluationMetrics {
   if (!VALID_OUTCOMES.includes(input.outcome))
     throw new TypeError(`Invalid evaluation outcome: ${String(input.outcome)}`)
   const report = parseVerifierReport(input.report)
+  const strictReport = input.strictReport === undefined ? undefined : parseVerifierReport(input.strictReport)
+  if (strictReport)
+    assertStrictReportAlignment(strictReport, report)
+
+  const hasStrictCompilationBacking = report.compilationMode === 'strict' || Boolean(strictReport)
+  if (report.compilationMode === 'relaxed' && !strictReport && !input.allowRelaxedCompilation)
+    throw new TypeError('S7 evaluation metrics require strict compilation (allowEmptyAssetManifest: false) or paired strictReport')
+  if (!input.frozenCase && !input.allowNonComparable)
+    throw new TypeError('S7 evaluation metrics require frozenCase (pass allowNonComparable: true for non-baseline runs)')
+
   const frozenScenarios = input.frozenCase
-    ? assertFrozenCaseAlignment(report, input.frozenCase, input.inputFingerprint, Boolean(input.allowRelaxedCompilation))
+    ? assertFrozenCaseAlignment(report, input.frozenCase, input.inputFingerprint, hasStrictCompilationBacking, Boolean(input.allowRelaxedCompilation))
     : undefined
-  if (report.compilationMode === 'relaxed' && !input.allowRelaxedCompilation)
-    throw new TypeError('S7 evaluation metrics require strict compilation (allowEmptyAssetManifest: false)')
 
   const findings = extractVerifierFindings(report)
   const narrative = computeNarrativeMetrics(report)
 
   let expected: number
   let detected: number
+  let defectCountBasis: VerifierDefectCountBasis
   if (Array.isArray(input.expectedDefects)) {
     for (const matcher of input.expectedDefects)
       validateMatcher(matcher)
     expected = input.expectedDefects.length
-    detected = input.detectedDefects === undefined
-      ? countOneToOneMatches(input.expectedDefects, findings)
-      : asNonNegativeInt(input.detectedDefects, 'detectedDefects')
+    const matched = countOneToOneMatches(input.expectedDefects, findings)
+    if (input.detectedDefects !== undefined) {
+      const explicitDetected = asNonNegativeInt(input.detectedDefects, 'detectedDefects')
+      if (explicitDetected !== matched)
+        throw new RangeError(`Conflicting detectedDefects (${explicitDetected}): does not match one-to-one matcher count (${matched})`)
+    }
+    detected = matched
+    defectCountBasis = 'matcher-derived'
   }
   else {
     expected = asNonNegativeInt(input.expectedDefects as number | undefined, 'expectedDefects')
     detected = asNonNegativeInt(input.detectedDefects, 'detectedDefects')
+    defectCountBasis = 'explicitly-supplied'
   }
   if (detected > expected)
     throw new RangeError(`Invalid detectedDefects (${detected}): cannot exceed expectedDefects (${expected})`)
@@ -353,13 +414,22 @@ export function buildVerifierEvaluationMetrics(input: VerifierEvaluationCaseInpu
     ? narrative.dismissed
     : asNonNegativeInt(input.falsePositives, 'falsePositives')
   const retestPassed = asNonNegativeInt(input.retestPassed, 'retestPassed')
+  if (retestPassed > detected)
+    throw new RangeError(`Invalid retestPassed (${retestPassed}): cannot exceed detectedDefects (${detected})`)
 
-  const compiled = Boolean(report.program) && !report.diagnostics.some(item => item.severity === 'error')
+  const compilationSource = strictReport ?? report
+  const compiled = Boolean(compilationSource.program) && !compilationSource.diagnostics.some(item => item.severity === 'error')
   const specifiedEndingsReached = report.executions.filter(item => item.status === 'passed').length
   const totalScenarios = report.executions.length
   const expectedScenarioCount = frozenScenarios ? frozenScenarios.length : totalScenarios
+
+  const evidence = [...(input.evidence ?? [])]
+  if (evidence.some(item => typeof item !== 'string' || !item.trim()))
+    throw new TypeError('Invalid evaluation evidence: entries must be non-empty strings')
+  const evidencePresent = evidence.length > 0
+
   const auditPassed = compiled && totalScenarios > 0 && specifiedEndingsReached === expectedScenarioCount
-  const outcome: CreativeEvaluationResult['outcome'] = input.outcome === 'completed' && !auditPassed
+  const outcome: CreativeEvaluationResult['outcome'] = input.outcome === 'completed' && (!auditPassed || !evidencePresent)
     ? 'generation-quality'
     : input.outcome
 
@@ -397,10 +467,21 @@ export function buildVerifierEvaluationMetrics(input: VerifierEvaluationCaseInpu
   }
   const consumptionComplete = CONSUMPTION_KEYS.every(key => consumption[key] !== undefined)
   const authorComplete = AUTHOR_KEYS.every(key => author[key] !== undefined)
-  const evidence = [...(input.evidence ?? [])]
   const costMode: VerifierCostMode = consumption.costMicroCny === undefined
     ? 'unmeasured'
     : (consumption.costMicroCny === 0 && input.declaredZeroCostFixture ? 'declared-zero-offline-fixture' : 'measured')
+
+  const nonComparableReasons: string[] = []
+  if (!input.frozenCase)
+    nonComparableReasons.push('missing-frozen-case')
+  if (!hasStrictCompilationBacking)
+    nonComparableReasons.push('relaxed-compilation')
+  const baselineEligible = Boolean(input.frozenCase) && hasStrictCompilationBacking
+  if (!consumptionComplete || !authorComplete)
+    nonComparableReasons.push('incomplete-accounting')
+  if (!evidencePresent)
+    nonComparableReasons.push('missing-evidence')
+  const comparable = baselineEligible && consumptionComplete && authorComplete && evidencePresent
 
   const usability: CreativeEvaluationResult['usability'] = {
     compiled,
@@ -416,7 +497,7 @@ export function buildVerifierEvaluationMetrics(input: VerifierEvaluationCaseInpu
     retestPassed,
   }
 
-  const result: CreativeEvaluationResult | undefined = consumptionComplete && authorComplete
+  const result: CreativeEvaluationResult | undefined = comparable
     ? {
         caseId: input.caseId,
         category: input.category,
@@ -447,6 +528,9 @@ export function buildVerifierEvaluationMetrics(input: VerifierEvaluationCaseInpu
 
   return {
     ...(result ? { result } : {}),
+    comparable,
+    baselineEligible,
+    nonComparableReasons: Object.freeze(nonComparableReasons),
     outcome,
     usability,
     defects,
@@ -455,10 +539,11 @@ export function buildVerifierEvaluationMetrics(input: VerifierEvaluationCaseInpu
     accounting: {
       consumptionComplete,
       authorComplete,
-      evidencePresent: evidence.length > 0,
+      evidencePresent,
       costMode,
       missingFields: Object.freeze(missingFields),
     },
+    defectCountBasis,
     falsePositiveBasis,
     endings: {
       passed: specifiedEndingsReached,
@@ -478,12 +563,27 @@ export function buildVerifierEvaluationMetrics(input: VerifierEvaluationCaseInpu
 export function summarizeVerifierEvaluationSuite(
   entries: readonly VerifierEvaluationMetrics[],
 ): VerifierEvaluationSuiteSummary {
+  const baselineEntries: VerifierEvaluationMetrics[] = []
+  let excludedNonComparableCount = 0
+  for (const entry of entries) {
+    if (entry.defects.detected > entry.defects.expected)
+      throw new RangeError(`Invalid suite entry detectedDefects (${entry.defects.detected}) > expectedDefects (${entry.defects.expected})`)
+    if (entry.defects.retestPassed > entry.defects.detected)
+      throw new RangeError(`Invalid suite entry retestPassed (${entry.defects.retestPassed}) > detectedDefects (${entry.defects.detected})`)
+    if (!entry.baselineEligible) {
+      excludedNonComparableCount++
+      continue
+    }
+    baselineEntries.push(entry)
+  }
+
   let passedEndings = 0
   let totalEndings = 0
   let expectedDefects = 0
   let detectedDefects = 0
   let falsePositives = 0
   let retestPassed = 0
+  let comparableCount = 0
   let completeAccountingCount = 0
   let declaredZeroCostCount = 0
   let missingEvidenceCount = 0
@@ -504,15 +604,15 @@ export function summarizeVerifierEvaluationSuite(
   }
   const unmeasuredSet = new Set<string>()
 
-  for (const entry of entries) {
-    if (entry.defects.detected > entry.defects.expected)
-      throw new RangeError(`Invalid suite entry detectedDefects (${entry.defects.detected}) > expectedDefects (${entry.defects.expected})`)
+  for (const entry of baselineEntries) {
     passedEndings += entry.endings.passed
     totalEndings += entry.endings.total
     expectedDefects += entry.defects.expected
     detectedDefects += entry.defects.detected
     falsePositives += entry.defects.falsePositives
     retestPassed += entry.defects.retestPassed
+    if (entry.comparable)
+      comparableCount++
     if (entry.accounting.consumptionComplete && entry.accounting.authorComplete)
       completeAccountingCount++
     if (entry.accounting.costMode === 'declared-zero-offline-fixture')
@@ -543,10 +643,12 @@ export function summarizeVerifierEvaluationSuite(
   }
 
   return {
-    caseCount: entries.length,
-    completedCount: entries.filter(item => item.outcome === 'completed').length,
-    compiledCount: entries.filter(item => item.usability.compiled).length,
-    referencesValidCount: entries.filter(item => item.usability.referencesValid).length,
+    caseCount: baselineEntries.length,
+    comparableCount,
+    excludedNonComparableCount,
+    completedCount: baselineEntries.filter(item => item.outcome === 'completed').length,
+    compiledCount: baselineEntries.filter(item => item.usability.compiled).length,
+    referencesValidCount: baselineEntries.filter(item => item.usability.referencesValid).length,
     completeAccountingCount,
     declaredZeroCostCount,
     missingEvidenceCount,

@@ -19,10 +19,12 @@ import { compileProject, createAdvRuntime } from '@advjs/core'
 import { computeCanonicalProjectRevision } from '../proposals/fingerprints'
 import { computeAgentProjectRevision } from '../proposals/review'
 import {
+  assertBoundedChapterExpansion,
   assertVerifierProjectFiles,
   assertVerifierWritePath,
   createFrozenUnverifiedScopes,
   isSafeVerifierReadPath,
+  isValidVerifierAddress,
   MAX_VERIFIER_PATH_LENGTH,
   parseVerifierArtifactRefs,
   parseVerifierReport,
@@ -102,8 +104,9 @@ export interface VerifierReportSummary {
   unverified: VerifierReport['unverified']
 }
 
-const SHA256_PREFIXED_RE = /^sha256:[a-f0-9]{64}$/
 const DIAGNOSTIC_ERROR_RE = /^([A-Z][A-Z0-9_]+): ([\s\S]*)$/u
+const MAX_VERIFIER_EXECUTION_ERROR_BYTES = 32768
+const TRUNCATED_ERROR_MESSAGE = 'Error message omitted (evidence budget exceeded)'
 const BLOCKED_PLUGIN_ERROR_CODES = new Set([
   'ADV_RUNTIME_MISSING_PLUGIN',
   'ADV_RUNTIME_PLUGIN_VERSION_MISMATCH',
@@ -192,6 +195,20 @@ async function resolveProjectRevision(
   throw new VerifierError('source_conflict', 'VERIFIER_SOURCE_CONFLICT: project revision mismatch')
 }
 
+function readOwnDataProperty(
+  record: object,
+  key: string | number,
+  errorCode: 'invalid_input' | 'invalid_change',
+  label: string,
+): unknown {
+  const desc = Object.getOwnPropertyDescriptor(record, key)
+  if (!desc)
+    return undefined
+  if (!Object.hasOwn(desc, 'value'))
+    throw new VerifierError(errorCode, `${label} must use plain data properties: ${String(key)}`)
+  return desc.value
+}
+
 function validateAndSnapshotChanges(
   rawChanges: unknown,
   baselineRoot: string,
@@ -199,12 +216,21 @@ function validateAndSnapshotChanges(
 ): VerifierFileChange[] {
   if (!Array.isArray(rawChanges))
     throw new VerifierError('invalid_input', 'Candidate changes must be an array')
-  if (rawChanges.length === 0)
+  const lengthDesc = Object.getOwnPropertyDescriptor(rawChanges, 'length')
+  const length = lengthDesc && Object.hasOwn(lengthDesc, 'value') ? lengthDesc.value : undefined
+  if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0)
+    throw new VerifierError('invalid_input', 'Candidate changes length must be a non-negative integer')
+  if (length === 0)
     throw new VerifierError('empty_candidate', 'Candidate changes must be non-empty')
-  if (rawChanges.length > maxChanges)
-    throw new VerifierError('resource_limit', `Candidate changes exceed limit (${rawChanges.length} > ${maxChanges})`)
+  if (length > maxChanges)
+    throw new VerifierError('resource_limit', `Candidate changes exceed limit (${length} > ${maxChanges})`)
 
-  return rawChanges.map((item) => {
+  const result: VerifierFileChange[] = []
+  for (let index = 0; index < length; index++) {
+    const itemDesc = Object.getOwnPropertyDescriptor(rawChanges, index)
+    if (!itemDesc || !Object.hasOwn(itemDesc, 'value'))
+      throw new VerifierError('invalid_change', `Candidate change at index ${index} must be a plain data element`)
+    const item = itemDesc.value
     if (!item || typeof item !== 'object' || Array.isArray(item))
       throw new VerifierError('invalid_change', 'Candidate change must be an object')
     const record = item as Record<string, unknown>
@@ -215,23 +241,49 @@ function validateAndSnapshotChanges(
       || !Object.hasOwn(record, 'after')) {
       throw new VerifierError('invalid_change', 'Candidate change must specify exact path, before, and after fields')
     }
-    if (typeof record.path !== 'string' || !record.path.trim() || record.path.length > MAX_VERIFIER_PATH_LENGTH)
+    const rawPath = readOwnDataProperty(record, 'path', 'invalid_change', 'Candidate change')
+    const rawBefore = readOwnDataProperty(record, 'before', 'invalid_change', 'Candidate change')
+    const rawAfter = readOwnDataProperty(record, 'after', 'invalid_change', 'Candidate change')
+    if (typeof rawPath !== 'string' || !rawPath.trim() || rawPath.length > MAX_VERIFIER_PATH_LENGTH)
       throw new VerifierError('invalid_change', 'Candidate change path must be a bounded non-empty string')
-    assertVerifierWritePath(record.path, baselineRoot)
-    if (record.before !== null && typeof record.before !== 'string')
-      throw new VerifierError('invalid_change', `Candidate change before must be string or null: ${record.path}`)
-    if (record.after !== null && typeof record.after !== 'string')
-      throw new VerifierError('invalid_change', `Candidate change after must be string or null: ${record.path}`)
-    if (record.before === null && record.after === null)
-      throw new VerifierError('invalid_change', `Empty candidate change: ${record.path}`)
-    if (record.before === record.after)
-      throw new VerifierError('invalid_change', `No-op candidate change: ${record.path}`)
-    return {
-      path: record.path,
-      before: record.before,
-      after: record.after,
+    assertVerifierWritePath(rawPath, baselineRoot)
+    if (rawBefore !== null && typeof rawBefore !== 'string')
+      throw new VerifierError('invalid_change', `Candidate change before must be string or null: ${rawPath}`)
+    if (rawAfter !== null && typeof rawAfter !== 'string')
+      throw new VerifierError('invalid_change', `Candidate change after must be string or null: ${rawPath}`)
+    if (rawBefore === null && rawAfter === null)
+      throw new VerifierError('invalid_change', `Empty candidate change: ${rawPath}`)
+    if (rawBefore === rawAfter)
+      throw new VerifierError('invalid_change', `No-op candidate change: ${rawPath}`)
+    result.push({
+      path: rawPath,
+      before: rawBefore,
+      after: rawAfter,
+    })
+  }
+  return result
+}
+
+function assertCandidateDiffPolicy(
+  baselineFiles: Readonly<Record<string, string>>,
+  candidateFiles: Readonly<Record<string, string>>,
+  baselineRoot: string,
+  maxChanges: number,
+): void {
+  const allPaths = new Set([...Object.keys(baselineFiles), ...Object.keys(candidateFiles)])
+  let changedCount = 0
+  for (const path of allPaths) {
+    const before = Object.hasOwn(baselineFiles, path) ? baselineFiles[path] : undefined
+    const after = Object.hasOwn(candidateFiles, path) ? candidateFiles[path] : undefined
+    if (before !== after) {
+      assertVerifierWritePath(path, baselineRoot)
+      changedCount++
+      if (changedCount > maxChanges)
+        throw new VerifierError('resource_limit', `Candidate diff exceeds change limit (${changedCount} > ${maxChanges})`)
     }
-  })
+  }
+  if (changedCount === 0)
+    throw new VerifierError('empty_candidate', 'Candidate files do not differ from baseline')
 }
 
 function overlayVerifierChanges(
@@ -267,35 +319,27 @@ function resolveCandidateSnapshot(
   const candidate = rawCandidate as Record<string, unknown>
   if (Object.keys(candidate).some(key => key !== 'artifacts' && key !== 'files' && key !== 'changes'))
     throw new VerifierError('invalid_input', 'Candidate input contains unsupported fields')
-  if (candidate.files !== undefined && candidate.changes !== undefined)
+  const rawArtifacts = readOwnDataProperty(candidate, 'artifacts', 'invalid_input', 'Candidate input')
+  const rawFiles = readOwnDataProperty(candidate, 'files', 'invalid_input', 'Candidate input')
+  const rawChanges = readOwnDataProperty(candidate, 'changes', 'invalid_input', 'Candidate input')
+  if (rawFiles !== undefined && rawChanges !== undefined)
     throw new VerifierError('invalid_input', 'Candidate input must specify either files or changes, not both')
-  if (candidate.files === undefined && candidate.changes === undefined)
+  if (rawFiles === undefined && rawChanges === undefined)
     throw new VerifierError('empty_candidate', 'Candidate input must supply files or changes')
 
-  const artifacts = parseVerifierArtifactRefs(candidate.artifacts ?? [])
+  const artifacts = parseVerifierArtifactRefs(rawArtifacts ?? [])
   const artifactProvenance: VerifierArtifactProvenance | undefined = artifacts.length > 0 ? 'declared' : undefined
 
-  if (candidate.files !== undefined) {
-    const candidateFiles = assertVerifierProjectFiles(candidate.files as Readonly<Record<string, string>>, limits)
-    const allPaths = new Set([...Object.keys(baselineFiles), ...Object.keys(candidateFiles)])
-    let changedCount = 0
-    for (const path of allPaths) {
-      const before = Object.hasOwn(baselineFiles, path) ? baselineFiles[path] : undefined
-      const after = Object.hasOwn(candidateFiles, path) ? candidateFiles[path] : undefined
-      if (before !== after) {
-        assertVerifierWritePath(path, baselineRoot)
-        changedCount++
-        if (changedCount > limits.maxChanges)
-          throw new VerifierError('resource_limit', `Candidate diff exceeds change limit (${changedCount} > ${limits.maxChanges})`)
-      }
-    }
-    if (changedCount === 0)
-      throw new VerifierError('empty_candidate', 'Candidate files do not differ from baseline')
+  if (rawFiles !== undefined) {
+    const candidateFiles = assertVerifierProjectFiles(rawFiles as Readonly<Record<string, string>>, limits)
+    assertCandidateDiffPolicy(baselineFiles, candidateFiles, baselineRoot, limits.maxChanges)
     return { files: candidateFiles, artifacts, artifactProvenance }
   }
 
-  const changes = validateAndSnapshotChanges(candidate.changes, baselineRoot, limits.maxChanges)
-  return { files: overlayVerifierChanges(baselineFiles, changes, limits), artifacts, artifactProvenance }
+  const changes = validateAndSnapshotChanges(rawChanges, baselineRoot, limits.maxChanges)
+  const candidateFiles = overlayVerifierChanges(baselineFiles, changes, limits)
+  assertCandidateDiffPolicy(baselineFiles, candidateFiles, baselineRoot, limits.maxChanges)
+  return { files: candidateFiles, artifacts, artifactProvenance }
 }
 
 function buildCancelledReport(params: {
@@ -342,6 +386,15 @@ function buildCancelledReport(params: {
 }
 
 function observationFitsLimits(observation: VerifierObservation): boolean {
+  if (!isValidVerifierAddress(observation.address))
+    return false
+  if (observation.source && (
+    observation.source.path.length > MAX_VERIFIER_PATH_LENGTH
+    || (observation.source.line !== undefined && (!Number.isSafeInteger(observation.source.line) || observation.source.line < 0 || observation.source.line > 1000000))
+    || (observation.source.column !== undefined && (!Number.isSafeInteger(observation.source.column) || observation.source.column < 0 || observation.source.column > 1000000))
+  )) {
+    return false
+  }
   if (observation.kind !== undefined && (!observation.kind.trim() || observation.kind.length > 200))
     return false
   if (observation.text !== undefined && observation.text.length > VERIFIER_OBSERVATION_LIMITS.maxTextLength)
@@ -369,9 +422,46 @@ function observationFitsLimits(observation: VerifierObservation): boolean {
     || observation.variablesChanged.some(variable => !variable.trim() || variable.length > VERIFIER_OBSERVATION_LIMITS.maxLabelLength)) {
     return false
   }
-  if (observation.entered.length > VERIFIER_OBSERVATION_LIMITS.maxEntered)
+  if (observation.entered.length > VERIFIER_OBSERVATION_LIMITS.maxEntered
+    || observation.entered.some(addr => !isValidVerifierAddress(addr))) {
     return false
+  }
   return true
+}
+
+function fitErrorToBudget(
+  rawError: { code: string, message: string },
+  remainingBytes: number,
+): { error: { code: string, message: string }, usedBytes: number } {
+  const code = (rawError.code.trim() || 'ADV_VERIFIER_RUNTIME_ERROR').slice(0, 200)
+  const message = (rawError.message.trim() || code).slice(0, 4000)
+  const full = { code, message }
+  const fullBytes = textEncoder.encode(JSON.stringify(full)).byteLength
+  if (fullBytes <= remainingBytes)
+    return { error: full, usedBytes: fullBytes }
+
+  const fallback = { code: code.slice(0, 64), message: TRUNCATED_ERROR_MESSAGE }
+  const fallbackBytes = textEncoder.encode(JSON.stringify(fallback)).byteLength
+  let low = 1
+  let high = message.length
+  let best = { code, message: `${message.slice(0, 1)}…` }
+  let bestBytes = textEncoder.encode(JSON.stringify(best)).byteLength
+  if (bestBytes > remainingBytes)
+    return { error: fallback, usedBytes: fallbackBytes }
+  while (low <= high) {
+    const mid = (low + high) >> 1
+    const candidate = { code, message: mid < message.length ? `${message.slice(0, mid)}…` : message }
+    const size = textEncoder.encode(JSON.stringify(candidate)).byteLength
+    if (size <= remainingBytes) {
+      best = candidate
+      bestBytes = size
+      low = mid + 1
+    }
+    else {
+      high = mid - 1
+    }
+  }
+  return { error: best, usedBytes: bestBytes }
 }
 
 function classifyRuntimeError(cause: unknown): { status: 'blocked' | 'failed', error: { code: string, message: string } } {
@@ -456,12 +546,11 @@ export async function verifyProject(
 
   // Check cancellation before expensive hashing or compilation (M3).
   if (signal?.aborted) {
-    const trustedBaseline = expectedRevision && SHA256_PREFIXED_RE.test(expectedRevision) ? expectedRevision : 'uncomputed'
     return buildCancelledReport({
       projectId,
       revisionScheme: expectedRevisionScheme ?? 'canonical-v1',
-      baselineRevision: trustedBaseline,
-      snapshotRevision: candidateResult ? 'uncomputed' : trustedBaseline,
+      baselineRevision: 'uncomputed',
+      snapshotRevision: 'uncomputed',
       scope,
       compilationMode,
       artifacts,
@@ -472,6 +561,11 @@ export async function verifyProject(
       scenarios,
     })
   }
+
+  // Guard canonical revision discovery and compilation against chapter reference multiplication (M3).
+  assertBoundedChapterExpansion(projectFiles, limits.maxTotalBytes)
+  if (candidateResult)
+    assertBoundedChapterExpansion(activeFiles, limits.maxTotalBytes)
 
   const { scheme: revisionScheme, revision: baselineRevision } = await resolveProjectRevision(
     projectFiles,
@@ -562,6 +656,7 @@ export async function verifyProject(
   const endings = new Set(scenarios.map(item => item.expectedEnding))
   let totalCommands = 0
   let evidenceBytes = 0
+  let remainingErrorBytes = MAX_VERIFIER_EXECUTION_ERROR_BYTES
 
   for (const scenario of scenarios) {
     const execution: VerifierExecution = {
@@ -704,10 +799,12 @@ export async function verifyProject(
         if (update.state.status === 'error') {
           execution.code = 'runtime_error'
           execution.status = 'failed'
-          execution.error = {
-            code: (update.state.error?.code || 'ADV_VERIFIER_RUNTIME_ERROR').slice(0, 200),
-            message: (update.state.error?.message?.trim() || 'Runtime error').slice(0, 4000),
-          }
+          const fitted = fitErrorToBudget({
+            code: update.state.error?.code || 'ADV_VERIFIER_RUNTIME_ERROR',
+            message: update.state.error?.message?.trim() || 'Runtime error',
+          }, Math.max(0, remainingErrorBytes))
+          remainingErrorBytes = Math.max(0, remainingErrorBytes - fitted.usedBytes)
+          execution.error = fitted.error
           break
         }
         if (totalCommands % 16 === 0)
@@ -718,7 +815,9 @@ export async function verifyProject(
       const classified = classifyRuntimeError(cause)
       execution.status = classified.status
       execution.code = 'runtime_error'
-      execution.error = classified.error
+      const fitted = fitErrorToBudget(classified.error, Math.max(0, remainingErrorBytes))
+      remainingErrorBytes = Math.max(0, remainingErrorBytes - fitted.usedBytes)
+      execution.error = fitted.error
     }
     execution.trace = trace
   }
@@ -728,7 +827,10 @@ export async function verifyProject(
     ? parseVerifierVoiceCoverage(await inspectVoiceCoverage(createFrozenSnapshotContext(projectId, revisionScheme, snapshotRevision, activeFiles), signal))
     : undefined
   const mediaCoverage = program && !signal?.aborted && inspectMediaCoverage
-    ? parseVerifierMediaCoverage(await inspectMediaCoverage(createFrozenSnapshotContext(projectId, revisionScheme, snapshotRevision, activeFiles), signal))
+    ? parseVerifierMediaCoverage(
+        await inspectMediaCoverage(createFrozenSnapshotContext(projectId, revisionScheme, snapshotRevision, activeFiles), signal),
+        { files: activeFiles, root: activeRoot },
+      )
     : undefined
 
   return parseVerifierReport({

@@ -205,6 +205,46 @@ describe('standalone deterministic verifier (P4)', () => {
     expect(report.artifactProvenance).toBe('declared')
     expect(() => parseVerifierReport({ ...report, artifactProvenance: undefined })).toThrow(/artifactProvenance/)
     expect(() => parseVerifierReport({ ...report, artifacts: [], artifactProvenance: 'declared' })).toThrow(/artifactProvenance/)
+    // M2: caller-provided artifactProvenance: 'verified' is rejected unless matched by trustedArtifacts.
+    expect(() => parseVerifierReport({ ...report, artifactProvenance: 'verified' })).toThrow(/trustedArtifacts/)
+    expect(() => parseVerifierReport(
+      { ...report, artifactProvenance: 'verified' },
+      { trustedArtifacts: [{ artifactId: 'draft-1', fingerprint: 'wrong-fp' }] },
+    )).toThrow(/trustedArtifacts/)
+    expect(parseVerifierReport(
+      { ...report, artifactProvenance: 'verified' },
+      { trustedArtifacts: [{ artifactId: 'draft-1', fingerprint: 'fp-1' }] },
+    ).artifactProvenance).toBe('verified')
+
+    // M2: getter returning adv/world.md during validation and README.md later cannot bypass write policy.
+    let pathReads = 0
+    const getterChange = {
+      before: originalWorld,
+      after: '# Tampered via getter\n',
+    } as Record<string, unknown>
+    Object.defineProperty(getterChange, 'path', {
+      enumerable: true,
+      get() {
+        return pathReads++ === 0 ? worldPath : 'README.md'
+      },
+    })
+    await expect(verifyProject({
+      project: { id: frozen.id, files: { ...files, 'README.md': '# Original docs\n' } },
+      scenarios: stationScenarios,
+      candidate: { changes: [getterChange as { path: string, before: string | null, after: string | null }] },
+    })).rejects.toMatchObject({ code: 'invalid_change' })
+    expect(pathReads).toBe(0)
+
+    // M2: array overriding .map() cannot slip malformed changes past validation.
+    const spoofedChanges = [{ path: 'README.md', before: null, after: '# hacked' }]
+    Object.defineProperty(spoofedChanges, 'map', {
+      value: () => [{ path: worldPath, before: originalWorld, after: '# innocent' }],
+    })
+    await expect(verifyProject({
+      project: { id: frozen.id, files },
+      scenarios: stationScenarios,
+      candidate: { changes: spoofedChanges },
+    })).rejects.toThrow(/write path|invalid_change/i)
   })
 
   it('enforces independent local resource limits, skips work on pre-abort, and keeps only 1 core trace entry (M3)', async () => {
@@ -225,13 +265,57 @@ describe('standalone deterministic verifier (P4)', () => {
     const abort = new AbortController()
     abort.abort()
     const cancelled = await verifyProject(
-      { project: { id: frozen.id, files }, scenarios: stationScenarios },
+      { project: { id: frozen.id, files, revision: `sha256:${'a'.repeat(64)}` }, scenarios: stationScenarios },
       { signal: abort.signal },
     )
     expect(cancelled.program).toBeUndefined()
     expect(cancelled.baselineRevision).toBe('uncomputed')
     expect(cancelled.snapshotRevision).toBe('uncomputed')
     expect(cancelled.executions.every(item => item.status === 'cancelled' && item.commands === 0 && item.trace.length === 0)).toBe(true)
+
+    // M3: repeated chapter source references cannot multiply allocations past maxTotalBytes.
+    const boundedSource = 'a'.repeat(4096)
+    const inflationFiles = {
+      'adv.config.json': JSON.stringify({ schemaVersion: 1, id: 'inflate', format: 'adv-md', root: 'adv' }),
+      'adv/settings/game.json': JSON.stringify({
+        entryChapterId: 'c1',
+        chapters: Array.from({ length: 24 }, (_, index) => ({
+          id: `c${index + 1}`,
+          sources: ['chapters/shared.adv.md'],
+        })),
+      }),
+      'adv/chapters/shared.adv.md': `# 重复章节 {#end}\n\n${boundedSource}\n`,
+    }
+    await expect(verifyProject(
+      { project: { id: 'inflate', files: inflationFiles }, scenarios: [{ id: 's1', choices: [], expectedEnding: 'c1#end' }] },
+      { maxTotalBytes: 5000 },
+    )).rejects.toMatchObject({ code: 'resource_limit' })
+
+    const dupRefBelowBudgetFiles = {
+      'adv.config.json': JSON.stringify({ schemaVersion: 1, id: 'dup-ref', format: 'adv-md', root: 'adv' }),
+      'adv/settings/game.json': JSON.stringify({
+        entryChapterId: 'c1',
+        chapters: [
+          { id: 'c1', sources: ['chapters/a.adv.md'] },
+          { id: 'c2', sources: ['chapters/a.adv.md'] },
+        ],
+      }),
+      'adv/chapters/a.adv.md': '# 章节 {#end}\n\n内容。\n',
+    }
+    await expect(verifyProject(
+      { project: { id: 'dup-ref', files: dupRefBelowBudgetFiles }, scenarios: [{ id: 's1', choices: [], expectedEnding: 'c1#end' }] },
+    )).rejects.toMatchObject({ code: 'resource_limit' })
+
+    const tooManyRefsFiles = {
+      'adv.config.json': JSON.stringify({ schemaVersion: 1, id: 'many-refs', format: 'adv-md', root: 'adv' }),
+      'adv/settings/game.json': JSON.stringify({
+        entryChapterId: 'c1',
+        chapters: Array.from({ length: 257 }, (_, index) => ({ id: `c${index + 1}`, sources: [`chapters/c${index + 1}.adv.md`] })),
+      }),
+    }
+    await expect(verifyProject(
+      { project: { id: 'many-refs', files: tooManyRefsFiles }, scenarios: [{ id: 's1', choices: [], expectedEnding: 'c1#end' }] },
+    )).rejects.toMatchObject({ code: 'resource_limit' })
 
     const spy = vi.spyOn(advCore, 'createAdvRuntime')
     try {
@@ -341,6 +425,43 @@ describe('standalone deterministic verifier (P4)', () => {
     const chooseStep = badOption.executions[0]!.trace.find(step => step.command === 'choose')!
     ;(chooseStep.choice as { id: string }).id = 'forged-option-id'
     expect(() => parseVerifierReport(badOption)).toThrow(/option/)
+
+    // M5: passing execution cannot carry an error.
+    const withError = structuredClone(valid)
+    ;(withError.executions[0] as { error?: unknown }).error = { code: 'ADV_RUNTIME_MISSING_PLUGIN', message: 'missing' }
+    expect(() => parseVerifierReport(withError)).toThrow(/error/)
+
+    // M5: terminalAddress must appear in entered.
+    const missingEnteredTerminal = structuredClone(valid)
+    const exec0 = missingEnteredTerminal.executions[0]!
+    for (const step of exec0.trace)
+      (step as unknown as { entered: string[] }).entered = step.entered.filter(addr => addr !== exec0.terminalAddress)
+    expect(() => parseVerifierReport(missingEnteredTerminal)).toThrow(/ending evidence/)
+
+    // M5: relabeled projectId must match program.id.
+    expect(() => parseVerifierReport({ ...valid, projectId: 'other-project-id' })).toThrow(/program\.id/)
+
+    // M5: same-chapter fake->real sequential anchors cannot forge fake as passing.
+    const sameChapterFiles = {
+      'adv.config.json': JSON.stringify({ schemaVersion: 1, id: 'same-ch', format: 'adv-md', root: 'adv' }),
+      'adv/chapters/intro.adv.md': '# 假结局 {#fake}\n\n继续。\n\n# 真结局 {#real}\n\n结束。\n',
+    }
+    const sameChapterReport = await verifyProject({
+      project: { id: 'same-ch', files: sameChapterFiles },
+      scenarios: [
+        { id: 'fake', choices: [], expectedEnding: 'intro#fake' },
+        { id: 'real', choices: [], expectedEnding: 'intro#real' },
+      ],
+    })
+    expect(sameChapterReport.executions.map(item => [item.status, item.code, item.actualEnding])).toEqual([
+      ['failed', 'ending_mismatch', 'intro#real'],
+      ['passed', 'completed', 'intro#real'],
+    ])
+    const forgedSameChapter = structuredClone(sameChapterReport)
+    ;(forgedSameChapter.executions[0] as { status: string }).status = 'passed'
+    ;(forgedSameChapter.executions[0] as { code: string }).code = 'completed'
+    ;(forgedSameChapter.executions[0] as { actualEnding: string }).actualEnding = 'intro#fake'
+    expect(() => parseVerifierReport(forgedSameChapter)).toThrow(/ending evidence/)
   })
 
   it('verifies a project larger than 48 KiB locally without parseCreativeProject budget failure (S5)', async () => {
@@ -458,6 +579,24 @@ describe('standalone deterministic verifier (P4)', () => {
     })
     expect(longReport.executions[0]?.status).toBe('passed')
     expect(parseVerifierReport(longReport)).toEqual(longReport)
+
+    // S6: valid non-ASCII and space-containing custom roots work while traversal stays blocked.
+    for (const root of ['剧情', 'my story']) {
+      const files = {
+        'adv.config.json': JSON.stringify({ schemaVersion: 1, id: 'unicode-root', format: 'adv-md', root }),
+        [`${root}/chapters/intro.adv.md`]: '# 开场 {#start}\n\n结束。\n',
+      }
+      expect(() => assertVerifierReadPath(`${root}/chapters/intro.adv.md`, root)).not.toThrow()
+      expect(() => assertVerifierWritePath(`${root}/chapters/intro.adv.md`, root)).not.toThrow()
+      const unicodeReport = await verifyProject({
+        project: { id: 'unicode-root', files },
+        scenarios: [{ id: 'end', choices: [], expectedEnding: 'intro#start' }],
+      })
+      expect(unicodeReport.executions[0]).toMatchObject({ status: 'passed', actualEnding: 'intro#start' })
+      expect(parseVerifierReport(unicodeReport)).toEqual(unicodeReport)
+    }
+    for (const unsafe of ['../escape.md', './adv/a.md', 'adv//a.md', 'adv/a\nb.md', 'adv\\a.md', 'C:/adv/a.md', '/adv/a.md', '   /a.md'])
+      expect(() => assertVerifierReadPath(unsafe, 'adv')).toThrow()
   })
 
   it('returns evidence_limit for oversized observations or >256 choice options instead of throwing (N1)', async () => {
@@ -482,6 +621,51 @@ describe('standalone deterministic verifier (P4)', () => {
       { maxEvidenceBytes: 1024 * 1024 },
     )
     expect(choiceReport.executions[0]).toMatchObject({ status: 'blocked', code: 'evidence_limit' })
+
+    // N1: 225-char intermediate anchor returns evidence_limit without throwing.
+    const longAnchorFiles = {
+      'adv.config.json': JSON.stringify({ schemaVersion: 1, id: 'long-anchor', format: 'adv-md', root: 'adv' }),
+      'adv/chapters/intro.adv.md': `# 中间 {#${'a'.repeat(225)}}\n\n经过这里。\n\n# 结束 {#done}\n\n完。\n`,
+    }
+    const longAnchorReport = await verifyProject(
+      { project: { id: 'long-anchor', files: longAnchorFiles }, scenarios: [{ id: 's1', choices: [], expectedEnding: 'intro#done' }] },
+    )
+    expect(longAnchorReport.executions[0]).toMatchObject({ status: 'blocked', code: 'evidence_limit' })
+
+    // N1: 205-char chapter identifier returns evidence_limit without throwing.
+    const longChapterId = 'c'.repeat(205)
+    const longChapterFiles = {
+      'adv.config.json': JSON.stringify({ schemaVersion: 1, id: 'long-ch', format: 'adv-md', root: 'adv' }),
+      [`adv/chapters/${longChapterId}.adv.md`]: '# 开头 {#start}\n\n文本。\n',
+      'adv/chapters/intro.adv.md': '# 结束 {#done}\n\n完。\n',
+    }
+    const longChapterReport = await verifyProject({
+      project: { id: 'long-ch', files: longChapterFiles },
+      scenarios: [{ id: 's1', choices: [], expectedEnding: 'intro#done' }],
+    })
+    expect(longChapterReport.executions[0]).toMatchObject({ status: 'blocked', code: 'evidence_limit' })
+
+    // N1: multiple long plugin initialization errors stay within report budget without throwing.
+    const longPluginVersion = '1'.repeat(4000)
+    const longPluginFiles = {
+      ...structuredClone(frozen.files),
+      'adv/settings/game.json': JSON.stringify({
+        entryChapterId: 'station',
+        requiredPlugins: { foo: longPluginVersion },
+      }),
+    }
+    const manyScenarios = Array.from({ length: 32 }, (_, index) => ({
+      id: `s${index + 1}`,
+      choices: [index % 2],
+      expectedEnding: index % 2 === 0 ? 'stay#ending-stay' : 'leave#ending-leave',
+    }))
+    const longErrorsReport = await verifyProject({
+      project: { id: frozen.id, files: longPluginFiles },
+      scenarios: manyScenarios,
+    })
+    expect(longErrorsReport.executions).toHaveLength(32)
+    expect(longErrorsReport.executions.every(item => item.status === 'blocked' && item.error?.code === 'ADV_RUNTIME_MISSING_PLUGIN')).toBe(true)
+    expect(parseVerifierReport(longErrorsReport).executions).toHaveLength(32)
   })
 
   it('reports static diagnostics, passing-through headings, dotted addresses, and abort/limits honestly', async () => {
@@ -530,7 +714,10 @@ describe('standalone deterministic verifier (P4)', () => {
   })
 
   it('enforces kind-appropriate media readiness evidence and reports omission counts in summary (S2)', async () => {
-    const files = structuredClone(frozen.files)
+    const files: Record<string, string> = {
+      ...structuredClone(frozen.files),
+      'adv/assets.json': JSON.stringify({ schemaVersion: 1, publicBaseUrl: 'https://assets.example.com/', assets: [{ id: 'bg/station', type: 'image', src: 'bg/station.png' }] }),
+    }
     const canonicalRev = await computeCanonicalProjectRevision(files)
     const voiceCoverage: VerifierVoiceCoverage = createVerifierVoiceCoverage({
       snapshotRevision: canonicalRev,
@@ -570,6 +757,21 @@ describe('standalone deterministic verifier (P4)', () => {
     expect(() => parseVerifierMediaCoverage({ ...mediaCoverage, rows: [{ assetId: 'bg/x', kind: 'image', status: 'ready', bindingPath: 'adv/assets.json', sha256: 'b'.repeat(64), dimensions: { width: 0, height: 100 } }] })).toThrow(/positive/)
     expect(() => parseVerifierMediaCoverage({ ...mediaCoverage, rows: [{ assetId: 'sfx/x', kind: 'audio', status: 'ready', bindingPath: 'adv/assets.json', sha256: 'b'.repeat(64) }] })).toThrow(/durationMs/)
     expect(() => parseVerifierMediaCoverage({ ...mediaCoverage, rows: [{ assetId: 'sfx/x', kind: 'audio', status: 'ready', bindingPath: 'adv/assets.json', sha256: 'b'.repeat(64), durationMs: 0 }] })).toThrow(/durationMs/)
+    // S2: ready media bindingPath must exist in active snapshot and satisfy read path policy.
+    await expect(verifyProject({ project: { id: frozen.id, files }, scenarios: stationScenarios }, {
+      inspectMediaCoverage: async () => createVerifierMediaCoverage({
+        snapshotRevision: canonicalRev,
+        complete: true,
+        rows: [{ assetId: 'bg/outside', kind: 'image', status: 'ready', bindingPath: 'outside/not-present.json', sha256: 'b'.repeat(64), dimensions: { width: 100, height: 100 } }],
+      }),
+    })).rejects.toThrow(/Unsupported verifier source path|bindingPath/)
+    await expect(verifyProject({ project: { id: frozen.id, files }, scenarios: stationScenarios }, {
+      inspectMediaCoverage: async () => createVerifierMediaCoverage({
+        snapshotRevision: canonicalRev,
+        complete: true,
+        rows: [{ assetId: 'bg/missing', kind: 'image', status: 'ready', bindingPath: 'adv/missing.json', sha256: 'b'.repeat(64), dimensions: { width: 100, height: 100 } }],
+      }),
+    })).rejects.toThrow(/does not exist in snapshot/)
 
     // 150 missing media rows expose rowsOmitted and complete: false in summary.
     const manyMissing = createVerifierMediaCoverage({
@@ -661,10 +863,44 @@ describe('standalone deterministic verifier (P4)', () => {
       subjectFingerprint: 'sha256:other',
     })).toThrow(/VERIFIER_NARRATIVE_SOURCE_CONFLICT/)
 
-    // Tampered decision concernId fails parsing.
+    // Verify pure-JS concernDigest matches Web Crypto SHA-256.
+    const expectedConcernDigestBuffer = await globalThis.crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(JSON.stringify(report.narrativeReview!.rows[0]!.concern)),
+    )
+    const expectedConcernDigest = Array.from(new Uint8Array(expectedConcernDigestBuffer), b => b.toString(16).padStart(2, '0')).join('')
+    expect(report.narrativeReview?.rows[0]?.decision?.concernDigest).toBe(expectedConcernDigest)
+
+    // Tampered decision concernId or stripped bindings fail parsing and source assertion.
     const tampered = structuredClone(report.narrativeReview!)
     tampered.rows[0]!.decision!.concernId = 'wrong-concern'
     expect(() => parseVerifierNarrativeReview(tampered)).toThrow(/concernId/)
+
+    const strippedConcernId = structuredClone(report.narrativeReview!)
+    delete strippedConcernId.rows[0]!.decision!.concernId
+    expect(() => parseVerifierNarrativeReview(strippedConcernId)).toThrow(/concernId/)
+    expect(() => assertVerifierNarrativeSource(strippedConcernId, files)).toThrow(/concernId/)
+
+    const strippedFingerprint = structuredClone(report.narrativeReview!)
+    delete strippedFingerprint.rows[0]!.decision!.subjectFingerprint
+    expect(() => parseVerifierNarrativeReview(strippedFingerprint)).toThrow(/subjectFingerprint/)
+
+    // S3: substituting interpretation while keeping quotes, concernId and subjectFingerprint is rejected.
+    const substitutedInterpretation = structuredClone(report.narrativeReview!)
+    substitutedInterpretation.rows[0]!.concern.actual = '被替换的解释文本。'
+    expect(() => parseVerifierNarrativeReview(substitutedInterpretation)).toThrow(/concernDigest/)
+    expect(() => assertVerifierNarrativeSource(substitutedInterpretation, files)).toThrow(/concernDigest/)
+    // Even if concernDigest is recomputed, canonical concern comparison rejects substitution.
+    const recomputedDigestBuf = await globalThis.crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(JSON.stringify(substitutedInterpretation.rows[0]!.concern)),
+    )
+    substitutedInterpretation.rows[0]!.decision!.concernDigest = Array.from(new Uint8Array(recomputedDigestBuf), b => b.toString(16).padStart(2, '0')).join('')
+    expect(() => assertVerifierNarrativeSource(substitutedInterpretation, files, {
+      subjectId: 'fresh-reviewer-1',
+      subjectFingerprint: 'sha256:fresh',
+      concerns: [confirmedConcern, dismissedConcern],
+    })).toThrow(/concern content mismatch/)
 
     // Large first concern pushing row 1 past the 16 KiB limit must NOT skip validating row 1's stale confirmation.
     const hugePadding = '记'.repeat(3900)
@@ -805,7 +1041,7 @@ describe('standalone deterministic verifier (P4)', () => {
       missingFields: [],
     })
 
-    // M7: duplicate stay scenarios fail frozenCase validation.
+    // M7: omitting frozenCase is rejected by default; explicit non-comparable runs are excluded from suite aggregation.
     const dupStayReport = await verifyProject({
       project: { id: frozen.id, files: frozen.files },
       scenarios: [
@@ -813,6 +1049,32 @@ describe('standalone deterministic verifier (P4)', () => {
         { id: 'leave', choices: [0], expectedEnding: 'stay#ending-stay' },
       ],
     })
+    expect(() => buildVerifierEvaluationMetrics({
+      caseId: 'missing-frozen-case',
+      category: 'short-story',
+      seed: 1,
+      mode: 'B',
+      versions: baseVersions,
+      inputFingerprint: dupStayReport.baselineRevision,
+      outcome: 'completed',
+      report: dupStayReport,
+    })).toThrow(/frozenCase/)
+    const nonComparable = buildVerifierEvaluationMetrics({
+      caseId: 'ad-hoc-non-comparable',
+      category: 'short-story',
+      seed: 1,
+      mode: 'B',
+      versions: baseVersions,
+      inputFingerprint: dupStayReport.baselineRevision,
+      outcome: 'completed',
+      report: dupStayReport,
+      allowNonComparable: true,
+    })
+    expect(nonComparable.comparable).toBe(false)
+    expect(nonComparable.baselineEligible).toBe(false)
+    expect(nonComparable.result).toBeUndefined()
+    expect(nonComparable.nonComparableReasons).toContain('missing-frozen-case')
+
     expect(() => buildVerifierEvaluationMetrics({
       caseId: 'bad-scenarios',
       category: 'short-story',
@@ -822,10 +1084,14 @@ describe('standalone deterministic verifier (P4)', () => {
       inputFingerprint: dupStayReport.baselineRevision,
       outcome: 'completed',
       report: dupStayReport,
-      frozenCase: { projectId: frozen.id, scenarios: stationScenarios },
+      frozenCase: {
+        projectId: frozen.id,
+        scenarios: stationScenarios,
+        inputFingerprint: dupStayReport.baselineRevision,
+      },
     })).toThrow(/expectedEnding mismatch/)
 
-    // M7: strict compilation rejects empty assets.json by default; relaxed mode must be explicit.
+    // M7: strict compilation rejects empty assets.json by default; pairing strictReport + relaxed playtest reproduces S7 baseline.
     const emptyAssetFiles = {
       ...frozen.files,
       'adv/assets.json': JSON.stringify({ schemaVersion: 1, publicBaseUrl: 'https://assets.example.com/', assets: [] }),
@@ -850,7 +1116,58 @@ describe('standalone deterministic verifier (P4)', () => {
       inputFingerprint: relaxedEmpty.baselineRevision,
       outcome: 'completed',
       report: relaxedEmpty,
+      frozenCase: {
+        projectId: frozen.id,
+        scenarios: stationScenarios,
+        inputFingerprint: relaxedEmpty.baselineRevision,
+      },
     })).toThrow(/strict compilation/)
+
+    const pairedEmpty = buildVerifierEvaluationMetrics({
+      caseId: 'empty-manifest-paired',
+      category: 'short-story',
+      seed: 1,
+      mode: 'B',
+      versions: baseVersions,
+      inputFingerprint: relaxedEmpty.baselineRevision,
+      outcome: 'completed',
+      strictReport: strictEmpty,
+      report: relaxedEmpty,
+      frozenCase: {
+        projectId: frozen.id,
+        scenarios: stationScenarios,
+        inputFingerprint: relaxedEmpty.baselineRevision,
+      },
+      consumption: { inputTokens: 100, outputTokens: 50, costMicroCny: 0, toolCalls: 1, latencyMs: 50, reworkRounds: 0 },
+      author: { edits: 0, confirmations: 0, repeatedInstructions: 0 },
+      declaredZeroCostFixture: true,
+      evidence: ['paired-report.json'],
+    })
+    expect(pairedEmpty.usability.compiled).toBe(false)
+    expect(pairedEmpty.usability.specifiedEndingsReached).toBe(2)
+    expect(pairedEmpty.outcome).toBe('generation-quality')
+    expect(pairedEmpty.comparable).toBe(true)
+    expect(pairedEmpty.result).toBeDefined()
+
+    const relaxedOnly = buildVerifierEvaluationMetrics({
+      caseId: 'relaxed-only',
+      category: 'local',
+      seed: 1,
+      mode: 'B',
+      versions: baseVersions,
+      inputFingerprint: relaxedEmpty.baselineRevision,
+      outcome: 'completed',
+      report: relaxedEmpty,
+      frozenCase: {
+        projectId: frozen.id,
+        scenarios: stationScenarios,
+        inputFingerprint: relaxedEmpty.baselineRevision,
+      },
+      allowRelaxedCompilation: true,
+    })
+    expect(relaxedOnly.comparable).toBe(false)
+    expect(relaxedOnly.baselineEligible).toBe(false)
+    expect(relaxedOnly.nonComparableReasons).toContain('relaxed-compilation')
 
     // Second case with 0/2 endings passed verifies outcome auto-downgrade and suite aggregation.
     const swappedStation = frozen.files[stationPath]
@@ -870,17 +1187,40 @@ describe('standalone deterministic verifier (P4)', () => {
       inputFingerprint: report2.baselineRevision,
       outcome: 'completed',
       report: report2,
-      frozenCase: { projectId: frozen.id, scenarios: stationScenarios },
+      frozenCase: { projectId: frozen.id, scenarios: stationScenarios, inputFingerprint: report2.baselineRevision },
       expectedDefects: [{ kind: 'execution', code: 'ending_mismatch' }],
       consumption: { inputTokens: 500, outputTokens: 200, costMicroCny: 900, toolCalls: 2, latencyMs: 600, reworkRounds: 0 },
       author: { edits: 1, confirmations: 0, repeatedInstructions: 1 },
     })
     expect(metrics2.outcome).toBe('generation-quality')
+    expect(metrics2.comparable).toBe(false)
+    expect(metrics2.result).toBeUndefined()
+    expect(metrics2.nonComparableReasons).toContain('missing-evidence')
     expect(metrics2.endings).toEqual({ passed: 0, total: 2 })
     expect(metrics2.rates.endingPassRate).toBe(0)
     expect(metrics2.rates.defectRecall).toBe(1)
 
-    // M8: empty matcher rejected, one-to-one assignment prevents double counting, and detected > expected throws.
+    // S4: evidence-free passing case with complete accounting cannot emit comparable result or 'completed'.
+    const noEvidencePass = buildVerifierEvaluationMetrics({
+      caseId: 'no-evidence-pass',
+      category: 'short-story',
+      seed: 1,
+      mode: 'B',
+      versions: baseVersions,
+      inputFingerprint: report1.baselineRevision,
+      outcome: 'completed',
+      report: report1,
+      frozenCase: { projectId: frozen.id, scenarios: stationScenarios, inputFingerprint: report1.baselineRevision },
+      consumption: { inputTokens: 100, outputTokens: 50, costMicroCny: 0, toolCalls: 1, latencyMs: 50, reworkRounds: 0 },
+      author: { edits: 0, confirmations: 0, repeatedInstructions: 0 },
+      declaredZeroCostFixture: true,
+      evidence: [],
+    })
+    expect(noEvidencePass.comparable).toBe(false)
+    expect(noEvidencePass.result).toBeUndefined()
+    expect(noEvidencePass.outcome).toBe('generation-quality')
+
+    // M8: empty matcher rejected, one-to-one assignment prevents double counting, and conflicting explicit overrides throw.
     expect(() => buildVerifierEvaluationMetrics({
       caseId: 'empty-matcher',
       category: 'local',
@@ -890,6 +1230,7 @@ describe('standalone deterministic verifier (P4)', () => {
       inputFingerprint: report2.baselineRevision,
       outcome: 'generation-quality',
       report: report2,
+      frozenCase: { projectId: frozen.id, scenarios: stationScenarios, inputFingerprint: report2.baselineRevision },
       expectedDefects: [{}],
     })).toThrow(/Empty defect matcher/)
 
@@ -906,13 +1247,46 @@ describe('standalone deterministic verifier (P4)', () => {
       inputFingerprint: singleMismatchReport.baselineRevision,
       outcome: 'generation-quality',
       report: singleMismatchReport,
+      frozenCase: { projectId: frozen.id, scenarios: [stationScenarios[0]!], inputFingerprint: singleMismatchReport.baselineRevision },
       expectedDefects: [
         { kind: 'execution' },
         { code: 'ending_mismatch' },
       ],
     })
     expect(oneToOne.defects).toMatchObject({ expected: 2, detected: 1 })
+    expect(oneToOne.defectCountBasis).toBe('matcher-derived')
     expect(oneToOne.rates.defectRecall).toBe(0.5)
+
+    // M8: explicit detectedDefects conflicting with matchers is rejected; retestPassed > detected is rejected.
+    expect(() => buildVerifierEvaluationMetrics({
+      caseId: 'conflicting-override',
+      category: 'local',
+      seed: 1,
+      mode: 'A',
+      versions: baseVersions,
+      inputFingerprint: singleMismatchReport.baselineRevision,
+      outcome: 'generation-quality',
+      report: singleMismatchReport,
+      frozenCase: { projectId: frozen.id, scenarios: [stationScenarios[0]!], inputFingerprint: singleMismatchReport.baselineRevision },
+      expectedDefects: [
+        { kind: 'execution' },
+        { code: 'ending_mismatch' },
+      ],
+      detectedDefects: 2,
+    })).toThrow(/Conflicting detectedDefects/)
+    expect(() => buildVerifierEvaluationMetrics({
+      caseId: 'inflated-retest',
+      category: 'local',
+      seed: 1,
+      mode: 'A',
+      versions: baseVersions,
+      inputFingerprint: singleMismatchReport.baselineRevision,
+      outcome: 'generation-quality',
+      report: singleMismatchReport,
+      frozenCase: { projectId: frozen.id, scenarios: [stationScenarios[0]!], inputFingerprint: singleMismatchReport.baselineRevision },
+      expectedDefects: [{ code: 'ending_mismatch' }],
+      retestPassed: 99,
+    })).toThrow(/retestPassed/)
 
     // Augmenting-path bipartite match check: matcher 0 matches both findings, matcher 1 matches only execution:0.
     const augmenting = buildVerifierEvaluationMetrics({
@@ -924,6 +1298,7 @@ describe('standalone deterministic verifier (P4)', () => {
       inputFingerprint: report2.baselineRevision,
       outcome: 'generation-quality',
       report: report2,
+      frozenCase: { projectId: frozen.id, scenarios: stationScenarios, inputFingerprint: report2.baselineRevision },
       expectedDefects: [
         { kind: 'execution', code: 'ending_mismatch' },
         { id: 'execution:0' },
@@ -941,6 +1316,7 @@ describe('standalone deterministic verifier (P4)', () => {
       inputFingerprint: report2.baselineRevision,
       outcome: 'generation-quality',
       report: report2,
+      frozenCase: { projectId: frozen.id, scenarios: stationScenarios, inputFingerprint: report2.baselineRevision },
       expectedDefects: 1,
       detectedDefects: 10,
     })).toThrow(RangeError)
@@ -962,6 +1338,7 @@ describe('standalone deterministic verifier (P4)', () => {
       inputFingerprint: report2.baselineRevision,
       outcome: 'generation-quality',
       report: report2,
+      frozenCase: { projectId: frozen.id, scenarios: stationScenarios, inputFingerprint: report2.baselineRevision },
       consumption: { inputTokens: 0, outputTokens: 0, costMicroCny: 0, toolCalls: 0, latencyMs: 0, reworkRounds: 0 },
       author: { edits: 0, confirmations: 0, repeatedInstructions: 0 },
       declaredZeroCostFixture: true,
@@ -970,9 +1347,11 @@ describe('standalone deterministic verifier (P4)', () => {
     expect(declaredZero.accounting.costMode).toBe('declared-zero-offline-fixture')
     expect(declaredZero.result?.consumption.costMicroCny).toBe(0)
 
-    const suite = summarizeVerifierEvaluationSuite([metrics1, metrics2])
+    const suite = summarizeVerifierEvaluationSuite([metrics1, metrics2, nonComparable, relaxedOnly])
     expect(suite).toMatchObject({
       caseCount: 2,
+      comparableCount: 1,
+      excludedNonComparableCount: 2,
       completedCount: 1,
       compiledCount: 2,
       referencesValidCount: 2,
