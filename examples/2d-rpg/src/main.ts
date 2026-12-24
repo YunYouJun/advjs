@@ -240,9 +240,12 @@ async function visit() {
     const { showLetter } = await import('./mail')
     if (controller.signal.aborted)
       return
-    await showLetter(mail, progress.signal, progress.mail, (snapshot) => {
-      progress.mail = { snapshot, open: true }
-      save()
+    await showLetter(mail, progress.signal, progress.mail, {
+      save(snapshot) {
+        progress.mail = { snapshot, open: true }
+        save()
+      },
+      exit: leaveLetter,
     })
   }
   catch {
@@ -252,12 +255,24 @@ async function visit() {
     busy = false
   }
 }
-mail.onclose = () => {
-  if (mail.open || !progress.mail)
+
+// A native close event is queued. Save before returning control to the map
+// so an immediate reload cannot reopen a letter the player just put away.
+function leaveLetter() {
+  if (!progress.mail?.open)
     return
   progress.mail.open = false
   save()
+  mail.close()
   show()
+}
+mail.oncancel = (event) => {
+  event.preventDefault()
+  leaveLetter()
+}
+mail.onclose = () => {
+  if (!mail.open)
+    leaveLetter()
 }
 
 function interact(place: Destination) {

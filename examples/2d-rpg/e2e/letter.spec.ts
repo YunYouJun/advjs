@@ -94,6 +94,22 @@ test.describe('the window at Yunlefang', () => {
   }
 })
 
+test('returning to the harbor persists before the browser dispatches close', async ({ page }) => {
+  await cleared(page, 'lamp')
+  await action(page, '送信给小云').click()
+  await action(page, '继续').click()
+  await expect(page.locator('#passage')).toContainText('我可天天都来')
+  const paused = await page.locator('#return').evaluate((button: HTMLButtonElement, key) => {
+    button.click()
+    return JSON.parse(localStorage.getItem(key)!).mail
+  }, saveKey)
+  expect(paused.open).toBe(false)
+  await page.reload()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await action(page, '继续读信').click()
+  await expect(page.locator('#passage')).toContainText('我可天天都来')
+})
+
 test('a broken reading restarts only the handoff and preserves keyboard access', async ({ page }) => {
   await cleared(page, 'bell')
   await page.keyboard.press('e')

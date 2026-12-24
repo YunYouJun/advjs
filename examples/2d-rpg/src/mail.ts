@@ -13,7 +13,12 @@ const titles: Record<string, string> = {
   ending: '给明天的回答',
 }
 
-export async function showLetter(dialog: HTMLDialogElement, signal: Signal, mail: Progress['mail'], save: (snapshot: RuntimeSnapshot) => void) {
+interface LetterHost {
+  save: (snapshot: RuntimeSnapshot) => void
+  exit: () => void
+}
+
+export async function showLetter(dialog: HTMLDialogElement, signal: Signal, mail: Progress['mail'], host: LetterHost) {
   const back = dialog.querySelector<HTMLButtonElement>('#return')!
   const face = dialog.querySelector<HTMLImageElement>('#xiaoyun')!
   const chapter = dialog.querySelector('#chapter')!
@@ -83,7 +88,7 @@ export async function showLetter(dialog: HTMLDialogElement, signal: Signal, mail
       responses.replaceChildren(...options.map(option => button(option.label, () => runtime.choose(option.id))))
       if (handoff) {
         dialog.classList.add('receipt')
-        const leave = button('先回雾灯港', async () => dialog.close())
+        const leave = button('先回雾灯港', async () => host.exit())
         leave.className = 'secondary'
         responses.append(leave)
       }
@@ -95,7 +100,7 @@ export async function showLetter(dialog: HTMLDialogElement, signal: Signal, mail
       next.className = 'next'
       responses.replaceChildren(next)
     }
-    save(letterSnapshot(runtime))
+    host.save(letterSnapshot(runtime))
     // A double tap on Continue must not also choose the new option beneath it.
     if (!keyboard && dialog.open && state.status !== 'playing') {
       const buttons = responses.querySelectorAll('button')
@@ -109,7 +114,7 @@ export async function showLetter(dialog: HTMLDialogElement, signal: Signal, mail
   }
 
   face.src = portrait
-  back.onclick = () => dialog.close()
+  back.onclick = host.exit
   dialog.onkeydown = (event) => {
     if (event.repeat && (event.code === 'Enter' || event.code === 'Space'))
       event.preventDefault()
