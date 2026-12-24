@@ -63,3 +63,11 @@ ADV_HAMSTER_ASSET_BASE_URL=local pnpm exec playwright test tests/e2e/hamster.spe
 缓存验证分三次进行。Chromium 通过开发者协议分别禁用和启用 HTTP 缓存，WebKit 使用默认缓存策略。三次均走完 16 章、17 次选择和 2 项活动，解锁 8 张 CG，写入 5 个自动存档槽，重新加载后从存档返回结局。另走第一个选择的另一条分支，确认好奇心增加 1。
 
 首次完整审计通过后，用同一个缩略图的两个全新缓存键交换请求顺序。带 `Origin` 的请求先到时，后续响应包含清单声明的 6 个可读头。普通图片请求先到时，后续跨域响应可能缺少 `Access-Control-Expose-Headers`。两种顺序的图片 SHA-256 均正确。单次刷新不能保证后续节点都保留这些头。
+
+在 `cos.advjs.yunle.fun` 按域名开启 [EdgeOne 的 Vary 支持](https://cloud.tencent.com/document/product/1552/89301)，由 COS 响应决定缓存如何区分请求。缩略图、立绘、音乐和清单分别在两个请求顺序下测试，56 次请求全部通过，其中 24 次重复请求命中缓存。刷新此前受影响的 22 个 URL 后，先逐个进行普通请求，随后分别以 Demo、官网和 Studio 为来源审计，三组各 74 个对象均无错误。
+
+可在下次发布时一并验证两种请求顺序。附加检查用同一份最小的不可变素材发出 6 次 GET，常规审计的 URL 保持不变。
+
+```bash
+ADV_ASSET_AUDIT_CACHE_VARIANTS=1 pnpm -C demo/hamster assets:audit:remote
+```
