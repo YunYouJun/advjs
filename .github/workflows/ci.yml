@@ -61,6 +61,14 @@ jobs:
         run: pnpm lint
       - name: Check game theme type contracts
         run: pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit
+      # The exporter uses channel: 'chromium', which requires full Chromium.
+      - name: Cache Chromium for video export tests
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-export-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium for video export tests
+        run: pnpm exec playwright install --with-deps --no-shell chromium
       - name: Run unit tests
         run: pnpm vitest run --project advjs --reporter=default
 

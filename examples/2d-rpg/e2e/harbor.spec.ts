@@ -104,6 +104,21 @@ test.describe('touch exploration', () => {
     expect((await progress(page)).story.state.status).toBe('waiting-choice')
   })
 
+  test('tapping the bell marker does not also dismiss the new dialogue beneath it', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 659 })
+    await page.goto('/')
+    for (const label of ['与阿汐交谈', '继续', '交给我吧', '继续'])
+      await action(page, label).tap()
+    // The camera follows the player, so the bell marker moves during the walk.
+    await page.touchscreen.tap(78, 397)
+    await expect(action(page, '敲响雾钟')).toBeVisible()
+    await page.touchscreen.tap(156, 397)
+    await expect(page.getByRole('dialog')).toContainText('小云转交')
+    await expect(action(page, '继续')).toBeVisible()
+    await action(page, '继续').tap()
+    await expect(action(page, '送信给小云')).toBeVisible()
+  })
+
   test('rotates and changes course without choosing a signal on the way', async ({ page }) => {
     await page.goto('/')
     for (const label of ['与阿汐交谈', '继续', '交给我吧', '继续', '前往灯塔'])

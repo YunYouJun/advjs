@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#1e2444" />
-    <title>雾灯港 · ADV.JS</title>
+    <title>雾灯港 · 《窗边的来信》前传 · ADV.JS</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -58,6 +58,21 @@
             <div id="answers"></div>
           </article>
         </div>
+      </dialog>
+      <dialog id="mail" aria-labelledby="chapter">
+        <div id="mail-scene">
+          <div class="mail-bar">
+            <h2 id="chapter" tabindex="-1" autofocus></h2>
+            <button id="return">回到港口</button>
+          </div>
+        </div>
+        <section class="paper">
+          <div aria-live="polite" aria-atomic="true">
+            <h3><img id="xiaoyun" alt="" hidden /><span id="byline"></span></h3>
+            <p id="passage"></p>
+          </div>
+          <div id="responses"></div>
+        </section>
       </dialog>
       <dialog id="menu" aria-labelledby="heading">
         <h2 id="heading"></h2>

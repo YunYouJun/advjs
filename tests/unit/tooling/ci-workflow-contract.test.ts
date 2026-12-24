@@ -127,6 +127,7 @@ describe('github Actions launch baseline', () => {
     expect(installAudio).toContain('ffmpeg -version')
     expect(installAudio).toContain('ffprobe -version')
     expectCommandBefore(quality, installAudio, 'pnpm vitest run --project advjs --reporter=default')
+    expectCommandBefore(quality, 'pnpm exec playwright install --with-deps --no-shell chromium', 'pnpm vitest run --project advjs --reporter=default')
   })
 
   it('runs Windows package checks by default and adds macOS on manual dispatch', async () => {
