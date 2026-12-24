@@ -1,4 +1,5 @@
 import type { Point, Signal } from './map'
+import type { createWalker } from './walker'
 import { places } from './map'
 import { brushes, paintHarbor } from './scenery'
 
@@ -69,8 +70,12 @@ export function createScene(canvas: HTMLCanvasElement) {
     const scale = Math.max(Math.min(w / 466, h / 266), Math.min(h / 337, w / 172))
     if (!scale)
       return
-    canvas.width = Math.round(w / scale)
-    canvas.height = Math.round(h / scale)
+    const width = Math.round(w / scale)
+    const height = Math.round(h / scale)
+    if (width === canvas.width && height === canvas.height)
+      return
+    canvas.width = width
+    canvas.height = height
     backdrop.width = Math.max(canvas.width, 480)
     backdrop.height = canvas.height
     top = Math.round((270 - canvas.height) / 2)
@@ -111,7 +116,33 @@ export function createScene(canvas: HTMLCanvasElement) {
       glow(x, y - 12, 26, '#ffb34294')
   }
 
-  function draw(player: Point, facing: number, walking: boolean, task: 'talk' | 'signal' | 'done', signal: Signal | null, time: number) {
+  // Draw in map coordinates so the trail stays on the ground as the camera
+  // follows the player or the phone rotates.
+  function drawTrail(trail: readonly Point[], tap?: TapFeedback) {
+    for (const { x, y } of trail) {
+      oval('#352642', x, y, 2)
+      oval('#fff4bd', x, y, 1)
+    }
+    const goal = trail.at(-1) ?? (tap && !tap.blocked ? tap.point : undefined)
+    if (goal) {
+      const { x, y } = goal
+      oval('#252541', x, y, 10, 6)
+      oval('#94fff0', x, y, 9, 5)
+      oval('#1d5360', x, y, 6, 3)
+      oval('#fffbe0', x, y, 3, 1)
+    }
+    if (tap?.blocked) {
+      const { x, y } = tap.point
+      oval('#39243d', x, y, 9)
+      for (let i = -4; i <= 4; i++) {
+        box('#ff9985', x + i - 1, y + i - 1, 3, 3)
+        box('#ff9985', x - i - 1, y + i - 1, 3, 3)
+      }
+    }
+  }
+
+  function draw(walker: ReturnType<typeof createWalker>, walking: boolean, task: 'talk' | 'signal' | 'done', signal: Signal | null, time: number, tap?: TapFeedback) {
+    const { player, facing, trail } = walker
     const width = canvas.width
     left = Math.round(width >= 480 ? (480 - width) / 2 : Math.min(480 - width, Math.max(0, player.x - width / 2)))
     ctx.drawImage(backdrop, Math.min(0, -left), 0)
@@ -162,6 +193,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     for (let i = 0; i < 12; i++)
       box(i < 8 ? '#e85850' : '#ffc36a', 376 + i, 36 + Math.sin(time * 3 - i * 0.36), 1, 5 - i / 4)
 
+    drawTrail(trail, tap)
     ctx.save()
     ctx.translate(places.keeper.x, places.keeper.y)
     actor(ctx, true)
@@ -185,4 +217,9 @@ export function createScene(canvas: HTMLCanvasElement) {
     }
   }
   return { resize, draw, toMap }
+}
+
+export interface TapFeedback {
+  point: Point
+  blocked: boolean
 }

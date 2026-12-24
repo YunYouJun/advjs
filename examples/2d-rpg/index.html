@@ -12,7 +12,7 @@
       <canvas
         id="world"
         tabindex="0"
-        aria-label="雾灯港。方向键或 WASD 移动，E 交互。也可以点击地图或使用目的地按钮。"
+        aria-label="雾灯港。点地面行走，点叹号或目标按钮前往，到达后再点一次互动。也可以用方向键或 WASD 移动，按 E 互动。"
       ></canvas>
       <header>
         <div class="title">
@@ -40,6 +40,12 @@
       </header>
       <footer>
         <p class="hints"><kbd>WASD</kbd> 移动 <kbd>E</kbd> 互动 <span>或点击地图行走</span></p>
+        <p class="touch-hint">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M7 5a3 3 0 1 1 6 0M10 9V5M10 12l-2-2a1.5 1.5 0 0 0-2 2l4 6h6l2-6a2 2 0 0 0-1.5-2.5L10 8" />
+          </svg>
+          <span id="hint" aria-live="polite" aria-atomic="true"></span>
+        </p>
         <div id="actions"></div>
       </footer>
       <p id="notice" role="alert" hidden></p>
@@ -55,7 +61,13 @@
       </dialog>
       <dialog id="menu" aria-labelledby="heading">
         <h2 id="heading"></h2>
-        <p id="instructions"></p>
+        <div id="instructions">
+          <p>点地面行走，点黄色叹号或按钮自动前往。到达后再点一次互动。</p>
+          <p>点对白继续，出现选项时直接点选回答。</p>
+          <p class="keyboard">方向键或 WASD 移动，E 互动。Tab 切换选项，回车确认，Esc 结束交谈。</p>
+          <p>进度自动保存在当前浏览器。</p>
+        </div>
+        <p id="reset-note" hidden>将清除这段故事的本地进度，回到邮局门前。</p>
         <div class="buttons">
           <button id="back"></button>
           <button id="confirm" hidden>重新开始</button>

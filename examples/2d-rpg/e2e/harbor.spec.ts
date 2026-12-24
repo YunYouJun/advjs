@@ -61,7 +61,73 @@ test('a native dialog close after reload releases the quest and restores input',
 })
 
 test.describe('touch exploration', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' })
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
+
+  test('shows touch instructions and gives feedback for water, walking and arrival', async ({ page }) => {
+    await page.goto('/')
+    const hint = page.locator('#hint')
+    await expect(hint).toBeInViewport()
+    await expect(hint).toContainText('点地面行走')
+    await expect(page.locator('.hints')).toBeHidden()
+    await action(page, '操作说明').tap()
+    const help = page.getByRole('dialog')
+    await expect(help).toContainText('到达后再点一次')
+    await expect(help).not.toContainText('WASD', { useInnerText: true })
+    await page.setViewportSize({ width: 568, height: 286 })
+    await expect(action(page, '继续探索')).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => help.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true)
+    await action(page, '继续探索').tap()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(hint).toBeInViewport()
+
+    // The bridge lies just right of the player. The water below it is blocked.
+    const water = () => page.locator('#world').evaluate((canvas: HTMLCanvasElement) => {
+      const ctx = canvas.getContext('2d')!
+      return Array.from(ctx.getImageData(Math.floor(canvas.width * 0.8), Math.floor(canvas.height * 0.75), 1, 1).data)
+    })
+    const before = await water()
+    await page.touchscreen.tap(312, 633)
+    await expect(hint).toContainText('走不到')
+    await expect.poll(water).not.toEqual(before)
+    await expect.poll(water).toEqual(before)
+    await page.touchscreen.tap(351, 464)
+    await expect(hint).toContainText('改道')
+    await expect.poll(async () => (await progress(page)).position?.x).toBeGreaterThan(240)
+    await action(page, '前往邮局').tap()
+    await expect(hint).toContainText('已到邮局')
+    await action(page, '与阿汐交谈').tap()
+    const line = page.locator('#line')
+    await expect(line).toContainText('邮船')
+    const text = (await line.boundingBox())!
+    await page.touchscreen.tap(text.x + text.width / 2, text.y + text.height / 2)
+    await expect(action(page, '交给我吧')).toBeVisible()
+    expect((await progress(page)).story.state.status).toBe('waiting-choice')
+  })
+
+  test('rotates and changes course without choosing a signal on the way', async ({ page }) => {
+    await page.goto('/')
+    for (const label of ['与阿汐交谈', '继续', '交给我吧', '继续', '前往灯塔'])
+      await action(page, label).tap()
+
+    const hint = page.locator('#hint')
+    await expect(hint).toContainText('正在前往灯塔')
+    await page.setViewportSize({ width: 480, height: 320 })
+    await expect(hint).toBeInViewport({ ratio: 1 })
+    await action(page, '前往雾钟').tap()
+    await expect(hint).toContainText('已到雾钟')
+    await expect(action(page, '敲响雾钟')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect((await progress(page)).signal).toBeNull()
+
+    // Releasing a drag on the bell must not complete the player's choice.
+    await page.mouse.move(250, 140)
+    await page.mouse.down()
+    await page.mouse.move(128, 221)
+    await page.mouse.up()
+    await expect(hint).toBeVisible()
+    await action(page, '敲响雾钟').tap()
+    await expect(page.getByRole('dialog')).toContainText('钟声')
+  })
 
   for (const [destination, signal, outcome] of [
     ['前往灯塔', '点亮灯塔', '灯光'],
@@ -77,13 +143,18 @@ test.describe('touch exploration', () => {
       const request = (await progress(page)).story.state.pendingActivity
       expect(request.type).toBe('harbor/signal')
       const target = await action(page, destination).elementHandle()
+      const hint = page.locator('#hint')
+      await expect(hint).toContainText('到达后再点一次')
       await action(page, destination).tap()
+      await expect(hint).toContainText(`正在${destination}`)
       await expect(action(page, signal)).toBeVisible()
+      await expect(hint).toContainText('已到')
       expect(await target?.evaluate(el => el.isConnected && el.textContent)).toBe(signal)
       await expect.poll(async () => (await progress(page)).position.x).not.toBe(192)
       const moved = await progress(page)
       await page.reload()
       await expect(action(page, signal)).toBeInViewport()
+      await expect(hint).toContainText('再点一次')
       expect((await progress(page)).story.state.pendingActivity).toEqual(request)
       expect((await progress(page)).position).toEqual(moved.position)
       await action(page, signal).tap()
@@ -98,7 +169,7 @@ test.describe('touch exploration', () => {
       await page.reload()
       await expect(page.getByRole('status')).toContainText('已靠岸')
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await action(page, '重新开始').tap()
+      await action(page, '再玩一次').tap()
       await action(page, '取消').tap()
       await expect(page.getByRole('status')).toContainText('已靠岸')
       await action(page, '重新开始').tap()

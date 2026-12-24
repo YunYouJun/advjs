@@ -88,6 +88,23 @@ describe('harbor RPG host', () => {
     expect(walker.tick(0.1)).toBe(false)
   })
 
+  it('snaps taps to the walking grid and preserves the active route on a miss', () => {
+    const walker = createWalker(spawn)
+    expect(walker.walkTo({ x: 377, y: 161 })).toEqual(approach.lamp)
+    expect(walker.trail).toEqual(route(spawn, approach.lamp))
+    expect(walker.walkTo({ x: 305, y: 230 })).toBeUndefined()
+    expect(walker.trail.at(-1)).toEqual(approach.lamp)
+    walker.tick(0.12)
+    expect(walker.trail).toEqual(route(spawn, approach.lamp).slice(1))
+    walker.walkTo(approach.bell)
+    expect(walker.trail.at(-1)).toEqual(approach.bell)
+    walker.keyDown('KeyD')
+    expect(walker.trail).toHaveLength(0)
+    walker.stop()
+    expect(walker.walkTo(walker.position)).toEqual(walker.position)
+    expect(walker.trail).toHaveLength(0)
+  })
+
   it('keeps movement on connected land and clears held input on pause', () => {
     expect(near(spawn, 'keeper')).toBe(true)
     expect(tile(places.keeper)).toBeUndefined()

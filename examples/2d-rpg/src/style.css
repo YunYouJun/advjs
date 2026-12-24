@@ -105,6 +105,26 @@ h1 {
   margin-left: 4px;
   padding-left: 16px;
 }
+.touch-hint {
+  display: none;
+  gap: 6px;
+  align-items: center;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  text-shadow: 0 1px 2px #100c26;
+  padding: 4px 10px;
+  background: #18162ed9;
+  border-radius: 8px;
+}
+.touch-hint svg {
+  flex: none;
+  stroke: var(--gold);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
 kbd {
   border: 1px solid #fcecc98c;
   border-bottom-width: 3px;
@@ -118,6 +138,8 @@ kbd {
 }
 button {
   pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   cursor: pointer;
   min-height: 48px;
   border-radius: 12px;
@@ -145,12 +167,18 @@ button:focus-visible {
   outline-offset: 4px;
 }
 .round,
+#actions:has(.primary) button:not(.primary),
 #answers button + button,
 #back {
   color: var(--cream);
   background: #282440e0;
-  border: 1px solid #ffe5ac8c;
+  border-color: #ffe5ac8c;
   box-shadow: 0 2px 0 #291e3e;
+}
+.round,
+#answers button + button,
+#back {
+  border-width: 1px;
 }
 .round {
   display: grid;
@@ -190,7 +218,7 @@ button:focus-visible {
 dialog {
   width: min(740px, 92vw);
   max-height: 85dvh;
-  max-width: none;
+  max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
   padding: clamp(18px, 2.4vw, 30px);
   background: var(--adv-dialog-bg);
   color: var(--adv-dialog-color);
@@ -214,6 +242,7 @@ main:has(dialog[open]) footer {
   visibility: hidden;
 }
 .conversation {
+  position: relative;
   display: flex;
   gap: 22px;
 }
@@ -251,6 +280,18 @@ h2 {
   color: var(--gold);
   padding: 8px;
   min-width: 96px;
+  /* A transform or filter would shrink the hit area to this button on touch. */
+  transform: none;
+  filter: none;
+}
+#answers .next:hover {
+  color: var(--cream);
+}
+/* Enlarge the native Continue target without intercepting choices or the backdrop. */
+#answers .next::before {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 #answers .next::after {
   transform: rotate(135deg);
@@ -259,13 +300,21 @@ h2 {
 #menu {
   width: min(460px, 92vw);
 }
-#instructions {
+#instructions,
+#reset-note {
   font-size: 17px;
-  line-height: 1.7;
+  line-height: 1.55;
   margin: 16px 0 22px;
-  white-space: pre-line;
+}
+#instructions p + p {
+  margin-top: 10px;
+}
+#instructions p:last-child {
+  color: #ddcdb9;
+  font-size: 15px;
 }
 #notice {
+  pointer-events: none;
   position: absolute;
   inset: 22% 0 auto;
   margin: auto;
@@ -276,9 +325,17 @@ h2 {
   background: #16172bea;
   text-align: center;
 }
-@media (max-width: 820px), (pointer: coarse) {
-  .hints {
+@media (max-width: 820px), (any-pointer: coarse) {
+  .hints,
+  .keyboard {
     display: none;
+  }
+  .touch-hint {
+    display: flex;
+  }
+  footer {
+    flex-direction: column;
+    gap: 10px;
   }
   #actions {
     width: 100%;
@@ -288,6 +345,25 @@ h2 {
   #actions button {
     min-width: 128px;
     padding-inline: 16px;
+  }
+  @media (orientation: landscape) and (min-width: 400px) {
+    footer {
+      flex-direction: row;
+    }
+    .touch-hint {
+      align-self: flex-end;
+      font-size: 14px;
+      text-wrap: balance;
+    }
+    #actions {
+      width: auto;
+      flex-shrink: 0;
+    }
+    @media (max-width: 559px) {
+      .touch-hint svg {
+        display: none;
+      }
+    }
   }
 }
 @media (max-width: 560px) {
@@ -303,7 +379,7 @@ h2 {
   }
   .conversation {
     display: grid;
-    grid-template-columns: 48px 1fr;
+    grid-template-columns: auto 1fr;
     gap: 8px 12px;
   }
   article {
@@ -325,7 +401,7 @@ h2 {
   }
   #actions button {
     min-width: 0;
-    padding-inline: 15px;
+    padding-inline: clamp(8px, 3vw, 15px);
     gap: 8px;
   }
   #story {
@@ -344,20 +420,27 @@ h2 {
     font-size: 14px;
   }
   #story {
+    max-height: 85dvh;
     margin-bottom: max(14px, env(safe-area-inset-bottom));
   }
   dialog {
     padding: 16px 20px;
+  }
+  #instructions,
+  #reset-note {
+    margin: 8px 0 12px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  #instructions p + p {
+    margin-top: 6px;
   }
   #line {
     margin: 3px 0;
     font-size: 18px;
   }
   #portrait {
-    width: 58px;
-    height: 58px;
-  }
-  #actions {
-    justify-content: end;
+    width: 48px;
+    height: 48px;
   }
 }
