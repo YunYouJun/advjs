@@ -1,9 +1,10 @@
 import type { AgentRevisionScheme } from '../proposals/fingerprints'
 import type { VerifierSourceLocation } from './contracts'
+import { assertSafeVerifierReportPath, MAX_VERIFIER_PATH_LENGTH } from './paths'
 
-export const VERIFIER_VOICE_STATUSES = ['missing', 'unselected', 'stale', 'unavailable', 'ready', 'unresolved'] as const
-export const VERIFIER_MEDIA_STATUSES = ['missing', 'unselected', 'stale', 'unavailable', 'ready', 'unresolved'] as const
-export const VERIFIER_MEDIA_KINDS = ['image', 'audio', 'voice', 'other'] as const
+export const VERIFIER_VOICE_STATUSES = Object.freeze(['missing', 'unselected', 'stale', 'unavailable', 'ready', 'unresolved'] as const)
+export const VERIFIER_MEDIA_STATUSES = Object.freeze(['missing', 'unselected', 'stale', 'unavailable', 'ready', 'unresolved'] as const)
+export const VERIFIER_MEDIA_KINDS = Object.freeze(['image', 'audio', 'voice', 'other'] as const)
 
 export type VerifierCoverageStatus = typeof VERIFIER_VOICE_STATUSES[number]
 export type VerifierMediaKind = typeof VERIFIER_MEDIA_KINDS[number]
@@ -51,10 +52,10 @@ export interface VerifierMediaCoverage {
 }
 
 export interface VerifierSnapshotContext {
-  projectId: string
-  revisionScheme: AgentRevisionScheme
-  revision: string
-  files: Readonly<Record<string, string>>
+  readonly projectId: string
+  readonly revisionScheme: AgentRevisionScheme
+  readonly revision: string
+  readonly files: Readonly<Record<string, string>>
 }
 
 export type VerifierVoiceCoverageInspector = (
@@ -67,18 +68,12 @@ export type VerifierMediaCoverageInspector = (
   signal?: AbortSignal,
 ) => Promise<VerifierMediaCoverage>
 
-const READ_PATH_RE = /^(?:adv\.config\.json|(?:README|ASSETS|LICENSE)\.md|adv\/[\w/-][\w./-]*\.(?:md|json))$/
 const RUNTIME_ADDRESS_RE = /^[\w.-]+#[\w.$-]+$/
 const SHA256_HEX_RE = /^[a-f0-9]{64}$/
 const SHA256_PREFIXED_RE = /^sha256:[a-f0-9]{64}$/
 const MAX_COVERAGE_ROWS = 128
 const MAX_COVERAGE_BYTES = 16384
 const textEncoder = new TextEncoder()
-
-function assertSafePath(path: string): void {
-  if (!READ_PATH_RE.test(path) || path.split('/').some(segment => segment === '..' || segment === '.' || !segment))
-    throw new TypeError(`Unsupported verifier coverage source path: ${path}`)
-}
 
 function asObject(value: unknown, keys: readonly string[], label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key)))
@@ -100,8 +95,8 @@ function asCount(value: unknown, max = 100000, label = 'coverage count'): number
 
 function asSource(value: unknown): VerifierSourceLocation {
   const source = asObject(value, ['path', 'line', 'column'], 'coverage source location')
-  const path = asText(source.path, 200, 'coverage source path')
-  assertSafePath(path)
+  const path = asText(source.path, MAX_VERIFIER_PATH_LENGTH, 'coverage source path')
+  assertSafeVerifierReportPath(path)
   if (source.line !== undefined && asCount(source.line, 1000000, 'coverage source line') < 1)
     throw new TypeError('Invalid coverage source line')
   if (source.column !== undefined && asCount(source.column, 1000000, 'coverage source column') < 1)
@@ -207,18 +202,29 @@ export function parseVerifierMediaCoverage(value: unknown): VerifierMediaCoverag
     const status = item.status as VerifierCoverageStatus
     if (!VERIFIER_MEDIA_KINDS.includes(kind) || !VERIFIER_MEDIA_STATUSES.includes(status))
       throw new TypeError('Invalid verifier media row kind or status')
-    const bindingPath = item.bindingPath === undefined ? undefined : asText(item.bindingPath, 200, 'media bindingPath')
+    const bindingPath = item.bindingPath === undefined ? undefined : asText(item.bindingPath, MAX_VERIFIER_PATH_LENGTH, 'media bindingPath')
     if (bindingPath !== undefined)
-      assertSafePath(bindingPath)
+      assertSafeVerifierReportPath(bindingPath)
     const source = item.source === undefined ? undefined : asSource(item.source)
     if (item.sha256 !== undefined && !SHA256_HEX_RE.test(String(item.sha256)))
       throw new TypeError('Invalid verifier media sha256')
-    if (status === 'ready' && !item.sha256)
-      throw new TypeError('Ready media row requires a verified sha256 digest')
     const dimensionsRaw = item.dimensions === undefined ? undefined : asObject(item.dimensions, ['width', 'height'], 'media dimensions')
     const dimensions = dimensionsRaw
       ? { width: asCount(dimensionsRaw.width, 65536, 'media width'), height: asCount(dimensionsRaw.height, 65536, 'media height') }
       : undefined
+    const durationMs = item.durationMs === undefined ? undefined : asCount(item.durationMs, Number.MAX_SAFE_INTEGER, 'media durationMs')
+    if (dimensions && (dimensions.width < 1 || dimensions.height < 1))
+      throw new TypeError('Invalid verifier media dimensions: width and height must be positive')
+    if (status === 'ready') {
+      if (!item.sha256)
+        throw new TypeError('Ready media row requires a verified sha256 digest')
+      if (!bindingPath)
+        throw new TypeError('Ready media row requires a bindingPath')
+      if (kind === 'image' && !dimensions)
+        throw new TypeError('Ready image row requires positive decoded dimensions')
+      if ((kind === 'audio' || kind === 'voice') && (durationMs === undefined || durationMs < 1))
+        throw new TypeError('Ready audio/voice row requires a positive durationMs')
+    }
     return {
       assetId: asText(item.assetId, 200, 'media assetId'),
       kind,
@@ -227,7 +233,7 @@ export function parseVerifierMediaCoverage(value: unknown): VerifierMediaCoverag
       ...(source ? { source } : {}),
       ...(item.sha256 === undefined ? {} : { sha256: asText(item.sha256, 64, 'media sha256') }),
       ...(dimensions ? { dimensions } : {}),
-      ...(item.durationMs === undefined ? {} : { durationMs: asCount(item.durationMs, Number.MAX_SAFE_INTEGER, 'media durationMs') }),
+      ...(durationMs === undefined ? {} : { durationMs }),
       ...(item.note === undefined ? {} : { note: asText(item.note, 500, 'media note') }),
     }
   })

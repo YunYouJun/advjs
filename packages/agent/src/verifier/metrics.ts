@@ -3,8 +3,8 @@ import type {
   CreativeEvaluationMode,
   CreativeEvaluationResult,
 } from '../evaluation/creative-team'
-import type { VerifierFinding, VerifierReport } from './contracts'
-import { VERIFIER_UNVERIFIED_SCOPES } from './contracts'
+import type { VerifierFinding, VerifierReport, VerifierScenario } from './contracts'
+import { createFrozenUnverifiedScopes, parseVerifierReport, parseVerifierScenarios } from './contracts'
 import { extractVerifierFindings } from './run'
 
 export interface VerifierExpectedDefectMatcher {
@@ -31,6 +31,43 @@ export interface VerifierEvaluationAuthorInput {
   repeatedInstructions?: number
 }
 
+export interface VerifierMeasuredConsumption {
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens?: number
+  costMicroCny?: number
+  toolCalls?: number
+  latencyMs?: number
+  reworkRounds?: number
+}
+
+export interface VerifierMeasuredAuthorEffort {
+  edits?: number
+  confirmations?: number
+  repeatedInstructions?: number
+}
+
+export type VerifierCostMode = 'measured' | 'declared-zero-offline-fixture' | 'unmeasured'
+export type VerifierFalsePositiveBasis = 'inferred-from-dismissed-narrative' | 'explicitly-supplied'
+
+export interface VerifierAccountingStatus {
+  consumptionComplete: boolean
+  authorComplete: boolean
+  evidencePresent: boolean
+  costMode: VerifierCostMode
+  missingFields: readonly string[]
+}
+
+export interface VerifierFrozenEvaluationCase {
+  projectId: string
+  /** Exact expected scenario set derived from the frozen evaluation fixture. */
+  scenarios: readonly VerifierScenario[]
+  /** Optional expected evaluation input fingerprint. */
+  inputFingerprint?: string
+  /** Optional expected report baselineRevision hash. */
+  expectedBaselineRevision?: string
+}
+
 export interface VerifierEvaluationCaseInput {
   caseId: string
   category: CreativeEvaluationCategory
@@ -40,13 +77,19 @@ export interface VerifierEvaluationCaseInput {
   inputFingerprint: string
   outcome: CreativeEvaluationResult['outcome']
   report: VerifierReport
-  /** Either an expected count or matchers checked against extracted verifier findings. */
+  /** Optional independently established frozen case used to verify exact scenario alignment (S7). */
+  frozenCase?: VerifierFrozenEvaluationCase
+  /** Allow relaxed compilation reports when explicitly running non-baseline evaluations. */
+  allowRelaxedCompilation?: boolean
+  /** Either an expected count or non-empty matchers matched one-to-one against extracted verifier findings. */
   expectedDefects?: number | readonly VerifierExpectedDefectMatcher[]
   detectedDefects?: number
   falsePositives?: number
   retestPassed?: number
   consumption?: VerifierEvaluationConsumptionInput
   author?: VerifierEvaluationAuthorInput
+  /** Explicit flag marking `costMicroCny: 0` as a declared zero-cost offline fixture rather than missing data. */
+  declaredZeroCostFixture?: boolean
   evidence?: readonly string[]
 }
 
@@ -61,8 +104,15 @@ export interface VerifierNarrativeMetrics {
 }
 
 export interface VerifierEvaluationMetrics {
-  /** Direct compatibility projection matching @advjs/agent/evaluation's CreativeEvaluationResult contract. */
-  result: CreativeEvaluationResult
+  /** Present when consumption and author measurements are all recorded without silent zero-filling. */
+  result?: CreativeEvaluationResult
+  outcome: CreativeEvaluationResult['outcome']
+  usability: CreativeEvaluationResult['usability']
+  defects: CreativeEvaluationResult['defects']
+  consumption: VerifierMeasuredConsumption
+  author: VerifierMeasuredAuthorEffort
+  accounting: VerifierAccountingStatus
+  falsePositiveBasis: VerifierFalsePositiveBasis
   endings: {
     passed: number
     total: number
@@ -70,7 +120,8 @@ export interface VerifierEvaluationMetrics {
   rates: {
     endingPassRate: number | null
     defectRecall: number | null
-    falsePositiveRate: number | null
+    /** False discovery rate: FP / (TP + FP), not FPR (FP / (FP + TN)). */
+    falseDiscoveryRate: number | null
   }
   narrative: VerifierNarrativeMetrics
   unverified: VerifierReport['unverified']
@@ -81,6 +132,9 @@ export interface VerifierEvaluationSuiteSummary {
   completedCount: number
   compiledCount: number
   referencesValidCount: number
+  completeAccountingCount: number
+  declaredZeroCostCount: number
+  missingEvidenceCount: number
   specifiedEndings: {
     passed: number
     total: number
@@ -91,19 +145,82 @@ export interface VerifierEvaluationSuiteSummary {
     detected: number
     recall: number | null
     falsePositives: number
-    falsePositiveRate: number | null
+    /** False discovery rate: FP / (TP + FP), not FPR (FP / (FP + TN)). */
+    falseDiscoveryRate: number | null
     retestPassed: number
   }
-  consumption: CreativeEvaluationResult['consumption']
-  author: CreativeEvaluationResult['author']
+  /** Field totals are undefined whenever any entry in the suite lacks a measurement for that field. */
+  consumption: VerifierMeasuredConsumption
+  author: VerifierMeasuredAuthorEffort
+  unmeasuredFields: readonly string[]
   unverified: VerifierReport['unverified']
 }
+
+const VALID_OUTCOMES: readonly CreativeEvaluationResult['outcome'][] = Object.freeze([
+  'completed',
+  'generation-quality',
+  'system',
+  'provider',
+  'billing',
+  'cancelled',
+])
+const VALID_FINDING_KINDS: readonly VerifierFinding['kind'][] = Object.freeze([
+  'diagnostic',
+  'execution',
+  'voice',
+  'media',
+  'narrative',
+])
+const CONSUMPTION_KEYS = [
+  'inputTokens',
+  'outputTokens',
+  'totalTokens',
+  'costMicroCny',
+  'toolCalls',
+  'latencyMs',
+  'reworkRounds',
+] as const
+const AUTHOR_KEYS = [
+  'edits',
+  'confirmations',
+  'repeatedInstructions',
+] as const
 
 function asNonNegativeInt(value: number | undefined, label: string): number {
   const normalized = value ?? 0
   if (!Number.isSafeInteger(normalized) || normalized < 0)
     throw new TypeError(`Invalid ${label}: expected non-negative safe integer`)
   return normalized
+}
+
+function asOptionalNonNegativeInt(value: number | undefined, label: string): number | undefined {
+  if (value === undefined)
+    return undefined
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new TypeError(`Invalid ${label}: expected non-negative safe integer`)
+  return value
+}
+
+function validateMatcher(matcher: VerifierExpectedDefectMatcher): void {
+  if (!matcher || typeof matcher !== 'object' || Array.isArray(matcher))
+    throw new TypeError('Invalid defect matcher')
+  const hasField = matcher.id !== undefined
+    || matcher.kind !== undefined
+    || matcher.code !== undefined
+    || matcher.path !== undefined
+    || matcher.line !== undefined
+  if (!hasField)
+    throw new TypeError('Empty defect matcher is not allowed')
+  if (matcher.id !== undefined && (typeof matcher.id !== 'string' || !matcher.id.trim()))
+    throw new TypeError('Invalid defect matcher id')
+  if (matcher.kind !== undefined && !VALID_FINDING_KINDS.includes(matcher.kind))
+    throw new TypeError('Invalid defect matcher kind')
+  if (matcher.code !== undefined && (typeof matcher.code !== 'string' || !matcher.code.trim()))
+    throw new TypeError('Invalid defect matcher code')
+  if (matcher.path !== undefined && (typeof matcher.path !== 'string' || !matcher.path.trim()))
+    throw new TypeError('Invalid defect matcher path')
+  if (matcher.line !== undefined && (!Number.isSafeInteger(matcher.line) || matcher.line < 1))
+    throw new TypeError('Invalid defect matcher line')
 }
 
 function matchesDefect(finding: VerifierFinding, matcher: VerifierExpectedDefectMatcher): boolean {
@@ -120,6 +237,65 @@ function matchesDefect(finding: VerifierFinding, matcher: VerifierExpectedDefect
   return true
 }
 
+/** Deterministic maximum bipartite matching (Kuhn's algorithm) ensuring one-to-one finding assignment. */
+function countOneToOneMatches(
+  matchers: readonly VerifierExpectedDefectMatcher[],
+  findings: readonly VerifierFinding[],
+): number {
+  const adjacency = matchers.map(matcher => findings.flatMap((finding, index) => matchesDefect(finding, matcher) ? [index] : []))
+  const matchedFinding = new Map<number, number>()
+  const augment = (matcherIndex: number, seen: Set<number>): boolean => {
+    for (const findingIndex of adjacency[matcherIndex]!) {
+      if (seen.has(findingIndex))
+        continue
+      seen.add(findingIndex)
+      const owner = matchedFinding.get(findingIndex)
+      if (owner === undefined || augment(owner, seen)) {
+        matchedFinding.set(findingIndex, matcherIndex)
+        return true
+      }
+    }
+    return false
+  }
+  let matched = 0
+  for (let index = 0; index < adjacency.length; index++) {
+    if (augment(index, new Set()))
+      matched++
+  }
+  return matched
+}
+
+function assertFrozenCaseAlignment(
+  report: VerifierReport,
+  frozenCase: VerifierFrozenEvaluationCase,
+  inputFingerprint: string,
+  allowRelaxedCompilation: boolean,
+): readonly VerifierScenario[] {
+  if (report.projectId !== frozenCase.projectId)
+    throw new TypeError(`Evaluation report projectId (${report.projectId}) does not match frozen case (${frozenCase.projectId})`)
+  if (frozenCase.inputFingerprint !== undefined && inputFingerprint !== frozenCase.inputFingerprint)
+    throw new TypeError('Evaluation inputFingerprint does not match frozen case')
+  if (frozenCase.expectedBaselineRevision !== undefined && report.baselineRevision !== frozenCase.expectedBaselineRevision)
+    throw new TypeError('Evaluation report baselineRevision does not match frozen case')
+  if (report.compilationMode === 'relaxed' && !allowRelaxedCompilation)
+    throw new TypeError('S7 evaluation metrics require strict compilation (allowEmptyAssetManifest: false)')
+
+  const expectedScenarios = parseVerifierScenarios(frozenCase.scenarios)
+  if (report.executions.length !== expectedScenarios.length)
+    throw new TypeError(`Evaluation report executed ${report.executions.length} scenarios, expected ${expectedScenarios.length}`)
+  const executedById = new Map(report.executions.map(item => [item.scenario.id, item.scenario]))
+  for (const expected of expectedScenarios) {
+    const actual = executedById.get(expected.id)
+    if (!actual)
+      throw new TypeError(`Evaluation report is missing frozen scenario: ${expected.id}`)
+    if (actual.expectedEnding !== expected.expectedEnding)
+      throw new TypeError(`Evaluation scenario ${expected.id} expectedEnding mismatch: ${actual.expectedEnding} !== ${expected.expectedEnding}`)
+    if (actual.choices.length !== expected.choices.length || actual.choices.some((choice, index) => choice !== expected.choices[index]))
+      throw new TypeError(`Evaluation scenario ${expected.id} choices mismatch`)
+  }
+  return expectedScenarios
+}
+
 function computeNarrativeMetrics(report: VerifierReport): VerifierNarrativeMetrics {
   const rows = report.narrativeReview?.rows ?? []
   return {
@@ -134,96 +310,171 @@ function computeNarrativeMetrics(report: VerifierReport): VerifierNarrativeMetri
 }
 
 /**
- * Convert a standalone VerifierReport plus frozen task metadata into S7 evaluation
- * statistics compatible with @advjs/agent/evaluation's CreativeEvaluationResult.
+ * Convert a validated VerifierReport plus frozen task metadata into S7 evaluation
+ * metrics. Preserves unmeasured accounting fields as `undefined`, uses one-to-one
+ * defect matching, enforces frozen scenario alignment when provided, downgrades
+ * failed `'completed'` outcomes, and exposes `falseDiscoveryRate` (`FP / (TP + FP)`)
+ * rather than mislabeling it as false-positive rate (`FP / (FP + TN)`).
  */
 export function buildVerifierEvaluationMetrics(input: VerifierEvaluationCaseInput): VerifierEvaluationMetrics {
-  const findings = extractVerifierFindings(input.report)
-  const narrative = computeNarrativeMetrics(input.report)
+  if (!VALID_OUTCOMES.includes(input.outcome))
+    throw new TypeError(`Invalid evaluation outcome: ${String(input.outcome)}`)
+  const report = parseVerifierReport(input.report)
+  const frozenScenarios = input.frozenCase
+    ? assertFrozenCaseAlignment(report, input.frozenCase, input.inputFingerprint, Boolean(input.allowRelaxedCompilation))
+    : undefined
+  if (report.compilationMode === 'relaxed' && !input.allowRelaxedCompilation)
+    throw new TypeError('S7 evaluation metrics require strict compilation (allowEmptyAssetManifest: false)')
+
+  const findings = extractVerifierFindings(report)
+  const narrative = computeNarrativeMetrics(report)
 
   let expected: number
   let detected: number
   if (Array.isArray(input.expectedDefects)) {
+    for (const matcher of input.expectedDefects)
+      validateMatcher(matcher)
     expected = input.expectedDefects.length
     detected = input.detectedDefects === undefined
-      ? input.expectedDefects.filter(matcher => findings.some(finding => matchesDefect(finding, matcher))).length
+      ? countOneToOneMatches(input.expectedDefects, findings)
       : asNonNegativeInt(input.detectedDefects, 'detectedDefects')
   }
   else {
     expected = asNonNegativeInt(input.expectedDefects as number | undefined, 'expectedDefects')
     detected = asNonNegativeInt(input.detectedDefects, 'detectedDefects')
   }
+  if (detected > expected)
+    throw new RangeError(`Invalid detectedDefects (${detected}): cannot exceed expectedDefects (${expected})`)
 
+  const falsePositiveBasis: VerifierFalsePositiveBasis = input.falsePositives === undefined
+    ? 'inferred-from-dismissed-narrative'
+    : 'explicitly-supplied'
   const falsePositives = input.falsePositives === undefined
     ? narrative.dismissed
     : asNonNegativeInt(input.falsePositives, 'falsePositives')
   const retestPassed = asNonNegativeInt(input.retestPassed, 'retestPassed')
 
-  const compiled = Boolean(input.report.program) && !input.report.diagnostics.some(item => item.severity === 'error')
-  const specifiedEndingsReached = input.report.executions.filter(item => item.status === 'passed').length
-  const totalScenarios = input.report.executions.length
+  const compiled = Boolean(report.program) && !report.diagnostics.some(item => item.severity === 'error')
+  const specifiedEndingsReached = report.executions.filter(item => item.status === 'passed').length
+  const totalScenarios = report.executions.length
+  const expectedScenarioCount = frozenScenarios ? frozenScenarios.length : totalScenarios
+  const auditPassed = compiled && totalScenarios > 0 && specifiedEndingsReached === expectedScenarioCount
+  const outcome: CreativeEvaluationResult['outcome'] = input.outcome === 'completed' && !auditPassed
+    ? 'generation-quality'
+    : input.outcome
 
-  const inputTokens = asNonNegativeInt(input.consumption?.inputTokens, 'inputTokens')
-  const outputTokens = asNonNegativeInt(input.consumption?.outputTokens, 'outputTokens')
-  const totalTokens = asNonNegativeInt(input.consumption?.totalTokens ?? (inputTokens + outputTokens), 'totalTokens')
-  if (totalTokens < inputTokens + outputTokens)
+  const inputTokens = asOptionalNonNegativeInt(input.consumption?.inputTokens, 'inputTokens')
+  const outputTokens = asOptionalNonNegativeInt(input.consumption?.outputTokens, 'outputTokens')
+  const derivedTotalTokens = input.consumption?.totalTokens !== undefined
+    ? asOptionalNonNegativeInt(input.consumption.totalTokens, 'totalTokens')
+    : (inputTokens !== undefined && outputTokens !== undefined ? inputTokens + outputTokens : undefined)
+  if (derivedTotalTokens !== undefined && inputTokens !== undefined && outputTokens !== undefined && derivedTotalTokens < inputTokens + outputTokens)
     throw new TypeError('Invalid totalTokens: cannot be less than inputTokens + outputTokens')
 
-  const result: CreativeEvaluationResult = {
-    caseId: input.caseId,
-    category: input.category,
-    seed: input.seed,
-    mode: input.mode,
-    versions: { ...input.versions },
-    inputFingerprint: input.inputFingerprint,
-    outcome: input.outcome,
-    usability: {
-      compiled,
-      referencesValid: compiled,
-      specifiedEndingsReached,
-      // Headless verifier reports never certify actual audio/media playback.
-      mediaPlayback: 'unverified',
-    },
-    defects: {
-      expected,
-      detected,
-      falsePositives,
-      retestPassed,
-    },
-    consumption: {
-      inputTokens,
-      outputTokens,
-      totalTokens,
-      costMicroCny: asNonNegativeInt(input.consumption?.costMicroCny, 'costMicroCny'),
-      toolCalls: asNonNegativeInt(input.consumption?.toolCalls, 'toolCalls'),
-      latencyMs: asNonNegativeInt(input.consumption?.latencyMs, 'latencyMs'),
-      reworkRounds: asNonNegativeInt(input.consumption?.reworkRounds, 'reworkRounds'),
-    },
-    author: {
-      edits: asNonNegativeInt(input.author?.edits, 'author.edits'),
-      confirmations: asNonNegativeInt(input.author?.confirmations, 'author.confirmations'),
-      repeatedInstructions: asNonNegativeInt(input.author?.repeatedInstructions, 'author.repeatedInstructions'),
-    },
-    evidence: [...(input.evidence ?? [])],
+  const consumption: VerifierMeasuredConsumption = {
+    inputTokens,
+    outputTokens,
+    totalTokens: derivedTotalTokens,
+    costMicroCny: asOptionalNonNegativeInt(input.consumption?.costMicroCny, 'costMicroCny'),
+    toolCalls: asOptionalNonNegativeInt(input.consumption?.toolCalls, 'toolCalls'),
+    latencyMs: asOptionalNonNegativeInt(input.consumption?.latencyMs, 'latencyMs'),
+    reworkRounds: asOptionalNonNegativeInt(input.consumption?.reworkRounds, 'reworkRounds'),
+  }
+  const author: VerifierMeasuredAuthorEffort = {
+    edits: asOptionalNonNegativeInt(input.author?.edits, 'author.edits'),
+    confirmations: asOptionalNonNegativeInt(input.author?.confirmations, 'author.confirmations'),
+    repeatedInstructions: asOptionalNonNegativeInt(input.author?.repeatedInstructions, 'author.repeatedInstructions'),
   }
 
+  const missingFields: string[] = []
+  for (const key of CONSUMPTION_KEYS) {
+    if (consumption[key] === undefined)
+      missingFields.push(`consumption.${key}`)
+  }
+  for (const key of AUTHOR_KEYS) {
+    if (author[key] === undefined)
+      missingFields.push(`author.${key}`)
+  }
+  const consumptionComplete = CONSUMPTION_KEYS.every(key => consumption[key] !== undefined)
+  const authorComplete = AUTHOR_KEYS.every(key => author[key] !== undefined)
+  const evidence = [...(input.evidence ?? [])]
+  const costMode: VerifierCostMode = consumption.costMicroCny === undefined
+    ? 'unmeasured'
+    : (consumption.costMicroCny === 0 && input.declaredZeroCostFixture ? 'declared-zero-offline-fixture' : 'measured')
+
+  const usability: CreativeEvaluationResult['usability'] = {
+    compiled,
+    referencesValid: compiled,
+    specifiedEndingsReached,
+    // Headless verifier reports never certify actual audio/media playback.
+    mediaPlayback: 'unverified',
+  }
+  const defects: CreativeEvaluationResult['defects'] = {
+    expected,
+    detected,
+    falsePositives,
+    retestPassed,
+  }
+
+  const result: CreativeEvaluationResult | undefined = consumptionComplete && authorComplete
+    ? {
+        caseId: input.caseId,
+        category: input.category,
+        seed: input.seed,
+        mode: input.mode,
+        versions: { ...input.versions },
+        inputFingerprint: input.inputFingerprint,
+        outcome,
+        usability,
+        defects,
+        consumption: {
+          inputTokens: consumption.inputTokens!,
+          outputTokens: consumption.outputTokens!,
+          totalTokens: consumption.totalTokens!,
+          costMicroCny: consumption.costMicroCny!,
+          toolCalls: consumption.toolCalls!,
+          latencyMs: consumption.latencyMs!,
+          reworkRounds: consumption.reworkRounds!,
+        },
+        author: {
+          edits: author.edits!,
+          confirmations: author.confirmations!,
+          repeatedInstructions: author.repeatedInstructions!,
+        },
+        evidence,
+      }
+    : undefined
+
   return {
-    result,
+    ...(result ? { result } : {}),
+    outcome,
+    usability,
+    defects,
+    consumption,
+    author,
+    accounting: {
+      consumptionComplete,
+      authorComplete,
+      evidencePresent: evidence.length > 0,
+      costMode,
+      missingFields: Object.freeze(missingFields),
+    },
+    falsePositiveBasis,
     endings: {
       passed: specifiedEndingsReached,
       total: totalScenarios,
     },
     rates: {
       endingPassRate: totalScenarios > 0 ? specifiedEndingsReached / totalScenarios : null,
-      defectRecall: expected > 0 ? Math.min(1, detected / expected) : null,
-      falsePositiveRate: (detected + falsePositives) > 0 ? falsePositives / (detected + falsePositives) : null,
+      defectRecall: expected > 0 ? detected / expected : null,
+      falseDiscoveryRate: (detected + falsePositives) > 0 ? falsePositives / (detected + falsePositives) : null,
     },
     narrative,
-    unverified: input.report.unverified,
+    unverified: createFrozenUnverifiedScopes(),
   }
 }
 
-/** Aggregate structured offline evaluation statistics across frozen tasks. */
+/** Aggregate structured offline evaluation statistics across frozen tasks without fabricating totals for unmeasured fields. */
 export function summarizeVerifierEvaluationSuite(
   entries: readonly VerifierEvaluationMetrics[],
 ): VerifierEvaluationSuiteSummary {
@@ -233,8 +484,11 @@ export function summarizeVerifierEvaluationSuite(
   let detectedDefects = 0
   let falsePositives = 0
   let retestPassed = 0
+  let completeAccountingCount = 0
+  let declaredZeroCostCount = 0
+  let missingEvidenceCount = 0
 
-  const consumption: CreativeEvaluationResult['consumption'] = {
+  const consumptionTotals: Record<typeof CONSUMPTION_KEYS[number], number | undefined> = {
     inputTokens: 0,
     outputTokens: 0,
     totalTokens: 0,
@@ -243,37 +497,59 @@ export function summarizeVerifierEvaluationSuite(
     latencyMs: 0,
     reworkRounds: 0,
   }
-  const author: CreativeEvaluationResult['author'] = {
+  const authorTotals: Record<typeof AUTHOR_KEYS[number], number | undefined> = {
     edits: 0,
     confirmations: 0,
     repeatedInstructions: 0,
   }
+  const unmeasuredSet = new Set<string>()
 
   for (const entry of entries) {
-    const r = entry.result
+    if (entry.defects.detected > entry.defects.expected)
+      throw new RangeError(`Invalid suite entry detectedDefects (${entry.defects.detected}) > expectedDefects (${entry.defects.expected})`)
     passedEndings += entry.endings.passed
     totalEndings += entry.endings.total
-    expectedDefects += r.defects.expected
-    detectedDefects += r.defects.detected
-    falsePositives += r.defects.falsePositives
-    retestPassed += r.defects.retestPassed
-    consumption.inputTokens += r.consumption.inputTokens
-    consumption.outputTokens += r.consumption.outputTokens
-    consumption.totalTokens += r.consumption.totalTokens
-    consumption.costMicroCny += r.consumption.costMicroCny
-    consumption.toolCalls += r.consumption.toolCalls
-    consumption.latencyMs += r.consumption.latencyMs
-    consumption.reworkRounds += r.consumption.reworkRounds
-    author.edits += r.author.edits
-    author.confirmations += r.author.confirmations
-    author.repeatedInstructions += r.author.repeatedInstructions
+    expectedDefects += entry.defects.expected
+    detectedDefects += entry.defects.detected
+    falsePositives += entry.defects.falsePositives
+    retestPassed += entry.defects.retestPassed
+    if (entry.accounting.consumptionComplete && entry.accounting.authorComplete)
+      completeAccountingCount++
+    if (entry.accounting.costMode === 'declared-zero-offline-fixture')
+      declaredZeroCostCount++
+    if (!entry.accounting.evidencePresent)
+      missingEvidenceCount++
+
+    for (const key of CONSUMPTION_KEYS) {
+      const value = entry.consumption[key]
+      if (value === undefined) {
+        consumptionTotals[key] = undefined
+        unmeasuredSet.add(`consumption.${key}`)
+      }
+      else if (consumptionTotals[key] !== undefined) {
+        consumptionTotals[key] += value
+      }
+    }
+    for (const key of AUTHOR_KEYS) {
+      const value = entry.author[key]
+      if (value === undefined) {
+        authorTotals[key] = undefined
+        unmeasuredSet.add(`author.${key}`)
+      }
+      else if (authorTotals[key] !== undefined) {
+        authorTotals[key] += value
+      }
+    }
   }
 
   return {
     caseCount: entries.length,
-    completedCount: entries.filter(item => item.result.outcome === 'completed').length,
-    compiledCount: entries.filter(item => item.result.usability.compiled).length,
-    referencesValidCount: entries.filter(item => item.result.usability.referencesValid).length,
+    completedCount: entries.filter(item => item.outcome === 'completed').length,
+    compiledCount: entries.filter(item => item.usability.compiled).length,
+    referencesValidCount: entries.filter(item => item.usability.referencesValid).length,
+    completeAccountingCount,
+    declaredZeroCostCount,
+    missingEvidenceCount,
     specifiedEndings: {
       passed: passedEndings,
       total: totalEndings,
@@ -282,13 +558,14 @@ export function summarizeVerifierEvaluationSuite(
     defects: {
       expected: expectedDefects,
       detected: detectedDefects,
-      recall: expectedDefects > 0 ? Math.min(1, detectedDefects / expectedDefects) : null,
+      recall: expectedDefects > 0 ? detectedDefects / expectedDefects : null,
       falsePositives,
-      falsePositiveRate: (detectedDefects + falsePositives) > 0 ? falsePositives / (detectedDefects + falsePositives) : null,
+      falseDiscoveryRate: (detectedDefects + falsePositives) > 0 ? falsePositives / (detectedDefects + falsePositives) : null,
       retestPassed,
     },
-    consumption,
-    author,
-    unverified: VERIFIER_UNVERIFIED_SCOPES,
+    consumption: consumptionTotals,
+    author: authorTotals,
+    unmeasuredFields: Object.freeze([...unmeasuredSet].sort()),
+    unverified: createFrozenUnverifiedScopes(),
   }
 }

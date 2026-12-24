@@ -1,3 +1,10 @@
+import {
+  assertSafeVerifierReportPath,
+  assertVerifierReadPath,
+  MAX_VERIFIER_PATH_LENGTH,
+  resolveVerifierProjectRoot,
+} from './paths'
+
 export interface VerifierSourceQuote {
   path: string
   line: number
@@ -23,6 +30,8 @@ export interface VerifierNarrativeDecision {
   index: number
   status: 'confirmed' | 'dismissed'
   reason: string
+  concernId?: string
+  subjectFingerprint?: string
 }
 
 export type VerifierNarrativeSourceStatus = 'matched' | 'unanchored' | 'changed'
@@ -50,16 +59,15 @@ export interface VerifierNarrativeInput {
   decisions: readonly VerifierNarrativeDecision[]
 }
 
-const READ_PATH_RE = /^(?:adv\.config\.json|(?:README|ASSETS|LICENSE)\.md|adv\/[\w/-][\w./-]*\.(?:md|json))$/
+export interface VerifierNarrativeExpectation {
+  subjectId?: string
+  subjectFingerprint?: string
+}
+
 const SHA256_PREFIXED_RE = /^sha256:[a-f0-9]{64}$/
 const MAX_NARRATIVE_ROWS = 32
 const MAX_NARRATIVE_BYTES = 16384
 const textEncoder = new TextEncoder()
-
-function assertSafePath(path: string): void {
-  if (!READ_PATH_RE.test(path) || path.split('/').some(segment => segment === '..' || segment === '.' || !segment))
-    throw new TypeError(`Unsupported verifier narrative source path: ${path}`)
-}
 
 function asObject(value: unknown, keys: readonly string[], label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key)))
@@ -85,10 +93,17 @@ function asCount(value: unknown, max = MAX_NARRATIVE_ROWS): number {
   return Number(value)
 }
 
-function parseQuote(value: unknown): VerifierSourceQuote {
+function assertNarrativePath(path: string, allowedRoot?: string): void {
+  if (allowedRoot !== undefined)
+    assertVerifierReadPath(path, allowedRoot)
+  else
+    assertSafeVerifierReportPath(path)
+}
+
+function parseQuote(value: unknown, allowedRoot?: string): VerifierSourceQuote {
   const item = asObject(value, ['path', 'line', 'endLine', 'text'], 'narrative quote')
-  const path = asText(item.path, 200, 'narrative quote path')
-  assertSafePath(path)
+  const path = asText(item.path, MAX_VERIFIER_PATH_LENGTH, 'narrative quote path')
+  assertNarrativePath(path, allowedRoot)
   const start = asLine(item.line)
   const end = asLine(item.endLine)
   if (end < start || end - start >= 32)
@@ -102,10 +117,15 @@ function parseQuote(value: unknown): VerifierSourceQuote {
 }
 
 function parseDecision(value: unknown): Omit<VerifierNarrativeDecision, 'index'> {
-  const item = asObject(value, ['status', 'reason'], 'narrative decision')
+  const item = asObject(value, ['status', 'reason', 'concernId', 'subjectFingerprint'], 'narrative decision')
   if (item.status !== 'confirmed' && item.status !== 'dismissed')
     throw new TypeError('Invalid narrative review decision')
-  return { status: item.status, reason: asText(item.reason, 1000, 'narrative decision reason') }
+  return {
+    status: item.status,
+    reason: asText(item.reason, 1000, 'narrative decision reason'),
+    ...(item.concernId === undefined ? {} : { concernId: asText(item.concernId, 128, 'narrative decision concernId') }),
+    ...(item.subjectFingerprint === undefined ? {} : { subjectFingerprint: asText(item.subjectFingerprint, 200, 'narrative decision subjectFingerprint') }),
+  }
 }
 
 /** Check literal line match with CRLF normalized to LF only. */
@@ -113,7 +133,7 @@ export function verifierNarrativeQuoteMatches(
   quote: VerifierSourceQuote,
   files: Readonly<Record<string, string>>,
 ): boolean {
-  const content = files[quote.path]
+  const content = Object.hasOwn(files, quote.path) ? files[quote.path] : undefined
   if (content === undefined)
     return false
   const rows = content.replace(/\r\n/g, '\n').split('\n')
@@ -137,10 +157,12 @@ export function verifierNarrativeSourceStatus(
 export function parseVerifierNarrativeConcern(
   value: unknown,
   files?: Readonly<Record<string, string>>,
+  allowedRoot?: string,
 ): VerifierNarrativeConcern {
+  const effectiveRoot = allowedRoot ?? (files ? resolveVerifierProjectRoot(files) : undefined)
   const item = asObject(value, ['id', 'path', 'line', 'expected', 'actual', 'suggestion', 'evidence'], 'narrative concern')
-  const path = asText(item.path, 200, 'narrative concern path')
-  assertSafePath(path)
+  const path = asText(item.path, MAX_VERIFIER_PATH_LENGTH, 'narrative concern path')
+  assertNarrativePath(path, effectiveRoot)
   const position = asLine(item.line)
   const evidenceRaw = item.evidence === undefined ? undefined : asObject(item.evidence, ['expected', 'actual'], 'narrative evidence')
   const concern: VerifierNarrativeConcern = {
@@ -153,8 +175,8 @@ export function parseVerifierNarrativeConcern(
     ...(evidenceRaw
       ? {
           evidence: {
-            expected: parseQuote(evidenceRaw.expected),
-            actual: parseQuote(evidenceRaw.actual),
+            expected: parseQuote(evidenceRaw.expected, effectiveRoot),
+            actual: parseQuote(evidenceRaw.actual, effectiveRoot),
           },
         }
       : {}),
@@ -162,7 +184,7 @@ export function parseVerifierNarrativeConcern(
   if (concern.evidence && (concern.evidence.actual.path !== path || concern.evidence.actual.line !== position))
     throw new TypeError('Narrative concern location differs from its actual witness')
   if (files) {
-    const content = files[path]
+    const content = Object.hasOwn(files, path) ? files[path] : undefined
     if (content === undefined
       || position > content.replace(/\r\n/g, '\n').split('\n').length
       || verifierNarrativeSourceStatus(concern, files) === 'changed') {
@@ -170,6 +192,40 @@ export function parseVerifierNarrativeConcern(
     }
   }
   return concern
+}
+
+/** Synchronously validate and clone caller-supplied narrative input before any await. */
+export function snapshotVerifierNarrativeInput(
+  value: unknown,
+  allowedRoot?: string,
+): VerifierNarrativeInput {
+  const root = asObject(value, ['subjectId', 'subjectFingerprint', 'concerns', 'decisions'], 'verifier narrative input')
+  if (!Array.isArray(root.concerns) || root.concerns.length > MAX_NARRATIVE_ROWS)
+    throw new TypeError('Invalid narrative concerns collection')
+  const concerns = root.concerns.map(raw => parseVerifierNarrativeConcern(raw, undefined, allowedRoot))
+  if (!Array.isArray(root.decisions) || root.decisions.length > concerns.length)
+    throw new TypeError('Invalid narrative author decisions')
+  const seenIndices = new Set<number>()
+  const decisions = root.decisions.map((raw): VerifierNarrativeDecision => {
+    const item = asObject(raw, ['index', 'status', 'reason', 'concernId', 'subjectFingerprint'], 'narrative decision')
+    const index = asCount(item.index, concerns.length - 1)
+    if (seenIndices.has(index))
+      throw new TypeError('Duplicate narrative author decision index')
+    seenIndices.add(index)
+    const decision = parseDecision({
+      status: item.status,
+      reason: item.reason,
+      ...(item.concernId === undefined ? {} : { concernId: item.concernId }),
+      ...(item.subjectFingerprint === undefined ? {} : { subjectFingerprint: item.subjectFingerprint }),
+    })
+    return { index, ...decision }
+  })
+  return {
+    ...(root.subjectId === undefined ? {} : { subjectId: asText(root.subjectId, 200, 'narrative subjectId') }),
+    ...(root.subjectFingerprint === undefined ? {} : { subjectFingerprint: asText(root.subjectFingerprint, 200, 'narrative subjectFingerprint') }),
+    concerns,
+    decisions,
+  }
 }
 
 export function parseVerifierNarrativeReview(value: unknown): VerifierNarrativeReview {
@@ -181,15 +237,23 @@ export function parseVerifierNarrativeReview(value: unknown): VerifierNarrativeR
     || textEncoder.encode(JSON.stringify(value)).byteLength > MAX_NARRATIVE_BYTES) {
     throw new TypeError('Invalid verifier narrative review boundary')
   }
+  const subjectId = root.subjectId === undefined ? undefined : asText(root.subjectId, 200, 'narrative subjectId')
+  const subjectFingerprint = root.subjectFingerprint === undefined ? undefined : asText(root.subjectFingerprint, 200, 'narrative subjectFingerprint')
   const rows = root.rows.map((raw): VerifierNarrativeRow => {
     const item = asObject(raw, ['index', 'concern', 'sourceStatus', 'decision'], 'narrative review row')
     if (item.sourceStatus !== 'matched' && item.sourceStatus !== 'unanchored' && item.sourceStatus !== 'changed')
       throw new TypeError('Invalid narrative source status')
+    const concern = parseVerifierNarrativeConcern(item.concern)
+    const decision = item.decision === undefined ? undefined : parseDecision(item.decision)
+    if (decision?.concernId !== undefined && decision.concernId !== concern.id)
+      throw new TypeError('Narrative decision concernId does not match concern')
+    if (decision?.subjectFingerprint !== undefined && decision.subjectFingerprint !== subjectFingerprint)
+      throw new TypeError('Narrative decision subjectFingerprint does not match review subject')
     const parsed: VerifierNarrativeRow = {
       index: asCount(item.index, MAX_NARRATIVE_ROWS - 1),
-      concern: parseVerifierNarrativeConcern(item.concern),
+      concern,
       sourceStatus: item.sourceStatus,
-      ...(item.decision === undefined ? {} : { decision: parseDecision(item.decision) }),
+      ...(decision ? { decision } : {}),
     }
     if ((parsed.sourceStatus === 'unanchored') !== !parsed.concern.evidence)
       throw new TypeError('Inconsistent narrative source anchoring')
@@ -203,8 +267,8 @@ export function parseVerifierNarrativeReview(value: unknown): VerifierNarrativeR
   return {
     verification: 'author-source-review',
     snapshotRevision: asText(root.snapshotRevision, 200),
-    ...(root.subjectId === undefined ? {} : { subjectId: asText(root.subjectId, 200) }),
-    ...(root.subjectFingerprint === undefined ? {} : { subjectFingerprint: asText(root.subjectFingerprint, 200) }),
+    ...(subjectId === undefined ? {} : { subjectId }),
+    ...(subjectFingerprint === undefined ? {} : { subjectFingerprint }),
     rows,
     rowsOmitted,
   }
@@ -213,42 +277,57 @@ export function parseVerifierNarrativeReview(value: unknown): VerifierNarrativeR
 /**
  * Capture explicit author confirm/dismiss decisions over paired source quotes,
  * without coupling to CreativeTeamRun or turning literal matching into a semantic verdict.
+ * All concerns and decisions are validated before any byte-budget truncation occurs.
  */
 export function createVerifierNarrativeReview(
   input: VerifierNarrativeInput,
   snapshot: { revision: string, files: Readonly<Record<string, string>> },
 ): VerifierNarrativeReview {
-  if (!Array.isArray(input.concerns) || input.concerns.length > MAX_NARRATIVE_ROWS)
-    throw new TypeError('Invalid narrative concerns collection')
-  if (!Array.isArray(input.decisions)
-    || input.decisions.length > input.concerns.length
-    || new Set(input.decisions.map(item => item.index)).size !== input.decisions.length) {
-    throw new TypeError('Invalid narrative author decisions')
-  }
-  const decisionMap = new Map(input.decisions.map((item) => {
-    const index = asCount(item.index, input.concerns.length - 1)
-    return [index, parseDecision({ status: item.status, reason: item.reason })]
+  const allowedRoot = resolveVerifierProjectRoot(snapshot.files)
+  const normalizedInput = snapshotVerifierNarrativeInput(input, allowedRoot)
+  const decisionMap = new Map(normalizedInput.decisions.map((item) => {
+    const { index, ...decision } = item
+    return [index, decision]
   }))
   const base = {
     verification: 'author-source-review' as const,
     snapshotRevision: snapshot.revision,
-    ...(input.subjectId === undefined ? {} : { subjectId: asText(input.subjectId, 200) }),
-    ...(input.subjectFingerprint === undefined ? {} : { subjectFingerprint: asText(input.subjectFingerprint, 200) }),
+    ...(normalizedInput.subjectId === undefined ? {} : { subjectId: normalizedInput.subjectId }),
+    ...(normalizedInput.subjectFingerprint === undefined ? {} : { subjectFingerprint: normalizedInput.subjectFingerprint }),
   }
-  const rows: VerifierNarrativeRow[] = []
-  for (const [index, rawConcern] of input.concerns.entries()) {
-    const concern = parseVerifierNarrativeConcern(rawConcern)
+
+  // Pass 1: validate every concern, decision binding, and source witness BEFORE truncating rows.
+  const validatedRows: VerifierNarrativeRow[] = normalizedInput.concerns.map((concern, index) => {
     const sourceStatus = verifierNarrativeSourceStatus(concern, snapshot.files)
-    const decision = decisionMap.get(index)
-    if (decision?.status === 'confirmed' && sourceStatus !== 'matched')
-      throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT')
-    const row: VerifierNarrativeRow = {
+    const rawDecision = decisionMap.get(index)
+    if (rawDecision) {
+      if (rawDecision.concernId !== undefined && rawDecision.concernId !== concern.id)
+        throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT: decision concernId mismatch')
+      if (rawDecision.subjectFingerprint !== undefined && rawDecision.subjectFingerprint !== base.subjectFingerprint)
+        throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT: decision subjectFingerprint mismatch')
+      if (rawDecision.status === 'confirmed' && sourceStatus !== 'matched')
+        throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT')
+    }
+    const boundDecision = rawDecision
+      ? {
+          status: rawDecision.status,
+          reason: rawDecision.reason,
+          ...(concern.id !== undefined ? { concernId: concern.id } : {}),
+          ...(base.subjectFingerprint !== undefined ? { subjectFingerprint: base.subjectFingerprint } : {}),
+        }
+      : undefined
+    return {
       index,
       concern,
       sourceStatus,
-      ...(decision ? { decision } : {}),
+      ...(boundDecision ? { decision: boundDecision } : {}),
     }
-    const candidate = { ...base, rows: [...rows, row], rowsOmitted: input.concerns.length - rows.length - 1 }
+  })
+
+  // Pass 2: select bounded rows within MAX_NARRATIVE_BYTES and record exact omissions.
+  const rows: VerifierNarrativeRow[] = []
+  for (const row of validatedRows) {
+    const candidate = { ...base, rows: [...rows, row], rowsOmitted: validatedRows.length - rows.length - 1 }
     if (textEncoder.encode(JSON.stringify(candidate)).byteLength > MAX_NARRATIVE_BYTES)
       break
     rows.push(row)
@@ -256,17 +335,30 @@ export function createVerifierNarrativeReview(
   return parseVerifierNarrativeReview({
     ...base,
     rows,
-    rowsOmitted: input.concerns.length - rows.length,
+    rowsOmitted: validatedRows.length - rows.length,
   })
 }
 
-/** Verify that stored literal witness statuses still match the given source snapshot. */
+/** Verify that stored literal witness statuses and decision bindings still match the given source snapshot. */
 export function assertVerifierNarrativeSource(
   review: VerifierNarrativeReview,
   files: Readonly<Record<string, string>>,
+  expected?: VerifierNarrativeExpectation,
 ): void {
+  if (expected?.subjectId !== undefined && review.subjectId !== expected.subjectId)
+    throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT: subjectId mismatch')
+  if (expected?.subjectFingerprint !== undefined && review.subjectFingerprint !== expected.subjectFingerprint)
+    throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT: subjectFingerprint mismatch')
   for (const row of review.rows) {
     if (row.sourceStatus !== verifierNarrativeSourceStatus(row.concern, files))
       throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT')
+    if (row.decision) {
+      if (row.decision.concernId !== undefined && row.decision.concernId !== row.concern.id)
+        throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT: decision concernId mismatch')
+      if (row.decision.subjectFingerprint !== undefined && row.decision.subjectFingerprint !== review.subjectFingerprint)
+        throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT: decision subjectFingerprint mismatch')
+      if (row.decision.status === 'confirmed' && row.sourceStatus !== 'matched')
+        throw new Error('VERIFIER_NARRATIVE_SOURCE_CONFLICT')
+    }
   }
 }

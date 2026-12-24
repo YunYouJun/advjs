@@ -1,8 +1,8 @@
 import type { JsonObject, RuntimeAddress, RuntimeChoice, RuntimeProgram } from '@advjs/types'
 import type { AgentRevisionScheme } from '../proposals/fingerprints'
 import type {
+  VerifierArtifactProvenance,
   VerifierArtifactRef,
-  VerifierCandidateInput,
   VerifierDiagnostic,
   VerifierExecution,
   VerifierFileChange,
@@ -13,7 +13,7 @@ import type {
   VerifierReport,
   VerifierScenario,
 } from './contracts'
-import type { VerifierMediaCoverageInspector, VerifierVoiceCoverageInspector } from './coverage'
+import type { VerifierMediaCoverageInspector, VerifierSnapshotContext, VerifierVoiceCoverageInspector } from './coverage'
 import type { VerifierNarrativeInput } from './narrative'
 import { compileProject, createAdvRuntime } from '@advjs/core'
 import { computeCanonicalProjectRevision } from '../proposals/fingerprints'
@@ -21,23 +21,32 @@ import { computeAgentProjectRevision } from '../proposals/review'
 import {
   assertVerifierProjectFiles,
   assertVerifierWritePath,
+  createFrozenUnverifiedScopes,
+  isSafeVerifierReadPath,
+  MAX_VERIFIER_PATH_LENGTH,
   parseVerifierArtifactRefs,
   parseVerifierReport,
   parseVerifierScenarios,
+  resolveVerifierProjectRoot,
   VERIFIER_DEFAULT_LIMITS,
   VERIFIER_HARD_LIMITS,
+  VERIFIER_OBSERVATION_LIMITS,
   VERIFIER_RUNNER_VERSION,
   VERIFIER_SCHEMA_VERSION,
-  VERIFIER_UNVERIFIED_SCOPES,
   VerifierError,
 } from './contracts'
 import { parseVerifierMediaCoverage, parseVerifierVoiceCoverage } from './coverage'
-import { createVerifierNarrativeReview } from './narrative'
+import { createVerifierNarrativeReview, snapshotVerifierNarrativeInput } from './narrative'
+import { sanitizeVerifierDisplayPath } from './paths'
 
 export interface VerifyProjectInput {
   project: VerifierProjectInput
   scenarios: readonly VerifierScenario[]
-  candidate?: VerifierCandidateInput
+  candidate?: {
+    artifacts?: readonly VerifierArtifactRef[]
+    files?: Readonly<Record<string, string>>
+    changes?: readonly VerifierFileChange[]
+  }
   narrative?: VerifierNarrativeInput
 }
 
@@ -45,11 +54,31 @@ export interface VerifyProjectOptions {
   maxCommandsPerScenario?: number
   maxTotalCommands?: number
   maxEvidenceBytes?: number
+  maxFiles?: number
+  maxFileBytes?: number
+  maxTotalBytes?: number
+  maxChanges?: number
+  /**
+   * Enforce strict compilation (disallowing empty asset manifests), matching
+   * S7 offline evaluation. Defaults to true; pass `strictCompilation: false` or
+   * `allowEmptyAssetManifest: true` to relax local playtesting explicitly.
+   */
+  strictCompilation?: boolean
+  /** Explicitly allow or disallow empty asset manifests. Cannot be true when `strictCompilation` is true. */
+  allowEmptyAssetManifest?: boolean
   signal?: AbortSignal
   yieldControl?: () => Promise<void>
   now?: () => number
   inspectVoiceCoverage?: VerifierVoiceCoverageInspector
   inspectMediaCoverage?: VerifierMediaCoverageInspector
+}
+
+export interface VerifierCoverageSummary {
+  inspected: boolean
+  complete: boolean
+  issues: number
+  rowsReturned: number
+  rowsOmitted: number
 }
 
 export interface VerifierReportSummary {
@@ -61,14 +90,26 @@ export interface VerifierReportSummary {
   compiled: boolean
   errorDiagnostics: number
   warningDiagnostics: number
+  diagnosticsOmitted: number
   voiceIssues: number
   mediaIssues: number
+  voiceCoverage: VerifierCoverageSummary
+  mediaCoverage: VerifierCoverageSummary
   narrativeConfirmed: number
   narrativeDismissed: number
   narrativePending: number
+  narrativeOmitted: number
   unverified: VerifierReport['unverified']
 }
 
+const SHA256_PREFIXED_RE = /^sha256:[a-f0-9]{64}$/
+const DIAGNOSTIC_ERROR_RE = /^([A-Z][A-Z0-9_]+): ([\s\S]*)$/u
+const BLOCKED_PLUGIN_ERROR_CODES = new Set([
+  'ADV_RUNTIME_MISSING_PLUGIN',
+  'ADV_RUNTIME_PLUGIN_VERSION_MISMATCH',
+  'ADV_RUNTIME_INVALID_PLUGIN',
+  'ADV_RUNTIME_PLUGIN_CONFLICT',
+])
 const textEncoder = new TextEncoder()
 
 function formatAddress(value: RuntimeAddress): string {
@@ -105,6 +146,23 @@ function isEndingTail(
   return false
 }
 
+function resolveVerifierLimits(options: VerifyProjectOptions): VerifierLimits {
+  const limits: VerifierLimits = {
+    maxCommandsPerScenario: options.maxCommandsPerScenario ?? VERIFIER_DEFAULT_LIMITS.maxCommandsPerScenario,
+    maxTotalCommands: options.maxTotalCommands ?? VERIFIER_DEFAULT_LIMITS.maxTotalCommands,
+    maxEvidenceBytes: options.maxEvidenceBytes ?? VERIFIER_DEFAULT_LIMITS.maxEvidenceBytes,
+    maxFiles: options.maxFiles ?? VERIFIER_DEFAULT_LIMITS.maxFiles,
+    maxFileBytes: options.maxFileBytes ?? VERIFIER_DEFAULT_LIMITS.maxFileBytes,
+    maxTotalBytes: options.maxTotalBytes ?? VERIFIER_DEFAULT_LIMITS.maxTotalBytes,
+    maxChanges: options.maxChanges ?? VERIFIER_DEFAULT_LIMITS.maxChanges,
+  }
+  for (const [key, value] of Object.entries(limits) as [keyof VerifierLimits, number][]) {
+    if (!Number.isSafeInteger(value) || value < 1 || value > VERIFIER_HARD_LIMITS[key])
+      throw new TypeError(`Invalid deterministic verifier limit: ${key}`)
+  }
+  return limits
+}
+
 async function computeRevisionByScheme(
   files: Readonly<Record<string, string>>,
   scheme: AgentRevisionScheme,
@@ -116,58 +174,230 @@ async function computeRevisionByScheme(
 
 async function resolveProjectRevision(
   files: Readonly<Record<string, string>>,
-  project: VerifierProjectInput,
+  expectedRevision: string | undefined,
+  expectedRevisionScheme: AgentRevisionScheme | undefined,
 ): Promise<{ scheme: AgentRevisionScheme, revision: string }> {
-  if (project.revisionScheme) {
-    const computed = await computeRevisionByScheme(files, project.revisionScheme)
-    if (project.revision !== undefined && project.revision !== computed)
-      throw new VerifierError('source_conflict', `VERIFIER_SOURCE_CONFLICT: expected ${project.revisionScheme} revision`)
-    return { scheme: project.revisionScheme, revision: computed }
+  if (expectedRevisionScheme) {
+    const computed = await computeRevisionByScheme(files, expectedRevisionScheme)
+    if (expectedRevision !== undefined && expectedRevision !== computed)
+      throw new VerifierError('source_conflict', `VERIFIER_SOURCE_CONFLICT: expected ${expectedRevisionScheme} revision`)
+    return { scheme: expectedRevisionScheme, revision: computed }
   }
   const canonical = await computeRevisionByScheme(files, 'canonical-v1')
-  if (project.revision === undefined || project.revision === canonical)
+  if (expectedRevision === undefined || expectedRevision === canonical)
     return { scheme: 'canonical-v1', revision: canonical }
   const legacy = await computeRevisionByScheme(files, 'legacy-all-files-v1')
-  if (project.revision === legacy)
+  if (expectedRevision === legacy)
     return { scheme: 'legacy-all-files-v1', revision: legacy }
   throw new VerifierError('source_conflict', 'VERIFIER_SOURCE_CONFLICT: project revision mismatch')
+}
+
+function validateAndSnapshotChanges(
+  rawChanges: unknown,
+  baselineRoot: string,
+  maxChanges: number,
+): VerifierFileChange[] {
+  if (!Array.isArray(rawChanges))
+    throw new VerifierError('invalid_input', 'Candidate changes must be an array')
+  if (rawChanges.length === 0)
+    throw new VerifierError('empty_candidate', 'Candidate changes must be non-empty')
+  if (rawChanges.length > maxChanges)
+    throw new VerifierError('resource_limit', `Candidate changes exceed limit (${rawChanges.length} > ${maxChanges})`)
+
+  return rawChanges.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item))
+      throw new VerifierError('invalid_change', 'Candidate change must be an object')
+    const record = item as Record<string, unknown>
+    const keys = Object.keys(record)
+    if (keys.some(key => key !== 'path' && key !== 'before' && key !== 'after')
+      || !Object.hasOwn(record, 'path')
+      || !Object.hasOwn(record, 'before')
+      || !Object.hasOwn(record, 'after')) {
+      throw new VerifierError('invalid_change', 'Candidate change must specify exact path, before, and after fields')
+    }
+    if (typeof record.path !== 'string' || !record.path.trim() || record.path.length > MAX_VERIFIER_PATH_LENGTH)
+      throw new VerifierError('invalid_change', 'Candidate change path must be a bounded non-empty string')
+    assertVerifierWritePath(record.path, baselineRoot)
+    if (record.before !== null && typeof record.before !== 'string')
+      throw new VerifierError('invalid_change', `Candidate change before must be string or null: ${record.path}`)
+    if (record.after !== null && typeof record.after !== 'string')
+      throw new VerifierError('invalid_change', `Candidate change after must be string or null: ${record.path}`)
+    if (record.before === null && record.after === null)
+      throw new VerifierError('invalid_change', `Empty candidate change: ${record.path}`)
+    if (record.before === record.after)
+      throw new VerifierError('invalid_change', `No-op candidate change: ${record.path}`)
+    return {
+      path: record.path,
+      before: record.before,
+      after: record.after,
+    }
+  })
 }
 
 function overlayVerifierChanges(
   baseline: Readonly<Record<string, string>>,
   changes: readonly VerifierFileChange[],
+  limits: VerifierLimits,
 ): Record<string, string> {
   const next = { ...baseline }
   const seen = new Set<string>()
   for (const change of changes) {
-    assertVerifierWritePath(change.path)
     if (seen.has(change.path))
       throw new VerifierError('invalid_change', `Duplicate candidate change path: ${change.path}`)
     seen.add(change.path)
-    if (change.before === null && change.after === null)
-      throw new VerifierError('invalid_change', `Empty candidate change: ${change.path}`)
-    if ((baseline[change.path] ?? null) !== change.before)
+    const existing = Object.hasOwn(baseline, change.path) ? baseline[change.path] : null
+    if (existing !== change.before)
       throw new VerifierError('source_conflict', `VERIFIER_SOURCE_CONFLICT:${change.path}`)
     if (change.after === null)
       delete next[change.path]
     else
       next[change.path] = change.after
   }
-  return next
+  return assertVerifierProjectFiles(next, limits)
 }
 
-function resolveCandidateFiles(
+function resolveCandidateSnapshot(
   baselineFiles: Readonly<Record<string, string>>,
-  candidate: VerifierCandidateInput,
-): { files: Record<string, string>, artifacts: VerifierArtifactRef[] } {
+  rawCandidate: unknown,
+  baselineRoot: string,
+  limits: VerifierLimits,
+): { files: Record<string, string>, artifacts: VerifierArtifactRef[], artifactProvenance?: VerifierArtifactProvenance } {
+  if (!rawCandidate || typeof rawCandidate !== 'object' || Array.isArray(rawCandidate))
+    throw new VerifierError('invalid_input', 'Candidate input must be an object')
+  const candidate = rawCandidate as Record<string, unknown>
+  if (Object.keys(candidate).some(key => key !== 'artifacts' && key !== 'files' && key !== 'changes'))
+    throw new VerifierError('invalid_input', 'Candidate input contains unsupported fields')
   if (candidate.files !== undefined && candidate.changes !== undefined)
     throw new VerifierError('invalid_input', 'Candidate input must specify either files or changes, not both')
   if (candidate.files === undefined && candidate.changes === undefined)
     throw new VerifierError('empty_candidate', 'Candidate input must supply files or changes')
+
   const artifacts = parseVerifierArtifactRefs(candidate.artifacts ?? [])
-  if (candidate.files !== undefined)
-    return { files: assertVerifierProjectFiles(candidate.files), artifacts }
-  return { files: overlayVerifierChanges(baselineFiles, candidate.changes!), artifacts }
+  const artifactProvenance: VerifierArtifactProvenance | undefined = artifacts.length > 0 ? 'declared' : undefined
+
+  if (candidate.files !== undefined) {
+    const candidateFiles = assertVerifierProjectFiles(candidate.files as Readonly<Record<string, string>>, limits)
+    const allPaths = new Set([...Object.keys(baselineFiles), ...Object.keys(candidateFiles)])
+    let changedCount = 0
+    for (const path of allPaths) {
+      const before = Object.hasOwn(baselineFiles, path) ? baselineFiles[path] : undefined
+      const after = Object.hasOwn(candidateFiles, path) ? candidateFiles[path] : undefined
+      if (before !== after) {
+        assertVerifierWritePath(path, baselineRoot)
+        changedCount++
+        if (changedCount > limits.maxChanges)
+          throw new VerifierError('resource_limit', `Candidate diff exceeds change limit (${changedCount} > ${limits.maxChanges})`)
+      }
+    }
+    if (changedCount === 0)
+      throw new VerifierError('empty_candidate', 'Candidate files do not differ from baseline')
+    return { files: candidateFiles, artifacts, artifactProvenance }
+  }
+
+  const changes = validateAndSnapshotChanges(candidate.changes, baselineRoot, limits.maxChanges)
+  return { files: overlayVerifierChanges(baselineFiles, changes, limits), artifacts, artifactProvenance }
+}
+
+function buildCancelledReport(params: {
+  projectId: string
+  revisionScheme: AgentRevisionScheme
+  baselineRevision: string
+  snapshotRevision: string
+  scope: 'saved' | 'candidate'
+  compilationMode: VerifierReport['compilationMode']
+  artifacts: readonly VerifierArtifactRef[]
+  artifactProvenance?: VerifierArtifactProvenance
+  startedAt: number
+  finishedAt: number
+  limits: VerifierLimits
+  scenarios: readonly VerifierScenario[]
+}): VerifierReport {
+  return parseVerifierReport({
+    schemaVersion: VERIFIER_SCHEMA_VERSION,
+    producer: 'advjs-verifier',
+    runnerVersion: VERIFIER_RUNNER_VERSION,
+    projectId: params.projectId,
+    revisionScheme: params.revisionScheme,
+    baselineRevision: params.baselineRevision,
+    snapshotRevision: params.snapshotRevision,
+    scope: params.scope,
+    compilationMode: params.compilationMode,
+    artifacts: params.artifacts,
+    ...(params.artifactProvenance ? { artifactProvenance: params.artifactProvenance } : {}),
+    startedAt: params.startedAt,
+    finishedAt: params.finishedAt,
+    limits: params.limits,
+    diagnostics: [],
+    diagnosticsOmitted: 0,
+    executions: params.scenarios.map(scenario => ({
+      scenario: structuredClone(scenario),
+      status: 'cancelled',
+      code: 'cancelled',
+      reachedExpected: false,
+      commands: 0,
+      trace: [],
+    })),
+    unverified: createFrozenUnverifiedScopes(),
+  })
+}
+
+function observationFitsLimits(observation: VerifierObservation): boolean {
+  if (observation.kind !== undefined && (!observation.kind.trim() || observation.kind.length > 200))
+    return false
+  if (observation.text !== undefined && observation.text.length > VERIFIER_OBSERVATION_LIMITS.maxTextLength)
+    return false
+  if (observation.choice && (
+    observation.choice.index > VERIFIER_OBSERVATION_LIMITS.maxChoiceIndex
+    || !observation.choice.id.trim()
+    || observation.choice.id.length > 200
+    || !observation.choice.label.trim()
+    || observation.choice.label.length > VERIFIER_OBSERVATION_LIMITS.maxLabelLength
+  )) {
+    return false
+  }
+  if (observation.options && (
+    observation.options.length > VERIFIER_OBSERVATION_LIMITS.maxOptions
+    || observation.options.some(option => !option.id.trim() || option.id.length > 200 || !option.label.trim() || option.label.length > VERIFIER_OBSERVATION_LIMITS.maxLabelLength)
+  )) {
+    return false
+  }
+  if (observation.effects.length > VERIFIER_OBSERVATION_LIMITS.maxEffects
+    || observation.effects.some(effect => !effect.trim() || effect.length > 200)) {
+    return false
+  }
+  if (observation.variablesChanged.length > VERIFIER_OBSERVATION_LIMITS.maxVariablesChanged
+    || observation.variablesChanged.some(variable => !variable.trim() || variable.length > VERIFIER_OBSERVATION_LIMITS.maxLabelLength)) {
+    return false
+  }
+  if (observation.entered.length > VERIFIER_OBSERVATION_LIMITS.maxEntered)
+    return false
+  return true
+}
+
+function classifyRuntimeError(cause: unknown): { status: 'blocked' | 'failed', error: { code: string, message: string } } {
+  const raw = cause instanceof Error ? cause.message : String(cause)
+  const match = DIAGNOSTIC_ERROR_RE.exec(raw)
+  const rawCode = match?.[1] ?? 'ADV_VERIFIER_RUNTIME_ERROR'
+  const code = rawCode.slice(0, 200)
+  const rawMessage = (match?.[2] ?? raw).trim() || code
+  return {
+    status: BLOCKED_PLUGIN_ERROR_CODES.has(code) ? 'blocked' : 'failed',
+    error: { code, message: rawMessage.slice(0, 4000) },
+  }
+}
+
+function createFrozenSnapshotContext(
+  projectId: string,
+  revisionScheme: AgentRevisionScheme,
+  revision: string,
+  files: Readonly<Record<string, string>>,
+): VerifierSnapshotContext {
+  return Object.freeze({
+    projectId,
+    revisionScheme,
+    revision,
+    files: Object.freeze({ ...files }),
+  })
 }
 
 /**
@@ -178,52 +408,147 @@ export async function verifyProject(
   input: VerifyProjectInput,
   options: VerifyProjectOptions = {},
 ): Promise<VerifierReport> {
+  // Synchronously validate and snapshot every caller-owned input before the first await (M1).
   const now = options.now ?? Date.now
   const startedAt = now()
+  const signal = options.signal
+  const yieldControl = options.yieldControl
+  const inspectVoiceCoverage = options.inspectVoiceCoverage
+  const inspectMediaCoverage = options.inspectMediaCoverage
 
-  if (!input.project || typeof input.project.id !== 'string' || !input.project.id.trim())
-    throw new VerifierError('invalid_input', 'Verifier project id is required')
-  const projectFiles = assertVerifierProjectFiles(input.project.files)
-  const { scheme: revisionScheme, revision: baselineRevision } = await resolveProjectRevision(projectFiles, input.project)
+  if (options.strictCompilation === true && options.allowEmptyAssetManifest === true)
+    throw new TypeError('strictCompilation cannot be combined with allowEmptyAssetManifest: true')
+  const allowEmptyAssetManifest = options.allowEmptyAssetManifest ?? (options.strictCompilation === false)
+  const compilationMode: VerifierReport['compilationMode'] = allowEmptyAssetManifest ? 'relaxed' : 'strict'
+
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new VerifierError('invalid_input', 'Verifier input must be an object')
+  if (!input.project || typeof input.project !== 'object' || Array.isArray(input.project))
+    throw new VerifierError('invalid_input', 'Verifier project is required')
+  if (typeof input.project.id !== 'string' || !input.project.id.trim() || input.project.id.length > 200)
+    throw new VerifierError('invalid_input', 'Verifier project id must be a bounded non-empty string')
+
+  const projectId = input.project.id
+  const expectedRevision = input.project.revision
+  if (expectedRevision !== undefined && (typeof expectedRevision !== 'string' || !expectedRevision.trim() || expectedRevision.length > 200))
+    throw new VerifierError('invalid_input', 'Verifier project revision must be a bounded non-empty string')
+  const expectedRevisionScheme = input.project.revisionScheme
+  if (expectedRevisionScheme !== undefined && expectedRevisionScheme !== 'canonical-v1' && expectedRevisionScheme !== 'legacy-all-files-v1')
+    throw new VerifierError('invalid_input', 'Unsupported verifier revisionScheme')
+
+  const limits = resolveVerifierLimits(options)
+  const projectFiles = Object.freeze(assertVerifierProjectFiles(input.project.files, limits))
+  const baselineRoot = resolveVerifierProjectRoot(projectFiles)
   const scenarios = parseVerifierScenarios(input.scenarios)
 
-  const limits: VerifierLimits = {
-    maxCommandsPerScenario: options.maxCommandsPerScenario ?? VERIFIER_DEFAULT_LIMITS.maxCommandsPerScenario,
-    maxTotalCommands: options.maxTotalCommands ?? VERIFIER_DEFAULT_LIMITS.maxTotalCommands,
-    maxEvidenceBytes: options.maxEvidenceBytes ?? VERIFIER_DEFAULT_LIMITS.maxEvidenceBytes,
-  }
-  if (!Number.isInteger(limits.maxCommandsPerScenario) || limits.maxCommandsPerScenario < 1 || limits.maxCommandsPerScenario > VERIFIER_HARD_LIMITS.maxCommandsPerScenario
-    || !Number.isInteger(limits.maxTotalCommands) || limits.maxTotalCommands < 1 || limits.maxTotalCommands > VERIFIER_HARD_LIMITS.maxTotalCommands
-    || !Number.isInteger(limits.maxEvidenceBytes) || limits.maxEvidenceBytes < 1 || limits.maxEvidenceBytes > VERIFIER_HARD_LIMITS.maxEvidenceBytes) {
-    throw new TypeError('Invalid deterministic verifier limit')
-  }
-
-  const candidateResult = input.candidate ? resolveCandidateFiles(projectFiles, input.candidate) : undefined
-  const files = candidateResult ? candidateResult.files : projectFiles
+  const candidateResult = input.candidate !== undefined
+    ? resolveCandidateSnapshot(projectFiles, input.candidate, baselineRoot, limits)
+    : undefined
+  const activeFiles = candidateResult ? Object.freeze(candidateResult.files) : projectFiles
+  const activeRoot = resolveVerifierProjectRoot(activeFiles)
   const artifacts = candidateResult ? candidateResult.artifacts : []
-  const snapshotRevision = candidateResult
-    ? await computeRevisionByScheme(files, revisionScheme)
-    : baselineRevision
+  const artifactProvenance = candidateResult?.artifactProvenance
+  const scope: 'saved' | 'candidate' = candidateResult ? 'candidate' : 'saved'
 
-  const narrativeReview = input.narrative
-    ? createVerifierNarrativeReview(input.narrative, { revision: snapshotRevision, files })
+  const narrativeSnapshot = input.narrative !== undefined
+    ? snapshotVerifierNarrativeInput(input.narrative, activeRoot)
     : undefined
 
-  const compiled = await compileProject({ id: input.project.id, files }, { staticAnalysis: true, allowEmptyAssetManifest: true })
+  // Check cancellation before expensive hashing or compilation (M3).
+  if (signal?.aborted) {
+    const trustedBaseline = expectedRevision && SHA256_PREFIXED_RE.test(expectedRevision) ? expectedRevision : 'uncomputed'
+    return buildCancelledReport({
+      projectId,
+      revisionScheme: expectedRevisionScheme ?? 'canonical-v1',
+      baselineRevision: trustedBaseline,
+      snapshotRevision: candidateResult ? 'uncomputed' : trustedBaseline,
+      scope,
+      compilationMode,
+      artifacts,
+      artifactProvenance,
+      startedAt,
+      finishedAt: now(),
+      limits,
+      scenarios,
+    })
+  }
+
+  const { scheme: revisionScheme, revision: baselineRevision } = await resolveProjectRevision(
+    projectFiles,
+    expectedRevision,
+    expectedRevisionScheme,
+  )
+
+  if (signal?.aborted) {
+    return buildCancelledReport({
+      projectId,
+      revisionScheme,
+      baselineRevision,
+      snapshotRevision: candidateResult ? 'uncomputed' : baselineRevision,
+      scope,
+      compilationMode,
+      artifacts,
+      artifactProvenance,
+      startedAt,
+      finishedAt: now(),
+      limits,
+      scenarios,
+    })
+  }
+
+  const snapshotRevision = candidateResult
+    ? await computeRevisionByScheme(activeFiles, revisionScheme)
+    : baselineRevision
+
+  if (signal?.aborted) {
+    return buildCancelledReport({
+      projectId,
+      revisionScheme,
+      baselineRevision,
+      snapshotRevision,
+      scope,
+      compilationMode,
+      artifacts,
+      artifactProvenance,
+      startedAt,
+      finishedAt: now(),
+      limits,
+      scenarios,
+    })
+  }
+
+  const narrativeReview = narrativeSnapshot
+    ? createVerifierNarrativeReview(narrativeSnapshot, { revision: snapshotRevision, files: activeFiles })
+    : undefined
+
+  const compiled = await compileProject(
+    { id: projectId, files: { ...activeFiles } },
+    { staticAnalysis: true, allowEmptyAssetManifest },
+  )
   const program = compiled.project.program
 
   const diagnostics: VerifierDiagnostic[] = []
   let diagnosticBytes = 0
   const sortedDiagnostics = [...compiled.diagnostics].sort((left, right) => Number(right.severity === 'error') - Number(left.severity === 'error'))
   for (const source of sortedDiagnostics) {
+    const code = (source.code || 'ADV_VERIFIER_DIAGNOSTIC').slice(0, 200)
+    const message = (source.message.trim() || code).slice(0, 4000)
+    const suggestion = source.suggestion?.trim() ? source.suggestion.slice(0, 4000) : undefined
+    const hasTrustedPath = Boolean(source.path && isSafeVerifierReadPath(source.path, activeRoot))
+    const displayPath = !hasTrustedPath && source.path ? sanitizeVerifierDisplayPath(source.path) : undefined
     const diagnostic: VerifierDiagnostic = {
-      code: source.code,
+      code,
       severity: source.severity,
-      message: source.message.slice(0, 4000),
-      ...(source.path ? { path: source.path } : {}),
-      ...(source.line ? { line: source.line } : {}),
-      ...(source.column ? { column: source.column } : {}),
-      ...(source.suggestion ? { suggestion: source.suggestion.slice(0, 4000) } : {}),
+      message,
+      ...(hasTrustedPath
+        ? {
+            path: source.path,
+            ...(Number.isSafeInteger(source.line) && source.line! >= 0 && source.line! <= 1000000 ? { line: source.line } : {}),
+            ...(Number.isSafeInteger(source.column) && source.column! >= 0 && source.column! <= 1000000 ? { column: source.column } : {}),
+          }
+        : {}),
+      ...(displayPath ? { displayPath } : {}),
+      ...(suggestion ? { suggestion } : {}),
       ...(source.certainty ? { certainty: source.certainty } : {}),
     }
     const bytes = textEncoder.encode(JSON.stringify(diagnostic)).byteLength
@@ -248,7 +573,7 @@ export async function verifyProject(
       trace: [],
     }
     executions.push(execution)
-    if (options.signal?.aborted) {
+    if (signal?.aborted) {
       execution.status = 'cancelled'
       execution.code = 'cancelled'
       continue
@@ -262,21 +587,23 @@ export async function verifyProject(
       continue
     }
 
-    let clock = 0
-    const variables = compiled.project.game.variables
-    const runtime = createAdvRuntime({
-      program,
-      maxCheckpoints: 0,
-      maxTraceEntries: limits.maxCommandsPerScenario,
-      now: () => clock++,
-      initialVariables: variables && typeof variables === 'object' && !Array.isArray(variables) ? variables as JsonObject : undefined,
-    })
     const trace: VerifierObservation[] = []
     let choicesUsed = 0
     const seen = new Set<string>()
     try {
+      let clock = 0
+      const variables = compiled.project.game.variables
+      // Keep only the latest trace entry so runtime.trace() stays O(1) per command (M3).
+      const runtime = createAdvRuntime({
+        program,
+        maxCheckpoints: 0,
+        maxTraceEntries: 1,
+        now: () => clock++,
+        initialVariables: variables && typeof variables === 'object' && !Array.isArray(variables) ? variables as JsonObject : undefined,
+      })
+
       while (true) {
-        if (options.signal?.aborted) {
+        if (signal?.aborted) {
           execution.status = 'cancelled'
           execution.code = 'cancelled'
           break
@@ -320,7 +647,7 @@ export async function verifyProject(
         entered.forEach(item => seen.add(item))
         const coreTrace = runtime.trace().at(-1)!
         const location = compiled.sourceMap.nodes?.[formatAddress(update.state.cursor)]
-        const source = location
+        const source = location && isSafeVerifierReadPath(location.path, activeRoot)
           ? {
               path: location.path,
               ...(location.line === undefined ? {} : { line: location.line }),
@@ -332,7 +659,7 @@ export async function verifyProject(
           command,
           ...(choice ? { choice } : {}),
           address: formatAddress(update.state.cursor),
-          source,
+          ...(source ? { source } : {}),
           kind: current?.kind,
           status: update.state.status,
           ...(typeof current?.data?.text === 'string' ? { text: current.data.text } : {}),
@@ -343,8 +670,14 @@ export async function verifyProject(
           variablesChanged: coreTrace.variableChanges.map(change => change.path),
           entered,
         }
+        if (!observationFitsLimits(observation)) {
+          execution.status = 'blocked'
+          execution.code = 'evidence_limit'
+          break
+        }
         const size = textEncoder.encode(JSON.stringify(observation)).byteLength
         if (evidenceBytes + size > limits.maxEvidenceBytes) {
+          execution.status = 'blocked'
           execution.code = 'evidence_limit'
           break
         }
@@ -371,39 +704,45 @@ export async function verifyProject(
         if (update.state.status === 'error') {
           execution.code = 'runtime_error'
           execution.status = 'failed'
-          execution.error = update.state.error
+          execution.error = {
+            code: (update.state.error?.code || 'ADV_VERIFIER_RUNTIME_ERROR').slice(0, 200),
+            message: (update.state.error?.message?.trim() || 'Runtime error').slice(0, 4000),
+          }
           break
         }
         if (totalCommands % 16 === 0)
-          await options.yieldControl?.()
+          await yieldControl?.()
       }
     }
     catch (cause) {
-      execution.status = 'failed'
+      const classified = classifyRuntimeError(cause)
+      execution.status = classified.status
       execution.code = 'runtime_error'
-      execution.error = { code: 'ADV_VERIFIER_RUNTIME_ERROR', message: cause instanceof Error ? cause.message : String(cause) }
+      execution.error = classified.error
     }
     execution.trace = trace
   }
 
-  const snapshotContext = { projectId: input.project.id, revisionScheme, revision: snapshotRevision, files }
-  const voiceCoverage = program && !options.signal?.aborted && options.inspectVoiceCoverage
-    ? parseVerifierVoiceCoverage(await options.inspectVoiceCoverage(snapshotContext, options.signal))
+  // Pass each coverage inspector its own frozen snapshot copy (M1).
+  const voiceCoverage = program && !signal?.aborted && inspectVoiceCoverage
+    ? parseVerifierVoiceCoverage(await inspectVoiceCoverage(createFrozenSnapshotContext(projectId, revisionScheme, snapshotRevision, activeFiles), signal))
     : undefined
-  const mediaCoverage = program && !options.signal?.aborted && options.inspectMediaCoverage
-    ? parseVerifierMediaCoverage(await options.inspectMediaCoverage(snapshotContext, options.signal))
+  const mediaCoverage = program && !signal?.aborted && inspectMediaCoverage
+    ? parseVerifierMediaCoverage(await inspectMediaCoverage(createFrozenSnapshotContext(projectId, revisionScheme, snapshotRevision, activeFiles), signal))
     : undefined
 
   return parseVerifierReport({
     schemaVersion: VERIFIER_SCHEMA_VERSION,
     producer: 'advjs-verifier',
     runnerVersion: VERIFIER_RUNNER_VERSION,
-    projectId: input.project.id,
+    projectId,
     revisionScheme,
     baselineRevision,
     snapshotRevision,
-    scope: candidateResult ? 'candidate' : 'saved',
+    scope,
+    compilationMode,
     artifacts,
+    ...(artifactProvenance ? { artifactProvenance } : {}),
     ...(program ? { program: { id: program.id, hash: program.hash } } : {}),
     startedAt,
     finishedAt: now(),
@@ -414,11 +753,11 @@ export async function verifyProject(
     ...(voiceCoverage ? { voiceCoverage } : {}),
     ...(mediaCoverage ? { mediaCoverage } : {}),
     ...(narrativeReview ? { narrativeReview } : {}),
-    unverified: VERIFIER_UNVERIFIED_SCOPES,
+    unverified: createFrozenUnverifiedScopes(),
   })
 }
 
-/** Extract normalized findings from a verifier report; dismissed narrative rows are excluded. */
+/** Extract normalized findings from a verifier report; dismissed narrative rows and untrusted displayPath are excluded from source navigation. */
 export function extractVerifierFindings(report: VerifierReport): VerifierFinding[] {
   const diagnostics: VerifierFinding[] = report.diagnostics.map((item, index) => ({
     id: `diagnostic:${index}`,
@@ -473,9 +812,13 @@ export function extractVerifierFindings(report: VerifierReport): VerifierFinding
   return [...diagnostics, ...voices, ...media, ...narrative, ...executions]
 }
 
-/** Produce a compact summary without obscuring omitted items or unverified scopes. */
+/** Produce a compact summary without obscuring omitted items, absent inspectors, or unverified scopes. */
 export function summarizeVerifierReport(report: VerifierReport): VerifierReportSummary {
   const rows = report.narrativeReview?.rows ?? []
+  const voiceRows = report.voiceCoverage?.rows ?? []
+  const mediaRows = report.mediaCoverage?.rows ?? []
+  const voiceIssues = voiceRows.filter(item => item.status !== 'ready').length
+  const mediaIssues = mediaRows.filter(item => item.status !== 'ready').length
   return {
     passed: report.executions.filter(item => item.status === 'passed').length,
     failed: report.executions.filter(item => item.status === 'failed').length,
@@ -485,11 +828,43 @@ export function summarizeVerifierReport(report: VerifierReport): VerifierReportS
     compiled: Boolean(report.program) && !report.diagnostics.some(item => item.severity === 'error'),
     errorDiagnostics: report.diagnostics.filter(item => item.severity === 'error').length,
     warningDiagnostics: report.diagnostics.filter(item => item.severity === 'warning').length,
-    voiceIssues: (report.voiceCoverage?.rows ?? []).filter(item => item.status !== 'ready').length,
-    mediaIssues: (report.mediaCoverage?.rows ?? []).filter(item => item.status !== 'ready').length,
+    diagnosticsOmitted: report.diagnosticsOmitted,
+    voiceIssues,
+    mediaIssues,
+    voiceCoverage: report.voiceCoverage
+      ? {
+          inspected: true,
+          complete: report.voiceCoverage.complete && report.voiceCoverage.rowsOmitted === 0,
+          issues: voiceIssues,
+          rowsReturned: voiceRows.length,
+          rowsOmitted: report.voiceCoverage.rowsOmitted,
+        }
+      : {
+          inspected: false,
+          complete: false,
+          issues: 0,
+          rowsReturned: 0,
+          rowsOmitted: 0,
+        },
+    mediaCoverage: report.mediaCoverage
+      ? {
+          inspected: true,
+          complete: report.mediaCoverage.complete && report.mediaCoverage.rowsOmitted === 0,
+          issues: mediaIssues,
+          rowsReturned: mediaRows.length,
+          rowsOmitted: report.mediaCoverage.rowsOmitted,
+        }
+      : {
+          inspected: false,
+          complete: false,
+          issues: 0,
+          rowsReturned: 0,
+          rowsOmitted: 0,
+        },
     narrativeConfirmed: rows.filter(row => row.decision?.status === 'confirmed').length,
     narrativeDismissed: rows.filter(row => row.decision?.status === 'dismissed').length,
     narrativePending: rows.filter(row => !row.decision).length,
-    unverified: report.unverified,
+    narrativeOmitted: report.narrativeReview?.rowsOmitted ?? 0,
+    unverified: createFrozenUnverifiedScopes(),
   }
 }
