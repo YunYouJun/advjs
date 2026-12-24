@@ -65,3 +65,23 @@ bones:
   rightLittleDistal: rightLittleDistal
   lastBone: Last Bone
   upperChest: Upper Chest
+
+model:
+  practice: Orbit · Practice model
+  drop: Drop a .vrm file here to open it locally
+  open: Open model
+  loading: Loading model…
+  format: Choose a .vrm file.
+  load: Cannot read this model. Check the file or try another VRM model.
+  webgl: 3D preview requires a browser with WebGL enabled.
+pose:
+  bones: Bones
+  rotation: Rotate
+  rings: Rings (E)
+  move: Move (W)
+  reset: Reset selected bone
+  expression: Expressions
+  camera: Camera
+  capture: Capture current view
+  trackball: Free rotation
+  drag: Drag the ball or use the arrow keys. Hold Shift for 5° steps.

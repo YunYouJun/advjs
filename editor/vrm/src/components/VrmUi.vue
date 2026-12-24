@@ -1,208 +1,180 @@
 <script lang="ts" setup>
-import type { HumanBonesType, PoseEulerType } from '@advjs/plugin-babylon'
-import type { Ref } from 'vue'
-import { HumanBones } from '@advjs/plugin-babylon'
-import * as BABYLON from '@babylonjs/core'
-import { ref, watch } from 'vue'
+import type { CameraInfo, HumanBonesType } from '@advjs/plugin-babylon'
+import type { VrmStage } from '../setup'
+import AGUICheckbox from '@advjs/gui/components/AGUICheckbox.vue'
+import AGUIDetails from '@advjs/gui/components/AGUIDetails.vue'
+import AGUIProperty from '@advjs/gui/components/AGUIProperty.vue'
+import AGUISlider from '@advjs/gui/components/AGUISlider.vue'
+import AGUIButton from '@advjs/gui/components/button/AGUIButton.vue'
+import AGUISelect from '@advjs/gui/components/select/AGUISelect.vue'
+import { captureCameraInfo, HumanBones } from '@advjs/plugin-babylon'
+import { Quaternion, Tools } from '@babylonjs/core'
+import { useEventListener } from '@vueuse/core'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useVrmStore } from '../stores/vrm'
+import BoneTrackball from './BoneTrackball.vue'
 
+const props = defineProps<{ stage: VrmStage }>()
 const { t } = useI18n()
-
-const vrmStore = useVrmStore()
-
-const curBone = ref<HumanBonesType>()
-
-const defaultBonesRotation: Record<keyof PoseEulerType, {
-  x: Ref<number>
-  y: Ref<number>
-  z: Ref<number>
-}>
-  = Object.fromEntries(
-    HumanBones.map(bone => [bone as (keyof PoseEulerType), {
-      x: ref(0),
-      y: ref(0),
-      z: ref(0),
-    }]),
-  ) as Record<keyof PoseEulerType, {
-    x: Ref<number>
-    y: Ref<number>
-    z: Ref<number>
-  }>
-
-HumanBones.forEach((bone) => {
-  defaultBonesRotation[bone] = {
-    x: ref(0),
-    y: ref(0),
-    z: ref(0),
-  }
+const { manager, gizmos } = props.stage
+const bones = HumanBones.flatMap((name) => {
+  const node = manager.humanoidBone[name]
+  return node?.rotationQuaternion
+    ? [{
+        name,
+        node,
+        initial: node.rotationQuaternion.clone(),
+        position: node.position.clone(),
+      }]
+    : []
 })
-const bonesRotation = defaultBonesRotation
+const options = computed(() => bones.map(({ name }) => ({ value: name, label: t(`bones.${name}`) })))
+const selected = ref<HumanBonesType>(bones.find(bone => bone.name === 'head')?.name ?? bones[0]?.name)
+const current = computed(() => bones.find(bone => bone.name === selected.value))
+const rotation = shallowRef(Quaternion.Identity())
+const axes = ['x', 'y', 'z'] as const
+const degrees = reactive({ x: 0, y: 0, z: 0 })
+const camera = ref<CameraInfo>()
+const expressions = reactive(Object.fromEntries(manager.getMorphingList().map(name => [name, 0])))
+const showRings = ref(gizmos.rotationGizmoEnabled)
+const showMove = ref(gizmos.positionGizmoEnabled)
 
-const vrmMorphingList = ref<Record<string, number>>({})
-
-watch(() => vrmStore.vrmManager, (manager) => {
-  if (manager) {
-    HumanBones.forEach((bone: keyof PoseEulerType) => {
-      if (!manager.humanoidBone[bone])
-        return
-      const angles = manager.humanoidBone[bone]!.rotationQuaternion?.toEulerAngles()
-      bonesRotation[bone].x.value = BABYLON.Angle.FromRadians(angles?.x || 0).degrees()
-      bonesRotation[bone].y.value = BABYLON.Angle.FromRadians(angles?.y || 0).degrees()
-      bonesRotation[bone].z.value = BABYLON.Angle.FromRadians(angles?.z || 0).degrees()
-    })
-
-    const list = manager.getMorphingList()
-    list.forEach((name) => {
-      vrmMorphingList.value[name] = 0
-    })
-
-    const setAxis = (axis: 'x' | 'y' | 'z') => {
-      if (!curBone.value)
-        return
-      const boneNode = vrmStore.vrmManager?.humanoidBone[curBone.value]
-      const angles = boneNode?.rotationQuaternion?.toEulerAngles()
-      bonesRotation[curBone.value][axis].value = BABYLON.Angle.FromRadians(angles?.[axis] || 0).degrees()
-    }
-    // @ts-expect-error window.babylon
-    const gizmoManager = vrmStore.babylon.gizmoManager as BABYLON.GizmoManager
-    const rotationGizmo = gizmoManager.gizmos.rotationGizmo
-    if (!rotationGizmo)
-      return
-    rotationGizmo.xGizmo.dragBehavior.onDragObservable.add(() => setAxis('x'))
-    rotationGizmo.yGizmo.dragBehavior.onDragObservable.add(() => setAxis('y'))
-    rotationGizmo.zGizmo.dragBehavior.onDragObservable.add(() => setAxis('z'))
-  }
+watch(showRings, (enabled) => {
+  gizmos.rotationGizmoEnabled = enabled
 })
-
-/**
- *
- * @param boneName
- * @param axis
- * @param rotation degree
- */
-function updateBoneRotation(boneName: HumanBonesType, axis: 'x' | 'y' | 'z', rotation: number) {
-  if (!vrmStore.vrmManager)
+watch(showMove, (enabled) => {
+  gizmos.positionGizmoEnabled = enabled
+})
+useEventListener(document, 'keydown', (event) => {
+  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing)
     return
-  const boneRotation = vrmStore.vrmManager.humanoidBone[boneName]!.rotation
-  const radian = BABYLON.Angle.FromDegrees(rotation).radians()
-  vrmStore.vrmManager.humanoidBone[boneName]!.rotation = new BABYLON.Vector3(
-    axis === 'x' ? radian : boneRotation.x,
-    axis === 'y' ? radian : boneRotation.y,
-    axis === 'z' ? radian : boneRotation.z,
+  if (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable], [role="combobox"], [role="listbox"]'))
+    return
+  if (event.key === 'w')
+    showMove.value = !showMove.value
+  if (event.key === 'e')
+    showRings.value = !showRings.value
+})
+
+function readPose() {
+  const pose = current.value?.node.rotationQuaternion
+  if (!pose)
+    return
+  rotation.value = pose.clone()
+  const angles = pose.toEulerAngles()
+  for (const axis of axes)
+    degrees[axis] = Number(Tools.ToDegrees(angles[axis]).toFixed(2))
+}
+
+function rotate(axis: typeof axes[number], value: number) {
+  if (!current.value)
+    return
+  degrees[axis] = value
+  const { x, y, z } = degrees
+  rotation.value = Quaternion.FromEulerAngles(
+    Tools.ToRadians(x),
+    Tools.ToRadians(y),
+    Tools.ToRadians(z),
   )
+  current.value.node.rotationQuaternion = rotation.value.clone()
 }
 
-/**
- * 更新 Morphing
- */
-function updateMorphing(name: string) {
-  if (!vrmStore.vrmManager)
+function applyPose(pose: Quaternion) {
+  if (!current.value)
     return
-  vrmStore.vrmManager.morphingPreset(name.toLowerCase(), vrmMorphingList.value[name])
+  current.value.node.rotationQuaternion = pose.clone()
+  readPose()
 }
 
-/**
- * 切换 Bone
- */
-function toggleBone(bone: HumanBonesType) {
-  // @ts-expect-error window.babylon
-  const gizmoManager = vrmStore.babylon.gizmoManager as BABYLON.GizmoManager
-  if (curBone.value === bone) {
-    curBone.value = undefined
-    gizmoManager.rotationGizmoEnabled = false
+function resetBone() {
+  const bone = current.value
+  if (bone) {
+    bone.node.position.copyFrom(bone.position)
+    applyPose(bone.initial)
   }
-  else {
-    curBone.value = bone
+}
 
-    gizmoManager.rotationGizmoEnabled = true
-    const boneNode = vrmStore.vrmManager?.humanoidBone[bone]
-    gizmoManager.attachToMesh((boneNode as BABYLON.AbstractMesh))
-  }
+watch(current, (bone) => {
+  gizmos.attachToNode(bone?.node ?? null)
+  readPose()
+}, { immediate: true })
+
+// A rotation about a local axis can change all three displayed Euler angles.
+const rings = gizmos.gizmos.rotationGizmo!
+const drags = [rings.xGizmo, rings.yGizmo, rings.zGizmo].map(gizmo => gizmo.dragBehavior.onDragObservable)
+for (const drag of drags)
+  drag.add(readPose)
+onBeforeUnmount(() => {
+  for (const drag of drags)
+    drag.removeCallback(readPose)
+})
+
+function morph(name: string, value: number) {
+  expressions[name] = value
+  manager.morphing(name, value)
 }
 </script>
 
 <template>
-  <AdvToolbox :default-status="true" class="vrm-toolbox">
-    <template #icon>
-      <AdvIconButton title="骨骼编辑" class="bottom-5 right-35 fixed">
-        <div i-ri-edit-line />
-      </AdvIconButton>
-    </template>
-    <div v-show="vrmStore.vrmManager" class="overflow-y-auto" p="2" h="screen">
-      <h2 text="lg">
-        骨骼编辑
-      </h2>
-      <div text="left">
-        <div v-for="(bone, i) in HumanBones" :key="i" m="y-1">
-          <details>
-            <summary>
-              <h3
-                text="xs" class="inline-flex cursor-pointer items-center justify-center" :class="bone === curBone ? 'font-bold vrm-bone-active' : ''"
-                @click="(event: any) => {
-                  toggleBone(bone);event.preventDefault()
-                }"
-              >
-                <span class="mr-1 inline-flex">
-                  <div v-if="bone === curBone" i-ri-checkbox-line />
-                  <div v-else i-ri-checkbox-blank-line />
-                </span>
-                {{ t(`bones.${bone}`) }} <small text="xs" opacity="80" class="scale-90 transform">({{ bone }})</small>
-              </h3>
-            </summary>
-
-            <div v-for="axis in (['x', 'y', 'z'] as const)" :key="axis" class="flex items-center justify-center">
-              <AdvSlider
-                v-model="bonesRotation[bone][axis].value" :label="`${axis}:`" unit="°"
-                @input="(degree: any) => { updateBoneRotation(bone, axis, degree) }"
-              />
-            </div>
-          </details>
+  <aside class="inspector">
+    <AGUIDetails :title="t('pose.bones')" open>
+      <AGUISelect v-model="selected" :label="t('pose.bones')" :options="options" />
+      <template v-if="current">
+        <BoneTrackball :key="selected" :camera="stage.camera" :bone="current.node" :rotation="rotation" @rotate="applyPose" />
+        <AGUIProperty v-for="axis of axes" :key="axis" :label="`${axis.toUpperCase()} (°)`" :for="`bone-${axis}`">
+          <AGUISlider
+            :id="`bone-${axis}`" :label="`${t('pose.rotation')} ${axis.toUpperCase()}`" show-input
+            :min="-180" :max="180" :step="0.1" :model-value="degrees[axis]"
+            @update:model-value="rotate(axis, $event)"
+          />
+        </AGUIProperty>
+        <AGUIButton @click="resetBone">
+          {{ t('pose.reset') }}
+        </AGUIButton>
+        <div class="handles">
+          <AGUICheckbox v-model:checked="showRings" :label="t('pose.rings')" />
+          <AGUICheckbox v-model:checked="showMove" :label="t('pose.move')" />
         </div>
-      </div>
-    </div>
-  </AdvToolbox>
-
-  <AdvToolbox position="right" :default-status="true" class="vrm-toolbox">
-    <template #icon>
-      <AdvIconButton title="预设编辑" class="bottom-5 right-20 fixed">
-        <div i-ri-emotion-line />
-      </AdvIconButton>
-    </template>
-    <div v-show="Object.keys(vrmMorphingList).length" text="left" p="2">
-      <h2 text="lg center">
-        预设编辑
-      </h2>
-      <div v-for="(_, name) in vrmMorphingList" :key="name" m="y-1">
-        <div class="flex items-center justify-center">
-          <span class="mr-2 w-16" text="sm">{{ name }}:</span>
-          <div class="adv-slider-container inline-flex">
-            <input v-model="vrmMorphingList[name]" class="adv-slider w-40" type="range" min="0" :max="1" step="0.01" @input="updateMorphing(name)">
-          </div>
-          <input v-model="vrmMorphingList[name]" class="adv-slider-input" min="0" :max="1" step="0.1" @input="updateMorphing(name)">
-        </div>
-      </div>
-    </div>
-  </AdvToolbox>
+      </template>
+    </AGUIDetails>
+    <AGUIDetails v-if="Object.keys(expressions).length" :title="t('pose.expression')">
+      <AGUIProperty v-for="(value, name, index) in expressions" :key="name" :label="name" :for="`morph-${index}`">
+        <AGUISlider
+          :id="`morph-${index}`" :label="name" :model-value="value" :max="1" :step="0.01" show-input
+          @update:model-value="morph(name, $event)"
+        />
+      </AGUIProperty>
+    </AGUIDetails>
+    <AGUIDetails :title="t('pose.camera')">
+      <AGUIButton @click="camera = captureCameraInfo(stage.camera)">
+        {{ t('pose.capture') }}
+      </AGUIButton>
+      <pre v-if="camera">{{ JSON.stringify(camera, null, 2) }}</pre>
+    </AGUIDetails>
+    <a href="https://github.com/YunYouJun/advjs" target="_blank" rel="noopener noreferrer">ADV.JS · GitHub</a>
+  </aside>
 </template>
 
 <style scoped>
-.vrm-toolbox {
-  color: var(--agui-c-text-1);
-  font-family: var(--agui-font-family-ui);
+.inspector {
+  min-width: 0;
+  overflow: auto;
+  background: var(--agui-c-bg-panel);
+  border-inline-start: 1px solid var(--agui-c-divider);
 }
-
-.vrm-toolbox :deep(.adv-toolbox-inner) {
-  background-color: var(--agui-c-bg-panel);
-  color: var(--agui-c-text-1);
-  border: 1px solid var(--agui-c-border);
-}
-
-.vrm-toolbox :deep(.adv-toolbox-inner:hover) {
-  background-color: var(--agui-c-bg-panel);
-}
-
-.vrm-bone-active {
+.inspector a {
+  display: block;
+  padding: var(--agui-space-3);
   color: var(--agui-c-link);
+}
+.handles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--agui-space-3);
+}
+pre {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 </style>

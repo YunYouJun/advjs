@@ -1663,15 +1663,30 @@ importers:
 
   editor/vrm:
     dependencies:
+      '@advjs/gui':
+        specifier: workspace:*
+        version: link:../../packages/gui
       '@advjs/plugin-babylon':
         specifier: workspace:*
         version: link:../../plugins/plugin-babylon
+      '@babylonjs/core':
+        specifier: catalog:babylon
+        version: 5.19.0
+      '@babylonjs/loaders':
+        specifier: catalog:babylon
+        version: 5.19.0(@babylonjs/core@5.19.0)(babylonjs-gltf2interface@5.57.1)
+      '@babylonjs/materials':
+        specifier: catalog:babylon
+        version: 5.19.0(@babylonjs/core@5.19.0)
       '@unhead/vue':
         specifier: catalog:frontend
         version: 3.4.2(@oxc-project/types@0.153.0)(esbuild@0.28.1)(lightningcss@1.33.0)(oxc-parser@0.153.0)(rolldown@1.2.13)(rollup@4.63.5)(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.1)(jiti@2.7.0)(sass@1.105.1)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0))(vue@3.5.43(typescript@5.9.3))(webpack@5.109.2(clean-css@5.3.3)(cssnano@9.6.0(postcss@8.5.25))(csso@5.0.5)(esbuild@0.28.1)(html-minifier-terser@7.2.0)(lightningcss@1.33.0)(postcss@8.5.25)(uglify-js@3.19.3))
       '@vueuse/core':
         specifier: catalog:frontend
         version: 15.0.0(vue@3.5.43(typescript@5.9.3))
+      babylon-vrm-loader:
+        specifier: catalog:babylon
+        version: 2.0.0(@babylonjs/core@5.19.0)(@babylonjs/loaders@5.19.0(@babylonjs/core@5.19.0)(babylonjs-gltf2interface@5.57.1))
       nprogress:
         specifier: catalog:frontend
         version: 0.2.0

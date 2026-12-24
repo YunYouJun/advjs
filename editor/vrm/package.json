@@ -15,9 +15,14 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@advjs/gui": "workspace:*",
     "@advjs/plugin-babylon": "workspace:*",
+    "@babylonjs/core": "catalog:babylon",
+    "@babylonjs/loaders": "catalog:babylon",
+    "@babylonjs/materials": "catalog:babylon",
     "@unhead/vue": "catalog:frontend",
     "@vueuse/core": "catalog:frontend",
+    "babylon-vrm-loader": "catalog:babylon",
     "nprogress": "catalog:frontend",
     "pinia": "catalog:frontend",
     "vue": "catalog:frontend",

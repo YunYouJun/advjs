@@ -1,106 +1,65 @@
-import type { VRMManager } from 'babylon-vrm-loader'
-import { createArcRotateCamera, createGridGround, createRotatePointLight, createVRM, createVRMScene, demoVrm, getVrmManager } from '@advjs/plugin-babylon'
-
-import * as BABYLON from '@babylonjs/core'
-import { useVrmStore } from '../stores/vrm'
-import { createSkybox } from './scene'
+import { createVRM, createVRMScene, getVrmManager } from '@advjs/plugin-babylon'
+import { Engine, SceneLoader } from '@babylonjs/core'
+import { createPracticeModel } from './practice'
+import { setupViewport } from './scene'
 import { createGizmoManager } from './utils'
 import '@babylonjs/loaders'
+import './vrm-loader'
 
-// https://doc.babylonjs.com/divingDeeper/cameras/multiViewsPart2
-/**
- * 创建坐标轴
- * @param scene
- * @param length
- * @param parent
- */
-export function createAxes(scene: BABYLON.Scene, length: number, parent?: BABYLON.Mesh) {
-  const axes = new BABYLON.AxesViewer(scene, length)
+/** Stage a replacement in its own scene. A failed import must leave the current pose editable. */
+async function loadStage(engine: Engine, file?: File) {
+  const scene = createVRMScene(engine)
+  try {
+    if (file)
+      await createVRM(scene, 'file:', file)
+    const manager = file ? getVrmManager(scene) : createPracticeModel(scene)
+    if (!manager || scene.isDisposed)
+      throw new Error('No VRM model loaded')
 
-  if (parent) {
-    axes.xAxis.parent = parent
-    axes.yAxis.parent = parent
-    axes.zAxis.parent = parent
+    const camera = setupViewport(scene, manager.rootMesh)
+    return { scene, camera, manager }
   }
-
-  return axes
+  catch (error) {
+    scene.dispose()
+    throw error
+  }
 }
 
-// todo: extract canvas element
-export async function setup(canvas: HTMLCanvasElement, onVRMLoaded?: (vrmManager: VRMManager) => void) {
-  await import('babylon-vrm-loader')
+export type VrmStage = Awaited<ReturnType<typeof loadStage>> & {
+  gizmos: ReturnType<typeof createGizmoManager>
+}
 
-  const vrmStore = useVrmStore()
-
-  // Load the 3D engine
-  const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true })
-
-  const scene = createVRMScene(engine)
-  const gizmoManager = createGizmoManager(scene)
-
-  createVRM(scene, demoVrm.rootUrl, demoVrm.name, () => {
-    // on vrm loaded
-    const vrmManager = getVrmManager(scene)
-
-    if (!vrmManager)
-      return
-
-    vrmStore.setVrmManager(vrmManager)
-
-    if (onVRMLoaded)
-      onVRMLoaded(vrmManager)
-
-    // console.log(scene.metadata.vrmManagers)
-    // create axes for sce
-    // createAxes(scene, 1, vrmManager.rootMesh)
-    // const boneMeshes: BABYLON.AbstractMesh[] = HumanBones.map((boneName) => {
-    //   const bone = vrmManager.humanoidBone[boneName] as BABYLON.AbstractMesh
-    //   bone.showBoundingBox = true
-    //   return bone as BABYLON.AbstractMesh
-    // })
-    // Restrict gizmos to only bones
-    // gizmoManager.attachableMeshes = boneMeshes
-    // createPickMesh(scene)
-  })
-
-  createArcRotateCamera(scene)
-
-  // axes camera
-  // const camera = new BABYLON.ArcRotateCamera('helper-camera', -Math.PI / 2, Math.PI / 2, 3, new BABYLON.Vector3(0, 1, 0), scene)
-  // camera.attachControl(null, true)
-  // camera.viewport = new BABYLON.Viewport(0.85, 0.1, 0.15, 0.2)
-  // scene.activeCameras?.push(camera)
-
-  // create world axes
-  // createAxes(scene, 0.5)
-
-  createGridGround(scene)
-  createRotatePointLight(scene)
-  createSkybox(scene)
-
-  let autoRotate = false
-
-  // run the render loop
-  engine.runRenderLoop(() => {
-    const camera = scene.activeCamera as BABYLON.ArcRotateCamera
-
-    window.addEventListener('click', () => {
-      autoRotate = false
-    })
-    if (autoRotate)
-      camera.alpha += 0.003
-
-    scene.render()
-  })
-
-  // the canvas/window resize event handler
-  window.addEventListener('resize', () => {
-    engine.resize()
-  })
+export function setup(canvas: HTMLCanvasElement) {
+  const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true })
+  // The toolbar owns progress. A rejected scene never becomes ready to hide Babylon's overlay.
+  const showLoadingScreen = SceneLoader.ShowLoadingScreen
+  SceneLoader.ShowLoadingScreen = false
+  let disposed = false
+  let stage: VrmStage | undefined
+  const resize = new ResizeObserver(() => engine.resize())
+  if (canvas.parentElement)
+    resize.observe(canvas.parentElement)
+  engine.runRenderLoop(() => stage?.scene.render())
 
   return {
-    engine,
-    scene,
-    gizmoManager,
+    async open(file?: File) {
+      const next = await loadStage(engine, file)
+      if (disposed) {
+        next.scene.dispose()
+        throw new Error('VRM editor was closed during import')
+      }
+      // Babylon 5 shares the pointer drag plane across scenes. Disposing the old
+      // layer after creating new handles would invalidate their picking plane.
+      stage?.scene.dispose()
+      stage = { ...next, gizmos: createGizmoManager(next.scene) }
+      return stage
+    },
+    dispose() {
+      disposed = true
+      SceneLoader.ShowLoadingScreen = showLoadingScreen
+      resize.disconnect()
+      engine.stopRenderLoop()
+      engine.dispose()
+    },
   }
 }

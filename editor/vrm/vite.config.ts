@@ -44,6 +44,11 @@ export default defineConfig((config) => {
     define: {
       __DEV__: config.mode === 'development',
     },
+    // The generated route table hides the viewport and auto-imported inspector
+    // from the initial scan. Discover them before opening the first local file.
+    optimizeDeps: {
+      entries: ['index.html', 'src/pages/index.vue', 'src/components/*.vue'],
+    },
     server: {
       fs: {
         strict: false,

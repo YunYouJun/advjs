@@ -65,3 +65,23 @@ bones:
   rightLittleDistal: 右小指端部
   lastBone: 最后一块索引分隔符
   upperChest: 上胸膛
+
+model:
+  practice: Orbit · 练习人偶
+  drop: 将 .vrm 文件拖到这里，模型会在本机打开
+  open: 打开模型
+  loading: 正在加载模型…
+  format: 请选择 .vrm 文件。
+  load: 无法读取模型，请检查文件或换一个 VRM 模型。
+  webgl: 无法启动 3D 预览，请使用支持 WebGL 的浏览器。
+pose:
+  bones: 骨骼
+  rotation: 旋转
+  rings: 旋转环 (E)
+  move: 平移轴 (W)
+  reset: 重置当前骨骼
+  expression: 表情
+  camera: 镜头
+  capture: 记录当前镜头位置
+  trackball: 自由旋转
+  drag: 拖动球面或按方向键微调。按住 Shift 每次转 5°。

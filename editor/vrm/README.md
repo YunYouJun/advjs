@@ -1,25 +1,17 @@
-<p align='center'>
-VRM <b>Online</b> Editor
-</p>
+# ADV.JS VRM 编辑器
 
-<br>
+[在线编辑器](https://vrm.advjs.org)用于调试 VRM 0.x 人物姿势、表情和镜头。可以先用内置的 Orbit 练习，或拖入本地模型。操作说明见[VRM 人物模型编辑器](../../docs/guide/editor/vrm.md#vrm-人物模型编辑器)。
 
-<p align='center'>
-<a href="https://vrm.advjs.org">Live Demo</a>
-</p>
+在仓库根目录运行以下命令。
 
-<br>
+```sh
+pnpm vrm:dev
+pnpm run vrm:build
+pnpm exec vue-tsc --noEmit -p editor/vrm/tsconfig.json
+pnpm exec vitest run tests/unit/editor/vrm-*.test.ts tests/unit/tooling/vrm-vite-config.test.ts
+pnpm exec playwright test --config editor/vrm/playwright.config.ts
+```
 
-VRM 模型在线编辑器，您可以使用其来快速创建人物动作与表情，并将数据下载至 ADV.JS 使用。
+浏览器回归默认使用 Orbit。在命令前加 `ADVJS_TEST_VRM=/absolute/path/to/character.vrm` 可额外验证连续替换真实模型。模型需要包含头部和臀部骨骼。
 
-## Usage
-
-按 <kbd>R</kbd> 切换旋转
-
-## Features
-
-- 拖拽上传 VRM 模型
-- 编辑模型动作、表情
-- [ ] 下载 [VRMPose](https://pixiv.github.io/three-vrm/docs/interfaces/vrmpose.html) 数据
-- [ ] 上传 VRMPose 数据
-- 动作捕捉（将会与 [vtuber](https://github.com/YunYouJun/vtuber) 整合）
+手动验收时先在 Orbit 上调整头部，再反复打开同一个本地 VRM，确认每次都能拖动场景中的旋转环。导入损坏文件后检查原姿势仍可编辑。调整相机和父骨骼后，分别用轨迹球、旋转环、数值框和重置按钮检查同一骨骼。
