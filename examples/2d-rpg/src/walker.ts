@@ -1,5 +1,5 @@
 import type { directions, Point } from './map'
-import { neighbor, route, step } from './map'
+import { neighbor, route, step, tile } from './map'
 
 const keys: Record<string, keyof typeof directions> = {
   ArrowUp: 'up',
@@ -17,6 +17,7 @@ export function createWalker(start: Point) {
   const player = { ...start }
   const held = new Set<string>()
   let path: Point[] = []
+  let guided = false
   let facing = -1
 
   function stop() {
@@ -29,6 +30,7 @@ export function createWalker(start: Point) {
     if (!Object.hasOwn(keys, code))
       return false
     if (!held.has(code)) {
+      guided = false
       // Retain one step even if keyup arrives before the next animation frame.
       const next = neighbor(position, keys[code])
       path = next ? [next] : []
@@ -71,11 +73,22 @@ export function createWalker(start: Point) {
     player,
     get position() { return position },
     get facing() { return facing },
+    get trail(): readonly Point[] { return guided ? path : [] },
     keyDown,
     keyUp: (code: string) => held.delete(code),
     walkTo(point: Point) {
+      // A tap just outside the path can still land on a walkable tile. A
+      // miss should never cancel an earlier walk, especially on a moving map.
+      const target = tile(point, 12)
+      if (!target)
+        return
+      const steps = route(position, target)
+      if (!steps.length && (position.x !== target.x || position.y !== target.y))
+        return
       held.clear()
-      path = route(position, point)
+      guided = true
+      path = steps
+      return target
     },
     stop,
     tick,

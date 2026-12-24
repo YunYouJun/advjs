@@ -1,5 +1,6 @@
-import type { Destination } from './map'
+import type { Destination, Point } from './map'
 import type { Frame, Quest } from './quest'
+import type { TapFeedback } from './scene'
 import { approach, near, places } from './map'
 import { fresh, readProgress, saveKey } from './save'
 import { actor, createScene } from './scene'
@@ -40,6 +41,9 @@ catch {
   notify('无法读取进度，已从邮局重新开始。')
 }
 let walker = createWalker(progress.position)
+let destination: Destination | undefined
+let tap: (TapFeedback & { until: number }) | undefined
+let press: PointerEvent | undefined
 
 function save() {
   progress.position = walker.position
@@ -65,28 +69,73 @@ function button(label: string, action: () => void) {
 }
 
 const labels = {
-  keeper: ['前往邮局', '与阿汐交谈'],
-  lamp: ['前往灯塔', '点亮灯塔'],
-  bell: ['前往雾钟', '敲响雾钟'],
+  keeper: { travel: '前往邮局', action: '与阿汐交谈', arrival: '已到邮局，再点一次交谈' },
+  lamp: { travel: '前往灯塔', action: '点亮灯塔', arrival: '已到灯塔，再点一次亮灯' },
+  bell: { travel: '前往雾钟', action: '敲响雾钟', arrival: '已到雾钟，再点一次敲钟' },
 }
 const controls = {
   keeper: button('', () => interact('keeper')),
   lamp: button('', () => interact('lamp')),
   bell: button('', () => interact('bell')),
 }
+const replay = button('再玩一次', () => openMenu(true))
 function destinations(): Destination[] {
   if (progress.signal)
     return []
   return task() === 'signal' ? ['lamp', 'bell'] : ['keeper']
 }
 
+function touchHint(walking: boolean, ready?: Destination) {
+  if (tap?.blocked)
+    return '这里走不到，试试陆地或木桥'
+  if (walking)
+    return destination ? `正在${labels[destination].travel}，抵达后再点一次` : '沿路标行走，可随时点别处改道'
+  if (progress.signal)
+    return '邮船已靠岸，点地面继续探索'
+  if (!ready)
+    return '点按钮自动前往，到达后再点一次'
+  if (ready === 'keeper' && !destination)
+    return '点地面行走，点叹号交谈'
+  return labels[ready].arrival
+}
+
 function updateLabels() {
+  const targets = destinations()
+  const walking = walker.trail.length > 0
+  const ready = walking ? undefined : targets.find(place => near(walker.position, place))
   // Preserve the active pointer and keyboard focus while crossing tiles.
-  for (const place of destinations()) {
-    const label = labels[place][near(walker.position, place) ? 1 : 0]
+  for (const place of targets) {
+    const label = place === ready ? labels[place].action : labels[place].travel
     if (controls[place].textContent !== label)
       controls[place].textContent = label
+    controls[place].classList.toggle('primary', place === (walking ? destination : ready))
   }
+  const message = touchHint(walking, ready)
+  const hint = element('hint')
+  if (hint.textContent !== message)
+    hint.textContent = message
+}
+
+function walkTo(point: Point, place?: Destination) {
+  const target = walker.walkTo(point)
+  if (target)
+    destination = place
+  tap = { point: target ?? point, blocked: !target, until: performance.now() + (target ? 600 : 1400) }
+  updateLabels()
+  redraw = true
+}
+
+function clearGuide() {
+  destination = undefined
+  tap = undefined
+  updateLabels()
+  redraw = true
+}
+
+function stop() {
+  press = undefined
+  walker.stop()
+  clearGuide()
 }
 
 function show() {
@@ -97,7 +146,8 @@ function show() {
     done: progress.signal === 'lamp' ? '灯火引航 · 邮船已靠岸' : '钟声引航 · 邮船已靠岸',
   }[task()]
   updateLabels()
-  element('actions').replaceChildren(...destinations().map(place => controls[place]))
+  const actions = progress.signal ? [replay] : destinations().map(place => controls[place])
+  element('actions').replaceChildren(...actions)
   const current = frame
   if (current?.kind === 'dialog' || current?.kind === 'choice') {
     const choices = current.kind === 'choice'
@@ -133,7 +183,7 @@ async function run(action: () => Promise<unknown>) {
   if (busy || menu.open)
     return
   busy = true
-  walker.stop()
+  stop()
   try {
     await action()
     if (controller.signal.aborted)
@@ -180,8 +230,8 @@ function interact(place: Destination) {
   if (!canWalk() || !destinations().includes(place))
     return
   canvas.focus({ preventScroll: true })
-  if (!near(walker.position, place)) {
-    walker.walkTo(approach[place])
+  if (walker.trail.length || !near(walker.position, place)) {
+    walkTo(approach[place], place)
     return
   }
   if (place === 'keeper')
@@ -195,9 +245,20 @@ function interact(place: Destination) {
   }
 }
 
+// A drag or a second finger must not choose an ending on release.
+canvas.addEventListener('pointerdown', (event) => {
+  press = canWalk() && event.isPrimary && event.button === 0 ? event : undefined
+}, events)
+canvas.addEventListener('pointercancel', () => {
+  press = undefined
+}, events)
 canvas.addEventListener('pointerup', (event) => {
-  if (!canWalk() || event.button !== 0 || !event.isPrimary)
+  const start = press
+  press = undefined
+  if (!start || event.pointerId !== start.pointerId || !canWalk()
+    || Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 12) {
     return
+  }
   const point = scene.toMap(event)
   const selected = destinations().find((place) => {
     const { x, y } = places[place]
@@ -206,7 +267,7 @@ canvas.addEventListener('pointerup', (event) => {
   if (selected)
     interact(selected)
   else
-    walker.walkTo(point)
+    walkTo(point)
 }, events)
 
 canvas.addEventListener('keydown', (event) => {
@@ -217,6 +278,7 @@ canvas.addEventListener('keydown', (event) => {
     return
   }
   if (walker.keyDown(event.code)) {
+    clearGuide()
     event.preventDefault()
     return
   }
@@ -230,11 +292,17 @@ canvas.addEventListener('keydown', (event) => {
     interact(place)
 }, events)
 canvas.addEventListener('keyup', event => walker.keyUp(event.code), events)
-canvas.addEventListener('blur', () => walker.stop(), events)
-window.addEventListener('blur', () => walker.stop(), events)
+canvas.addEventListener('blur', (event) => {
+  // Focusing an action on pointerdown must not turn "go" into "interact"
+  // before the click, even if the last step has entered the interaction radius.
+  if (walker.trail.length && event.relatedTarget instanceof Node && element('actions').contains(event.relatedTarget))
+    return
+  stop()
+}, events)
+window.addEventListener('blur', stop, events)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden)
-    walker.stop()
+    stop()
 }, events)
 window.addEventListener('pagehide', save, events)
 story.oncancel = (event) => {
@@ -257,11 +325,10 @@ story.onkeydown = (event) => {
 function openMenu(restart: boolean) {
   if (!canWalk())
     return
-  walker.stop()
+  stop()
   element('heading').textContent = restart ? '重新开始？' : '在雾灯港探索'
-  element('instructions').textContent = restart
-    ? '将清除这段故事的本地进度，回到邮局门前。'
-    : '点击地面行走，或用方向键、WASD 移动。点击目标按钮可自动前往，抵达后再按一次或按 E 互动。\n\n对话中用 Tab 选择、回车确认，Esc 结束交谈。进度自动保存在这个浏览器中。'
+  element('instructions').hidden = restart
+  element('reset-note').hidden = !restart
   element('back').textContent = restart ? '取消' : '继续探索'
   element('confirm').hidden = !restart
   menu.showModal()
@@ -284,19 +351,26 @@ let previous = performance.now()
 let handle = 0
 let lastTile = walker.position
 let wasMoving = false
+function draw(now: number, moving: boolean) {
+  scene.draw(walker, moving, task(), progress.signal, reduced.matches ? 0 : now / 1000, tap)
+  redraw = false
+}
 function paint(now: number) {
   const moving = canWalk() && walker.tick(Math.min((now - previous) / 1000, 0.05))
   previous = now
+  if (tap && now >= tap.until) {
+    tap = undefined
+    updateLabels()
+    redraw = true
+  }
   if (walker.position !== lastTile) {
     lastTile = walker.position
     updateLabels()
   }
   if (wasMoving && !moving)
     save()
-  if (redraw || moving || wasMoving || !reduced.matches) {
-    scene.draw(walker.player, walker.facing, moving, task(), progress.signal, reduced.matches ? 0 : now / 1000)
-    redraw = false
-  }
+  if (redraw || moving || wasMoving || !reduced.matches)
+    draw(now, moving)
   wasMoving = moving
   handle = requestAnimationFrame(paint)
 }
@@ -304,11 +378,13 @@ reduced.addEventListener('change', () => {
   redraw = true
 }, events)
 const resize = new ResizeObserver(() => {
+  // Changing the backing dimensions clears the canvas before the next frame.
   scene.resize()
-  redraw = true
+  draw(performance.now(), wasMoving)
 })
 resize.observe(canvas)
 scene.resize()
+draw(previous, false)
 handle = requestAnimationFrame(paint)
 if (progress.story)
   void talk()
