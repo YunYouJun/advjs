@@ -1,4 +1,4 @@
-import type { CreativeArtRequest } from '@advjs/agent'
+import type { CreativeArtRequest } from '@advjs/agent/creative-team-compat'
 import type { CreativeImageMetadata } from './creativeImage'
 import type { CreativeMediaRegistration } from './creativeMediaCandidate'
 import type { StudioNativeFileChange } from './nativeProjectMutation'

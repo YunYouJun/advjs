@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativePlaytestReport } from '@advjs/agent'
+import type { CreativePlaytestReport } from '@advjs/agent/creative-team-compat'
 import { useI18n } from 'vue-i18n'
 import CreativeNarrativeReport from './CreativeNarrativeReport.vue'
 import CreativePlaytestVoiceReport from './CreativePlaytestVoiceReport.vue'

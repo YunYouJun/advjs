@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { CreativeNarrativeDecision, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent'
-import { parseCreativePlaytestScenarios } from '@advjs/agent'
+import type { CreativeNarrativeDecision, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
+import { parseCreativePlaytestScenarios } from '@advjs/agent/creative-team-compat'
 import { computed, nextTick, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCreativePlaytest } from '../../composables/useCreativePlaytest'

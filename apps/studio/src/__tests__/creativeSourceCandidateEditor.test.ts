@@ -1,5 +1,5 @@
-import type { CreativeTeamRun, CreativeTextEditOutput } from '@advjs/agent'
-import { createCreativeTeamRun } from '@advjs/agent'
+import type { CreativeTeamRun, CreativeTextEditOutput } from '@advjs/agent/creative-team-compat'
+import { createCreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'

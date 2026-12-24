@@ -1,5 +1,6 @@
-import type { CreativeTeamRun } from '@advjs/agent'
-import { computeAgentProjectRevision, createCreativeTeamRun, parseCreativePartnerOutput, prepareCreativeDirectorSummaryEvidence, runCreativePlaytest } from '@advjs/agent'
+import type { CreativeTeamRun } from '@advjs/agent/creative-team-compat'
+import { computeAgentProjectRevision } from '@advjs/agent'
+import { createCreativeTeamRun, parseCreativePartnerOutput, prepareCreativeDirectorSummaryEvidence, runCreativePlaytest } from '@advjs/agent/creative-team-compat'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'

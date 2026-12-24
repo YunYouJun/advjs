@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativeEditableOutput } from '@advjs/agent'
+import type { CreativeEditableOutput } from '@advjs/agent/creative-team-compat'
 import { prepareMarkdownVoiceIdentities } from '@advjs/core'
 import { computed, onMounted, ref, shallowRef, toRaw, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'

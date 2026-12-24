@@ -1,7 +1,7 @@
-import type { CreativeOutputContext } from '../src'
+import type { CreativeOutputContext } from '../src/creative-team'
 import { compileProject } from '@advjs/core'
 import { describe, expect, it } from 'vitest'
-import { creativeOutputFileChanges, overlayCreativeChanges, parseCreativePartnerOutput } from '../src'
+import { creativeOutputFileChanges, overlayCreativeChanges, parseCreativePartnerOutput } from '../src/creative-team'
 import project from './fixtures/creative-team/v2/project.json'
 import { creativePlan } from './helpers/creative-team'
 

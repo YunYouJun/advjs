@@ -1,6 +1,7 @@
-import type { CreativePlaytestVoiceCoverage, CreativePlaytestVoiceRow } from '../src'
+import type { CreativePlaytestVoiceCoverage, CreativePlaytestVoiceRow } from '../src/creative-team'
 import { describe, expect, it } from 'vitest'
-import { computeAgentProjectRevision, createCreativePlaytestVoiceCoverage, creativePlaytestFindings, parseCreativePlaytestRepairReference, parseCreativePlaytestReport, parseCreativePlaytestVoiceCoverage, runCreativePlaytest } from '../src'
+import { computeAgentProjectRevision } from '../src'
+import { createCreativePlaytestVoiceCoverage, creativePlaytestFindings, parseCreativePlaytestRepairReference, parseCreativePlaytestReport, parseCreativePlaytestVoiceCoverage, runCreativePlaytest } from '../src/creative-team'
 import captured from './fixtures/creative-playtest-voice-author-host.json'
 import frozen from './fixtures/creative-team/v2/project.json'
 

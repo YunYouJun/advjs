@@ -1,4 +1,4 @@
-import type { CreativeTeamRun } from '@advjs/agent'
+import type { CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import type { CreativeMediaSubmit } from '../utils/creativeMediaCandidate'
 import type { CreativeMediaProjectState } from '../utils/creativeMediaRecovery'
 import type { CreativeVoiceReview } from '../utils/creativeVoiceImport'

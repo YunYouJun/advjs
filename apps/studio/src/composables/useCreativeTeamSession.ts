@@ -1,4 +1,4 @@
-import { ManagedCreativeTeamClient } from '@advjs/agent'
+import { ManagedCreativeTeamClient } from '@advjs/agent/creative-team-compat'
 import { inject, onBeforeUnmount, onMounted, watch } from 'vue'
 import { createRuntimeAccessTokenGetter, parseAuthenticatedCloudbaseSession } from '../auth/cloudbase-session'
 import { useAuthStore } from '../stores/useAuthStore'

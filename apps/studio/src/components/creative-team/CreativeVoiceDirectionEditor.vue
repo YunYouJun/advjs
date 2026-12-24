@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativeEditableOutput } from '@advjs/agent'
+import type { CreativeEditableOutput } from '@advjs/agent/creative-team-compat'
 import { onMounted, ref, shallowRef, toRaw, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SButton from '../ui/SButton.vue'

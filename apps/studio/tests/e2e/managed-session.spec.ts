@@ -38,7 +38,7 @@ test.afterEach(async ({ page }, info) => {
 
 test('keeps the new account balance visible when the previous balance returns late', async ({ page }, info) => {
   let held: Route | undefined
-  await page.route('**/fixture-service/ai/v2/points/me', async (route) => {
+  await page.route('**/fixture-service/v2/ai/points/me*', async (route) => {
     if (route.request().headers().authorization?.includes('next-author'))
       await route.fulfill({ json: { availableMicroPoints: 222000, reservedMicroPoints: 0, chargedMicroPoints: 0 } })
     else

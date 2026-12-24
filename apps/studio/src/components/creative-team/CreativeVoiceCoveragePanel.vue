@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativeTeamRun } from '@advjs/agent'
+import type { CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import type { CreativeArtImportHost } from '../../composables/useCreativeArtImport'
 import { useI18n } from 'vue-i18n'
 import { useCreativeVoiceCoverage } from '../../composables/useCreativeVoiceCoverage'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativeTeamRun } from '@advjs/agent'
+import type { CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import type { CreativeArtImportHost } from '../../composables/useCreativeArtImport'
 import type { CreativeMediaSubmit } from '../../utils/creativeMediaCandidate'
 import type { CreativeVoiceTarget } from '../../utils/creativeVoiceImport'

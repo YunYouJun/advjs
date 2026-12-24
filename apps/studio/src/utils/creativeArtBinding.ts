@@ -1,4 +1,4 @@
-import type { CreativeArtRequest } from '@advjs/agent'
+import type { CreativeArtRequest } from '@advjs/agent/creative-team-compat'
 import type { AdvAssetEntry, NormalizedAdvProject } from '@advjs/types'
 
 /** Check the same compiled binding for adoption and saved-project inspection. */

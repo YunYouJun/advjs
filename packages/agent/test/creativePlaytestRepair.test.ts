@@ -1,6 +1,7 @@
-import type { CreativePlaytestReport, CreativeTeamRun } from '../src'
+import type { CreativePlaytestReport, CreativeTeamRun } from '../src/creative-team'
 import { describe, expect, it } from 'vitest'
-import { computeAgentProjectRevision, createCreativeTeamRun, creativePlaytestFindings, parseCreativeTeamPublicDecision, parseCreativeTeamRun, prepareCreativePlaytestRepair, reduceCreativeTeamRun, runCreativePlaytest } from '../src'
+import { computeAgentProjectRevision } from '../src'
+import { createCreativeTeamRun, creativePlaytestFindings, parseCreativeTeamPublicDecision, parseCreativeTeamRun, prepareCreativePlaytestRepair, reduceCreativeTeamRun, runCreativePlaytest } from '../src/creative-team'
 import frozen from './fixtures/creative-team/v2/project.json'
 import { creativeArtifact, creativePlan } from './helpers/creative-team'
 

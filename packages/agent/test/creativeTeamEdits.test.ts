@@ -1,6 +1,6 @@
-import type { CreativeCandidateEditRequest, CreativeEditableOutput, CreativeTeamAction, CreativeTeamRun } from '../src'
+import type { CreativeCandidateEditRequest, CreativeEditableOutput, CreativeTeamAction, CreativeTeamRun } from '../src/creative-team'
 import { describe, expect, it } from 'vitest'
-import { createCreativeTeamRun, creativeOutputFileChanges, parseCreativeCandidateEditRequest, parseCreativeTeamRun, prepareCreativeCandidateEdit, reduceCreativeTeamRun } from '../src'
+import { createCreativeTeamRun, creativeOutputFileChanges, parseCreativeCandidateEditRequest, parseCreativeTeamRun, prepareCreativeCandidateEdit, reduceCreativeTeamRun } from '../src/creative-team'
 import { creativeArtifact, creativePlan } from './helpers/creative-team'
 
 const files = { 'adv/world.md': 'saved world' }

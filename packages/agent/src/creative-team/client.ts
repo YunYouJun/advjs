@@ -47,7 +47,7 @@ function key(value: string): string {
 export class ManagedCreativeTeamClient implements CreativeTeamClient {
   readonly #transport: ManagedAgentTransport
   readonly #accountId: string
-  readonly #root = '/ai/v2/apps/advjs-studio-web/creative-team'
+  readonly #root = '/v2/ai/apps/advjs-studio-web/creative-team'
 
   constructor(options: ManagedAgentTransportOptions & { accountId: string }) {
     if (!options.accountId.trim())

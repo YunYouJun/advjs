@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { CreativeCandidateEditRequest, CreativeTeamDecisionInput, CreativeTeamRun } from '@advjs/agent'
-import { canRequestCreativeDirectorSummary, creativeTextEditOutput } from '@advjs/agent'
+import type { CreativeCandidateEditRequest, CreativeTeamDecisionInput, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
+import { canRequestCreativeDirectorSummary, creativeTextEditOutput } from '@advjs/agent/creative-team-compat'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SButton from '../ui/SButton.vue'

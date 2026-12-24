@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativePlaytestVoiceCoverage } from '@advjs/agent'
+import type { CreativePlaytestVoiceCoverage } from '@advjs/agent/creative-team-compat'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 

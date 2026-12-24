@@ -1,4 +1,4 @@
-import type { CreativeAdoptionJournal, CreativeAdoptionJournalEntry } from '@advjs/agent'
+import type { CreativeAdoptionJournal, CreativeAdoptionJournalEntry } from '@advjs/agent/creative-team-compat'
 import Dexie from 'dexie'
 
 /** Private execution metadata, deliberately separate from portable/exported project files. */

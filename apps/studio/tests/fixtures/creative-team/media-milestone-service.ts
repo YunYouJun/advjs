@@ -1,4 +1,4 @@
-import type { CreativePlaytestReport, CreativeTeamRun } from '@advjs/agent'
+import type { CreativePlaytestReport, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import type { Plugin } from 'vite'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
@@ -14,7 +14,7 @@ export function creativeMediaMilestoneFixtureService(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const url = new URL(request.url ?? '/', 'http://127.0.0.1:4198')
-        const prefix = '/ai/v2/apps/advjs-studio-web/creative-team'
+        const prefix = '/v2/ai/apps/advjs-studio-web/creative-team'
         if (!url.pathname.startsWith(prefix) && !url.pathname.startsWith('/__creative-media-fixture'))
           return next()
         const send = (status: number, value: unknown) => {

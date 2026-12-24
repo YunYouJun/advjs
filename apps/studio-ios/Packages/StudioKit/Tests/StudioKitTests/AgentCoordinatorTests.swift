@@ -93,7 +93,7 @@ private nonisolated final class ScriptedAgentTransport: AgentTransport, @uncheck
             taskId: "task_default",
             status: .queued,
             reservedMicroPoints: 100,
-            eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_default/events"
+            eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_default/events"
         )
     }
 
@@ -208,7 +208,7 @@ struct AgentCoordinatorTests {
                 taskId: "task_recovered",
                 status: .queued,
                 reservedMicroPoints: 100,
-                eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_recovered/events"
+                eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_recovered/events"
             )
         }
         transport2.getTaskHandler = { _ in
@@ -247,7 +247,7 @@ struct AgentCoordinatorTests {
                     taskId: "task_a",
                     status: .queued,
                     reservedMicroPoints: 100,
-                    eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_a/events"
+                    eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_a/events"
                 )
             }
             throw AgentError(code: .upstreamError, message: "timeout", retryable: true, origin: .clientTransport)
@@ -438,7 +438,7 @@ struct AgentCoordinatorTests {
                 taskId: "task_a_live",
                 status: .queued,
                 reservedMicroPoints: 100,
-                eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_a_live/events"
+                eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_a_live/events"
             )
         }
         transportA.getTaskHandler = { id in
@@ -487,7 +487,7 @@ struct AgentCoordinatorTests {
         account.switchAccount(to: "acct-c", transport: transportCancel)
         let streamCont = LockedBox<AsyncThrowingStream<AgentEventEnvelope, Error>.Continuation?>(nil)
         transportCancel.createHandler = { _, _ in
-            CreateTaskResponse(taskId: "task_c", status: .queued, reservedMicroPoints: 100, eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_c/events")
+            CreateTaskResponse(taskId: "task_c", status: .queued, reservedMicroPoints: 100, eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_c/events")
         }
         transportCancel.streamHandler = { _, _, _ in
             AsyncThrowingStream { continuation in
@@ -510,7 +510,7 @@ struct AgentCoordinatorTests {
         account.switchAccount(to: "acct-d", transport: transportReconnect)
         let attempts = LockedBox(0)
         transportReconnect.createHandler = { _, _ in
-            CreateTaskResponse(taskId: "task_d", status: .queued, reservedMicroPoints: 100, eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_d/events")
+            CreateTaskResponse(taskId: "task_d", status: .queued, reservedMicroPoints: 100, eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_d/events")
         }
         transportReconnect.getTaskHandler = { id in
             makeSnapshot(taskId: id, projectId: projectID.uuidString, status: .running, billingStatus: .reserved, streamText: "雨🚂", streamRevision: 1)
@@ -602,7 +602,7 @@ struct AgentCoordinatorTests {
                 taskId: "task_default",
                 status: .queued,
                 reservedMicroPoints: 100,
-                eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_default/events"
+                eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_default/events"
             )
         }
         let accountRace = MockAgentAccountContext(accountID: "acct-a", transport: transportRace)
@@ -718,7 +718,7 @@ struct AgentCoordinatorTests {
         )
         account5.refreshHandler = { nil }
         transport5.createHandler = { _, _ in
-            CreateTaskResponse(taskId: "task_sse_term", status: .queued, reservedMicroPoints: 100, eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_sse_term/events")
+            CreateTaskResponse(taskId: "task_sse_term", status: .queued, reservedMicroPoints: 100, eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_sse_term/events")
         }
         transport5.getTaskHandler = { id in
             makeSnapshot(taskId: id, projectId: projectP.uuidString, status: .completed, billingStatus: .settled, streamText: "done", streamRevision: 2)
@@ -745,7 +745,7 @@ struct AgentCoordinatorTests {
         let store6 = FileAgentPendingRequestStore(fileURL: studio.directories.support.appending(path: "store6.json"))
         let transport6 = ScriptedAgentTransport()
         transport6.createHandler = { _, _ in
-            CreateTaskResponse(taskId: "task_p", status: .queued, reservedMicroPoints: 100, eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_p/events")
+            CreateTaskResponse(taskId: "task_p", status: .queued, reservedMicroPoints: 100, eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_p/events")
         }
         transport6.getTaskHandler = { id in
             makeSnapshot(taskId: id, projectId: "project_unavailable", status: .running, billingStatus: .reserved, streamText: "abc", streamRevision: 3)
@@ -771,7 +771,7 @@ struct AgentCoordinatorTests {
         // #15 Same-revision reconcile_required must not replace settled snapshot.
         let transport15 = ScriptedAgentTransport()
         transport15.createHandler = { _, _ in
-            CreateTaskResponse(taskId: "task_15", status: .queued, reservedMicroPoints: 100, eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_15/events")
+            CreateTaskResponse(taskId: "task_15", status: .queued, reservedMicroPoints: 100, eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_15/events")
         }
         transport15.getTaskHandler = { id in
             makeSnapshot(taskId: id, projectId: projectP.uuidString, status: .reconcileRequired, billingStatus: .reconcileRequired, streamText: "done", streamRevision: 3)
@@ -801,7 +801,7 @@ struct AgentCoordinatorTests {
         }
         let pollState = PollState()
         transport14.createHandler = { _, _ in
-            CreateTaskResponse(taskId: "task_nc", status: .queued, reservedMicroPoints: 100, eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_nc/events")
+            CreateTaskResponse(taskId: "task_nc", status: .queued, reservedMicroPoints: 100, eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_nc/events")
         }
         transport14.cancelHandler = { id in
             makeSnapshot(taskId: id, projectId: projectP.uuidString, status: .running, billingStatus: .reserved, streamText: "cancelling", streamRevision: 1)
@@ -834,7 +834,7 @@ struct AgentCoordinatorTests {
         let cancelEntered = AsyncStream<Void>.makeStream()
         let releaseCancel = CancelGate<CheckedContinuation<AgentTaskSnapshot, Error>?>(nil)
         transport7.createHandler = { _, _ in
-            CreateTaskResponse(taskId: "task_7", status: .queued, reservedMicroPoints: 100, eventsUrl: "/ai/v2/apps/advjs-studio-ios/tasks/task_7/events")
+            CreateTaskResponse(taskId: "task_7", status: .queued, reservedMicroPoints: 100, eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_7/events")
         }
         transport7.cancelHandler = { id in
             cancelEntered.continuation.yield()

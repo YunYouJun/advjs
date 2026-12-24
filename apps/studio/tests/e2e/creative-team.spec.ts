@@ -1,4 +1,4 @@
-import type { CreativeTeamRun } from '@advjs/agent'
+import type { CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import type { Page } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -428,7 +428,7 @@ test('reconciles a save from the actual file editor on returning to the team and
   await expect.poll(() => page.evaluate(() => (window as any).creativeAuthorFixture.run().artifacts.every((item: any) => item.status === 'stale'))).toBe(true)
   await expect(page.getByText('正在核对已保存的项目来源，暂缓选定、采用与生成。', { exact: true })).toHaveCount(0)
   const delta = (await calls()).slice(previousCalls.length)
-  expect(delta.filter(call => call.startsWith('POST'))).toEqual(['POST /ai/v2/apps/advjs-studio-web/creative-team/runs/ui_fixture_run/facts'])
+  expect(delta.filter(call => call.startsWith('POST'))).toEqual(['POST /v2/ai/apps/advjs-studio-web/creative-team/runs/ui_fixture_run/facts'])
   await expect(page.getByRole('button', { name: '选定候选并继续', exact: true })).toHaveCount(0)
   const after = await page.evaluate(() => (window as any).creativeAuthorFixture.files())
   expect(after).toEqual({ ...before, 'adv/chapters/station.adv.md': source })
@@ -869,7 +869,7 @@ test('opens creative partners, prevents unavailable generation and preserves the
     if (message.type() === 'warning')
       warnings.push(message.text())
   })
-  await page.route('**/ai/v2/apps/advjs-studio-web/creative-team/**', async (route) => {
+  await page.route('**/v2/ai/apps/advjs-studio-web/creative-team/**', async (route) => {
     if (route.request().method() === 'POST')
       paidRequests.push(route.request().url())
     await route.abort()

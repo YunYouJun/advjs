@@ -1,9 +1,10 @@
-import type { CreativeMediaCandidateRequest, CreativeMediaTarget, CreativeTeamRun } from '@advjs/agent'
+import type { CreativeMediaCandidateRequest, CreativeMediaTarget, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import type { CreativeArtImportScope } from './creativeArtImportCache'
 import type { CreativeMediaWriteReview } from './creativeMediaRecovery'
 import type { CreativeVoiceReview } from './creativeVoiceImport'
 import type { IFileSystem } from './fs'
-import { computeAgentProjectRevision, creativeMediaCanonical, parseCreativeMediaCandidateRequest } from '@advjs/agent'
+import { computeAgentProjectRevision } from '@advjs/agent'
+import { creativeMediaCanonical, parseCreativeMediaCandidateRequest } from '@advjs/agent/creative-team-compat'
 import { createStudioCreativeWorkspace } from './creativeTeamWorkspace'
 
 /** Durable POST intent. The original request survives an unknown response unchanged. */

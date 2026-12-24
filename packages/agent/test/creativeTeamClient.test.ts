@@ -1,6 +1,6 @@
-import type { CreativeTeamRun } from '../src'
+import type { CreativeTeamRun } from '../src/creative-team'
 import { describe, expect, it, vi } from 'vitest'
-import { createCreativeBootstrapPlan, createCreativeTeamRun, ManagedCreativeTeamClient, parseCreativePartnerOutput, parseCreativePartnerOutputSnapshot, parseCreativeTeamRun, parseCreativeTeamStartRequest } from '../src'
+import { createCreativeBootstrapPlan, createCreativeTeamRun, ManagedCreativeTeamClient, parseCreativePartnerOutput, parseCreativePartnerOutputSnapshot, parseCreativeTeamRun, parseCreativeTeamStartRequest } from '../src/creative-team'
 import project from './fixtures/creative-team/v2/project.json'
 
 const request = parseCreativeTeamStartRequest({ protocolVersion: 1, project: { id: project.id, revision: 'r1', files: project.files }, partner: 'director', goal: '雨夜车站，两个结局', locale: 'zh-CN', limits: { maxTasks: 12, maxToolCalls: 64, maxReworkRounds: 2, maxMicroPoints: 1000 } })

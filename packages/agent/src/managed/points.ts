@@ -1,5 +1,6 @@
 import type { ManagedAgentRuntimeOptions } from './runtime'
 import { ManagedAgentTransport } from './transport'
+import { managedV2PointsPath } from './v2'
 
 export interface ManagedAgentPointsAccount {
   availableMicroPoints: number
@@ -41,15 +42,17 @@ export interface ManagedAgentPointsReader {
 export class ManagedAgentPointsClient implements ManagedAgentPointsReader {
   readonly #transport: ManagedAgentTransport
   readonly #protocol: 'v1' | 'v2'
+  readonly #applicationId?: string
 
   constructor(options: ManagedAgentRuntimeOptions) {
     this.#transport = new ManagedAgentTransport(options)
     this.#protocol = options.protocol ?? 'v1'
+    this.#applicationId = options.applicationId
   }
 
   getPoints(): Promise<ManagedAgentPointsAccount> {
     return this.#protocol === 'v2'
-      ? this.#transport.requestRaw('/ai/v2/points/me', parseManagedAgentPointsAccount)
+      ? this.#transport.requestRaw(managedV2PointsPath(this.#applicationId), parseManagedAgentPointsAccount)
       : this.#transport.request('/v1/points/me', parseManagedAgentPointsAccount)
   }
 }

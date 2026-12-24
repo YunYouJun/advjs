@@ -1,5 +1,6 @@
-import type { CreativeAdoptionJournal, CreativeCandidateEditRequest, CreativeDeliveryRequest, CreativeMediaCandidateRequest, CreativePlaytestReport, CreativeProjectWorkspace, CreativeTeamAvailability, CreativeTeamClient, CreativeTeamDecisionInput, CreativeTeamRun, CreativeTeamRunSummary, CreativeTeamStartRequest } from '@advjs/agent'
-import { computeRequestFingerprint, creativeMediaCanonical, CreativeMilestoneCoordinator, normalizeAgentRuntimeError } from '@advjs/agent'
+import type { CreativeAdoptionJournal, CreativeCandidateEditRequest, CreativeDeliveryRequest, CreativeMediaCandidateRequest, CreativePlaytestReport, CreativeProjectWorkspace, CreativeTeamAvailability, CreativeTeamClient, CreativeTeamDecisionInput, CreativeTeamRun, CreativeTeamRunSummary, CreativeTeamStartRequest } from '@advjs/agent/creative-team-compat'
+import { computeRequestFingerprint, normalizeAgentRuntimeError } from '@advjs/agent'
+import { creativeMediaCanonical, CreativeMilestoneCoordinator } from '@advjs/agent/creative-team-compat'
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { CreativeDeliveryDisposition, CreativeDeliveryRequest, CreativePlaytestReport, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent'
+import type { CreativeDeliveryDisposition, CreativeDeliveryRequest, CreativePlaytestReport, CreativeProjectWorkspace, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
 import type { CreativeDeliveryIntent } from '../../utils/creativeDeliveryCache'
 import type { IFileSystem } from '../../utils/fs'
-import { creativeDeliveryPendingMedia, parseCreativeProject } from '@advjs/agent'
+import { creativeDeliveryPendingMedia, parseCreativeProject } from '@advjs/agent/creative-team-compat'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCreativeTeamStore } from '../../stores/useCreativeTeamStore'

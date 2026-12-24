@@ -158,7 +158,9 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
         let path: String
         switch protocolMode {
         case .v1: path = "/v1/points/me"
-        case .v2: path = "/ai/v2/points/me"
+        case .v2(let applicationId):
+            let encoded = applicationId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? applicationId
+            path = "/v2/ai/points/me?applicationId=\(encoded)"
         }
         let (data, statusCode) = try await performJSONRequestWithStatus(path: path, method: "GET")
         switch protocolMode {
@@ -270,7 +272,7 @@ public struct ManagedAgentClient: AgentTransport, Sendable {
             return "/v1/tasks"
         case .v2(let applicationId):
             let encoded = applicationId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? applicationId
-            return "/ai/v2/apps/\(encoded)/tasks"
+            return "/v2/ai/apps/\(encoded)/tasks"
         }
     }
 

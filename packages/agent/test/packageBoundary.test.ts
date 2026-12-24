@@ -66,13 +66,14 @@ describe('@advjs/agent package boundary', () => {
     expect(packageJson.exports['./byok-dev']).toBeDefined()
   })
 
-  it('bundles the public production entry for browsers without Node built-ins, evaluation runtime, or BYOK code (N2)', async () => {
+  it('bundles the public production entry for browsers without Node built-ins, evaluation runtime, creative-team DAG, or BYOK code (N2/P6)', async () => {
     const { result, inputs, externalImports } = await bundleForBrowser(resolve(packageRoot, 'src/index.ts'))
 
     expect(result.errors).toEqual([])
     expect(externalImports.filter(specifier => NODE_BUILTIN_RE.test(specifier))).toEqual([])
-    expect(inputs.filter(file => /(?:^|\/)src\/(?:evaluation|byok-dev)\/|^node:|byok/i.test(file))).toEqual([])
+    expect(inputs.filter(file => /(?:^|\/)src\/(?:evaluation|byok-dev|creative-team)\/|^node:|byok/i.test(file))).toEqual([])
     expect(inputs.some(file => /(?:^|\/)src\/verifier\//.test(file))).toBe(true)
+    expect(inputs.some(file => /(?:^|\/)src\/media\//.test(file))).toBe(true)
   })
 
   it('bundles the public verifier entry without Node built-ins, evaluation, BYOK, or CreativeTeamRun runtime imports (N2)', async () => {

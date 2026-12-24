@@ -1,6 +1,7 @@
-import type { CreativeArtifact, CreativeFileChange, CreativeProjectWorkspace } from '../src'
+import type { CreativeArtifact, CreativeFileChange, CreativeProjectWorkspace } from '../src/creative-team'
 import { describe, expect, it } from 'vitest'
-import { computeAgentProjectRevision, CreativeMilestoneReviewService, overlayCreativeChanges } from '../src'
+import { computeAgentProjectRevision } from '../src'
+import { CreativeMilestoneReviewService, overlayCreativeChanges } from '../src/creative-team'
 import { creativeArtifact } from './helpers/creative-team'
 
 async function fixture() {

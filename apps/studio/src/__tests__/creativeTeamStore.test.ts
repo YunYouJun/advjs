@@ -1,5 +1,5 @@
-import type { CreativeTeamClient, CreativeTeamRun } from '@advjs/agent'
-import { createCreativeBootstrapPlan, createCreativeTeamRun, parseCreativeTeamStartRequest } from '@advjs/agent'
+import type { CreativeTeamClient, CreativeTeamRun } from '@advjs/agent/creative-team-compat'
+import { createCreativeBootstrapPlan, createCreativeTeamRun, parseCreativeTeamStartRequest } from '@advjs/agent/creative-team-compat'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

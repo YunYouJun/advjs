@@ -42,7 +42,7 @@ struct AgentContractTests {
           "taskId": "task_v2_01",
           "status": "queued",
           "reservedMicroPoints": 5000,
-          "eventsUrl": "/ai/v2/apps/advjs-studio-web/tasks/task_v2_01/events"
+          "eventsUrl": "/v2/ai/apps/advjs-studio-web/tasks/task_v2_01/events"
         }
         """
         let created = try AgentV2Projector.projectCreateResponse(from: Data(createJSON.utf8), applicationId: "advjs-studio-web")

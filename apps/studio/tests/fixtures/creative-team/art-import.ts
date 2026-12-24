@@ -1,5 +1,6 @@
-import type { CreativeArtRequest } from '@advjs/agent'
-import { computeAgentProjectRevision, createCreativeTeamRun, ManagedCreativeTeamClient } from '@advjs/agent'
+import type { CreativeArtRequest } from '@advjs/agent/creative-team-compat'
+import { computeAgentProjectRevision } from '@advjs/agent'
+import { createCreativeTeamRun, ManagedCreativeTeamClient } from '@advjs/agent/creative-team-compat'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'

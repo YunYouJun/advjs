@@ -22,7 +22,7 @@ public struct SSOConfiguration: Equatable, Sendable {
         scope: String = "identity:bootstrap",
         authGateway: URL? = nil,
         aiBaseURL: URL = URL(string: "https://ai.yunle.fun")!,
-        aiApplicationID: String = "advjs-studio-web"
+        aiApplicationID: String = "advjs-studio-ios"
     ) throws {
         guard [issuer, redirectURL, exchangeURL].allSatisfy(Self.isSecureHTTPS),
               Self.isValidServiceURL(aiBaseURL),
@@ -57,7 +57,7 @@ public struct SSOConfiguration: Equatable, Sendable {
             appID: "advjs-studio",
             scope: "identity:bootstrap",
             aiBaseURL: URL(string: "https://ai.yunle.fun")!,
-            aiApplicationID: "advjs-studio-web"
+            aiApplicationID: "advjs-studio-ios"
         )
     }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CreativePartnerOutput } from '@advjs/agent'
+import type { CreativePartnerOutput } from '@advjs/agent/creative-team-compat'
 import { useI18n } from 'vue-i18n'
 import CreativeDirectorSummaryOutput from './CreativeDirectorSummaryOutput.vue'
 import CreativeNarrativeEvidence from './CreativeNarrativeEvidence.vue'
