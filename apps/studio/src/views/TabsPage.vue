@@ -8,7 +8,6 @@ import { studioIcons } from '../components/ui/icons'
 import SIcon from '../components/ui/SIcon.vue'
 import SPage from '../components/ui/SPage.vue'
 import STabBar from '../components/ui/STabBar.vue'
-import { useCreativeTeamSession } from '../composables/useCreativeTeamSession'
 import { useResponsive } from '../composables/useResponsive'
 import { useStudioStore } from '../stores/useStudioStore'
 
@@ -17,7 +16,6 @@ const route = useRoute()
 const router = useRouter()
 const studioStore = useStudioStore()
 const { isDesktop } = useResponsive()
-useCreativeTeamSession()
 
 // Auto-restore last project on page reload (global, runs once for all tabs)
 onMounted(() => {

@@ -4,7 +4,6 @@ import type { WorkspaceMutationRecord } from '../utils/workspaceMutationJournal'
 import { Blob as NodeBlob } from 'node:buffer'
 import { webcrypto } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createStudioCreativeWorkspace } from '../utils/creativeTeamWorkspace'
 import { assertStudioProjectReady, runStudioProjectWrite, setStudioProjectWriteBarrier, whenStudioProjectWritesSettle } from '../utils/projectWriteQueue'
 import { commitWorkspaceFileMutation, recoverWorkspaceFileMutation, reviewWorkspaceMutation } from '../utils/workspaceFileMutation'
 import { snapshotWorkspaceFiles, validateWorkspaceEntries, workspaceBytesHash } from '../utils/workspaceFileSnapshot'
@@ -196,7 +195,7 @@ describe('journaled native workspace mutations', () => {
     const laterWrite = vi.fn(async () => {})
     await expect(runStudioProjectWrite(f.fs, laterWrite)).rejects.toThrow('ADV_STUDIO_WORKSPACE_RECOVERY_REQUIRED')
     await expect(whenStudioProjectWritesSettle(f.fs)).rejects.toThrow('ADV_STUDIO_WORKSPACE_RECOVERY_REQUIRED')
-    await expect(createStudioCreativeWorkspace(f.fs, 'unit').snapshot()).rejects.toThrow('ADV_STUDIO_WORKSPACE_RECOVERY_REQUIRED')
+    expect(() => assertStudioProjectReady(f.fs)).toThrow('ADV_STUDIO_WORKSPACE_RECOVERY_REQUIRED')
     expect(laterWrite).not.toHaveBeenCalled()
   })
 

@@ -1,13 +1,44 @@
-import type { CreativeFileChange } from '@advjs/agent/creative-team-compat'
 import type { CloudSyncSnapshot } from '../../../src/utils/cloudSyncWorkspace'
+import type { IFileSystem } from '../../../src/utils/fs'
 import type { StudioContentSource } from '../../../src/utils/projectContentMutation'
+import { computeAgentProjectRevision } from '@advjs/agent'
 import { useContentSave } from '../../../src/composables/useContentSave'
 import { createCloudSyncWorkspace } from '../../../src/utils/cloudSyncWorkspace'
-import { createStudioCreativeWorkspace } from '../../../src/utils/creativeTeamWorkspace'
 import { db, dbReady } from '../../../src/utils/db'
 import { MemoryFsAdapter } from '../../../src/utils/fs/MemoryFsAdapter'
 import { observeStudioFileSystem } from '../../../src/utils/fs/mutations'
+import { commitStudioProjectFiles } from '../../../src/utils/nativeProjectMutation'
 import { readStudioContentSource } from '../../../src/utils/projectContentMutation'
+import { assertStudioProjectReady } from '../../../src/utils/projectWriteQueue'
+
+interface FixtureFileChange {
+  path: string
+  before: string | null
+  after: string | null
+}
+
+function createFixtureWorkspace(fs: IFileSystem, projectId: string) {
+  async function snapshot(source = fs) {
+    assertStudioProjectReady(fs)
+    if (source.refresh)
+      await source.refresh()
+    const files = Object.fromEntries((await source.collectAllFiles()).map(file => [file.path, file.content]))
+    return { projectId, files, revision: await computeAgentProjectRevision(files) }
+  }
+  return {
+    snapshot,
+    async commit(changes: FixtureFileChange[], expectedRevision: string) {
+      await commitStudioProjectFiles(fs, changes.map(change => ({ path: change.path, expected: change.before, content: change.after })), {
+        acceptsPath: path => path.startsWith('adv/'),
+        async validateCurrent(scope) {
+          if ((await snapshot(scope)).revision !== expectedRevision)
+            throw new Error('CREATIVE_SOURCE_CONFLICT')
+        },
+      })
+      return snapshot()
+    },
+  }
+}
 
 /** Actual adapters, IndexedDB and caller seams; no model or service transport. */
 async function setup() {
@@ -38,8 +69,8 @@ async function setup() {
     exists: (path: string) => fs.exists(path),
     remove: (path: string) => fs.deleteFile(path),
     removeDirectory: (path: string) => fs.rmdir(path),
-    snapshot: () => createStudioCreativeWorkspace(fs, projectId).snapshot(),
-    adopt: (revision: string, changes: CreativeFileChange[]) => createStudioCreativeWorkspace(fs, projectId).commit(changes, revision),
+    snapshot: () => createFixtureWorkspace(fs, projectId).snapshot(),
+    adopt: (revision: string, changes: FixtureFileChange[]) => createFixtureWorkspace(fs, projectId).commit(changes, revision),
     async openChapter() {
       chapterSource = await readStudioContentSource(fs, 'adv/chapters/intro.adv.md', () => {})
     },
@@ -74,7 +105,7 @@ async function setup() {
       }
       adoption = (window as any).memoryFsFixture.applyCloudDownload(files)
     },
-    pauseAdoption(revision: string, changes: CreativeFileChange[]) {
+    pauseAdoption(revision: string, changes: FixtureFileChange[]) {
       const transaction = fs.transaction.bind(fs)
       const gate = new Promise<void>((resolve) => {
         release = resolve
@@ -87,7 +118,7 @@ async function setup() {
           await gate
         }, validate)
       }
-      adoption = createStudioCreativeWorkspace(fs, projectId).commit(changes, revision).then(() => ({ success: true }), error => ({ success: false, error: String(error) }))
+      adoption = createFixtureWorkspace(fs, projectId).commit(changes, revision).then(() => ({ success: true }), error => ({ success: false, error: String(error) }))
     },
     adoptionPaused: () => paused,
     resumeAdoption() {

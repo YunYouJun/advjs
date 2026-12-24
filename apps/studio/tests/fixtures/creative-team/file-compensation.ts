@@ -1,7 +1,15 @@
 import type { StudioNativeFileChange } from '../../../src/utils/nativeProjectMutation'
-import { createStudioCreativeWorkspace } from '../../../src/utils/creativeTeamWorkspace'
+import { computeAgentProjectRevision } from '@advjs/agent'
 import { BrowserFsAdapter } from '../../../src/utils/fs/BrowserFsAdapter'
 import { commitStudioProjectFiles } from '../../../src/utils/nativeProjectMutation'
+import { assertStudioProjectReady } from '../../../src/utils/projectWriteQueue'
+
+async function fixtureRevision(source: BrowserFsAdapter) {
+  assertStudioProjectReady(source)
+  if (source.refresh)
+    await source.refresh()
+  return computeAgentProjectRevision(Object.fromEntries((await source.collectAllFiles()).map(file => [file.path, file.content])))
+}
 
 let fs: BrowserFsAdapter
 let name: string
@@ -28,8 +36,7 @@ Object.assign(window, { fileCompensationFixture: {
   async readBinary(path: string) { return await fs.exists(path) ? Array.from(new Uint8Array(await (await fs.readBlob(path)).arrayBuffer())) : null },
   async files() { return Object.fromEntries((await fs.collectAllFiles()).map(file => [file.path, file.content])) },
   async start(changes: StudioNativeFileChange[], mode: 'after-writes' | 'between-writes', bytes: number[] = []) {
-    const workspace = createStudioCreativeWorkspace(fs, name)
-    const before = await workspace.snapshot()
+    const beforeRevision = await fixtureRevision(fs)
     const gate = new Promise<void>(resolve => release = resolve)
     const write = fs.writeFile.bind(fs)
     if (mode === 'between-writes') {
@@ -48,7 +55,7 @@ Object.assign(window, { fileCompensationFixture: {
       acceptsPath: path => path.startsWith('adv/'),
       ...(bytes.length ? { media: { path: 'adv/assets/import.bin', blob: new Blob([data]), sha256, bytes: bytes.length } } : {}),
       async validateCurrent(scope) {
-        if ((await createStudioCreativeWorkspace(scope, name).snapshot()).revision !== before.revision)
+        if ((await fixtureRevision(scope as BrowserFsAdapter)) !== beforeRevision)
           throw new Error('FIXTURE_SAVED_SOURCE_CHANGED')
       },
       async validateAfter() {

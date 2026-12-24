@@ -1,5 +1,6 @@
 import type { InjectionKey } from 'vue'
 import type { IFileSystem } from '../../../src/utils/fs'
+import { computeAgentProjectRevision } from '@advjs/agent'
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
@@ -9,12 +10,11 @@ import { cloudbaseAppInjectionKey } from '../../../src/composables/useCloudbase'
 import { useProjectContent } from '../../../src/composables/useProjectContent'
 import i18n from '../../../src/i18n'
 import { useStudioStore } from '../../../src/stores/useStudioStore'
-import { createStudioCreativeWorkspace } from '../../../src/utils/creativeTeamWorkspace'
 import { dbReady } from '../../../src/utils/db'
 import { BrowserFsAdapter } from '../../../src/utils/fs/BrowserFsAdapter'
 import { createFileSystem } from '../../../src/utils/fs/createFs'
-import { runStudioProjectWrite, whenStudioProjectWritesSettle } from '../../../src/utils/projectWriteQueue'
-import { listWorkspaceMutationRecords, removeWorkspaceMutationRecord } from '../../../src/utils/workspaceMutationJournal'
+import { assertStudioProjectReady, runStudioProjectWrite, whenStudioProjectWritesSettle } from '../../../src/utils/projectWriteQueue'
+import { listWorkspaceMutationRecords, refreshWorkspaceMutationBarrier, removeWorkspaceMutationRecord } from '../../../src/utils/workspaceMutationJournal'
 import WorkspacePage from '../../../src/views/WorkspacePage.vue'
 import '../../../src/theme/variables.css'
 import '../../../src/theme/global.css'
@@ -45,7 +45,7 @@ async function main() {
   if (store.isRestoring)
     await store.autoRestoreLastProject()
   await store.switchProject({ projectId: id, name: 'Actual workspace fixture', source: 'local', dirHandle: root, lastOpened: Date.now() })
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tabs/workspace', component: WorkspacePage }, { path: '/tabs/workspace/creative-team', component: { render: () => h('p', 'Service intentionally unavailable in filesystem fixture') } }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tabs/workspace', component: WorkspacePage }] })
   await router.push('/tabs/workspace')
   const app = createApp(defineComponent({ setup: () => () => h('div', { class: 'studio-fixture-root', style: 'height:100%' }, [h(RouterView), h(StudioOverlayHost)]) }))
     .use(pinia)
@@ -103,7 +103,19 @@ async function main() {
     },
     async facts() {
       try {
-        return { ready: true, revision: (await createStudioCreativeWorkspace(content.getFs()!, store.currentProject!.projectId).snapshot()).revision }
+        const currentFs = content.getFs()!
+        const projectId = store.currentProject!.projectId
+        if (currentFs instanceof BrowserFsAdapter)
+          await refreshWorkspaceMutationBarrier(currentFs, projectId, currentFs.dirHandle)
+        assertStudioProjectReady(currentFs)
+        if (currentFs.refresh)
+          await currentFs.refresh()
+        const files = Object.fromEntries((await currentFs.collectAllFiles()).map(file => [file.path, file.content]))
+        const revision = await computeAgentProjectRevision(files)
+        if (currentFs instanceof BrowserFsAdapter)
+          await refreshWorkspaceMutationBarrier(currentFs, projectId, currentFs.dirHandle)
+        assertStudioProjectReady(currentFs)
+        return { ready: true, revision }
       }
       catch (error) { return { ready: false, error: (error as Error).message } }
     },

@@ -29,8 +29,7 @@ function cloneTaskState(state: Readonly<AgentTaskState>): AgentTaskState {
 /**
  * Single-task managed authoring backbone (S2): owns points admission, reconcile
  * blocking, live stream recovery, cancellation, and read-only task inspection.
- * Proposal review, verification, media, and legacy creative-team DAG state live
- * in their own domain stores.
+ * Proposal review, verification, and media state live in their own domain stores.
  */
 export const useManagedAgentStore = defineStore('managed-agent', () => {
   const points = ref<ManagedAgentPointsAccount>()
