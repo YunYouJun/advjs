@@ -128,8 +128,8 @@ test('original music brief, verified approval and explicit Flow binding export t
   const brief = page.getByTestId('music-brief')
   await brief.locator('summary').first().click()
   await brief.getByLabel('音乐创作说明', { exact: true }).fill(privateBrief)
-  await brief.locator('[aria-label="来源页面（可选）"] input').fill(sourceUrl)
-  await brief.locator('[aria-label="许可"] input').fill(privateLicense)
+  await brief.getByRole('textbox', { name: '来源页面（可选）', exact: true }).fill(sourceUrl)
+  await brief.getByRole('textbox', { name: '许可', exact: true }).fill(privateLicense)
   await expect(brief.getByRole('link', { name: '打开 Suno 创作', exact: true })).toHaveAttribute('href', 'https://suno.com/create')
   const download = page.waitForEvent('download')
   await brief.getByRole('button', { name: '下载方案 JSON', exact: true }).click()
@@ -142,7 +142,7 @@ test('original music brief, verified approval and explicit Flow binding export t
   const sha256 = createHash('sha256').update(wav).digest('hex')
   const form = workspace.locator('.audio-asset-form')
   await form.getByLabel('本地音频文件', { exact: true }).setInputFiles({ name: 'original-music.wav', mimeType: 'audio/wav', buffer: wav })
-  await form.locator('[aria-label="名称"] input').fill('原创章节音乐')
+  await form.getByRole('textbox', { name: '名称', exact: true }).fill('原创章节音乐')
   await form.getByRole('button', { name: '导入音频', exact: true }).click()
   await expect(form).toHaveCount(0)
   const catalog = async () => {
@@ -181,7 +181,7 @@ test('original music brief, verified approval and explicit Flow binding export t
   // remain in the native ZIP while being absent from the playable publication.
   await workspace.locator('.audio-library__heading').getByRole('button', { name: '导入音频', exact: true }).click()
   await form.getByLabel('本地音频文件', { exact: true }).setInputFiles({ name: 'unused-original.wav', mimeType: 'audio/wav', buffer: originalMusicWav(550) })
-  await form.locator('[aria-label="名称"] input').fill('未绑定音乐候选')
+  await form.getByRole('textbox', { name: '名称', exact: true }).fill('未绑定音乐候选')
   await choose(page, form.getByRole('combobox', { name: '音频用途', exact: true }), '音乐')
   await form.getByRole('button', { name: '导入音频', exact: true }).click()
   await expect(form).toHaveCount(0)
