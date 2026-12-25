@@ -16,6 +16,8 @@ export const setupAdv: UserModule = async ({ app, router }) => {
   app.provide(advDataSymbol, advData)
 
   const advContext = initAdvContext(advData)
+  if (typeof window !== 'undefined')
+    (window as Window & { $adv?: typeof advContext }).$adv = advContext
   app.provide(advConfigSymbol, advContext.config)
   app.provide(gameConfigSymbol, advContext.gameConfig)
   app.provide(themeConfigSymbol, advContext.themeConfig)

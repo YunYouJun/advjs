@@ -462,6 +462,13 @@ async function exportVideo(options: Options) {
         const finishVideo = mode === 'realtime'
           ? await startCapture(page, raw, error => controller.abort(error))
           : undefined
+        if (stems) {
+          await page.waitForFunction(() => {
+            const host = window as any
+            const audio = host.$adv?.$audio ?? host.__adv__?.$audio
+            return typeof audio?.createBusCapture === 'function'
+          })
+        }
         const finishStems = stems
           ? await startStemCapture(page, rawStemsDir, error => controller.abort(error))
           : undefined

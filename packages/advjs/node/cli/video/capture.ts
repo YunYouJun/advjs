@@ -95,7 +95,7 @@ export async function startStemCapture(page: Page, rawStemsDir: string, abort: (
   await page.exposeFunction('stemCaptureFailed', (message: string) => abort(new Error(message)))
   await page.evaluate((buses) => {
     const host = window as any
-    const audio = host.$adv?.$audio
+    const audio = host.$adv?.$audio ?? host.__adv__?.$audio
     if (!audio || typeof audio.createBusCapture !== 'function')
       throw new Error('Stem capture requires a player exposing $adv.$audio.createBusCapture')
 

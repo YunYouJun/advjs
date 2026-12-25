@@ -365,4 +365,84 @@ describe('video export CFR frames and audio stems', () => {
       await browser.close()
     }
   }, 30_000)
+
+  it('waits for async __adv__.$audio.createBusCapture before clicking --start with --stems', async () => {
+    const dir = await makeTempDir('adv-export-start-stems-')
+    const html = `<!doctype html>
+<html>
+<body style="margin:0;background:#1e3a8a;width:100vw;height:100vh;">
+  <button id="start-btn">Start</button>
+  <script>
+    const ctx = new AudioContext()
+    const busStreams = {}
+    const createBusCapture = (bus) => {
+      if (!busStreams[bus]) {
+        const dest = ctx.createMediaStreamDestination()
+        if (bus === 'music') {
+          const osc = ctx.createOscillator()
+          const gain = ctx.createGain()
+          gain.gain.value = 0.2
+          osc.connect(gain).connect(dest)
+          osc.start()
+        }
+        busStreams[bus] = dest
+      }
+      return { stream: busStreams[bus].stream, dispose() {} }
+    }
+    // Expose via __adv__ asynchronously to simulate title-page setup before clicking --start.
+    setTimeout(() => {
+      window.__adv__ = { $audio: { createBusCapture } }
+    }, 80)
+    document.getElementById('start-btn').onclick = () => {
+      document.getElementById('start-btn').remove()
+      window.$adv = {
+        store: { state: { status: 'playing', cursor: { chapterId: 'c1', nodeId: 'n1' } } },
+        $audio: { createBusCapture, unlock: async () => true, voicePlaying: { value: false }, inspect: () => ({ errors: [] }) },
+        $auto: { enabled: { value: false }, delay: { value: 100 }, toggle() { this.enabled.value = true; setTimeout(() => { window.$adv.store.state.status = 'ended' }, 300) }, stop() {} },
+      }
+    }
+  </script>
+</body>
+</html>`
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html)
+    })
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+    const { port } = server.address() as { port: number }
+    try {
+      const output = join(dir, 'start-stems.webm')
+      const stemsDir = join(dir, 'stems')
+      const { stdout } = await execute(process.execPath, [
+        resolve('packages/advjs/bin/adv.mjs'),
+        'export',
+        '--url',
+        `http://127.0.0.1:${port}/`,
+        '--start',
+        '#start-btn',
+        '--mode',
+        'frames',
+        '--fps',
+        '5',
+        '--width',
+        '320',
+        '--height',
+        '180',
+        '--stems',
+        stemsDir,
+        '--output',
+        output,
+        '--delay',
+        '100',
+        '--timeout',
+        '30',
+        '--json',
+      ], { timeout: 60_000 })
+      const payload = JSON.parse(stdout) as { ok: boolean, data: { stemsCount: number } }
+      expect(payload.ok).toBe(true)
+      expect(payload.data.stemsCount).toBe(5)
+    }
+    finally {
+      await new Promise<void>(r => server.close(() => r()))
+    }
+  }, 60_000)
 })
