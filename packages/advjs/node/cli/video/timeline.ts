@@ -145,6 +145,7 @@ export const DETERMINISTIC_CLOCK_INIT_SCRIPT = `(() => {
   const timers = new Map()
   const rafs = new Map()
   const nativeRafs = new Map()
+  const freezeListeners = new Set()
   const animStartTime = new WeakMap()
   const errors = []
 
@@ -303,6 +304,11 @@ export const DETERMINISTIC_CLOCK_INIT_SCRIPT = `(() => {
     pendingTimers: () => timers.size,
     pendingRafs: () => rafs.size,
     errors: () => errors.slice(),
+    onFreeze(cb) {
+      if (typeof cb !== 'function' || frozen) return () => {}
+      freezeListeners.add(cb)
+      return () => freezeListeners.delete(cb)
+    },
     freeze() {
       if (!frozen) {
         const realNow = origPerfNow()
@@ -326,6 +332,13 @@ export const DETERMINISTIC_CLOCK_INIT_SCRIPT = `(() => {
           rafs.set(id, entry.cb)
         }
         nativeRafs.clear()
+        const listeners = Array.from(freezeListeners)
+        freezeListeners.clear()
+        for (const cb of listeners) {
+          try { cb() } catch (err) {
+            errors.push(err instanceof Error ? err.message : String(err))
+          }
+        }
       }
       return { frozen, nowMs }
     },
@@ -337,6 +350,33 @@ export const DETERMINISTIC_CLOCK_INIT_SCRIPT = `(() => {
     },
   }
 })()`
+
+async function waitForVoiceLoad(page: Page, signal: AbortSignal, maxWaitMs: number): Promise<void> {
+  const deadline = Date.now() + maxWaitMs
+  while (true) {
+    signal.throwIfAborted()
+    const loading = await page.evaluate(() => {
+      const tracks = (window as any).$adv?.$audio?.inspect?.()?.tracks
+      return Array.isArray(tracks) && tracks.some((track: { bus?: string, status?: string }) => track?.bus === 'voice' && track?.status === 'loading')
+    })
+    if (!loading)
+      return
+    if (Date.now() >= deadline)
+      throw new Error(`Timed out waiting for voice track to finish loading after ${maxWaitMs}ms`)
+    await new Promise<void>((resolve, reject) => {
+      let timer: ReturnType<typeof setTimeout>
+      const onAbort = () => {
+        clearTimeout(timer)
+        reject(signal.reason ?? new Error('Aborted'))
+      }
+      timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort)
+        resolve()
+      }, 10)
+      signal.addEventListener('abort', onAbort, { once: true })
+    })
+  }
+}
 
 /**
  * Freeze the virtual clock at recording start, step strictly by `1000 / fps` per frame,
@@ -384,6 +424,7 @@ export async function captureDeterministicFrames(params: {
     }
 
     while (!signal.aborted && frameCount < maxFrames) {
+      await waitForVoiceLoad(page, signal, Math.min(10_000, params.timeoutMs))
       const state = await page.evaluate(() => {
         const adv = (window as any).$adv
         const storeState = adv?.store?.state ?? {}

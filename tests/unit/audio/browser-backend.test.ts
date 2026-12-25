@@ -271,4 +271,130 @@ describe('browser audio backend', () => {
       vi.useRealTimers()
     }
   })
+
+  it('synchronizes buffer and media voice playback to __advDeterministicClock before and after freeze', async () => {
+    vi.useFakeTimers()
+    const host = globalThis as {
+      __advDeterministicClock?: {
+        isFrozen: () => boolean
+        now: () => number
+        onFreeze: (cb: () => void) => () => void
+      }
+    }
+    let frozen = false
+    let fakeNowMs = 0
+    const freezeListeners = new Set<() => void>()
+    const triggerFreeze = () => {
+      frozen = true
+      const list = [...freezeListeners]
+      freezeListeners.clear()
+      for (const cb of list)
+        cb()
+    }
+    host.__advDeterministicClock = {
+      isFrozen: () => frozen,
+      now: () => fakeNowMs,
+      onFreeze(cb) {
+        if (frozen)
+          return () => {}
+        freezeListeners.add(cb)
+        return () => freezeListeners.delete(cb)
+      },
+    }
+
+    try {
+      const { context, current, bufferSources } = fakeContext()
+      const media: (FakeMedia & { currentTime: number })[] = []
+      const backend = createBrowserAudioBackend({
+        context,
+        fetch: async () => new Response(new ArrayBuffer(16)),
+        createMediaElement() {
+          const element = Object.assign(new FakeMedia(), { currentTime: 0 })
+          media.push(element)
+          return element as unknown as HTMLAudioElement
+        },
+      })
+
+      // 1. Pre-freeze handoff for decoded buffer playback (2s duration, handoff at 0.5s).
+      const bufPre = await backend.createPlayback(resource('voice-buf-pre', 2), request('voice'))
+      const bufPreEnded = vi.fn()
+      bufPre.onEnded(bufPreEnded)
+      await bufPre.play()
+      expect(bufferSources).toHaveLength(1)
+      current.currentTime = 0.5
+      triggerFreeze()
+      expect(bufferSources[0]!.stop).toHaveBeenCalledOnce()
+      expect(bufPre.currentTime?.()).toBeCloseTo(0.5, 3)
+
+      fakeNowMs = 500
+      vi.advanceTimersByTime(500)
+      expect(bufPre.currentTime?.()).toBeCloseTo(1.0, 3)
+      expect(bufPreEnded).not.toHaveBeenCalled()
+
+      // Pause & resume strictly on virtual time.
+      bufPre.pause()
+      fakeNowMs = 2000
+      vi.advanceTimersByTime(1500)
+      expect(bufPre.currentTime?.()).toBeCloseTo(1.0, 3)
+      expect(bufPreEnded).not.toHaveBeenCalled()
+      await bufPre.resume()
+      expect(bufferSources).toHaveLength(1)
+      fakeNowMs = 3000
+      vi.advanceTimersByTime(1000)
+      expect(bufPreEnded).toHaveBeenCalledOnce()
+      expect(bufPre.currentTime?.()).toBeCloseTo(2.0, 3)
+
+      // 2. Post-freeze start for decoded buffer playback (never creates AudioBufferSourceNode).
+      const bufPost = await backend.createPlayback(resource('voice-buf-post', 2), request('voice'))
+      const bufPostEnded = vi.fn()
+      bufPost.onEnded(bufPostEnded)
+      await bufPost.play()
+      expect(bufferSources).toHaveLength(1)
+      fakeNowMs = 4500
+      vi.advanceTimersByTime(1500)
+      expect(bufPost.currentTime?.()).toBeCloseTo(1.5, 3)
+      expect(bufPostEnded).not.toHaveBeenCalled()
+      fakeNowMs = 5000
+      vi.advanceTimersByTime(500)
+      expect(bufPostEnded).toHaveBeenCalledOnce()
+
+      // 3. Post-freeze start for streamed media playback (duration 30s, never calls media.play()).
+      const mediaPost = await backend.createPlayback(resource('voice-stream-post', 30), request('voice'))
+      const mediaPostEnded = vi.fn()
+      mediaPost.onEnded(mediaPostEnded)
+      media[0]!.duration = 30
+      await mediaPost.play()
+      expect(media[0]!.play).not.toHaveBeenCalled()
+      fakeNowMs = 15_000
+      vi.advanceTimersByTime(10_000)
+      expect(mediaPost.currentTime?.()).toBeCloseTo(10, 3)
+      expect(mediaPostEnded).not.toHaveBeenCalled()
+      fakeNowMs = 35_000
+      vi.advanceTimersByTime(20_000)
+      expect(mediaPostEnded).toHaveBeenCalledOnce()
+      expect(mediaPost.currentTime?.()).toBeCloseTo(30, 3)
+
+      // 4. Pre-freeze handoff for streamed media playback (25s duration, pause at 4s, finish remaining 21s virtually).
+      frozen = false
+      const mediaPre = await backend.createPlayback(resource('voice-stream-pre', 25), request('voice'))
+      const mediaPreEnded = vi.fn()
+      mediaPre.onEnded(mediaPreEnded)
+      media[1]!.duration = 25
+      await mediaPre.play()
+      expect(media[1]!.play).toHaveBeenCalledOnce()
+      media[1]!.currentTime = 4
+      triggerFreeze()
+      expect(media[1]!.pause).toHaveBeenCalledOnce()
+      expect(mediaPre.currentTime?.()).toBeCloseTo(4, 3)
+      fakeNowMs = 56_000
+      vi.advanceTimersByTime(21_000)
+      expect(mediaPreEnded).toHaveBeenCalledOnce()
+
+      backend.dispose()
+    }
+    finally {
+      delete host.__advDeterministicClock
+      vi.useRealTimers()
+    }
+  })
 })

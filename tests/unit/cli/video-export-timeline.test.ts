@@ -481,6 +481,77 @@ describe('cfr timeline alignment and deterministic frame export', () => {
       finally {
         await new Promise<void>(r => server.close(() => r()))
       }
+
+      // Part 3: onFreeze runs with isFrozen()===true and captureDeterministicFrames waits for loading voice tracks.
+      const voicePage = await browser.newPage({ viewport: { width: 160, height: 90 } })
+      await voicePage.addInitScript(DETERMINISTIC_CLOCK_INIT_SCRIPT)
+      const voiceHtml = `<!doctype html><html><body style="margin:0;background:#111827;color:#fff;">
+        <script>
+          const state = { status: 'playing', cursor: { chapterId: 'v1', nodeId: 'line1' } }
+          const voicePlaying = { value: true }
+          let voiceStatus = 'loading'
+          let onFreezeSawFrozen = false
+          let voiceEndedByVirtualTimer = false
+          window.__advDeterministicClock.onFreeze(() => {
+            onFreezeSawFrozen = window.__advDeterministicClock.isFrozen()
+            // Schedule virtual timer directly from onFreeze (emulating browser.ts voice handoff).
+            setTimeout(() => {
+              voiceEndedByVirtualTimer = true
+              voicePlaying.value = false
+              voiceStatus = 'ended'
+            }, 300)
+          })
+          // Driven from Node after 60ms so waitForVoiceLoad genuinely polls while status is 'loading'.
+          window.__finishVoiceLoad = () => { voiceStatus = 'playing' }
+          window.$adv = {
+            store: { state },
+            $audio: {
+              voicePlaying,
+              inspect: () => ({ tracks: [{ bus: 'voice', status: voiceStatus }], errors: [] }),
+            },
+            $auto: { enabled: { value: false } },
+            runtime: {
+              next: async () => {
+                state.cursor.nodeId = 'end'
+                state.status = 'ended'
+              }
+            }
+          }
+          window.__voiceDiag = () => ({ onFreezeSawFrozen, voiceEndedByVirtualTimer })
+        </script>
+      </body></html>`
+      const voiceServer = createServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(voiceHtml)
+      })
+      await new Promise<void>(r => voiceServer.listen(0, '127.0.0.1', r))
+      const { port: voicePort } = voiceServer.address() as { port: number }
+      try {
+        await voicePage.goto(`http://127.0.0.1:${voicePort}/`, { waitUntil: 'domcontentloaded' })
+        const finishTimer = setTimeout(() => {
+          void voicePage.evaluate(() => (window as any).__finishVoiceLoad?.()).catch(() => undefined)
+        }, 60)
+        try {
+          const voiceRes = await captureDeterministicFrames({
+            page: voicePage,
+            framesDir: join(dir, 'voice-frames'),
+            fps: 10,
+            steps: [],
+            delay: 0,
+            timeoutMs: 15_000,
+            signal: new AbortController().signal,
+          })
+          const diag = await voicePage.evaluate(() => (window as any).__voiceDiag())
+          expect(diag).toEqual({ onFreezeSawFrozen: true, voiceEndedByVirtualTimer: true })
+          // 3 frames while voicePlaying (t=0,100,200ms) + 1 frame advancing at t=300ms + 13 frames for ended (1.2s tail = 12 intervals)
+          expect(voiceRes.frameCount).toBe(17)
+        }
+        finally {
+          clearTimeout(finishTimer)
+        }
+      }
+      finally {
+        await new Promise<void>(r => voiceServer.close(() => r()))
+      }
     }
     finally {
       await browser.close()

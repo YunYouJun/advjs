@@ -22,6 +22,20 @@ export interface BrowserAudioBackend extends AudioBackend {
   createBusCapture: (bus: Exclude<AudioBus, 'master'>) => BrowserAudioBusCapture
 }
 
+interface DeterministicClockBridge {
+  isFrozen?: () => boolean
+  now?: () => number
+  onFreeze?: (cb: () => void) => () => void
+}
+
+function getDeterministicClock(): DeterministicClockBridge | undefined {
+  return (globalThis as { __advDeterministicClock?: DeterministicClockBridge }).__advDeterministicClock
+}
+
+function readClockNowMs(clock: DeterministicClockBridge | undefined): number {
+  return typeof clock?.now === 'function' ? clock.now() : performance.now()
+}
+
 /** The only DOM/Web Audio adapter. Neither Runtime nor the shared engine imports it. */
 export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = {}): BrowserAudioBackend {
   let context = options.context
@@ -162,19 +176,109 @@ export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = 
     const gain = playbackGain(bus, gainValue)
     const source = current.createMediaElementSource(media)
     source.connect(gain)
+    let virtualPlaying = false
+    let virtualStartedAtMs = 0
+    let virtualOffset = 0
+    let virtualCompleted = false
+    let virtualEndTimer: ReturnType<typeof setTimeout> | undefined
+    let unsubFreeze: (() => void) | undefined
+    let onPlaybackEnded: (() => void) | undefined
+
+    function resolveMediaDuration(): number | undefined {
+      if (Number.isFinite(media.duration) && media.duration >= 0)
+        return media.duration
+      if (typeof asset.duration === 'number' && Number.isFinite(asset.duration) && asset.duration >= 0)
+        return asset.duration
+      return undefined
+    }
+
+    function clearVirtual() {
+      if (virtualEndTimer !== undefined) {
+        clearTimeout(virtualEndTimer)
+        virtualEndTimer = undefined
+      }
+      unsubFreeze?.()
+      unsubFreeze = undefined
+    }
+
+    function startVirtualPlayback(clock: DeterministicClockBridge | undefined, durationSec: number) {
+      virtualPlaying = true
+      virtualStartedAtMs = readClockNowMs(clock)
+      if (!loop) {
+        const remainingMs = Math.max(0, (durationSec - virtualOffset) * 1000)
+        virtualEndTimer = setTimeout(() => {
+          virtualEndTimer = undefined
+          virtualPlaying = false
+          virtualCompleted = true
+          onPlaybackEnded?.()
+        }, remainingMs)
+      }
+    }
+
+    function handleNativeEnded() {
+      clearVirtual()
+      onPlaybackEnded?.()
+    }
+
     const mediaPlayback = commonPlayback(gain, {
-      currentTime: () => media.currentTime,
-      play: () => media.play(),
-      pause: () => media.pause(),
+      currentTime() {
+        const durationSec = resolveMediaDuration()
+        if (virtualCompleted)
+          return durationSec ?? virtualOffset
+        if (virtualPlaying) {
+          const elapsed = virtualOffset + Math.max(0, (readClockNowMs(getDeterministicClock()) - virtualStartedAtMs) / 1000)
+          return durationSec === undefined ? elapsed : Math.min(durationSec, elapsed)
+        }
+        return media.currentTime
+      },
+      play() {
+        if (virtualPlaying || virtualCompleted)
+          return
+        const clock = getDeterministicClock()
+        const durationSec = resolveMediaDuration()
+        if (clock?.isFrozen?.() && !loop && durationSec !== undefined) {
+          startVirtualPlayback(clock, durationSec)
+          return
+        }
+        if (!loop && typeof clock?.onFreeze === 'function') {
+          unsubFreeze?.()
+          unsubFreeze = clock.onFreeze(() => {
+            const frozenDuration = resolveMediaDuration()
+            if (virtualPlaying || virtualCompleted || frozenDuration === undefined)
+              return
+            virtualOffset = Math.min(frozenDuration, Number.isFinite(media.currentTime) ? Math.max(0, media.currentTime) : 0)
+            media.pause()
+            unsubFreeze = undefined
+            startVirtualPlayback(clock, frozenDuration)
+          })
+        }
+        return media.play()
+      },
+      pause() {
+        if (virtualPlaying) {
+          virtualOffset += Math.max(0, (readClockNowMs(getDeterministicClock()) - virtualStartedAtMs) / 1000)
+          const durationSec = resolveMediaDuration()
+          if (durationSec !== undefined)
+            virtualOffset = Math.min(durationSec, virtualOffset)
+          virtualPlaying = false
+          clearVirtual()
+          return
+        }
+        clearVirtual()
+        media.pause()
+      },
       stop() {
+        virtualPlaying = false
+        clearVirtual()
         media.pause()
         media.removeAttribute('src')
         media.load()
         source.disconnect()
-        media.removeEventListener('ended', mediaPlayback.ended)
+        media.removeEventListener('ended', handleNativeEnded)
       },
     })
-    media.addEventListener('ended', mediaPlayback.ended)
+    onPlaybackEnded = mediaPlayback.ended
+    media.addEventListener('ended', handleNativeEnded)
     try {
       await new Promise<void>((resolve, reject) => {
         function cleanup() {
@@ -301,6 +405,21 @@ export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = 
     let offset = 0
     let startedAt = 0
     let completed = false
+    let virtualPlaying = false
+    let virtualStartedAtMs = 0
+    let virtualEndTimer: ReturnType<typeof setTimeout> | undefined
+    let unsubFreeze: (() => void) | undefined
+    let onPlaybackEnded: (() => void) | undefined
+
+    function clearVirtual() {
+      if (virtualEndTimer !== undefined) {
+        clearTimeout(virtualEndTimer)
+        virtualEndTimer = undefined
+      }
+      unsubFreeze?.()
+      unsubFreeze = undefined
+    }
+
     function detach() {
       if (source) {
         source.onended = null
@@ -309,11 +428,41 @@ export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = 
         source = undefined
       }
     }
+
+    function startVirtualPlayback(clock: DeterministicClockBridge | undefined) {
+      const durationSec = Math.max(0, Number.isFinite(buffer.duration) ? buffer.duration : 0)
+      virtualPlaying = true
+      virtualStartedAtMs = readClockNowMs(clock)
+      if (!loop) {
+        const remainingMs = Math.max(0, (durationSec - offset) * 1000)
+        virtualEndTimer = setTimeout(() => {
+          virtualEndTimer = undefined
+          virtualPlaying = false
+          completed = true
+          onPlaybackEnded?.()
+        }, remainingMs)
+      }
+    }
+
     const bufferPlayback = commonPlayback(gain, {
-      currentTime: () => Math.min(buffer.duration, completed ? buffer.duration : offset + (source ? current.currentTime - startedAt : 0)),
+      currentTime() {
+        const durationSec = Math.max(0, Number.isFinite(buffer.duration) ? buffer.duration : 0)
+        if (completed)
+          return durationSec
+        if (virtualPlaying) {
+          const elapsed = offset + Math.max(0, (readClockNowMs(getDeterministicClock()) - virtualStartedAtMs) / 1000)
+          return loop && durationSec > 0 ? elapsed % durationSec : Math.min(durationSec, elapsed)
+        }
+        return Math.min(durationSec, offset + (source ? current.currentTime - startedAt : 0))
+      },
       play() {
-        if (source || completed)
+        if (source || virtualPlaying || completed)
           return
+        const clock = getDeterministicClock()
+        if (clock?.isFrozen?.()) {
+          startVirtualPlayback(clock)
+          return
+        }
         const next = current.createBufferSource()
         next.buffer = buffer
         next.loop = loop
@@ -322,24 +471,51 @@ export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = 
           if (source !== next)
             return
           source = undefined
+          clearVirtual()
           next.disconnect()
           completed = true
           bufferPlayback.ended()
         }
         source = next
         startedAt = current.currentTime
+        if (typeof clock?.onFreeze === 'function') {
+          unsubFreeze?.()
+          unsubFreeze = clock.onFreeze(() => {
+            if (!source || completed)
+              return
+            const durationSec = Math.max(0, Number.isFinite(buffer.duration) ? buffer.duration : 0)
+            offset = Math.min(durationSec, offset + Math.max(0, current.currentTime - startedAt))
+            detach()
+            unsubFreeze = undefined
+            startVirtualPlayback(clock)
+          })
+        }
         next.start(0, Math.min(offset, Math.max(0, buffer.duration - 0.001)))
       },
       pause() {
+        if (virtualPlaying) {
+          offset += Math.max(0, (readClockNowMs(getDeterministicClock()) - virtualStartedAtMs) / 1000)
+          if (loop && buffer.duration)
+            offset %= buffer.duration
+          virtualPlaying = false
+          clearVirtual()
+          return
+        }
         if (!source)
           return
         offset += current.currentTime - startedAt
         if (loop && buffer.duration)
           offset %= buffer.duration
+        clearVirtual()
         detach()
       },
-      stop: detach,
+      stop() {
+        virtualPlaying = false
+        clearVirtual()
+        detach()
+      },
     })
+    onPlaybackEnded = bufferPlayback.ended
     return bufferPlayback.playback
   }
 

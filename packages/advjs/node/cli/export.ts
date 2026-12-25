@@ -426,8 +426,14 @@ async function exportVideo(options: Options) {
       }
       await page.addStyleTag({ content: '#__advjs-devtools-container__ { display: none !important }' })
       if (mode === 'frames' && timeline === 'deterministic' && framesTempDir) {
-        if (start)
+        if (start) {
           await page.locator(start).click()
+        }
+        else {
+          await page.evaluate(async () => {
+            await (window as any).$adv?.$audio?.unlock?.()
+          })
+        }
         await page.waitForFunction(() => {
           const state = (window as any).$adv?.store?.state
           return Boolean(state?.cursor?.nodeId && state.status !== 'idle')
