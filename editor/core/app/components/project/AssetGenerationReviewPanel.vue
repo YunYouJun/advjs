@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AGUIButton from '@advjs/gui/components/button/AGUIButton.vue'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAssetGenerationReview } from '../../composables/useAssetGenerationReview'
 
 withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
@@ -8,33 +8,47 @@ withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
 const { locale } = useEditorLocale()
 const zh = computed(() => locale.value === 'zh-CN')
 const review = useAssetGenerationReview()
+const confirmReplace = ref(false)
 
 const selected = computed(() => review.selectedEntry.value)
 const task = computed(() => selected.value?.task)
+const hasValidationErrors = computed(() => Boolean(selected.value?.validationErrors.length))
+const existingAsset = computed(() => review.existingManifestAsset.value)
+
+watch(() => selected.value?.task.id, () => {
+  confirmReplace.value = false
+})
+
 const hasBlockingJob = computed(() => {
   const t = task.value
-  if (!t)
+  if (!t || hasValidationErrors.value)
     return false
   return t.status === 'running' || t.status === 'unknown' || t.chargeState === 'reserved' || t.chargeState === 'unknown' || t.reservedCostMicros !== undefined
 })
 const canReviewCandidates = computed(() => {
   const t = task.value
-  if (!t || hasBlockingJob.value)
+  if (!t || hasValidationErrors.value || hasBlockingJob.value)
     return false
   return !['accepted', 'registered', 'cancelled'].includes(t.status)
 })
 const canRegister = computed(() => {
   const t = task.value
-  if (!t)
+  if (!t || hasValidationErrors.value)
     return false
-  return t.status === 'accepted' && t.candidates.some(c => c.status === 'accepted')
+  return t.status === 'accepted' && Array.isArray(t.candidates) && t.candidates.some(c => c.status === 'accepted')
 })
 const canCancel = computed(() => {
   const t = task.value
-  if (!t)
+  if (!t || hasValidationErrors.value)
     return false
   return ['planned', 'running', 'unknown', 'failed', 'generated', 'reviewed'].includes(t.status)
 })
+
+async function handleRegister() {
+  const ok = await review.registerAccepted({ replaceExisting: existingAsset.value ? confirmReplace.value : false })
+  if (ok)
+    confirmReplace.value = false
+}
 
 function statusIcon(status: string): string {
   switch (status) {
@@ -102,7 +116,28 @@ function statusClass(status: string): string {
         </button>
       </aside>
 
-      <div v-if="task" class="task-detail">
+      <div v-if="task && hasValidationErrors" class="task-detail" data-testid="invalid-task-detail">
+        <header class="task-header">
+          <div class="task-header-main">
+            <h3 class="task-title">
+              {{ task.assetId }}
+            </h3>
+            <span class="task-badge is-error">
+              <span class="i-ri-error-warning-line" aria-hidden="true" />
+              {{ zh ? '无效任务' : 'invalid' }}
+            </span>
+          </div>
+        </header>
+        <p class="task-error" role="alert">
+          <span class="i-ri-alert-line" aria-hidden="true" />
+          {{ selected?.validationErrors.join(' · ') }}
+        </p>
+        <p class="task-prompt">
+          {{ selected?.path }}
+        </p>
+      </div>
+
+      <div v-else-if="task" class="task-detail">
         <header class="task-header">
           <div class="task-header-main">
             <h3 class="task-title">
@@ -113,7 +148,7 @@ function statusClass(status: string): string {
               {{ task.status }}
             </span>
             <span class="task-meta-chip">{{ task.kind }}</span>
-            <span class="task-meta-chip">{{ task.target.width }}×{{ task.target.height }}</span>
+            <span v-if="task.target" class="task-meta-chip">{{ task.target.width }}×{{ task.target.height }}</span>
             <span v-if="task.chargeState" class="task-meta-chip">{{ task.chargeState }}</span>
           </div>
 
@@ -122,10 +157,13 @@ function statusClass(status: string): string {
               v-if="canRegister"
               theme="primary"
               icon="i-ri-save-line"
+              :disabled="Boolean(existingAsset && !confirmReplace)"
               :loading="review.busy.value"
-              @click="review.registerAccepted()"
+              @click="handleRegister"
             >
-              {{ zh ? '确认入库到清单' : 'Register to manifest' }}
+              {{ existingAsset
+                ? (zh ? '确认替换并入库' : 'Replace & register')
+                : (zh ? '确认入库到清单' : 'Register to manifest') }}
             </AGUIButton>
             <AGUIButton
               v-if="canCancel"
@@ -138,14 +176,21 @@ function statusClass(status: string): string {
           </div>
         </header>
 
+        <div v-if="canRegister && existingAsset" class="task-warning" role="status" data-testid="asset-collision-warning">
+          <span class="i-ri-alert-line" aria-hidden="true" />
+          <label class="collision-confirm">
+            <input v-model="confirmReplace" type="checkbox">
+            <span>
+              {{ zh
+                ? `清单中已存在同 ID 素材（${existingAsset.path}）。确认替换已有素材？`
+                : `Asset ID already exists (${existingAsset.path}). Confirm replacing the existing entry?` }}
+            </span>
+          </label>
+        </div>
+
         <p v-if="review.error.value" class="task-error" role="alert">
           <span class="i-ri-error-warning-line" aria-hidden="true" />
           {{ review.error.value }}
-        </p>
-
-        <p v-if="selected?.validationErrors.length" class="task-error" role="alert">
-          <span class="i-ri-alert-line" aria-hidden="true" />
-          {{ selected.validationErrors.join(' · ') }}
         </p>
 
         <p v-if="hasBlockingJob" class="task-warning" role="status">
@@ -386,6 +431,12 @@ function statusClass(status: string): string {
   color: var(--agui-c-success-text);
   background: var(--agui-c-bg-soft);
   border: 1px solid var(--agui-c-divider);
+}
+.collision-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
 }
 .task-prompt {
   margin: 0;

@@ -100,7 +100,7 @@ function openSettings() {
         class="year-chip"
         :class="{ 'is-here': year.id === chapterId }"
         :aria-label="`${t.life.age(yearNumber(year.id))} ${year.name ?? ''}`"
-        @click="selectFork(i, yearNumber(year.id))"
+        @click="selectFork(i + 1, yearNumber(year.id))"
       >
         <b>{{ yearNumber(year.id) }}</b> {{ year.name ?? '' }}
       </button>

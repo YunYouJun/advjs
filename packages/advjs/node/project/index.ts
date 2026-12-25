@@ -348,7 +348,7 @@ export async function loadProject(options: LoadProjectOptions = {}): Promise<Loa
   const contentRoot = safeRelativeRoot(root, options.contentRoot ?? config.root)
   if (options.contentRoot)
     config = { ...config, root: contentRoot }
-  const { files, filePaths } = await collectProjectFiles(root, realRoot, [contentRoot, 'public', 'pages', 'layouts', 'components', 'styles', 'client'])
+  const { files, filePaths } = await collectProjectFiles(root, realRoot, [contentRoot, '.adv/generated/tasks', 'public', 'pages', 'layouts', 'components', 'styles', 'client'])
   const virtualFiles: string[] = []
   const setVirtualConfig = (path: string, value: unknown) => {
     files.set(path, stableJson(value) ?? '{}')

@@ -14,7 +14,7 @@ import { dirname, join, resolve } from 'pathe'
 import { t } from './i18n'
 import { runCliCommand } from './output'
 import { AUDIO_STEM_BUSES, startCapture, startFrameCapture, startStemCapture } from './video/capture'
-import { parseBatchRoutes, writePostProductionSidecars } from './video/post'
+import { parseBatchRoutes, renderPostProductionSidecars, writePostProductionSidecars } from './video/post'
 import { parseRoute, playRoute } from './video/route'
 import { captureDeterministicFrames, DETERMINISTIC_CLOCK_INIT_SCRIPT } from './video/timeline'
 
@@ -322,6 +322,7 @@ export async function publishExportArtifacts(params: {
   output: string
   recordTemp?: string
   record?: string
+  sidecars?: Array<{ key: string, temp: string, target: string }>
   stemsTempDir?: string
   stems?: string
   framesTempDir?: string
@@ -343,12 +344,29 @@ export async function publishExportArtifacts(params: {
       await recordCreated(dst)
     }
   }
+  const reserved = new Set<string>()
+  const assertUniqueTarget = (target: string) => {
+    const full = resolve(target)
+    if (reserved.has(full))
+      throw new Error(`Duplicate export output destination: ${full}`)
+    reserved.add(full)
+  }
   try {
+    assertUniqueTarget(params.output)
+    if (params.record)
+      assertUniqueTarget(params.record)
+    for (const sidecar of params.sidecars ?? [])
+      assertUniqueTarget(sidecar.target)
+
     await publishExclusiveFile(params.videoTemp, params.output)
     await recordCreated(params.output)
     if (params.record && params.recordTemp) {
       await publishExclusiveFile(params.recordTemp, params.record)
       await recordCreated(params.record)
+    }
+    for (const sidecar of params.sidecars ?? []) {
+      await publishExclusiveFile(sidecar.temp, sidecar.target)
+      await recordCreated(sidecar.target)
     }
     if (params.stems && params.stemsTempDir)
       await publishDirectoryFiles(params.stemsTempDir, params.stems)
@@ -384,6 +402,16 @@ async function exportVideo(options: Options) {
     throw new Error(`Output already exists: ${output}`)
   if (record && existsSync(record))
     throw new Error(`Record already exists: ${record}`)
+  const requestedSidecars = [srt, ass, chapters, edl, fcpxml].filter((p): p is string => Boolean(p))
+  const seenSidecars = new Set<string>([resolve(output), ...(record ? [resolve(record)] : [])])
+  for (const sidecarPath of requestedSidecars) {
+    const resolvedSidecar = resolve(sidecarPath)
+    if (seenSidecars.has(resolvedSidecar))
+      throw new Error(`Duplicate export output destination: ${resolvedSidecar}`)
+    if (existsSync(resolvedSidecar))
+      throw new Error(`Sidecar output already exists: ${resolvedSidecar}`)
+    seenSidecars.add(resolvedSidecar)
+  }
   if (stems && existsSync(stems)) {
     const existing = await readdir(stems)
     if (existing.length > 0)
@@ -512,7 +540,7 @@ async function exportVideo(options: Options) {
           await page.locator(start).click()
         else if (!await page.evaluate(() => (window as any).$adv.$audio.unlock()))
           throw new Error('Cannot unlock player audio. Use --start from the title page.')
-        playback = await playRoute(page, steps, delay, signal, until, { collectRecord: shouldCollectRecord })
+        playback = await playRoute(page, steps, delay, signal, until, { collectRecord: shouldCollectRecord, startedAt })
         if (finishFrames) {
           const frames = await finishFrames()
           frameCount = frames.frameCount
@@ -552,27 +580,43 @@ async function exportVideo(options: Options) {
       recordTemp = join(dir, 'record.json')
       await writeFile(recordTemp, `${JSON.stringify(playback.record, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
     }
+    let sidecarsToPublish: Array<{ key: string, temp: string, target: string }> | undefined
+    let postSidecars: Record<string, string> | undefined
+    if (wantsPost) {
+      if (!playback?.record)
+        throw new Error('Missing execution record required for post-production sidecars')
+      const renderedSidecars = renderPostProductionSidecars(
+        playback.record,
+        { srt, ass, chapters, edl, fcpxml },
+        {
+          fps,
+          width,
+          height,
+          mediaPath: resolve(output),
+          excludePaths: [resolve(output), ...(record ? [resolve(record)] : [])],
+        },
+      )
+      sidecarsToPublish = []
+      postSidecars = {}
+      for (const item of renderedSidecars) {
+        const tempPath = join(dir, `sidecar-${item.key}.tmp`)
+        await writeFile(tempPath, item.content, { encoding: 'utf8', flag: 'wx' })
+        sidecarsToPublish.push({ key: item.key, temp: tempPath, target: item.target })
+        postSidecars[item.key] = item.target
+      }
+    }
     signal.throwIfAborted()
     await publishExportArtifacts({
       videoTemp: result,
       output,
       recordTemp,
       record,
+      sidecars: sidecarsToPublish,
       stemsTempDir,
       stems,
       framesTempDir: framesTargetDir ? framesTempDir : undefined,
       framesDir: framesTargetDir,
     })
-    let postSidecars: Record<string, string> | undefined
-    if (wantsPost) {
-      if (!playback?.record)
-        throw new Error('Missing execution record required for post-production sidecars')
-      postSidecars = await writePostProductionSidecars(
-        playback.record,
-        { srt, ass, chapters, edl, fcpxml },
-        { fps, width, height },
-      )
-    }
     const summary = playback
       ? (({ record: _executionRecord, ...rest }) => rest)(playback)
       : deterministicSummary!
@@ -651,6 +695,7 @@ export function installExportCommand(cli: Argv) {
       .option('chapters', { type: 'string', describe: t('export.chapters') })
       .option('edl', { type: 'string', describe: t('export.edl') })
       .option('fcpxml', { type: 'string', describe: t('export.fcpxml') })
+      .option('media', { type: 'string', describe: 'Optional recorded video path referenced by FCPXML media-rep' })
       .option('fps', { type: 'number', default: 30, describe: t('export.fps') })
       .option('width', { type: 'number', default: 1920 })
       .option('height', { type: 'number', default: 1080 })
@@ -668,20 +713,23 @@ export function installExportCommand(cli: Argv) {
           }
           if (!Object.values(outputs).some(Boolean))
             throw new Error('Specify at least one output: --srt, --ass, --chapters, --edl, or --fcpxml')
-          const record = parseExecutionRecord(JSON.parse(await readFile(argv.record, 'utf8')))
+          const recordPath = resolve(argv.record)
+          const record = parseExecutionRecord(JSON.parse(await readFile(recordPath, 'utf8')))
           const written = await writePostProductionSidecars(record, outputs, {
             fps: argv.fps,
             width: argv.width,
             height: argv.height,
             title: argv.title,
+            mediaPath: argv.media,
+            excludePaths: [recordPath],
           })
-          return { record: resolve(argv.record), written }
+          return { record: recordPath, written }
         },
       })
       if (data && !argv.json)
         consola.success(t('export.post_saved'), Object.values(data.written).join(', '))
     })
-    .option('url', { type: 'string', demandOption: true, describe: t('export.url') })
+    .option('url', { type: 'string', describe: t('export.url') })
     .option('output', { type: 'string', default: 'dist/videos/game.webm' })
     .option('mode', { type: 'string', default: 'realtime', choices: ['realtime', 'frames'] as const, describe: t('export.mode') })
     .option('timeline', { type: 'string', default: 'realtime', choices: ['realtime', 'deterministic'] as const, describe: t('export.timeline') })
@@ -702,11 +750,19 @@ export function installExportCommand(cli: Argv) {
     .option('height', { type: 'number', default: 1080 })
     .option('audio-offset', { type: 'number', default: 0, describe: t('export.offset') })
     .option('delay', { type: 'number', default: 2000, describe: t('export.delay') })
-    .option('timeout', { type: 'number', default: 3600, describe: t('export.timeout') }), async (argv) => {
+    .option('timeout', { type: 'number', default: 3600, describe: t('export.timeout') })
+    .check((argv) => {
+      if (argv._[1] === 'post')
+        return true
+      if (!argv.url || !String(argv.url).trim())
+        throw new Error('Missing required argument: url')
+      return true
+    }), async (argv) => {
     if (argv._[1] === 'post')
       return
     const opts: Options = {
       ...argv,
+      url: String(argv.url),
       mode: argv.mode as VideoExportMode,
       timeline: argv.timeline as VideoExportTimeline,
       keepFrames: argv['keep-frames'],

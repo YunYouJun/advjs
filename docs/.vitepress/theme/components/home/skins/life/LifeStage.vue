@@ -12,9 +12,19 @@ defineProps<{ still?: boolean }>()
 const LifeAiLayer = defineAsyncComponent(() => import('../../ai/LifeAiLayer.vue'))
 
 const t = useHomeCopy()
-const { current, currentId, choices, choiceClass, said, typed, instant, auto, variables, next, choose } = usePlayer()
+const { current, currentId, chapterId, choices, choiceClass, said, typed, instant, auto, variables, next, choose } = usePlayer()
 const ai = useAiMode()
 const aiOn = computed(() => !!ai?.on.value && ai.mode.value === 'life-sim')
+const hasAiFreeInput = computed(() => {
+  if (!aiOn.value)
+    return false
+  const run = ai?.run.value
+  if (!run || run.status.value !== 'playing')
+    return false
+  if (run.segments.value.length === 0 && chapterId.value === 'birth')
+    return true
+  return choices.value.length > 0 && run.openChapter.value === chapterId.value
+})
 
 const age = computed(() => typeof variables.value.age === 'number' ? variables.value.age : 0)
 const health = computed(() => typeof variables.value.health === 'number' ? variables.value.health : undefined)
@@ -83,7 +93,7 @@ function toggleAi() {
       <span v-for="trait in traits" :key="`t-${trait}`" class="tag is-trait">{{ trait }}</span>
     </div>
 
-    <div class="body">
+    <div class="body" :class="{ 'has-ai-input': hasAiFreeInput }">
       <Transition name="fade" mode="out-in">
         <div v-if="current?.kind === 'scene'" :key="currentId" class="scene-card" @click="next">
           <p class="place">
@@ -316,6 +326,10 @@ function toggleAi() {
   z-index: 2;
   display: grid;
   gap: 10px;
+}
+
+.body.has-ai-input {
+  padding-bottom: 58px;
 }
 
 .scene-card,

@@ -1,5 +1,7 @@
 import type { ExecutionRecord, RouteStep } from './route'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, stat, unlink, writeFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 import { dirname, resolve } from 'pathe'
 
 export interface PostProductionOptions {
@@ -9,6 +11,8 @@ export interface PostProductionOptions {
   title?: string
   minCueMs?: number
   tailMs?: number
+  mediaPath?: string
+  excludePaths?: string[]
 }
 
 export interface SubtitleCue {
@@ -143,8 +147,10 @@ function escapeXml(value: string): string {
 }
 
 function resolveDurationMs(record: ExecutionRecord, tailMs: number): number {
+  if (typeof record.durationMs === 'number' && Number.isFinite(record.durationMs) && record.durationMs > 0)
+    return Math.max(1, Math.round(record.durationMs))
   const lastElapsed = record.timeline.at(-1)?.elapsedMs ?? 0
-  return Math.max(record.durationMs ?? 0, lastElapsed + tailMs, 1000)
+  return Math.max(lastElapsed + tailMs, 1000)
 }
 
 export function extractSubtitleCues(record: ExecutionRecord, options: PostProductionOptions = {}): SubtitleCue[] {
@@ -163,9 +169,9 @@ export function extractSubtitleCues(record: ExecutionRecord, options: PostProduc
       continue
     const startMs = clampMs(stop.elapsedMs)
     const nextElapsed = timeline[i + 1]?.elapsedMs
-    let endMs = nextElapsed !== undefined ? clampMs(nextElapsed) : Math.max(totalDurationMs, startMs + tailMs)
+    let endMs = nextElapsed !== undefined ? clampMs(nextElapsed) : Math.max(startMs + 1, totalDurationMs)
     if (endMs < startMs + minCueMs)
-      endMs = startMs + minCueMs
+      endMs = nextElapsed !== undefined ? startMs + minCueMs : Math.min(Math.max(startMs + 1, totalDurationMs), startMs + minCueMs)
     if (nextElapsed !== undefined && endMs > clampMs(nextElapsed))
       endMs = Math.max(startMs + 1, clampMs(nextElapsed))
     cues.push({
@@ -389,22 +395,43 @@ export function generateFcpxml(record: ExecutionRecord, options: PostProductionO
     }),
   ]
 
+  const hasMedia = Boolean(options.mediaPath?.trim())
+  const mediaSrc = hasMedia ? escapeXml(pathToFileURL(resolve(options.mediaPath!)).href) : ''
+  const resources = [
+    `    <format id="r1" name="FFVideoFormat${width}x${height}p${fps}" frameDuration="1/${fps}s" width="${width}" height="${height}"/>`,
+    ...(hasMedia
+      ? [
+          `    <asset id="r2" name="${escapeXml(title)}" start="0s" duration="${durationFrames}/${fps}s" hasVideo="1" hasAudio="1" format="r1">`,
+          `      <media-rep kind="original-media" src="${mediaSrc}"/>`,
+          '    </asset>',
+        ]
+      : []),
+  ]
+  const spineClip = hasMedia
+    ? [
+        `            <asset-clip ref="r2" offset="0s" name="${escapeXml(title)}" start="0s" duration="${durationFrames}/${fps}s">`,
+        ...markerElements,
+        '            </asset-clip>',
+      ]
+    : [
+        `            <gap name="${escapeXml(title)}" offset="0s" duration="${durationFrames}/${fps}s" start="0s">`,
+        ...markerElements,
+        '            </gap>',
+      ]
+
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!DOCTYPE fcpxml>',
     '<fcpxml version="1.10">',
     '  <resources>',
-    `    <format id="r1" name="FFVideoFormat${width}x${height}p${fps}" frameDuration="1/${fps}s" width="${width}" height="${height}"/>`,
-    `    <asset id="r2" name="${escapeXml(title)}" start="0s" duration="${durationFrames}/${fps}s" hasVideo="1" hasAudio="1" format="r1"/>`,
+    ...resources,
     '  </resources>',
     '  <library>',
     `    <event name="${escapeXml(title)}">`,
     `      <project name="${escapeXml(title)}">`,
     `        <sequence format="r1" duration="${durationFrames}/${fps}s" tcStart="0s" tcFormat="NDF">`,
     '          <spine>',
-    `            <asset-clip ref="r2" offset="0s" name="${escapeXml(title)}" start="0s" duration="${durationFrames}/${fps}s">`,
-    ...markerElements,
-    '            </asset-clip>',
+    ...spineClip,
     '          </spine>',
     '        </sequence>',
     '      </project>',
@@ -446,12 +473,19 @@ export function parseBatchRoutes(input: unknown): BatchRouteEntry[] {
   return entries
 }
 
-export async function writePostProductionSidecars(
+export interface RenderedSidecar {
+  key: keyof PostProductionOutputs
+  target: string
+  content: string
+}
+
+export function renderPostProductionSidecars(
   record: ExecutionRecord,
   outputs: PostProductionOutputs,
   options: PostProductionOptions = {},
-): Promise<Record<string, string>> {
-  const written: Record<string, string> = {}
+): RenderedSidecar[] {
+  const excluded = new Set((options.excludePaths ?? []).map(p => resolve(p)))
+  const seen = new Set<string>()
   const jobs: Array<[keyof PostProductionOutputs, string | undefined, () => string]> = [
     ['srt', outputs.srt, () => generateSrt(record, options)],
     ['ass', outputs.ass, () => generateAss(record, options)],
@@ -462,13 +496,55 @@ export async function writePostProductionSidecars(
     ['fcpxml', outputs.fcpxml, () => generateFcpxml(record, options)],
   ]
 
+  const rendered: RenderedSidecar[] = []
   for (const [key, target, render] of jobs) {
     if (!target)
       continue
     const full = resolve(target)
-    await mkdir(dirname(full), { recursive: true })
-    await writeFile(full, render(), 'utf8')
-    written[key] = full
+    if (excluded.has(full))
+      throw new Error(`Sidecar output cannot overwrite reserved path: ${full}`)
+    if (seen.has(full))
+      throw new Error(`Duplicate sidecar output destination: ${full}`)
+    seen.add(full)
+    rendered.push({ key, target: full, content: render() })
   }
-  return written
+  return rendered
+}
+
+export async function writePostProductionSidecars(
+  record: ExecutionRecord,
+  outputs: PostProductionOutputs,
+  options: PostProductionOptions = {},
+): Promise<Record<string, string>> {
+  const rendered = renderPostProductionSidecars(record, outputs, options)
+  for (const item of rendered) {
+    if (existsSync(item.target))
+      throw new Error(`Sidecar output already exists: ${item.target}`)
+  }
+
+  const written: Record<string, string> = {}
+  const created: Array<{ path: string, ino: bigint, dev: bigint }> = []
+  try {
+    for (const item of rendered) {
+      await mkdir(dirname(item.target), { recursive: true })
+      await writeFile(item.target, item.content, { encoding: 'utf8', flag: 'wx' })
+      const info = await stat(item.target, { bigint: true })
+      created.push({ path: item.target, ino: info.ino, dev: info.dev })
+      written[item.key] = item.target
+    }
+    return written
+  }
+  catch (error) {
+    for (const entry of created.reverse()) {
+      try {
+        const current = await stat(entry.path, { bigint: true })
+        if (current.ino === entry.ino && current.dev === entry.dev)
+          await unlink(entry.path)
+      }
+      catch {
+        // Ignore rollback cleanup errors if already removed.
+      }
+    }
+    throw error
+  }
 }

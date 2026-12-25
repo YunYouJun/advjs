@@ -410,7 +410,12 @@ export function inspectStageDom(root: ParentNode, status: string): RawDomStageIn
 
   const fxPreset = tintEl?.dataset.fxPreset || 'none'
   const cameraTransform = viewportEl ? (getComputedStyle(viewportEl).transform || 'none') : 'none'
-  const cameraShaking = Boolean(viewportEl?.classList.contains('is-shaking') || stageEl?.classList.contains('is-shaking'))
+  const cameraShaking = Boolean(
+    viewportEl?.classList.contains('is-camera-shaking')
+    || viewportEl?.classList.contains('is-shaking')
+    || stageEl?.classList.contains('is-camera-shaking')
+    || stageEl?.classList.contains('is-shaking'),
+  )
   const flashVisible = Boolean(flashEl && isVisibleElement(flashEl))
 
   return {

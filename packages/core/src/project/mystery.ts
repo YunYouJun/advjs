@@ -37,6 +37,12 @@ export interface AnalyzeMysteryInput {
   sourceMapNodes?: Record<string, { path: string, line?: number }>
 }
 
+interface ClueCheck {
+  path: string
+  clueId: string
+  requiresPositive: boolean
+}
+
 const CLUE_VAR_RE = /^clue_\w+$/iu
 const CLUES_PROP_RE = /^clues\.(\w+)$/iu
 
@@ -56,32 +62,21 @@ function clueIdFromVarPath(path: string): string | undefined {
 
 function matchKey(target: string, candidates: ReadonlySet<string>): boolean {
   const lower = normalizeClueKey(target)
-  if (candidates.has(lower))
+  const stripped = lower.startsWith('clues.') ? lower.slice(6) : lower
+  if (candidates.has(lower) || candidates.has(stripped))
     return true
-  if (lower.startsWith('clue_') && candidates.has(lower.slice(5)))
+  if (stripped.startsWith('clue_') && candidates.has(stripped.slice(5)))
     return true
-  if (!lower.startsWith('clue_') && candidates.has(`clue_${lower}`))
+  if (!stripped.startsWith('clue_') && candidates.has(`clue_${stripped}`))
     return true
   return false
 }
 
-function collectExpressionVariables(expr: RuntimeExpression | undefined, out: string[] = []): string[] {
-  if (!expr)
-    return out
-  if (expr.type === 'variable') {
-    out.push(expr.path.join('.'))
-  }
-  else if (expr.type === 'unary') {
-    collectExpressionVariables(expr.argument, out)
-  }
-  else if (expr.type === 'binary') {
-    collectExpressionVariables(expr.left, out)
-    collectExpressionVariables(expr.right, out)
-  }
-  return out
+function isFalsyLiteral(value: unknown): boolean {
+  return value === false || value === 0 || value === '' || value === null || value === undefined
 }
 
-function isTruthyGrant(value: unknown): boolean {
+function isTruthyLiteral(value: unknown): boolean {
   if (value === true)
     return true
   if (typeof value === 'number')
@@ -91,9 +86,90 @@ function isTruthyGrant(value: unknown): boolean {
   return false
 }
 
+function collectClueChecks(expr: RuntimeExpression | undefined, negated = false, out: ClueCheck[] = []): ClueCheck[] {
+  if (!expr)
+    return out
+  if (expr.type === 'variable') {
+    const path = expr.path.join('.')
+    const clueId = clueIdFromVarPath(path)
+    if (clueId)
+      out.push({ path, clueId, requiresPositive: !negated })
+    return out
+  }
+  if (expr.type === 'unary') {
+    if (expr.operator === '!')
+      return collectClueChecks(expr.argument, !negated, out)
+    return collectClueChecks(expr.argument, negated, out)
+  }
+  if (expr.type === 'binary') {
+    const op = expr.operator
+    if (op === '==' || op === '!=') {
+      const isEq = op === '=='
+      const leftVar = expr.left.type === 'variable' ? expr.left.path.join('.') : undefined
+      const rightVar = expr.right.type === 'variable' ? expr.right.path.join('.') : undefined
+      const leftLit = expr.left.type === 'literal' ? expr.left.value : undefined
+      const rightLit = expr.right.type === 'literal' ? expr.right.value : undefined
+
+      if (leftVar && expr.right.type === 'literal') {
+        const clueId = clueIdFromVarPath(leftVar)
+        if (clueId) {
+          const expectsPositive = isEq ? isTruthyLiteral(rightLit) : isFalsyLiteral(rightLit)
+          out.push({ path: leftVar, clueId, requiresPositive: negated ? !expectsPositive : expectsPositive })
+          return out
+        }
+      }
+      if (rightVar && expr.left.type === 'literal') {
+        const clueId = clueIdFromVarPath(rightVar)
+        if (clueId) {
+          const expectsPositive = isEq ? isTruthyLiteral(leftLit) : isFalsyLiteral(leftLit)
+          out.push({ path: rightVar, clueId, requiresPositive: negated ? !expectsPositive : expectsPositive })
+          return out
+        }
+      }
+    }
+    if (op === '>' || op === '>=') {
+      if (expr.left.type === 'variable' && expr.right.type === 'literal' && typeof expr.right.value === 'number') {
+        const path = expr.left.path.join('.')
+        const clueId = clueIdFromVarPath(path)
+        if (clueId) {
+          const requiresPositive = expr.right.value >= 0 ? !negated : false
+          out.push({ path, clueId, requiresPositive })
+          return out
+        }
+      }
+    }
+    if (op === '<' || op === '<=') {
+      if (expr.left.type === 'variable' && expr.right.type === 'literal' && typeof expr.right.value === 'number') {
+        const path = expr.left.path.join('.')
+        const clueId = clueIdFromVarPath(path)
+        if (clueId) {
+          const expectsAbsence = (op === '<=' && expr.right.value <= 0) || (op === '<' && expr.right.value <= 1)
+          out.push({ path, clueId, requiresPositive: expectsAbsence ? negated : !negated })
+          return out
+        }
+      }
+    }
+    collectClueChecks(expr.left, negated, out)
+    collectClueChecks(expr.right, negated, out)
+  }
+  return out
+}
+
+function isTruthyGrant(value: unknown): boolean {
+  return isTruthyLiteral(value)
+}
+
+function isPositiveIncrement(action: RuntimeActionCall): boolean {
+  const by = action.args?.by
+  if (by === undefined)
+    return true
+  return typeof by === 'number' && by > 0
+}
+
 function inspectActions(
   actions: readonly RuntimeActionCall[] | undefined,
-  grantedMap: Map<string, string>,
+  grantedFlagPaths: Map<string, string>,
+  grantedInventoryClues: Map<string, string>,
   onClueSeen: () => void,
 ) {
   for (const action of actions ?? []) {
@@ -105,15 +181,21 @@ function inspectActions(
     const fromPath = clueIdFromVarPath(key)
     if (fromPath) {
       onClueSeen()
-      if (action.type === 'variables/set' && isTruthyGrant(action.args?.value))
-        grantedMap.set(normalizeClueKey(fromPath), fromPath)
+      const normalizedPath = normalizeClueKey(key)
+      if (
+        (action.type === 'variables/set' && isTruthyGrant(action.args?.value))
+        || action.type === 'variables/toggle'
+        || (action.type === 'variables/increment' && isPositiveIncrement(action))
+      ) {
+        grantedFlagPaths.set(normalizedPath, key)
+      }
       continue
     }
     if (key === 'clues' && (action.type === 'variables/push-unique' || action.type === 'variables/push')) {
       const value = action.args?.value
       if (typeof value === 'string' && value.trim()) {
         onClueSeen()
-        grantedMap.set(normalizeClueKey(value), value.trim())
+        grantedInventoryClues.set(normalizeClueKey(value), value.trim())
       }
     }
   }
@@ -122,15 +204,16 @@ function inspectActions(
 /**
  * Static analyzer for mystery / detective visual novels.
  * Checks character dossier hygiene (secret visibility, duplicate clue/red-herring conflicts)
- * and closed-loop clue flow (every clue checked in a deduction condition must be obtainable,
- * and declared/granted clues should not drift out of sync).
+ * and closed-loop clue flow (every positive clue flag check must be obtainable via its exact
+ * runtime variable path, and declared/granted clues should not drift out of sync).
  */
 export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnalysisResult {
   const diagnostics: MysteryDiagnostic[] = []
   const declaredClues = new Map<string, { label: string, characterId: string, file?: string }>()
   const declaredRedHerrings = new Map<string, { label: string, characterId: string, file?: string }>()
-  const grantedClues = new Map<string, string>()
-  const checkedClues = new Map<string, { label: string, file?: string, line?: number }>()
+  const grantedFlagPaths = new Map<string, string>()
+  const grantedInventoryClues = new Map<string, string>()
+  const checkedFlags = new Map<string, { path: string, label: string, requiresPositive: boolean, file?: string, line?: number }>()
 
   let detected = false
   const markDetected = () => {
@@ -209,23 +292,46 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
     if (CLUE_VAR_RE.test(key)) {
       markDetected()
       if (isTruthyGrant(value))
-        grantedClues.set(normalizeClueKey(key), key)
+        grantedFlagPaths.set(normalizeClueKey(key), key)
     }
     else if (key === 'clues') {
       if (Array.isArray(value)) {
         for (const item of value) {
           if (typeof item === 'string' && item.trim()) {
             markDetected()
-            grantedClues.set(normalizeClueKey(item), item.trim())
+            grantedInventoryClues.set(normalizeClueKey(item), item.trim())
           }
         }
       }
       else if (value && typeof value === 'object') {
         for (const [clueKey, flag] of Object.entries(value as Record<string, unknown>)) {
           markDetected()
+          const flagPath = `clues.${clueKey}`
           if (isTruthyGrant(flag))
-            grantedClues.set(normalizeClueKey(clueKey), clueKey)
+            grantedFlagPaths.set(normalizeClueKey(flagPath), flagPath)
         }
+      }
+    }
+  }
+
+  const recordChecks = (expr: RuntimeExpression | undefined, file?: string, line?: number) => {
+    for (const check of collectClueChecks(expr)) {
+      markDetected()
+      const key = normalizeClueKey(check.path)
+      const existing = checkedFlags.get(key)
+      if (!existing) {
+        checkedFlags.set(key, {
+          path: check.path,
+          label: check.clueId,
+          requiresPositive: check.requiresPositive,
+          file,
+          line,
+        })
+      }
+      else if (check.requiresPositive && !existing.requiresPositive) {
+        existing.requiresPositive = true
+        existing.file = file ?? existing.file
+        existing.line = line ?? existing.line
       }
     }
   }
@@ -241,31 +347,15 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
         const nodeKey = `${chapterId}#${nodeId}`
         const loc = input.sourceMapNodes?.[nodeKey]
 
-        inspectActions(node.actions, grantedClues, markDetected)
-        for (const varPath of collectExpressionVariables(node.when)) {
-          const clueId = clueIdFromVarPath(varPath)
-          if (clueId) {
-            markDetected()
-            const key = normalizeClueKey(clueId)
-            if (!checkedClues.has(key))
-              checkedClues.set(key, { label: clueId, file: loc?.path, line: loc?.line })
-          }
-        }
+        inspectActions(node.actions, grantedFlagPaths, grantedInventoryClues, markDetected)
+        recordChecks(node.when, loc?.path, loc?.line)
 
         const choices = Array.isArray(node.data?.options)
           ? node.data.options as Array<{ actions?: RuntimeActionCall[], when?: RuntimeExpression }>
           : []
         for (const choice of choices) {
-          inspectActions(choice.actions, grantedClues, markDetected)
-          for (const varPath of collectExpressionVariables(choice.when)) {
-            const clueId = clueIdFromVarPath(varPath)
-            if (clueId) {
-              markDetected()
-              const key = normalizeClueKey(clueId)
-              if (!checkedClues.has(key))
-                checkedClues.set(key, { label: clueId, file: loc?.path, line: loc?.line })
-            }
-          }
+          inspectActions(choice.actions, grantedFlagPaths, grantedInventoryClues, markDetected)
+          recordChecks(choice.when, loc?.path, loc?.line)
         }
       }
     }
@@ -282,28 +372,31 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
     }
   }
 
-  const grantedKeySet = new Set(grantedClues.keys())
-  const checkedKeySet = new Set(checkedClues.keys())
+  const allGrantedFuzzy = new Set<string>([
+    ...grantedFlagPaths.keys(),
+    ...grantedInventoryClues.keys(),
+  ])
+  const checkedKeySet = new Set(checkedFlags.keys())
   const redHerringKeySet = new Set(declaredRedHerrings.keys())
 
   // 4. Closed-loop checks
-  for (const [key, info] of checkedClues) {
-    if (!matchKey(key, grantedKeySet)) {
+  for (const [pathKey, info] of checkedFlags) {
+    if (info.requiresPositive && !grantedFlagPaths.has(pathKey)) {
       diagnostics.push({
         code: 'ADV_MYSTERY_UNOBTAINABLE_CLUE',
         severity: 'error',
-        message: `Deduction condition checks clue "${info.label}", which is never granted by any action or initial variable.`,
-        suggestion: `Grant "${info.label}" with variables/set (true) or variables/push-unique on "clues" before the deduction check.`,
+        message: `Deduction condition checks clue flag "${info.path}", which is never granted by any action or initial variable.`,
+        suggestion: `Grant "${info.path}" with variables/set (true), variables/toggle, or variables/increment before the deduction check.`,
         file: info.file,
         line: info.line,
         clueId: info.label,
       })
     }
-    if (matchKey(key, redHerringKeySet)) {
+    if (info.requiresPositive && matchKey(info.label, redHerringKeySet)) {
       diagnostics.push({
         code: 'ADV_MYSTERY_RED_HERRING_REQUIRED',
         severity: 'warning',
-        message: `Condition checks "${info.label}", which is marked as a red herring in character metadata.`,
+        message: `Condition checks "${info.path}", which is marked as a red herring in character metadata.`,
         suggestion: 'Ensure red herrings do not gate the true deduction ending, or move this item to mystery.clues.',
         file: info.file,
         line: info.line,
@@ -313,7 +406,7 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
   }
 
   for (const [key, info] of declaredClues) {
-    if (!matchKey(key, grantedKeySet)) {
+    if (!matchKey(key, allGrantedFuzzy)) {
       diagnostics.push({
         code: 'ADV_MYSTERY_UNUSED_DECLARED_CLUE',
         severity: 'warning',
@@ -326,8 +419,14 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
     }
   }
 
-  for (const [key, label] of grantedClues) {
-    if (!matchKey(key, checkedKeySet) && !matchKey(key, redHerringKeySet)) {
+  const allGrantedEntries: Array<[string, string]> = [
+    ...grantedFlagPaths.entries(),
+    ...grantedInventoryClues.entries(),
+  ]
+  const seenUnreferenced = new Set<string>()
+  for (const [key, label] of allGrantedEntries) {
+    if (!matchKey(key, checkedKeySet) && !matchKey(key, redHerringKeySet) && !seenUnreferenced.has(label)) {
+      seenUnreferenced.add(label)
       diagnostics.push({
         code: 'ADV_MYSTERY_UNREFERENCED_CLUE',
         severity: 'warning',
@@ -342,8 +441,8 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
     detected: true,
     declaredClues: [...declaredClues.values()].map(item => item.label).sort(),
     declaredRedHerrings: [...declaredRedHerrings.values()].map(item => item.label).sort(),
-    grantedClues: [...grantedClues.values()].sort(),
-    checkedClues: [...checkedClues.values()].map(item => item.label).sort(),
+    grantedClues: [...new Set([...grantedFlagPaths.values(), ...grantedInventoryClues.values()])].sort(),
+    checkedClues: [...checkedFlags.values()].map(item => item.label).sort(),
     diagnostics,
   }
 }

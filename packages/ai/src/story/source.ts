@@ -88,29 +88,108 @@ export function prepareSegment(reply: string, chapterId: string): PreparedSegmen
 }
 
 /**
- * 0-based line indexes of the top-level items of the file's last list, outside fenced code.
- * In a segment that passed validation this is the closing choice block.
+ * Returns all contiguous top-level list blocks outside fenced code as arrays of 0-based line indices.
  */
-export function choiceLines(source: string): number[] {
+function choiceGroups(source: string): number[][] {
   let fence: string | undefined
-  let items: number[] = []
+  const groups: number[][] = []
+  let current: number[] = []
   source.split('\n').forEach((line, index) => {
     const marker = line.match(FENCE)?.[1]
     if (marker) {
-      if (!fence)
+      if (!fence) {
+        if (!/^\s/.test(line) && current.length) {
+          groups.push(current)
+          current = []
+        }
         fence = marker
-      else if (line.trim().startsWith(fence))
+      }
+      else if (line.trim().startsWith(fence)) {
         fence = undefined
+      }
       return
     }
     if (fence)
       return
-    if (/^[-*+]\s+\S/.test(line))
-      items.push(index)
-    else if (line.trim() && !/^\s/.test(line))
-      items = []
+    if (/^[-*+]\s+\S/.test(line)) {
+      current.push(index)
+    }
+    else if (line.trim() && !/^\s/.test(line) && current.length) {
+      groups.push(current)
+      current = []
+    }
   })
-  return items
+  if (current.length)
+    groups.push(current)
+  return groups
+}
+
+/**
+ * 0-based line indexes of the top-level items of the file's last list (or the list starting near
+ * `preferredLine`, 1-based), outside fenced code.
+ */
+export function choiceLines(source: string, preferredLine?: number): number[] {
+  const groups = choiceGroups(source)
+  if (!groups.length)
+    return []
+  if (preferredLine !== undefined) {
+    const target = preferredLine - 1
+    const exact = groups.find(group => group[0] === target)
+      ?? groups.find(group => target >= group[0] && target <= group.at(-1)!)
+    if (exact)
+      return exact
+    let best = groups.at(-1)!
+    let bestDist = Math.abs(best[0] - target)
+    for (const group of groups) {
+      const dist = Math.abs(group[0] - target)
+      if (dist < bestDist) {
+        best = group
+        bestDist = dist
+      }
+    }
+    return best
+  }
+  return groups.at(-1)!
+}
+
+/**
+ * Finds the 0-based line index immediately after a top-level list item, skipping any indented
+ * continuation lines and indented fenced code blocks (such as YAML `actions:`) belonging to it.
+ */
+function findListItemEnd(lines: readonly string[], itemStart: number): number {
+  let fence: string | undefined
+  let i = itemStart + 1
+  while (i < lines.length) {
+    const line = lines[i]
+    const marker = line.match(FENCE)?.[1]
+    if (fence) {
+      if (marker && line.trim().startsWith(fence))
+        fence = undefined
+      i++
+      continue
+    }
+    if (marker && /^\s/.test(line)) {
+      fence = marker
+      i++
+      continue
+    }
+    if (/^\s+\S/.test(line)) {
+      i++
+      continue
+    }
+    if (line.trim() === '') {
+      let lookahead = i + 1
+      while (lookahead < lines.length && lines[lookahead].trim() === '')
+        lookahead++
+      if (lookahead < lines.length && /^\s+\S/.test(lines[lookahead])) {
+        i = lookahead
+        continue
+      }
+      break
+    }
+    break
+  }
+  return i
 }
 
 /** Escapes text for use inside `[…]` so it reads back as the same label. */
@@ -133,9 +212,14 @@ export function sanitizeFreeInput(text: string, maxLength?: number): string {
  * Turns choice items into links. `targets[i]` is `chapter#anchor`; `undefined` leaves item `i`
  * as written. Labels come from the compiled program, so markup in the original is not carried over.
  */
-export function linkChoices(source: string, labels: readonly string[], targets: readonly (string | undefined)[]): string {
+export function linkChoices(
+  source: string,
+  labels: readonly string[],
+  targets: readonly (string | undefined)[],
+  preferredLine?: number,
+): string {
   const lines = source.split('\n')
-  const items = choiceLines(source)
+  const items = choiceLines(source, preferredLine)
   if (items.length !== labels.length)
     throw new Error(`Expected ${labels.length} choice lines, found ${items.length}`)
   items.forEach((line, i) => {
@@ -156,16 +240,17 @@ export function appendFreeChoice(
   targets: readonly (string | undefined)[],
   freeLabel: string,
   freeTarget: string,
+  preferredLine?: number,
 ): string {
   const newChoiceLine = `- [${escapeLinkText(freeLabel)}](${freeTarget})`
   if (labels.length === 0) {
     const trimmed = source.trimEnd()
     return `${trimmed}\n\n${newChoiceLine}\n`
   }
-  const linked = linkChoices(source, labels, targets)
+  const linked = linkChoices(source, labels, targets, preferredLine)
   const lines = linked.split('\n')
-  const items = choiceLines(linked)
-  const insertAt = items.at(-1)! + 1
+  const items = choiceLines(linked, preferredLine)
+  const insertAt = findListItemEnd(lines, items.at(-1)!)
   lines.splice(insertAt, 0, newChoiceLine)
   return lines.join('\n')
 }

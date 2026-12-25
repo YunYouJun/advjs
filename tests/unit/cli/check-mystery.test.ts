@@ -154,4 +154,82 @@ type: end
     expect(result.detected).toBe(true)
     expect(result.diagnostics).toEqual([])
   })
+
+  it('recognizes variables/toggle and positive variables/increment as clue flag grants', async () => {
+    const result = await analyzeFiles({
+      'adv.config.json': '{"format":"adv-md","root":"./adv"}',
+      'adv/settings/game.json': JSON.stringify({
+        title: 'Toggle Mystery',
+        entryChapterId: 'ch1',
+        variables: { clue_key: false, clue_count: 0 },
+      }),
+      'adv/chapters/ch1/01.adv.md': `## Start {#start}
+
+\`\`\`yaml
+type: actions
+actions:
+  - type: variables/toggle
+    key: clue_key
+  - type: variables/increment
+    key: clue_count
+    by: 1
+\`\`\`
+
+- [Unlock](#finale)
+
+  \`\`\`yaml
+  when: clue_key == true && clue_count > 0
+  \`\`\`
+
+## Finale {#finale}
+
+\`\`\`yaml
+type: end
+\`\`\`
+`,
+    })
+    expect(result.detected).toBe(true)
+    expect(result.diagnostics).toEqual([])
+  })
+
+  it('distinguishes inventory pushes from independent boolean flag paths and respects negative checks', async () => {
+    const result = await analyzeFiles({
+      'adv.config.json': '{"format":"adv-md","root":"./adv"}',
+      'adv/settings/game.json': JSON.stringify({
+        title: 'Inventory vs Flag Mystery',
+        entryChapterId: 'ch1',
+        variables: { clues: [], clue_key: false, clue_absent: false },
+      }),
+      'adv/chapters/ch1/01.adv.md': `## Start {#start}
+
+\`\`\`yaml
+type: actions
+actions:
+  - type: variables/push-unique
+    key: clues
+    value: clue_key
+\`\`\`
+
+- [Requires boolean flag](#finale)
+
+  \`\`\`yaml
+  when: clue_key == true
+  \`\`\`
+
+- [Still investigating](#finale)
+
+  \`\`\`yaml
+  when: clue_absent == false
+  \`\`\`
+
+## Finale {#finale}
+
+\`\`\`yaml
+type: end
+\`\`\`
+`,
+    })
+    const errors = result.diagnostics.filter(d => d.code === 'ADV_MYSTERY_UNOBTAINABLE_CLUE')
+    expect(errors.map(d => d.clueId)).toEqual(['clue_key'])
+  })
 })

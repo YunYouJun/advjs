@@ -53,24 +53,76 @@ const previewFrameClass = computed(() => {
   return stageReview.viewportPreset.value === 'mobile' ? 'is-mobile' : 'is-desktop'
 })
 
-async function toggleStageReview() {
-  reviewOpen.value = !reviewOpen.value
-  if (reviewOpen.value) {
-    await nextTick()
-    stageReview.inspect(stageContainer.value)
+let pendingInspectToken = 0
+let activeResizeObserver: ResizeObserver | undefined
+
+function cancelPendingInspect() {
+  pendingInspectToken++
+  activeResizeObserver?.disconnect()
+  activeResizeObserver = undefined
+}
+
+async function waitForSettledLayout(token: number): Promise<boolean> {
+  await nextTick()
+  if (token !== pendingInspectToken)
+    return false
+  const frameEl = stageContainer.value?.querySelector<HTMLElement>('.preview-stage-frame')
+  if (frameEl && typeof ResizeObserver !== 'undefined') {
+    await new Promise<void>((resolve) => {
+      let settled = false
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let observer: ResizeObserver | undefined
+      const finish = () => {
+        if (settled)
+          return
+        settled = true
+        if (timer)
+          clearTimeout(timer)
+        observer?.disconnect()
+        if (activeResizeObserver === observer)
+          activeResizeObserver = undefined
+        resolve()
+      }
+      observer = new ResizeObserver(() => {
+        if (timer)
+          clearTimeout(timer)
+        timer = setTimeout(finish, 60)
+      })
+      activeResizeObserver = observer
+      observer.observe(frameEl)
+      timer = setTimeout(finish, 120)
+    })
   }
+  if (token !== pendingInspectToken)
+    return false
+  if (typeof requestAnimationFrame === 'function') {
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  }
+  return token === pendingInspectToken
 }
 
 async function runStageInspect() {
-  await nextTick()
+  cancelPendingInspect()
+  const token = pendingInspectToken
+  if (!await waitForSettledLayout(token))
+    return
   stageReview.inspect(stageContainer.value)
+}
+
+async function toggleStageReview() {
+  reviewOpen.value = !reviewOpen.value
+  if (reviewOpen.value)
+    await runStageInspect()
+  else
+    cancelPendingInspect()
 }
 
 async function changeViewportPreset(preset: 'live' | 'desktop' | 'mobile') {
   stageReview.viewportPreset.value = preset
-  await nextTick()
-  stageReview.inspect(stageContainer.value)
+  await runStageInspect()
 }
+
+onBeforeUnmount(cancelPendingInspect)
 
 async function showProjectPanel() {
   if (document.fullscreenElement)
@@ -212,9 +264,11 @@ async function refreshPreview() {
   border: 1px solid var(--agui-c-border);
 }
 .preview-stage-host.is-mobile .preview-stage-frame {
-  width: min(100%, 390px);
   height: min(100%, 844px);
+  width: auto;
+  max-width: 100%;
   aspect-ratio: 390 / 844;
+  flex: none;
   border: 1px solid var(--agui-c-border);
 }
 .preview-empty {

@@ -1,4 +1,4 @@
-import type { StoryLocale } from './types'
+import type { SegmentRecord, StoryLocale } from './types'
 
 const CRC_TABLE = new Uint32Array(256)
 for (let i = 0; i < 256; i++) {
@@ -110,13 +110,49 @@ export function buildStoryZip(files: Readonly<Record<string, string>>, rootDir?:
 
 const SECRET_FILE_PATTERN = /(?:^|\/)\.env(?:\.|$)|api[-_]?key|secret|credentials/i
 
+function materializeHostVariablesBlock(source: string, hostValues: Readonly<Record<string, unknown>>): string {
+  const entries = Object.entries(hostValues)
+  if (!entries.length)
+    return source
+  const lines = source.split('\n')
+  const headingIdx = lines.findIndex(line => /^##\s+\S/.test(line))
+  if (headingIdx === -1)
+    return source
+  const existingKeys = new Set(
+    [...source.matchAll(/key:\s*["']?([^"'\s]+)["']?/g)].map(match => match[1]),
+  )
+  const missingEntries = entries.filter(([key]) => !existingKeys.has(key))
+  if (!missingEntries.length)
+    return source
+  const insertAt = headingIdx + 1
+  const missingBlock = [
+    '',
+    '```yaml',
+    'type: actions',
+    'actions:',
+    ...missingEntries.flatMap(([key, value]) => [
+      '  - type: variables/set',
+      `    key: ${JSON.stringify(key)}`,
+      `    value: ${JSON.stringify(value)}`,
+    ]),
+    '```',
+  ]
+  lines.splice(insertAt, 0, ...missingBlock)
+  return lines.join('\n')
+}
+
 /**
  * Prepares a clean, credential-free ADV.JS project map ready to compile with `adv check`
  * or pack via `buildStoryZip`.
  */
 export function prepareExportableProject(
   files: Readonly<Record<string, string>>,
-  options: { title?: string, locale?: StoryLocale } = {},
+  options: {
+    title?: string
+    locale?: StoryLocale
+    segments?: readonly Pick<SegmentRecord, 'path' | 'variables'>[]
+    hostVariableKeys?: readonly string[]
+  } = {},
 ): Record<string, string> {
   const out: Record<string, string> = {}
   for (const [path, content] of Object.entries(files)) {
@@ -124,6 +160,20 @@ export function prepareExportableProject(
     if (!clean || clean.includes('..') || SECRET_FILE_PATTERN.test(clean))
       continue
     out[clean] = content
+  }
+
+  if (options.segments?.length && options.hostVariableKeys?.length) {
+    for (const seg of options.segments) {
+      const cleanPath = seg.path.replace(/^\/+/, '')
+      if (!out[cleanPath])
+        continue
+      const hostValues: Record<string, unknown> = {}
+      for (const key of options.hostVariableKeys) {
+        if (Object.hasOwn(seg.variables, key))
+          hostValues[key] = seg.variables[key]
+      }
+      out[cleanPath] = materializeHostVariablesBlock(out[cleanPath], hostValues)
+    }
   }
 
   if (!out['adv.config.json']) {

@@ -162,15 +162,30 @@ export function createStorySession(options: StorySessionOptions): StorySession {
   ): { nextFiles: Record<string, string>, previousChapterPath: string, previousChapterSourceBeforeLink: string } {
     const project = baseCompiled.result.project
     const chapter = baseCompiled.program.chapters[action.chapterId]
-    const block = chapter && chapter.order.map(id => chapter.nodes[id]).findLast(node => node?.kind === 'choices')
+    const choiceNodes = chapter
+      ? chapter.order.map(id => chapter.nodes[id]).filter(node => node?.kind === 'choices')
+      : []
+    const requestedNodeId = (action.kind === 'choice' || action.kind === 'free') ? action.nodeId : undefined
+    const block = (requestedNodeId && chapter?.nodes[requestedNodeId]?.kind === 'choices'
+      ? chapter.nodes[requestedNodeId]
+      : undefined)
+    ?? (action.kind === 'choice'
+      ? choiceNodes.find(node => ((node?.data?.options ?? []) as unknown as RuntimeChoice[]).some(option => option.id === action.choiceId))
+      : undefined)
+    ?? choiceNodes.at(-1)
     const optionList = (block?.data?.options ?? []) as unknown as RuntimeChoice[]
-    const file = project.chapters.find(item => item.id === action.chapterId)?.sources.at(-1)
+    const sourceMapLocation = block
+      ? baseCompiled.result.sourceMap.nodes?.[`${action.chapterId}#${block.id}`]
+      : undefined
+    const file = sourceMapLocation?.path
+      ?? project.chapters.find(item => item.id === action.chapterId)?.sources.at(-1)
     if (!file)
       throw new Error(`No source file found for chapter "${action.chapterId}"`)
 
     const previousSource = baseFiles[file]
     const target = `${segment.chapterId}#${segment.chapterId}`
     const next = { ...baseFiles }
+    const preferredLine = sourceMapLocation?.line
 
     if (action.kind === 'choice') {
       if (!optionList.some(option => option.id === action.choiceId))
@@ -179,6 +194,7 @@ export function createStorySession(options: StorySessionOptions): StorySession {
         previousSource,
         optionList.map(option => option.label),
         optionList.map(option => option.target ? undefined : option.id === action.choiceId ? target : UNWRITTEN_TARGET),
+        preferredLine,
       )
     }
     else if (action.kind === 'free') {
@@ -189,6 +205,7 @@ export function createStorySession(options: StorySessionOptions): StorySession {
         optionList.map(option => option.target ? undefined : UNWRITTEN_TARGET),
         freeLabel,
         target,
+        preferredLine,
       )
     }
     else {

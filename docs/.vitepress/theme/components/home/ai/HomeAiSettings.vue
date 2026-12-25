@@ -72,6 +72,15 @@ async function submit() {
   }
 }
 
+async function resumeSaved() {
+  const problem = checkSettings(form.value)
+  failure.value = problem && t.problems[problem]
+  if (problem)
+    return
+  saveSettings(form.value, remember.value)
+  await ai.resume()
+}
+
 function clear() {
   clearSettings()
   form.value = defaultSettings()
@@ -145,7 +154,7 @@ onMounted(() => dialog.value?.showModal())
           {{ cleared ? t.cleared : t.clear }}
         </button>
         <span class="spacer" />
-        <button v-if="ai.run.value?.hasSavedRun.value" type="button" class="secondary" @click="ai.resume()">
+        <button v-if="ai.run.value?.hasSavedRun.value" type="button" class="secondary" :disabled="testing" @click="resumeSaved">
           {{ t.resume }}
         </button>
         <button v-if="ai.run.value?.hasSample" type="button" class="secondary" @click="ai.sample()">

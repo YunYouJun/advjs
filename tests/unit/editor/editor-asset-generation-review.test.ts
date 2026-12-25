@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import {
   discoverAssetGenerationTasks,
+  findExistingManifestAsset,
   planTaskAcceptanceWrite,
   planTaskRegistrationWrites,
   planTaskRejectionWrite,
@@ -69,7 +70,7 @@ describe('editor AI asset generation review', () => {
     expect(discovered[0].validationErrors).toEqual([])
   })
 
-  it('plans rejection, acceptance, and atomic manifest+task+receipt registration writes', () => {
+  it('plans rejection, acceptance, scene binding, and atomic manifest+task+receipt registration writes', () => {
     const task = sampleTask()
     const taskPath = advAssetGenerationTaskPath(task.id)
     const files: Record<string, string> = {
@@ -81,6 +82,7 @@ describe('editor AI asset generation review', () => {
         profiles: { local: { provider: 'project', root: 'adv/assets' } },
         assets: [],
       }, null, 2),
+      'adv/scenes/cafe.md': '---\nid: cafe\n---\n',
       [taskPath]: `${JSON.stringify(task, null, 2)}\n`,
     }
 
@@ -97,24 +99,58 @@ describe('editor AI asset generation review', () => {
     expect(acceptedTask.candidates[1].status).toBe('accepted')
     files[taskPath] = acceptWrite.content
 
+    const relPath = `backgrounds/cafe.${SHA_B.slice(0, 12)}.png`
+    const projPath = `adv/assets/${relPath}`
+
+    // Rejects raw candidate path
+    expect(() => planTaskRegistrationWrites({
+      files,
+      rootPath: 'adv/assets.json',
+      catalogId: 'demo',
+      taskPath,
+      task: acceptedTask,
+      assetRelativePath: acceptedTask.candidates[1].path,
+      assetProjectPath: acceptedTask.candidates[1].path,
+      now: '2026-12-25T00:03:00.000Z',
+    })).toThrow(/profile root/i)
+
     const regWrites = planTaskRegistrationWrites({
       files,
       rootPath: 'adv/assets.json',
       catalogId: 'demo',
       taskPath,
       task: acceptedTask,
+      assetRelativePath: relPath,
+      assetProjectPath: projPath,
+      scenePath: 'adv/scenes/cafe.md',
       now: '2026-12-25T00:03:00.000Z',
     })
     const manifestWrite = regWrites.find(w => w.path === 'adv/assets.json')
+    const sceneWrite = regWrites.find(w => w.path === 'adv/scenes/cafe.md')
     const taskWrite = regWrites.find(w => w.path === taskPath)
-    const receiptWrite = regWrites.find(w => w.path.endsWith('/receipt.json'))
+    const receiptWrite = regWrites.find(w => w.path.endsWith('/task-bg-cafe.json'))
     expect(manifestWrite).toBeDefined()
+    expect(sceneWrite?.content).toContain('assetId: "bg-cafe"')
     expect(taskWrite).toBeDefined()
     expect(receiptWrite).toBeDefined()
     expect(JSON.parse(manifestWrite!.content).assets).toHaveLength(1)
-    expect(JSON.parse(manifestWrite!.content).assets[0].id).toBe('bg-cafe')
+    expect(JSON.parse(manifestWrite!.content).assets[0].path).toBe(relPath)
     expect(JSON.parse(taskWrite!.content).status).toBe('registered')
     expect(JSON.parse(receiptWrite!.content).candidate.id).toBe('cand-2')
+
+    // Collision guard refuses silent overwrite unless replaceExisting: true
+    files['adv/assets.json'] = manifestWrite!.content
+    expect(findExistingManifestAsset(files, 'adv/assets.json', 'bg-cafe')?.path).toBe(relPath)
+    expect(() => planTaskRegistrationWrites({
+      files,
+      rootPath: 'adv/assets.json',
+      catalogId: 'demo',
+      taskPath,
+      task: acceptedTask,
+      assetRelativePath: `backgrounds/cafe.${SHA_A.slice(0, 12)}.png`,
+      assetProjectPath: `adv/assets/backgrounds/cafe.${SHA_A.slice(0, 12)}.png`,
+      now: '2026-12-25T00:04:00.000Z',
+    })).toThrow(/already exists/i)
   })
 
   it('refuses candidate acceptance while a task is still running/reserved', () => {

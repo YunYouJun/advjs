@@ -75,6 +75,8 @@ export interface PlayerChoiceAction {
   kind: 'choice'
   /** Chapter whose choice block the player answered. */
   chapterId: string
+  /** Runtime node id of the choice block when known. */
+  nodeId?: string
   choiceId: string
   label: string
 }
@@ -83,6 +85,8 @@ export interface PlayerFreeAction {
   kind: 'free'
   /** Chapter where the player submitted a free-form action. */
   chapterId: string
+  /** Runtime node id of the active choice block when known. */
+  nodeId?: string
   text: string
 }
 

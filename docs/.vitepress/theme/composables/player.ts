@@ -157,8 +157,8 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
   /** Anchors passed since the story last returned to its entry. */
   const trail = ref<string[]>([])
   const changes = shallowRef<VariableChange[]>([])
-  /** The last choice taken, and the chapter it was offered in. */
-  const lastChoice = ref<{ chapterId: string, id: string, label: string }>()
+  /** The last choice taken, and the chapter/node it was offered in. */
+  const lastChoice = ref<{ chapterId: string, nodeId?: string, id: string, label: string }>()
   /** Lines shown so far, oldest first: the backlog. */
   const history = ref<PlayerLine[]>([])
   const said = ref<PlayerLine>()
@@ -353,7 +353,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
       finishSelection = undefined
       selectingId.value = null
     }
-    lastChoice.value = { chapterId: chapterId.value, id: choice.id, label: choice.label }
+    lastChoice.value = { chapterId: chapterId.value, nodeId: currentId.value, id: choice.id, label: choice.label }
     await run(choice.to, () => runtime.choose(choice.id))
   }
 

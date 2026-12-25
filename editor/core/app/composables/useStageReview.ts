@@ -47,7 +47,7 @@ export function useStageReview() {
   const inspectedAt = ref<string>('')
 
   const inspectedSource = computed<ProjectSourcePosition | null>(() => {
-    const nodes = project.project?.compilation.project.sourceMap?.nodes as Record<string, SourceNodeLocation> | undefined
+    const nodes = project.project?.compilation.sourceMap?.nodes as Record<string, SourceNodeLocation> | undefined
     return resolveStageCursorSource(nodes, inspectedAddress.value)
   })
 
@@ -57,7 +57,7 @@ export function useStageReview() {
   function inspect(container: ParentNode | null): StageLayoutDiagnostics | null {
     if (!container)
       return null
-    const runtimeState = $adv.runtime?.state
+    const runtimeState = $adv.store?.state ?? $adv.runtime?.state?.value
     const status = typeof runtimeState?.status === 'string' ? runtimeState.status : 'playing'
     const cursor = runtimeState?.cursor
     const result = inspectAndAnalyzeStageDom(container, status)

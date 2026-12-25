@@ -221,6 +221,43 @@ describe('launch CLI contracts', () => {
     expect(validate('flow.plan', { ...plan, valid: false, diagnostics: [{ code: 'ADV_FLOW_TARGET_MISSING', severity: 'error', message: 'Target is missing', details: { nodeId: 'missing' } }] })).toBe(true)
   })
 
+  it('validates mystery init template and export post/batch/offline JSON contract variants', () => {
+    const index = readJson('tests/launch/contracts/cli-contracts.json') as CliContractIndex
+    const schema = readJson(`tests/launch/contracts/${index.schema}`) as Record<string, unknown>
+    const examples = readJson(`tests/launch/contracts/${index.examples}`) as Record<string, { success: { data: Record<string, unknown> } }>
+    const ajv = new Ajv2020({ allErrors: true, strict: true })
+    addFormats(ajv)
+    ajv.addSchema(schema)
+
+    const validateInit = ajv.getSchema(index.commands.init.success)!
+    expect(validateInit({
+      ...examples.init.success,
+      data: { root: '/tmp/mystery', template: 'mystery', files: ['adv.config.json'] },
+    })).toBe(true)
+
+    const validateExport = ajv.getSchema(index.commands.export.success)!
+    const baseSingle = examples.export.success.data
+    expect(validateExport({
+      ...examples.export.success,
+      data: { ...baseSingle, post: { srt: '/tmp/game.srt' } },
+    })).toBe(true)
+    expect(validateExport({
+      ...examples.export.success,
+      data: {
+        batch: true,
+        total: 1,
+        routes: [{ name: 'main', ...baseSingle }],
+      },
+    })).toBe(true)
+    expect(validateExport({
+      ...examples.export.success,
+      data: {
+        record: '/tmp/game.record.json',
+        written: { srt: '/tmp/game.srt' },
+      },
+    })).toBe(true)
+  })
+
   it('freezes audio snapshot examples with actual shared content revisions and explicit take adoption', async () => {
     const examples = readJson('tests/launch/contracts/cli-output.examples.json') as Record<string, { success: { data: VoiceAuthoringSnapshot } }>
     for (const command of ['voice.takes', 'voice.generate', 'voice.bind']) {

@@ -106,7 +106,7 @@ export function createAiMode(locale: StoryLocale): AiMode {
       }
       const { run, settings } = loaded
       on.value = true
-      if (settings.loadSettings())
+      if (settings.loadSettings() && !run.hasSavedRun.value)
         await run.start()
       else
         settingsOpen.value = true

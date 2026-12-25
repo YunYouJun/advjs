@@ -201,7 +201,8 @@
         "template": {
           "enum": [
             "default",
-            "galgame"
+            "galgame",
+            "mystery"
           ]
         },
         "files": {
@@ -942,7 +943,7 @@
         }
       ]
     },
-    "exportData": {
+    "exportSingleData": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -951,6 +952,12 @@
         },
         "record": {
           "type": "string"
+        },
+        "post": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "stems": {
           "type": "string"
@@ -1013,6 +1020,137 @@
         "steps",
         "status",
         "node"
+      ]
+    },
+    "exportData": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/exportSingleData"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "batch",
+            "total",
+            "routes"
+          ],
+          "properties": {
+            "batch": {
+              "const": true
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "routes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "output",
+                  "width",
+                  "height",
+                  "peak",
+                  "chapters",
+                  "steps",
+                  "status",
+                  "node"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "output": {
+                    "type": "string"
+                  },
+                  "record": {
+                    "type": "string"
+                  },
+                  "post": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "stems": {
+                    "type": "string"
+                  },
+                  "stemsCount": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "framesDir": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": ["realtime", "frames"]
+                  },
+                  "timeline": {
+                    "type": "string",
+                    "enum": ["realtime", "deterministic"]
+                  },
+                  "fps": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60
+                  },
+                  "frameCount": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "width": {
+                    "type": "integer"
+                  },
+                  "height": {
+                    "type": "integer"
+                  },
+                  "peak": {
+                    "type": ["number", "null"]
+                  },
+                  "chapters": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "steps": {
+                    "type": "integer"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "node": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "record",
+            "written"
+          ],
+          "properties": {
+            "record": {
+              "type": "string",
+              "minLength": 1
+            },
+            "written": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
       ]
     },
     "exportSuccess": {

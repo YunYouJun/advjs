@@ -76,6 +76,13 @@ test('life skin plays hand-written sketch without a key and runs AI birth, branc
   await expect(demo.locator('.age-badge')).toContainText('2 岁')
   await expect(demo.getByRole('tabpanel').getByRole('button', { name: /继续追着光跑/ })).toBeVisible()
 
+  // Verify the bottom standard choice button is clickable (not overlapped by AiFreeInput) at 1280x720
+  const secondChoice = demo.getByRole('tabpanel').getByRole('button', { name: /坐在门槛上发呆/ })
+  await expect(secondChoice).toBeVisible()
+  const choiceBox = await secondChoice.boundingBox()
+  const inputBox = await demo.getByLabel('自由输入行动').boundingBox()
+  expect(choiceBox && inputBox && choiceBox.y + choiceBox.height <= inputBox.y).toBe(true)
+
   // Verify free-input at a choice point works
   const freeInput = demo.getByLabel('自由输入行动')
   await expect(freeInput).toBeVisible()
@@ -84,11 +91,13 @@ test('life skin plays hand-written sketch without a key and runs AI birth, branc
   await expect(demo.locator('.age-badge')).toContainText('3 岁')
   await expect(demo.locator('.said')).toContainText('石子')
 
-  // Verify parallel life fork dot exists and clicking opens fork confirmation
+  // Verify parallel life fork keeps Age 1 instead of discarding it back to Birth
   await demo.getByRole('button', { name: /1 岁 海风初来/ }).click()
   const forkDialog = demo.getByRole('dialog', { name: '从 1 岁重来' })
   await expect(forkDialog).toBeVisible()
-  await forkDialog.getByRole('button', { name: '取消' }).click()
+  await forkDialog.getByRole('button', { name: '从 1 岁重来' }).click()
+  await expect(demo.locator('.age-badge')).toContainText('1 岁')
+  await expect(demo.locator('.said')).toContainText('潮声')
 
   // Close the Life Scroll and verify ZIP export button is present
   await demo.getByRole('button', { name: '合上卷轴' }).click()

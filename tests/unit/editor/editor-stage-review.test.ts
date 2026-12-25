@@ -53,6 +53,10 @@ describe('editor stage review', () => {
     const raw = inspectStageDom(root, 'playing')
     expect(raw.fxPreset).toBe('rain')
     expect(raw.brokenImages).toContain('broken.png')
+    expect(raw.cameraShaking).toBe(false)
+
+    root.querySelector('.adv-stage-viewport')!.classList.add('is-camera-shaking')
+    expect(inspectStageDom(root, 'playing').cameraShaking).toBe(true)
 
     const diagnostics = inspectAndAnalyzeStageDom(root, 'playing')
     expect(diagnostics.warnings.some(w => w.code === 'BROKEN_STAGE_IMAGE')).toBe(true)

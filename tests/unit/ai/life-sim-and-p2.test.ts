@@ -16,6 +16,7 @@ import {
   seededRandom,
 } from '../../../packages/ai/src'
 import { compileProject } from '../../../packages/core/src/project/compile'
+import { createAdvRuntime } from '../../../packages/core/src/runtime/headless'
 
 const lifeSeedRoot = join(import.meta.dirname, '../../../docs/.vitepress/theme/components/home/ai/seeds/life-sim')
 const lifeSampleRoot = join(import.meta.dirname, '../../../docs/.vitepress/theme/components/home/ai/samples/life-sim')
@@ -261,5 +262,82 @@ describe('life-sim continuation, forkAt, rewriteLast, exportRun, restoreRun, and
     expect(mode.id).toBe('continuation:sample')
     const result = await compileProject({ id: 'cont-check', files: seed.files })
     expect(result.diagnostics.filter(d => d.severity === 'error')).toEqual([])
+  })
+
+  it('preserves indented YAML actions on the last choice when appending free input', async () => {
+    const source = [
+      '## Test {#t1}',
+      '',
+      '> Choose carefully.',
+      '',
+      '- First choice',
+      '- Second choice',
+      '',
+      '  ```yaml',
+      '  actions:',
+      '    - type: variables/increment',
+      '      key: mood',
+      '      by: 1',
+      '  ```',
+      '',
+    ].join('\n')
+    const updated = appendFreeChoice(source, ['First choice', 'Second choice'], ['next#a', 'next#b'], 'Custom move', 'next#c')
+    // Free choice must appear after the fenced YAML block, not before it.
+    expect(updated.indexOf('[Custom move](next#c)')).toBeGreaterThan(updated.indexOf('```yaml'))
+    const compiled = await compileProject({
+      id: 'free-choice-yaml',
+      files: {
+        'adv.config.json': '{"format":"adv-md","root":"./adv"}',
+        'adv/settings/game.json': JSON.stringify({ title: 'T', entryChapterId: 't1', variables: { mood: 5 } }),
+        'adv/chapters/t1/01.adv.md': updated,
+        'adv/chapters/next/01.adv.md': '## A {#a}\n\n> A\n\n## B {#b}\n\n> B\n\n## C {#c}\n\n> C\n',
+      },
+    })
+    const ch = compiled.project.program?.chapters.t1
+    const choiceNode = ch?.order.map(id => ch.nodes[id]).find(node => node?.kind === 'choices')
+    const opts = choiceNode?.data?.options as Array<{ label: string, actions?: unknown[] }>
+    expect(opts).toHaveLength(3)
+    expect(opts[1].label).toBe('Second choice')
+    expect(opts[1].actions?.length).toBe(1)
+    expect(opts[2].label).toBe('Custom move')
+    expect(opts[2].actions?.length ?? 0).toBe(0)
+  })
+
+  it('materializes host-owned variables in exported projects', async () => {
+    const rawFiles = {
+      'adv.config.json': '{"format":"adv-md","root":"./adv"}',
+      'adv/settings/game.json': JSON.stringify({ title: 'Export Life', entryChapterId: 'y1', variables: { age: 0, alive: true } }),
+      'adv/chapters/y1/01.adv.md': '## Sea Wind {#y1}\n\n> You hear waves.\n\n- [Next](y2#y2)\n',
+      'adv/chapters/y2/01.adv.md': '## Quiet Yard {#y2}\n\n> Sunlight moves.\n',
+    }
+    const prepared = prepareExportableProject(rawFiles, {
+      title: 'Export Life',
+      locale: 'en',
+      segments: [
+        { path: 'adv/chapters/y1/01.adv.md', variables: { age: 1, alive: true } },
+        { path: 'adv/chapters/y2/01.adv.md', variables: { age: 2, alive: false } },
+      ],
+      hostVariableKeys: ['age', 'alive'],
+    })
+    expect(prepared['adv/chapters/y1/01.adv.md']).toContain('type: actions')
+    expect(prepared['adv/chapters/y1/01.adv.md']).toContain('key: "age"')
+    expect(prepared['adv/chapters/y2/01.adv.md']).toContain('value: false')
+    const compiled = await compileProject({ id: 'export-host-vars', files: prepared })
+    expect(compiled.diagnostics.filter(d => d.severity === 'error')).toEqual([])
+
+    const runtime = createAdvRuntime({
+      program: compiled.project.program!,
+      initialVariables: compiled.project.game.variables ?? {},
+    })
+    runtime.start()
+    expect(runtime.state.variables.age).toBe(1)
+    expect(runtime.state.variables.alive).toBe(true)
+    while (runtime.state.status !== 'waiting-choice')
+      runtime.next()
+    const currentNode = compiled.project.program!.chapters[runtime.state.cursor.chapterId].nodes[runtime.state.cursor.nodeId]
+    const nextOption = (currentNode.data?.options as Array<{ id: string }>)[0]
+    runtime.choose(nextOption.id)
+    expect(runtime.state.variables.age).toBe(2)
+    expect(runtime.state.variables.alive).toBe(false)
   })
 })

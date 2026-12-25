@@ -1,7 +1,10 @@
 import type { ExecutionRecord } from '../../../packages/advjs/node/cli/video/route'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'pathe'
+import process from 'node:process'
+import { promisify } from 'node:util'
+import { join, resolve } from 'pathe'
 import { afterEach, describe, expect, it } from 'vitest'
 import { validateTarget } from '../../../packages/advjs/node/cli/export'
 import {
@@ -16,6 +19,8 @@ import {
   parseBatchRoutes,
   writePostProductionSidecars,
 } from '../../../packages/advjs/node/cli/video/post'
+
+const execute = promisify(execFile)
 
 const tempDirs: string[] = []
 afterEach(async () => {
@@ -73,7 +78,7 @@ describe('video export post-production sidecars', () => {
     expect(ass).toContain('小云: 早安！\\N今天天气不错 (微笑)')
   })
 
-  it('formats YouTube/Bilibili and FFmpeg chapter metadata', () => {
+  it('formats YouTube/Bilibili and FFmpeg chapter metadata and honors recorded duration', () => {
     const shortRec = sampleRecord()
     const chapters = extractChapterMarkers(shortRec)
     expect(chapters).toHaveLength(2)
@@ -90,9 +95,14 @@ describe('video export post-production sidecars', () => {
     const ffmeta = generateFfmetadataChapters(shortRec)
     expect(ffmeta).toContain(';FFMETADATA1')
     expect(ffmeta).toContain('[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=8000')
+
+    // Honors recorded durationMs when shorter than lastStop + 1500ms
+    const tightRec = sampleRecord(11_400)
+    const tightChapters = extractChapterMarkers(tightRec)
+    expect(tightChapters.at(-1)?.endMs).toBe(11_400)
   })
 
-  it('formats CMX 3600 EDL with Resolve markers and valid FCPXML 1.10', () => {
+  it('formats CMX 3600 EDL with Resolve markers and valid FCPXML 1.10 with or without mediaPath', () => {
     const rec = sampleRecord()
     const edl = generateEdl(rec, { fps: 30, title: 'Demo' })
     expect(edl).toContain('TITLE: Demo')
@@ -101,13 +111,21 @@ describe('video export post-production sidecars', () => {
     expect(edl).toContain('|C:ResolveColorBlue |M:第一章 · 晨曦 |D:1')
     expect(edl).toContain('|C:ResolveColorYellow |M:Choice (ch1/c1) |D:1')
 
-    const xml = generateFcpxml(rec, { fps: 24, width: 1280, height: 720, title: 'Demo <1>' })
-    expect(xml).toContain('<fcpxml version="1.10">')
-    expect(xml).toContain('name="FFVideoFormat1280x720p24"')
-    expect(xml).toContain('Demo &lt;1&gt;')
-    expect(xml).toContain('走廊 &amp; 操场')
-    expect(xml).toContain('<chapter-marker ')
-    expect(xml).toContain('<marker ')
+    // Offline marker-only timeline uses valid <gap> (no dangling self-closing <asset>)
+    const markerOnlyXml = generateFcpxml(rec, { fps: 24, width: 1280, height: 720, title: 'Demo <1>' })
+    expect(markerOnlyXml).toContain('<fcpxml version="1.10">')
+    expect(markerOnlyXml).toContain('name="FFVideoFormat1280x720p24"')
+    expect(markerOnlyXml).toContain('Demo &lt;1&gt;')
+    expect(markerOnlyXml).toContain('走廊 &amp; 操场')
+    expect(markerOnlyXml).toContain('<gap ')
+    expect(markerOnlyXml).not.toContain('<asset ')
+    expect(markerOnlyXml).toContain('<chapter-marker ')
+    expect(markerOnlyXml).toContain('<marker ')
+
+    // With mediaPath, emits <asset> with required <media-rep kind="original-media" src="file://..."/>
+    const withMediaXml = generateFcpxml(rec, { fps: 30, width: 1280, height: 720, title: 'Demo', mediaPath: '/tmp/game.webm' })
+    expect(withMediaXml).toContain('<media-rep kind="original-media" src="file:///tmp/game.webm"/>')
+    expect(withMediaXml).toContain('<asset-clip ref="r2"')
   })
 
   it('validates batch routes manifest and target extension guards', () => {
@@ -125,20 +143,61 @@ describe('video export post-production sidecars', () => {
     expect(() => validateTarget('http://localhost:3333/', 'out.webm', 1280, 720, 60, 1000, undefined, { chapters: 'ch.ffmetadata' })).not.toThrow()
   })
 
-  it('writes all requested sidecar files to disk', async () => {
+  it('writes all requested sidecar files exclusively without overwriting existing or reserved files', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'adv-post-'))
     tempDirs.push(dir)
+    const recordPath = join(dir, 'record.json')
+    await writeFile(recordPath, `${JSON.stringify(sampleRecord())}\n`, 'utf8')
+
+    // Rejects overwriting the input record path
+    await expect(writePostProductionSidecars(sampleRecord(), { srt: recordPath }, { excludePaths: [recordPath] }))
+      .rejects
+      .toThrow(/reserved/i)
+
+    // Rejects duplicate destinations
+    const dupPath = join(dir, 'dup.txt')
+    await expect(writePostProductionSidecars(sampleRecord(), { srt: dupPath, ass: dupPath }))
+      .rejects
+      .toThrow(/duplicate/i)
+
     const written = await writePostProductionSidecars(sampleRecord(), {
       srt: join(dir, 'sub.srt'),
       ass: join(dir, 'sub.ass'),
       chapters: join(dir, 'chapters.ffmetadata'),
       edl: join(dir, 'markers.edl'),
       fcpxml: join(dir, 'project.fcpxml'),
-    }, { fps: 30, width: 1280, height: 720 })
+    }, { fps: 30, width: 1280, height: 720, excludePaths: [recordPath] })
 
     expect(Object.keys(written).sort()).toEqual(['ass', 'chapters', 'edl', 'fcpxml', 'srt'])
     expect(await readFile(written.srt, 'utf8')).toContain('-->')
     expect(await readFile(written.chapters, 'utf8')).toContain(';FFMETADATA1')
     expect(await readFile(written.fcpxml, 'utf8')).toContain('<fcpxml version="1.10">')
+
+    // Refuses to silently overwrite an existing sidecar
+    await expect(writePostProductionSidecars(sampleRecord(), { srt: written.srt }))
+      .rejects
+      .toThrow(/already exists/i)
+  })
+
+  it('runs offline adv export post without --url and requires --url for video export', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'adv-post-cli-'))
+    tempDirs.push(dir)
+    const cliEntry = resolve('packages/advjs/bin/adv.mjs')
+    const recordPath = join(dir, 'game.record.json')
+    const srtPath = join(dir, 'game.srt')
+    await writeFile(recordPath, `${JSON.stringify(sampleRecord())}\n`, 'utf8')
+
+    const { stdout } = await execute(process.execPath, [cliEntry, 'export', 'post', '--record', recordPath, '--srt', srtPath, '--json'])
+    const parsed = JSON.parse(stdout)
+    expect(parsed.ok).toBe(true)
+    expect(parsed.command).toBe('export')
+    expect(parsed.data.record).toBe(resolve(recordPath))
+    expect(parsed.data.written.srt).toBe(resolve(srtPath))
+    expect(await readFile(srtPath, 'utf8')).toContain('早安！')
+
+    // Video export without --url still fails with ADV_USAGE
+    await expect(execute(process.execPath, [cliEntry, 'export', '--json'])).rejects.toMatchObject({
+      stdout: expect.stringContaining('"ADV_USAGE"'),
+    })
   })
 })

@@ -218,8 +218,9 @@ export function createAiRun(options: {
   let controller: AbortController | undefined
   let prefetchController: AbortController | undefined
   let prefetchedFor: string | undefined
+  let prefetchedVarsJson: string | undefined
   let prefetchedPromise: Promise<SegmentResult> | undefined
-  let pending: PlayerAction | undefined
+  let pendingOperation: { kind: 'advance', action: PlayerAction } | { kind: 'rewrite' } | undefined
   let nextQuotaAt = QUOTA_STEP
   let generation = 0
 
@@ -304,19 +305,26 @@ export function createAiRun(options: {
     prefetchController?.abort()
     prefetchController = undefined
     prefetchedFor = undefined
+    prefetchedVarsJson = undefined
     prefetchedPromise = undefined
   }
 
+  function stableVarsKey(variables: JsonObject): string {
+    return JSON.stringify(variables)
+  }
+
   function maybePrefetchBranchless(chapterId: string, variables: JsonObject, isLast?: boolean) {
-    if (modeId !== 'life-sim' || isLast || !session || !story.value?.program)
+    if (modeId !== 'life-sim' || isLast || quotaPrompt.value || !session || !story.value?.program)
       return
     if (chapterHasChoices(story.value.program, chapterId))
       return
     abortPrefetch()
     const currentChapter = chapterId
+    const varsKey = stableVarsKey(variables)
     const localController = new AbortController()
     prefetchController = localController
     prefetchedFor = currentChapter
+    prefetchedVarsJson = varsKey
     const action: PlayerAction = { kind: 'continue', chapterId: currentChapter }
     const promise = session.generate(action, variables, { signal: localController.signal })
     // Prevent unhandled rejection if aborted or consumed later.
@@ -336,15 +344,24 @@ export function createAiRun(options: {
   }
 
   function checkQuota() {
-    if (segments.value.length >= nextQuotaAt)
+    if (segments.value.length >= nextQuotaAt) {
       quotaPrompt.value = true
+      abortPrefetch()
+    }
   }
 
   async function advance(action: PlayerAction) {
     if (!session)
       return
+    if (quotaPrompt.value) {
+      pendingOperation = { kind: 'advance', action }
+      abortPrefetch()
+      writing.value = undefined
+      status.value = 'playing'
+      return
+    }
     const run = ++generation
-    pending = action
+    pendingOperation = { kind: 'advance', action }
     controller?.abort()
     controller = new AbortController()
     error.value = undefined
@@ -364,11 +381,20 @@ export function createAiRun(options: {
 
     try {
       let segment: SegmentResult
-      if (action.kind === 'continue' && prefetchedFor === action.chapterId && prefetchedPromise) {
+      const currentVarsKey = stableVarsKey(player.state.value.variables)
+      if (action.kind === 'continue'
+        && prefetchedFor === action.chapterId
+        && prefetchedVarsJson === currentVarsKey
+        && prefetchedPromise) {
         const reused = prefetchedPromise
+        const activePrefetchController = prefetchController
         prefetchedFor = undefined
+        prefetchedVarsJson = undefined
         prefetchedPromise = undefined
         prefetchController = undefined
+        if (activePrefetchController) {
+          controller.signal.addEventListener('abort', () => activePrefetchController.abort(), { once: true })
+        }
         segment = await reused
       }
       else {
@@ -394,13 +420,14 @@ export function createAiRun(options: {
       segments.value = [...session.segments]
       usage.value = { ...session.usage }
       await show(accepted.result, accepted.program, { ...session.files })
-      pending = undefined
+      pendingOperation = undefined
       writing.value = undefined
       status.value = 'playing'
       await player.continueAt(accepted.entry, accepted.variables)
       persistCurrent()
       checkQuota()
-      maybePrefetchBranchless(accepted.entry.chapterId, accepted.variables, segment.last)
+      if (!quotaPrompt.value)
+        maybePrefetchBranchless(accepted.entry.chapterId, player.state.value.variables, segment.last)
     }
     catch (cause) {
       if (run === generation)
@@ -426,7 +453,7 @@ export function createAiRun(options: {
 
     const choice = player.lastChoice.value
     if (choice && choice.chapterId === open) {
-      advance({ kind: 'choice', chapterId: choice.chapterId, choiceId: choice.id, label: choice.label })
+      advance({ kind: 'choice', chapterId: choice.chapterId, nodeId: choice.nodeId, choiceId: choice.id, label: choice.label })
       return
     }
 
@@ -439,7 +466,7 @@ export function createAiRun(options: {
     generation++
     controller?.abort()
     abortPrefetch()
-    pending = undefined
+    pendingOperation = undefined
     error.value = undefined
     writing.value = undefined
     segments.value = []
@@ -523,8 +550,12 @@ export function createAiRun(options: {
         hasSavedRun.value = false
         return
       }
-      reset()
       const settings = loadSettings()
+      if (!settings) {
+        fail(new AiApiError('Add and save a provider and key before resuming.', 'auth'))
+        return
+      }
+      reset()
       const seed = resolveSeed()
       activeMode = seed.mode
       entryChapterId = defaultEntryChapter(modeId, saved.run.files)
@@ -536,7 +567,7 @@ export function createAiRun(options: {
         seed: saved.run.seed,
         fallback: seed.fallback,
         fallbackLast: seed.fallbackLast,
-        chat: settings ? endpointOf(settings) : { baseURL: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat' },
+        chat: endpointOf(settings),
         compile: compileProject,
       })
       status.value = 'starting'
@@ -557,8 +588,10 @@ export function createAiRun(options: {
     },
 
     async retry() {
-      if (pending)
-        await advance(pending)
+      if (pendingOperation?.kind === 'rewrite')
+        await this.rewriteCurrent()
+      else if (pendingOperation?.kind === 'advance')
+        await advance(pendingOperation.action)
       else
         await this.start()
     },
@@ -566,36 +599,39 @@ export function createAiRun(options: {
     async submitFreeInput(text: string, allowEmpty = false) {
       if (status.value !== 'playing' || !session)
         return
+      const nodeId = player.current.value?.kind === 'choices' ? player.currentId.value : undefined
       const cleaned = sanitizeFreeInput(text, freeInputLimit.value)
       if (!cleaned) {
         if (!allowEmpty)
           return
         const fallbackText = locale === 'zh' ? '由时间决定' : 'Let time decide'
-        await advance({ kind: 'free', chapterId: openChapter.value, text: fallbackText })
+        await advance({ kind: 'free', chapterId: openChapter.value, nodeId, text: fallbackText })
         return
       }
-      await advance({ kind: 'free', chapterId: openChapter.value, text: cleaned })
+      await advance({ kind: 'free', chapterId: openChapter.value, nodeId, text: cleaned })
     },
 
-    async forkAt(segmentIndex: number) {
-      if (!session || segmentIndex < 0 || segmentIndex > segments.value.length)
+    async forkAt(keepCount: number) {
+      if (!session || keepCount < 0 || keepCount > segments.value.length)
         return
       const run = ++generation
       controller?.abort()
       abortPrefetch()
+      pendingOperation = undefined
+      quotaPrompt.value = false
       writing.value = undefined
       error.value = undefined
       try {
-        const targetRecord = segments.value[segmentIndex]
-        const compiled = await session.forkAt(segmentIndex)
+        const compiled = await session.forkAt(keepCount)
         if (run !== generation)
           return
         segments.value = [...session.segments]
         await show(compiled.result, compiled.program, { ...session.files })
         status.value = 'playing'
-        const targetChapter = segments.value.at(-1)?.chapterId ?? entryChapterId
+        const retained = segments.value.at(-1)
+        const targetChapter = retained?.chapterId ?? entryChapterId
         const targetNode = compiled.program.chapters[targetChapter]?.order[0] ?? targetChapter
-        const restoreVars = (targetRecord?.variables ?? segments.value.at(-1)?.variablesAfter ?? compiled.result.project.game.variables ?? {}) as JsonObject
+        const restoreVars = (retained?.variables ?? compiled.result.project.game.variables ?? {}) as JsonObject
         await player.continueAt({ chapterId: targetChapter, nodeId: targetNode }, restoreVars)
         persistCurrent()
       }
@@ -610,6 +646,7 @@ export function createAiRun(options: {
         return
       const lastSegment = segments.value.at(-1)!
       const run = ++generation
+      pendingOperation = { kind: 'rewrite' }
       controller?.abort()
       abortPrefetch()
       controller = new AbortController()
@@ -645,11 +682,13 @@ export function createAiRun(options: {
         segments.value = [...session.segments]
         usage.value = { ...session.usage }
         await show(accepted.result, accepted.program, { ...session.files })
+        pendingOperation = undefined
         writing.value = undefined
         status.value = 'playing'
         await player.continueAt(accepted.entry, accepted.variables)
         persistCurrent()
-        maybePrefetchBranchless(accepted.entry.chapterId, accepted.variables, replacement.last)
+        if (!quotaPrompt.value)
+          maybePrefetchBranchless(accepted.entry.chapterId, player.state.value.variables, replacement.last)
       }
       catch (cause) {
         if (run === generation)
@@ -661,9 +700,13 @@ export function createAiRun(options: {
       const files = session ? session.files : resolveSample()
       if (!files)
         return undefined
+      const hostVariableKeys = Object.entries(activeMode.variables)
+        .filter(([, rule]) => rule.actions.length === 0)
+        .map(([key]) => key)
       const prepared = prepareExportableProject(files, {
         title: story.value?.title || storyId,
         locale,
+        ...(session ? { segments: session.segments, hostVariableKeys } : {}),
       })
       const filename = `${storyId}-${locale}.zip`
       const bytes = buildStoryZip(prepared, storyId)
@@ -674,6 +717,10 @@ export function createAiRun(options: {
     acknowledgeQuota() {
       quotaPrompt.value = false
       nextQuotaAt = segments.value.length + QUOTA_STEP
+      if (pendingOperation?.kind === 'advance') {
+        const nextAction = pendingOperation.action
+        void advance(nextAction)
+      }
     },
 
     finish() {

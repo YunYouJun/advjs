@@ -43,6 +43,7 @@ export interface ExecutionRecord {
 
 export interface PlayRouteOptions {
   collectRecord?: boolean
+  startedAt?: number
 }
 
 function nonempty(value: unknown): value is string {
@@ -230,10 +231,11 @@ export async function playRoute(
   const wait = (ms: number) => sleep(ms, undefined, { signal })
   const chapters: string[] = []
   const timeline: PlaybackTimelineStop[] = []
-  const startedAt = Date.now()
+  const startedAt = options.startedAt ?? Date.now()
   let index = 0
   let previous = ''
   let changed = startedAt
+  let visitedCount = 0
   await page.waitForFunction(() => {
     const state = (window as any).$adv?.store?.state
     return state?.cursor?.nodeId && state.status !== 'idle'
@@ -285,7 +287,7 @@ export async function playRoute(
 
   try {
     while (true) {
-      const state = await page.evaluate(({ delay, until }) => {
+      const state = await page.evaluate(({ delay, until, fromVisited }) => {
         const host = window as any
         const adv = host.$adv
         const { store, $auto, $audio } = adv
@@ -301,6 +303,27 @@ export async function playRoute(
         else if (status === 'playing' && !$auto.enabled.value) {
           $auto.delay.value = delay
           $auto.toggle()
+        }
+        const program = adv?.runtime?.program?.value ?? store.program
+        const visited = Array.isArray(store.state.visited) ? store.state.visited as string[] : []
+        const traversed: Array<{ chapter: string, node: string, kind: string, text?: string }> = []
+        for (let i = fromVisited; i < visited.length; i++) {
+          const addr = visited[i]
+          if (typeof addr !== 'string')
+            continue
+          const hashIdx = addr.indexOf('#')
+          if (hashIdx <= 0)
+            continue
+          const chId = addr.slice(0, hashIdx)
+          const nId = addr.slice(hashIdx + 1)
+          const visitedNode = program?.chapters?.[chId]?.nodes?.[nId]
+          if (!visitedNode || (visitedNode.kind !== 'anchor' && visitedNode.kind !== 'scene'))
+            continue
+          const vData = (visitedNode.data ?? {}) as Record<string, unknown>
+          const vText = visitedNode.kind === 'anchor'
+            ? (typeof vData.text === 'string' && vData.text.trim() ? vData.text.trim() : typeof vData.title === 'string' ? vData.title.trim() : undefined)
+            : [vData.place, vData.time, vData.inOrOut].filter(v => typeof v === 'string' && v.trim()).join(' · ') || undefined
+          traversed.push({ chapter: chId, node: nId, kind: visitedNode.kind, ...(vText ? { text: vText } : {}) })
         }
         const currentNode = store.current
         const nodeKind = typeof currentNode?.kind === 'string' ? currentNode.kind : undefined
@@ -320,19 +343,35 @@ export async function playRoute(
           activity: pendingActivity?.type as string | undefined,
           activityId: pendingActivity?.id as string | undefined,
           traceSeq: Number(host.__advExportSeq ?? 0),
+          visitedLength: visited.length,
+          traversed,
           kind: nodeKind,
           speaker: nodeSpeaker,
           text: nodeText,
         }
-      }, { delay, until })
+      }, { delay, until, fromVisited: visitedCount })
+      visitedCount = state.visitedLength
       const { chapter, node, status } = state
       const key = [chapter, node, status].join('/')
       if (key !== previous) {
         previous = key
         changed = Date.now()
         if (collectRecord) {
+          const elapsedMs = Math.max(0, changed - startedAt)
+          for (const item of state.traversed) {
+            if (item.chapter === chapter && item.node === node)
+              continue
+            timeline.push({
+              elapsedMs,
+              chapter: item.chapter,
+              node: item.node,
+              status: 'entered',
+              kind: item.kind,
+              ...(item.text ? { text: item.text } : {}),
+            })
+          }
           timeline.push({
-            elapsedMs: Math.max(0, changed - startedAt),
+            elapsedMs,
             chapter,
             node,
             status,
