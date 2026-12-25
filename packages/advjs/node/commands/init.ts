@@ -11,13 +11,13 @@ export interface InitOptions {
   root?: string
   name?: string
   force?: boolean
-  /** Template variant. `default` (school-romance) or `galgame` (dating sim). */
+  /** Template variant: `default`, `galgame`, or `mystery`. */
   template?: string
 }
 
 export interface InitResult {
   root: string
-  template: 'default' | 'galgame'
+  template: 'default' | 'galgame' | 'mystery'
   files: string[]
 }
 
@@ -25,6 +25,7 @@ export interface InitResult {
 const TEMPLATES: Record<string, string> = {
   default: 'template',
   galgame: 'template-galgame',
+  mystery: 'template-mystery',
 }
 
 export const AVAILABLE_TEMPLATES = Object.keys(TEMPLATES)

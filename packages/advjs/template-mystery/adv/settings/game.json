@@ -1,0 +1,10 @@
+{
+  "title": "{{projectName}}",
+  "entryChapterId": "prologue",
+  "variables": {
+    "clues": [],
+    "clue_watch": false,
+    "clue_receipt": false,
+    "suspicion_lin": 1
+  }
+}

@@ -22,7 +22,7 @@ export function installInitCommand(cli: Argv) {
       })
       .option('template', {
         type: 'string',
-        choices: ['default', 'galgame'] as const,
+        choices: ['default', 'galgame', 'mystery'] as const,
         default: 'default' as const,
         describe: t('init.template_desc'),
       })

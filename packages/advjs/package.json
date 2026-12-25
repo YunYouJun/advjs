@@ -44,7 +44,8 @@
     "dist",
     "skills",
     "template",
-    "template-galgame"
+    "template-galgame",
+    "template-mystery"
   ],
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

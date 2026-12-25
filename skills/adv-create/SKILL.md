@@ -40,9 +40,15 @@ that matches the concept:
 - `--template galgame` — dating sim: multiple heroines, an affection (好感度)
   system, and route branching. Character cards use
   `attributes.template: galgame` (birthday / blood type / likes / affinity).
+- `--template mystery` — detective / mystery skeleton: three-act flow
+  (prologue → investigation → deduction showdown), suspect dossiers using
+  `attributes.template: mystery` (`secret`, `motive`, `alibi`, `clues`,
+  `redHerrings`, with `ai.visibility: gm-only`), and clue-loop checks enforced
+  by `adv check`.
 
 ```bash
 adv init <dir> --name "<project-name>" --template galgame
+adv init <dir> --name "<project-name>" --template mystery
 ```
 
 If the user describes a multi-heroine / route-based galgame, start from the
