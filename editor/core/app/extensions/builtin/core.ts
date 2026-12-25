@@ -26,6 +26,7 @@ export const corePlugin = defineEditorPlugin({
     { id: 'flow-editor', title: { 'zh-CN': '流程图', 'en': 'Story Map' }, region: 'main', order: 30, icon: 'ri:flow-chart', retention: 'keep-alive', load: () => import('../../components/system/flow/AdvFlowEditor.vue') },
     { id: 'dashboard', title: { 'zh-CN': 'AI 工作台', 'en': 'Dashboard' }, region: 'main', order: 40, icon: 'ri:dashboard-line', load: () => import('../../components/panel/view/AIDashboardView.vue') },
     { id: 'assets', title: { 'zh-CN': '素材', 'en': 'Assets' }, region: 'bottom', order: 0, icon: 'ri:image-line', retention: 'keep-alive', load: () => import('../../components/panel/view/ProjectAssetsView.vue') },
+    { id: 'asset-review', title: { 'zh-CN': '资产审阅', 'en': 'Asset Review' }, region: 'bottom', order: 5, icon: 'ri:checkbox-multiple-line', load: () => import('../../components/project/AssetGenerationReviewPanel.vue') },
     { id: 'console', title: { 'zh-CN': '控制台', 'en': 'Console' }, region: 'bottom', order: 10, icon: 'ri:terminal-line', load: () => import('../../components/panel/view/AEViewConsole.vue') },
     { id: 'plugins', title: { 'zh-CN': '插件', 'en': 'Plugins' }, region: 'bottom', order: 90, icon: 'ri:puzzle-line', load: () => import('../../components/extensions/EditorPluginManager.vue') },
     { id: 'inspector', title: { 'zh-CN': '属性', 'en': 'Inspector' }, region: 'inspector', order: 0, icon: 'ri:information-line', load: () => import('../../components/panel/view/InspectorContentView.vue') },

@@ -2,8 +2,10 @@
 import { AdvGameLoadStatusEnum } from '@advjs/client'
 import AGUIButton from '@advjs/gui/components/button/AGUIButton.vue'
 import { usePreviewFileChanges } from '../../composables/usePreviewFileChanges'
+import { useStageReview } from '../../composables/useStageReview'
 import { useEditorLayoutState } from '../../extensions/layout-state'
 import AECopyErrorButton from '../error/AECopyErrorButton.vue'
+import StageReviewPanel from './StageReviewPanel.vue'
 import '../../../../../themes/theme-default/styles'
 
 const props = withDefaults(defineProps<{ visible?: boolean }>(), { visible: true })
@@ -40,6 +42,35 @@ const projectStore = useProjectStore()
 const layout = useEditorLayoutState()
 const show = computed(() => gameStore.client.loadStatus >= AdvGameLoadStatusEnum.CONFIG_LOADED)
 const empty = computed(() => !projectStore.project && (desktop || !show.value))
+
+const stageContainer = ref<HTMLElement | null>(null)
+const reviewOpen = ref(false)
+const stageReview = useStageReview()
+
+const previewFrameClass = computed(() => {
+  if (!reviewOpen.value || stageReview.viewportPreset.value === 'live')
+    return 'is-live'
+  return stageReview.viewportPreset.value === 'mobile' ? 'is-mobile' : 'is-desktop'
+})
+
+async function toggleStageReview() {
+  reviewOpen.value = !reviewOpen.value
+  if (reviewOpen.value) {
+    await nextTick()
+    stageReview.inspect(stageContainer.value)
+  }
+}
+
+async function runStageInspect() {
+  await nextTick()
+  stageReview.inspect(stageContainer.value)
+}
+
+async function changeViewportPreset(preset: 'live' | 'desktop' | 'mobile') {
+  stageReview.viewportPreset.value = preset
+  await nextTick()
+  stageReview.inspect(stageContainer.value)
+}
 
 async function showProjectPanel() {
   if (document.fullscreenElement)
@@ -88,9 +119,20 @@ async function refreshPreview() {
           {{ gameStore.flowDraftPreview.kind === 'story-map' ? (zh ? '返回流程图' : 'Return to Story Map') : (zh ? '返回 Flow 编辑' : 'Return to Flow') }}
         </AGUIButton>
       </div>
-      <div class="flex flex-1 min-h-0 w-full items-center justify-center relative">
+      <div v-if="show" class="preview-review-toolbar">
+        <span class="preview-toolbar-spacer" />
+        <AGUIButton
+          icon="i-ri-layout-line"
+          data-testid="toggle-stage-review"
+          :aria-pressed="reviewOpen"
+          @click="toggleStageReview"
+        >
+          {{ zh ? '舞台体检' : 'Stage Review' }}
+        </AGUIButton>
+      </div>
+      <div ref="stageContainer" class="preview-stage-host" :class="previewFrameClass">
         <!-- Shortcuts only while the preview has focus, so editor typing and F5 stay with the editor. -->
-        <AdvGame v-if="show" class="h-full w-full" key-controls="focus" />
+        <AdvGame v-if="show" class="preview-stage-frame h-full w-full" key-controls="focus" />
         <div v-else class="preview-start">
           <AGUIButton theme="primary" :loading="pending" @click="runPreviewAction(startSourcePreview)">
             {{ zh ? '启动项目预览' : 'Start source preview' }}
@@ -107,6 +149,19 @@ async function refreshPreview() {
           <AECopyErrorButton source="Game preview" :error="previewErrorDetails ?? previewError" />
         </div>
       </div>
+      <StageReviewPanel
+        v-if="show && reviewOpen"
+        :diagnostics="stageReview.diagnostics.value"
+        :viewport-preset="stageReview.viewportPreset.value"
+        :inspected-address="stageReview.inspectedAddress.value"
+        :inspected-source="stageReview.inspectedSource.value"
+        :navigation-error="stageReview.navigationError.value"
+        :zh="zh"
+        @update:viewport-preset="changeViewportPreset"
+        @inspect="runStageInspect"
+        @locate="stageReview.locateSource()"
+        @close="reviewOpen = false"
+      />
     </div>
   </template>
   <AELoadOnlineConfigFileDialog v-if="!desktop && fileStore.onlineAdvConfigFileDialogOpen" />
@@ -125,6 +180,42 @@ async function refreshPreview() {
   background: var(--agui-c-bg-panel);
   color: var(--agui-c-text-2);
   font-size: 12px;
+}
+.preview-review-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--agui-c-divider);
+  background: var(--agui-c-bg-panel-title);
+}
+.preview-toolbar-spacer {
+  flex: 1;
+}
+.preview-stage-host {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: auto;
+  background: var(--agui-c-bg);
+}
+.preview-stage-host.is-desktop .preview-stage-frame {
+  width: min(100%, 1280px);
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--agui-c-border);
+}
+.preview-stage-host.is-mobile .preview-stage-frame {
+  width: min(100%, 390px);
+  height: min(100%, 844px);
+  aspect-ratio: 390 / 844;
+  border: 1px solid var(--agui-c-border);
 }
 .preview-empty {
   display: flex;
