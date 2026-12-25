@@ -1,5 +1,7 @@
 import type { Argv } from 'yargs'
 import type { AudioStemBus } from './video/capture'
+import type { PostProductionOutputs } from './video/post'
+import type { ExecutionRecord, RouteStep } from './video/route'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { constants, existsSync } from 'node:fs'
@@ -12,6 +14,7 @@ import { dirname, join, resolve } from 'pathe'
 import { t } from './i18n'
 import { runCliCommand } from './output'
 import { AUDIO_STEM_BUSES, startCapture, startFrameCapture, startStemCapture } from './video/capture'
+import { parseBatchRoutes, writePostProductionSidecars } from './video/post'
 import { parseRoute, playRoute } from './video/route'
 import { captureDeterministicFrames, DETERMINISTIC_CLOCK_INIT_SCRIPT } from './video/timeline'
 
@@ -45,7 +48,18 @@ export function validateTarget(
   timeout: number,
   delay: number,
   record?: string,
-  options?: { mode?: string, timeline?: string, fps?: number, stems?: string, keepFrames?: boolean },
+  options?: {
+    mode?: string
+    timeline?: string
+    fps?: number
+    stems?: string
+    keepFrames?: boolean
+    srt?: string
+    ass?: string
+    chapters?: string
+    edl?: string
+    fcpxml?: string
+  },
 ) {
   const target = new URL(url)
   if (target.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || target.username || target.password)
@@ -54,6 +68,16 @@ export function validateTarget(
     throw new Error('Expected a .webm output')
   if (record !== undefined && !record.endsWith('.json'))
     throw new Error('Expected a .json record output')
+  if (options?.srt !== undefined && !options.srt.endsWith('.srt'))
+    throw new Error('Expected a .srt subtitle output')
+  if (options?.ass !== undefined && !options.ass.endsWith('.ass'))
+    throw new Error('Expected a .ass subtitle output')
+  if (options?.chapters !== undefined && !/\.(?:txt|ffmetadata|ffmeta)$/i.test(options.chapters))
+    throw new Error('Expected a .txt, .ffmetadata, or .ffmeta chapters output')
+  if (options?.edl !== undefined && !options.edl.endsWith('.edl'))
+    throw new Error('Expected a .edl marker output')
+  if (options?.fcpxml !== undefined && !options.fcpxml.endsWith('.fcpxml'))
+    throw new Error('Expected a .fcpxml marker output')
   if (![width, height].every(n => Number.isInteger(n) && n >= 2 && n <= 4096 && n % 2 === 0))
     throw new Error('Expected even dimensions between 2 and 4096')
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 86400 || !Number.isInteger(delay) || delay < 0 || delay > 60000)
@@ -68,6 +92,9 @@ export function validateTarget(
     throw new Error('--timeline deterministic requires --mode frames')
   if (timeline === 'deterministic' && record !== undefined)
     throw new Error('--timeline deterministic does not support --record; use --timeline realtime with --record')
+  const hasPostSidecar = Boolean(options?.srt || options?.ass || options?.chapters || options?.edl || options?.fcpxml)
+  if (timeline === 'deterministic' && hasPostSidecar)
+    throw new Error('--timeline deterministic does not support subtitle/chapter/NLE sidecars; use --timeline realtime')
   if (timeline === 'deterministic' && options?.stems !== undefined)
     throw new Error('--timeline deterministic does not support realtime WebAudio --stems capture; use --timeline realtime with --stems')
   const fps = options?.fps ?? 30
@@ -79,7 +106,7 @@ export function validateTarget(
     throw new Error('--keep-frames requires --mode frames')
 }
 
-interface Options {
+interface Options extends PostProductionOutputs {
   url: string
   output: string
   record?: string
@@ -93,6 +120,7 @@ interface Options {
   timeout: number
   delay: number
   route?: string
+  routeSteps?: RouteStep[]
   start?: string
   until?: string
   audioOffset: number
@@ -348,8 +376,8 @@ export async function publishExportArtifacts(params: {
 }
 
 async function exportVideo(options: Options) {
-  const { url, output, record, mode, timeline, fps, stems, keepFrames, width, height, timeout, delay, route, start, until } = options
-  validateTarget(url, output, width, height, timeout, delay, record, { mode, timeline, fps, stems, keepFrames })
+  const { url, output, record, mode, timeline, fps, stems, keepFrames, width, height, timeout, delay, route, routeSteps, start, until, srt, ass, chapters, edl, fcpxml } = options
+  validateTarget(url, output, width, height, timeout, delay, record, { mode, timeline, fps, stems, keepFrames, srt, ass, chapters, edl, fcpxml })
   if (!Number.isInteger(options.audioOffset) || Math.abs(options.audioOffset) > 2000)
     throw new Error('Invalid audio offset (±2000 ms)')
   if (existsSync(output))
@@ -365,7 +393,11 @@ async function exportVideo(options: Options) {
   if (framesTargetDir && existsSync(framesTargetDir))
     throw new Error(`Frames directory already exists: ${framesTargetDir}`)
 
-  const steps = parseRoute(route ? JSON.parse(await readFile(route, 'utf8')) : [])
+  const wantsPost = Boolean(srt || ass || chapters || edl || fcpxml)
+  const shouldCollectRecord = Boolean(record) || wantsPost
+  const steps = routeSteps !== undefined
+    ? parseRoute(routeSteps)
+    : parseRoute(route ? JSON.parse(await readFile(route, 'utf8')) : [])
   const require = createRequire(resolve('package.json'))
   let chromium: typeof import('@playwright/test').chromium
   try {
@@ -480,7 +512,7 @@ async function exportVideo(options: Options) {
           await page.locator(start).click()
         else if (!await page.evaluate(() => (window as any).$adv.$audio.unlock()))
           throw new Error('Cannot unlock player audio. Use --start from the title page.')
-        playback = await playRoute(page, steps, delay, signal, until, { collectRecord: Boolean(record) })
+        playback = await playRoute(page, steps, delay, signal, until, { collectRecord: shouldCollectRecord })
         if (finishFrames) {
           const frames = await finishFrames()
           frameCount = frames.frameCount
@@ -531,12 +563,23 @@ async function exportVideo(options: Options) {
       framesTempDir: framesTargetDir ? framesTempDir : undefined,
       framesDir: framesTargetDir,
     })
+    let postSidecars: Record<string, string> | undefined
+    if (wantsPost) {
+      if (!playback?.record)
+        throw new Error('Missing execution record required for post-production sidecars')
+      postSidecars = await writePostProductionSidecars(
+        playback.record,
+        { srt, ass, chapters, edl, fcpxml },
+        { fps, width, height },
+      )
+    }
     const summary = playback
       ? (({ record: _executionRecord, ...rest }) => rest)(playback)
       : deterministicSummary!
     return {
       output: resolve(output),
       ...(record ? { record: resolve(record) } : {}),
+      ...(postSidecars ? { post: postSidecars } : {}),
       ...(stems ? { stems: resolve(stems), stemsCount: stemsManifest?.stems.length ?? 0 } : {}),
       ...(framesTargetDir ? { framesDir: resolve(framesTargetDir) } : {}),
       mode,
@@ -559,8 +602,85 @@ async function exportVideo(options: Options) {
   }
 }
 
+async function runBatchExport(options: Options & { routes: string }) {
+  if (options.route)
+    throw new Error('Cannot combine --route and --routes')
+  const manifest = parseBatchRoutes(JSON.parse(await readFile(options.routes, 'utf8')))
+  const outDir = options.output.endsWith('.webm') ? dirname(options.output) : options.output
+  await mkdir(outDir, { recursive: true })
+  const results = []
+  for (const entry of manifest) {
+    const entryOutput = join(outDir, `${entry.name}.webm`)
+    const entryRecord = options.record ? join(outDir, `${entry.name}.record.json`) : undefined
+    const entryStems = options.stems ? join(outDir, `${entry.name}.stems`) : undefined
+    const res = await exportVideo({
+      ...options,
+      output: entryOutput,
+      record: entryRecord,
+      stems: entryStems,
+      srt: options.srt ? join(outDir, `${entry.name}.srt`) : undefined,
+      ass: options.ass ? join(outDir, `${entry.name}.ass`) : undefined,
+      chapters: options.chapters ? join(outDir, `${entry.name}.${options.chapters.endsWith('.ffmetadata') || options.chapters.endsWith('.ffmeta') ? 'ffmetadata' : 'chapters.txt'}`) : undefined,
+      edl: options.edl ? join(outDir, `${entry.name}.edl`) : undefined,
+      fcpxml: options.fcpxml ? join(outDir, `${entry.name}.fcpxml`) : undefined,
+      route: undefined,
+      routeSteps: entry.route ?? [],
+      start: entry.start ?? options.start,
+      until: entry.until ?? options.until,
+    })
+    results.push({ name: entry.name, ...res })
+  }
+  return { batch: true as const, total: results.length, routes: results }
+}
+
+function parseExecutionRecord(raw: unknown): ExecutionRecord {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    throw new TypeError('Expected a JSON execution record object')
+  const rec = raw as Record<string, unknown>
+  if (rec.schemaVersion !== 1 || !Array.isArray(rec.timeline))
+    throw new TypeError('Expected execution record with schemaVersion: 1 and timeline array')
+  return raw as ExecutionRecord
+}
+
 export function installExportCommand(cli: Argv) {
   cli.command('export', t('export.desc'), args => args
+    .command('post', t('export.post_desc'), postArgs => postArgs
+      .option('record', { type: 'string', demandOption: true, describe: t('export.record') })
+      .option('srt', { type: 'string', describe: t('export.srt') })
+      .option('ass', { type: 'string', describe: t('export.ass') })
+      .option('chapters', { type: 'string', describe: t('export.chapters') })
+      .option('edl', { type: 'string', describe: t('export.edl') })
+      .option('fcpxml', { type: 'string', describe: t('export.fcpxml') })
+      .option('fps', { type: 'number', default: 30, describe: t('export.fps') })
+      .option('width', { type: 'number', default: 1920 })
+      .option('height', { type: 'number', default: 1080 })
+      .option('title', { type: 'string' }), async (argv) => {
+      const data = await runCliCommand({
+        command: 'export',
+        json: !!argv.json,
+        run: async () => {
+          const outputs: PostProductionOutputs = {
+            srt: argv.srt,
+            ass: argv.ass,
+            chapters: argv.chapters,
+            edl: argv.edl,
+            fcpxml: argv.fcpxml,
+          }
+          if (!Object.values(outputs).some(Boolean))
+            throw new Error('Specify at least one output: --srt, --ass, --chapters, --edl, or --fcpxml')
+          const record = parseExecutionRecord(JSON.parse(await readFile(argv.record, 'utf8')))
+          const written = await writePostProductionSidecars(record, outputs, {
+            fps: argv.fps,
+            width: argv.width,
+            height: argv.height,
+            title: argv.title,
+          })
+          return { record: resolve(argv.record), written }
+        },
+      })
+      if (data && !argv.json)
+        consola.success(t('export.post_saved'), Object.values(data.written).join(', '))
+    })
     .option('url', { type: 'string', demandOption: true, describe: t('export.url') })
     .option('output', { type: 'string', default: 'dist/videos/game.webm' })
     .option('mode', { type: 'string', default: 'realtime', choices: ['realtime', 'frames'] as const, describe: t('export.mode') })
@@ -569,7 +689,13 @@ export function installExportCommand(cli: Argv) {
     .option('stems', { type: 'string', describe: t('export.stems') })
     .option('keep-frames', { type: 'boolean', default: false, describe: t('export.keep_frames') })
     .option('record', { type: 'string', describe: t('export.record') })
+    .option('srt', { type: 'string', describe: t('export.srt') })
+    .option('ass', { type: 'string', describe: t('export.ass') })
+    .option('chapters', { type: 'string', describe: t('export.chapters') })
+    .option('edl', { type: 'string', describe: t('export.edl') })
+    .option('fcpxml', { type: 'string', describe: t('export.fcpxml') })
     .option('route', { type: 'string', describe: t('export.route') })
+    .option('routes', { type: 'string', describe: t('export.routes') })
     .option('start', { type: 'string', describe: t('export.start') })
     .option('until', { type: 'string', describe: t('export.until') })
     .option('width', { type: 'number', default: 1920 })
@@ -577,23 +703,35 @@ export function installExportCommand(cli: Argv) {
     .option('audio-offset', { type: 'number', default: 0, describe: t('export.offset') })
     .option('delay', { type: 'number', default: 2000, describe: t('export.delay') })
     .option('timeout', { type: 'number', default: 3600, describe: t('export.timeout') }), async (argv) => {
-    const data = await runCliCommand({
+    if (argv._[1] === 'post')
+      return
+    const opts: Options = {
+      ...argv,
+      mode: argv.mode as VideoExportMode,
+      timeline: argv.timeline as VideoExportTimeline,
+      keepFrames: argv['keep-frames'],
+      audioOffset: argv['audio-offset'],
+    }
+    type SingleExportResult = Awaited<ReturnType<typeof exportVideo>>
+    type BatchExportResult = Awaited<ReturnType<typeof runBatchExport>>
+    const data = await runCliCommand<SingleExportResult | BatchExportResult>({
       command: 'export',
       json: !!argv.json,
-      run: () => exportVideo({
-        ...argv,
-        mode: argv.mode as VideoExportMode,
-        timeline: argv.timeline as VideoExportTimeline,
-        keepFrames: argv['keep-frames'],
-        audioOffset: argv['audio-offset'],
-      }),
+      run: () => argv.routes ? runBatchExport({ ...opts, routes: argv.routes }) : exportVideo(opts),
     })
     if (data && !argv.json) {
-      consola.success(t('export.video_saved'), data.output)
-      if (data.record)
-        consola.success(t('export.record_saved'), data.record)
-      if (data.stems)
-        consola.success(t('export.stems_saved'), data.stems)
+      if ('batch' in data) {
+        consola.success(`Exported ${data.total} routes`)
+      }
+      else {
+        consola.success(t('export.video_saved'), data.output)
+        if (data.record)
+          consola.success(t('export.record_saved'), data.record)
+        if (data.stems)
+          consola.success(t('export.stems_saved'), data.stems)
+        if (data.post)
+          consola.success(t('export.post_saved'), Object.values(data.post).join(', '))
+      }
     }
   })
 }

@@ -217,12 +217,33 @@ pnpm exec adv export --url http://localhost:3457/ \
 | `--stems`             | 不输出                  | 输出独立分轨音频目录（`music.webm`、`ambience.webm`、`voice.webm`、`sfx.webm`、`ui.webm` 与 `stems.json`）                                                                                                             |
 | `--keep-frames`       | 关闭                    | 与 `--mode frames` 配合保留 PNG 序列目录（`<output>.frames/`）                                                                                                                                                         |
 | `--record`            | 不输出                  | 导出成功后新建 `.json` 文件，保存完整 `trace`、`timeline` 与无选择器 `replayRoute`（不支持 `--timeline deterministic`）                                                                                                |
+| `--srt`               | 不输出                  | 输出 SubRip（`.srt`）字幕文件（不支持 `--timeline deterministic`）                                                                                                                                                     |
+| `--ass`               | 不输出                  | 输出带角色样式的 ASS（`.ass`）字幕文件（不支持 `--timeline deterministic`）                                                                                                                                            |
+| `--chapters`          | 不输出                  | 输出章节标记（`.txt` 适配 YouTube/Bilibili，`.ffmetadata`/`.ffmeta` 适配 FFmpeg）                                                                                                                                      |
+| `--edl`               | 不输出                  | 输出 CMX 3600 EDL 标记文件（`.edl`，兼容 DaVinci Resolve / Premiere）                                                                                                                                                  |
+| `--fcpxml`            | 不输出                  | 输出 FCPXML 1.10 工程标记文件（`.fcpxml`）                                                                                                                                                                             |
+| `--routes`            | 不输出                  | 批量路线清单 JSON（数组项含 `name`、`route?`、`start?`、`until?`），按路线依次输出 `<name>.webm` 及同名配套文件（与 `--route` 互斥）                                                                                   |
 | `--width`、`--height` | 1920、1080              | 每边取 2 至 4096 的偶数，受当前 Chromium 支持能力限制                                                                                                                                                                  |
 | `--delay`             | 2000                    | 文本和语音完成后的自动翻页等待毫秒数，可设 0 至 60000                                                                                                                                                                  |
 | `--until`             | 播到结局                | 进入指定章节后停下，保留约 1.2 秒尾帧                                                                                                                                                                                  |
 | `--timeout`           | 3600                    | 录制和封装超时秒数，上限 86400                                                                                                                                                                                         |
-| `--audio-offset`      | 0                       | 音频时间戳偏移毫秒数，范围 ±2000。若校准测得声音晚 95 毫秒，传 `--audio-offset=-95`                                                                                                                                    |
-| `--json`              | 关闭                    | 返回路径、尺寸、音频峰值（dBFS）、经过的章节、已执行步骤数和终点                                                                                                                                                       |
+
+### 离线生成后期素材（`adv export post`）
+
+如果已经通过 `--record` 导出了执行记录，无需重新启动浏览器或 FFmpeg，可以直接离线生成字幕、章节与剪辑工程标记：
+
+```bash
+adv export post --record dist/videos/game.record.json \
+  --srt dist/videos/game.srt \
+  --ass dist/videos/game.ass \
+  --chapters dist/videos/chapters.txt \
+  --edl dist/videos/markers.edl \
+  --fcpxml dist/videos/markers.fcpxml \
+  --fps 30 --width 1920 --height 1080
+```
+
+| `--audio-offset` | 0 | 音频时间戳偏移毫秒数，范围 ±2000。若校准测得声音晚 95 毫秒，传 `--audio-offset=-95` |
+| `--json` | 关闭 | 返回路径、尺寸、音频峰值（dBFS）、经过的章节、已执行步骤数和终点 |
 
 自动播放保留分页和语音等待逻辑。页面操作等待上限为 20 秒，剧情节点连续 120 秒无进展会报错。不支持当前标签页采集、音频引擎报错、全黑、没有音轨或整段近乎静音时，命令失败并清理临时文件。请检查音乐和语音资源、浏览器版本与音量。命令不会调用配音服务。
 

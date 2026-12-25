@@ -19,11 +19,15 @@ export interface PlaybackTimelineStop {
   chapter: string
   node: string
   status: string
+  kind?: string
+  speaker?: string
+  text?: string
 }
 
 export interface ExecutionRecord {
   schemaVersion: 1
   recordedAt: string
+  durationMs?: number
   program?: Pick<RuntimeProgram, 'id' | 'hash'>
   chapters: string[]
   steps: number
@@ -298,6 +302,15 @@ export async function playRoute(
           $auto.delay.value = delay
           $auto.toggle()
         }
+        const currentNode = store.current
+        const nodeKind = typeof currentNode?.kind === 'string' ? currentNode.kind : undefined
+        const nodeData = (currentNode?.data ?? {}) as Record<string, unknown>
+        const nodeSpeaker = nodeKind === 'dialog' && typeof nodeData.character === 'string' ? nodeData.character : undefined
+        const nodeText = (nodeKind === 'dialog' || nodeKind === 'narration' || nodeKind === 'text' || nodeKind === 'anchor')
+          ? (typeof nodeData.text === 'string' ? nodeData.text : undefined)
+          : nodeKind === 'scene'
+            ? [nodeData.place, nodeData.time, nodeData.inOrOut].filter(v => typeof v === 'string' && v.trim()).join(' · ') || undefined
+            : undefined
         return {
           chapter: cursor.chapterId as string,
           node: cursor.nodeId as string,
@@ -307,6 +320,9 @@ export async function playRoute(
           activity: pendingActivity?.type as string | undefined,
           activityId: pendingActivity?.id as string | undefined,
           traceSeq: Number(host.__advExportSeq ?? 0),
+          kind: nodeKind,
+          speaker: nodeSpeaker,
+          text: nodeText,
         }
       }, { delay, until })
       const { chapter, node, status } = state
@@ -314,8 +330,17 @@ export async function playRoute(
       if (key !== previous) {
         previous = key
         changed = Date.now()
-        if (collectRecord)
-          timeline.push({ elapsedMs: Math.max(0, changed - startedAt), chapter, node, status })
+        if (collectRecord) {
+          timeline.push({
+            elapsedMs: Math.max(0, changed - startedAt),
+            chapter,
+            node,
+            status,
+            ...(state.kind ? { kind: state.kind } : {}),
+            ...(state.speaker ? { speaker: state.speaker } : {}),
+            ...(state.text ? { text: state.text } : {}),
+          })
+        }
       }
       if (Date.now() - changed > Math.max(120000, delay * 2))
         throw new Error(`Playback stalled at ${key}`)
@@ -357,6 +382,7 @@ export async function playRoute(
         const record: ExecutionRecord = {
           schemaVersion: 1,
           recordedAt: new Date().toISOString(),
+          durationMs: Math.max(1, Date.now() - startedAt),
           ...(runtimeData.program ? { program: runtimeData.program } : {}),
           chapters,
           steps: index,
