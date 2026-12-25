@@ -424,18 +424,21 @@ describe('cfr timeline alignment and deterministic frame export', () => {
               state.status = 'playing'
             }, delayRef.value)
           }
-          const interval = setInterval(() => {
-            if (printed < fullText.length) {
-              printed++
-              document.getElementById('text').textContent = fullText.slice(0, printed)
-              window.__printedHistory.push(printed)
-            }
-            if (printed >= fullText.length) {
-              clearInterval(interval)
-              printDone = true
-              scheduleAuto()
-            }
-          }, 50)
+          // Start typewriter strictly on freeze so CI startup jitter cannot consume a tick early.
+          window.__advDeterministicClock.onFreeze(() => {
+            const interval = setInterval(() => {
+              if (printed < fullText.length) {
+                printed++
+                document.getElementById('text').textContent = fullText.slice(0, printed)
+                window.__printedHistory.push(printed)
+              }
+              if (printed >= fullText.length) {
+                clearInterval(interval)
+                printDone = true
+                scheduleAuto()
+              }
+            }, 50)
+          })
           window.$adv = {
             store: { state },
             $audio: { voicePlaying: { value: false } },
