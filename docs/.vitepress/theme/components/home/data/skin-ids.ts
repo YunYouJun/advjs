@@ -3,7 +3,7 @@
  * all played by the same runtime. Kept apart from `skins.ts` so the VitePress config can read
  * the ids without bundling the stories.
  */
-export const SKINS = ['tram', 'scifi', 'romance', 'fantasy', 'book'] as const
+export const SKINS = ['tram', 'life', 'scifi', 'romance', 'fantasy', 'book'] as const
 
 export type SkinId = typeof SKINS[number]
 
@@ -29,6 +29,7 @@ export const skinHeadScript = `;(function(){try{var s=new URLSearchParams(locati
  */
 export const SKIN_TRANSITIONS: Record<SkinId, { exit: number, enter: { name: string, duration: number } }> = {
   tram: { exit: 760, enter: { name: 'wipe-left', duration: 820 } },
+  life: { exit: 440, enter: { name: 'fade', duration: 580 } },
   scifi: { exit: 680, enter: { name: 'fade', duration: 900 } },
   romance: { exit: 420, enter: { name: 'crossfade', duration: 560 } },
   fantasy: { exit: 420, enter: { name: 'dissolve', duration: 560 } },

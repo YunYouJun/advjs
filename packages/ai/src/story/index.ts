@@ -1,4 +1,7 @@
+export * from './continuation'
+export * from './export'
 export * from './prompt'
+export * from './random'
 export * from './session'
 export * from './source'
 export * from './types'

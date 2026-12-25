@@ -10,6 +10,11 @@ type Loader = () => Promise<{ default: Component }>
 
 /** The other skins load when someone picks them (or hovers their card). */
 const loaders: Record<Exclude<SkinId, 'tram'>, Record<Part, Loader>> = {
+  life: {
+    hero: () => import('../skins/life/LifeHero.vue'),
+    stage: () => import('../skins/life/LifeStage.vue'),
+    finale: () => import('../skins/life/LifeFinale.vue'),
+  },
   scifi: {
     hero: () => import('../skins/scifi/ScifiHero.vue'),
     stage: () => import('../skins/scifi/ScifiStage.vue'),
@@ -46,6 +51,7 @@ function lazy(parts: Record<Part, Loader>): Record<Part, Component> {
  */
 export const skinComponents: Record<SkinId, Record<Part, Component>> = {
   tram: { hero: TramHero, stage: TramStage, finale: TramFinale },
+  life: lazy(loaders.life),
   scifi: lazy(loaders.scifi),
   romance: lazy(loaders.romance),
   fantasy: lazy(loaders.fantasy),

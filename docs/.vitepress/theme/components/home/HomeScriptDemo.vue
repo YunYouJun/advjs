@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import advPalette from '../../../../../packages/parser/syntaxes/adv.palette.json'
-import { aiModeKey, createAiMode } from '../../composables/ai-mode'
+import { aiModeKey, createAiMode, preloadAi } from '../../composables/ai-mode'
 import { prefersReducedMotion, useHomeCopy, useInView } from '../../composables/home'
 import { playerKey, useStoryPlayer } from '../../composables/player'
 import { useHomeSkin } from '../../composables/skin'
@@ -18,19 +18,30 @@ interface Token {
 }
 
 const HomeAiSettings = defineAsyncComponent(() => import('./ai/HomeAiSettings.vue'))
+const ContinuationAiLayer = defineAsyncComponent(() => import('./ai/ContinuationAiLayer.vue'))
 
 const t = useHomeCopy()
 const { skin } = useHomeSkin()
 
-// AI mode (tram only): the generated run replaces the hand-written story once it has compiled.
+// AI mode: Endless Tram (`tram`), Life Simulator (`life`), or P2 continuation on any hand-written skin.
 const ai = createAiMode(t.value.locale === 'en' ? 'en' : 'zh')
 provide(aiModeKey, ai)
-const aiRun = computed(() => skin.value === 'tram' && ai.on.value ? ai.run.value : undefined)
+const aiRun = computed(() => {
+  if (!ai.on.value)
+    return undefined
+  if (ai.mode.value === 'continuation')
+    return ai.run.value
+  if (skin.value === 'tram' && ai.mode.value === 'endless-tram')
+    return ai.run.value
+  if (skin.value === 'life' && ai.mode.value === 'life-sim')
+    return ai.run.value
+  return undefined
+})
 const story = computed(() => aiRun.value?.story.value ?? stories[skin.value])
 /** The file the model is writing, shown in the explorer as it streams. */
 const aiWriting = computed(() => aiRun.value?.writing.value)
-watch(skin, (next) => {
-  if (next !== 'tram' && ai.on.value)
+watch(skin, () => {
+  if (ai.on.value)
     ai.leave()
 })
 onBeforeUnmount(() => ai.leave())
@@ -278,6 +289,17 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           >
             {{ t.ui.xray }}
           </button>
+          <button
+            v-if="tab === 'stage' && !ai.on.value && skin !== 'tram' && skin !== 'life'"
+            type="button"
+            class="xray"
+            :title="t.ui.aiContinueHint"
+            @pointerenter="preloadAi"
+            @focus="preloadAi"
+            @click="ai.enter('continuation', stories[skin].id)"
+          >
+            {{ t.ui.aiContinue }}
+          </button>
           <span class="h-hud node-id">{{ currentId }}</span>
         </div>
 
@@ -290,6 +312,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           aria-labelledby="script-tab-stage"
         >
           <component :is="skinComponents[skin].stage" class="h-skinned h-stage" :still="!inView" />
+          <ContinuationAiLayer v-if="ai.on.value && ai.mode.value === 'continuation'" />
           <span v-if="pulseRole" :key="beat" class="beat-ring" :style="{ color: `var(--adv-${pulseRole})` }" aria-hidden="true" />
           <div class="stage-notes">
             <template v-if="xrayActive">

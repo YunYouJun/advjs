@@ -16,6 +16,8 @@ export interface ValidateSegmentInput {
   limits: StoryLimits
   /** Variables the segment starts with, to type-check `variables/set`. */
   variables: JsonObject
+  /** When true, choices are forbidden because this segment ends the run. */
+  last?: boolean
 }
 
 /** The compiler keeps each node's source position on the node. */
@@ -123,7 +125,11 @@ export function validateSegment(input: ValidateSegmentInput): StoryProblem[] {
     problems.push({ code: 'segment/text-length', message: `Narration and dialogue together are at most ${limits.text} characters; this has ${text}.` })
 
   const { min, max, optional } = mode.choices
-  if (choiceNodes.length > 1) {
+  if (input.last) {
+    if (choiceNodes.length > 0)
+      problems.push({ code: 'segment/choices-forbidden', message: 'This is the final segment; do not include any choices.', line: lineOf(choiceNodes[0]) })
+  }
+  else if (choiceNodes.length > 1) {
     problems.push({ code: 'segment/choices-many', message: 'Write only one choice block, at the very end.', line: lineOf(choiceNodes[1]) })
   }
   else if (!choiceNodes.length) {

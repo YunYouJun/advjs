@@ -11,8 +11,8 @@ export const endlessTram: StoryModeSpec = {
   choices: { min: 2, max: 3 },
   maxNodes: 12,
   limits: {
-    zh: { title: 12, plotSummary: 40, text: 300, values: { memories: 12 } },
-    en: { title: 32, plotSummary: 120, text: 900, values: { memories: 32 } },
+    zh: { title: 12, plotSummary: 40, text: 300, freeInput: 60, values: { memories: 12 } },
+    en: { title: 32, plotSummary: 120, text: 900, freeInput: 120, values: { memories: 32 } },
   },
   variables: {
     stop: { actions: [] },

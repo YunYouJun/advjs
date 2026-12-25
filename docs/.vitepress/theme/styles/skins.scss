@@ -242,3 +242,54 @@
   --vp-c-brand-1: #f0906f;
   --vp-c-brand-2: #f4a88c;
 }
+
+// 人生模拟器: archival linen and sage ink, ruler ticks, understated serif type.
+@include skin('life') {
+  --lf-sage: #2f5e4e;
+  --lf-ochre: #b57c2c;
+  --vp-c-brand-1: #2f5e4e;
+  --vp-c-brand-2: #244a3d;
+  --vp-c-brand-3: var(--lf-sage);
+  --vp-c-brand-soft: rgba(47, 94, 78, 0.12);
+  --h-accent: var(--lf-sage);
+  --h-cyan: #7fa798;
+  --h-lamp: var(--lf-ochre);
+  --h-link: #d4a35a;
+  --h-ink: #1e2421;
+
+  .h-title {
+    font-weight: 800;
+  }
+
+  .h-anchor::before {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--lf-sage);
+    box-shadow: 4px 4px 0 -2px var(--lf-ochre);
+  }
+
+  .h-ink {
+    --edge: var(--lf-sage);
+    --line: rgba(127, 167, 152, 0.2);
+    border-radius: 10px;
+  }
+
+  .h-card {
+    --edge: var(--lf-sage);
+    border-radius: 10px;
+  }
+
+  .h-seg {
+    border-radius: 6px;
+
+    > button {
+      border-radius: 4px;
+    }
+  }
+}
+
+@include skin-dark('life') {
+  --vp-c-brand-1: #74b09b;
+  --vp-c-brand-2: #95c5b4;
+}

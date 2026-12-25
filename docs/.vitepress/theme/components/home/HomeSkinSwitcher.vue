@@ -76,6 +76,14 @@ function onKeydown(event: KeyboardEvent, index: number) {
             <g fill="#ffcf73"><rect x="12" y="21" width="1.4" height="1.4" /><rect x="22" y="18" width="1.4" height="1.4" /><rect x="41" y="25" width="1.4" height="1.4" /></g>
             <rect x="4" y="35" width="56" height="5" rx="1.5" fill="#080a09" />
           </template>
+          <template v-else-if="item.id === 'life'">
+            <rect width="64" height="44" fill="#f3efe6" />
+            <path d="M8 24h48" stroke="#2f5e4e" stroke-width="1.6" />
+            <path d="M12 20v8M20 22v4M28 20v8M36 22v4M44 20v8M52 22v4" stroke="#2f5e4e" stroke-width="1.1" />
+            <circle cx="28" cy="24" r="3" fill="#b57c2c" />
+            <rect x="8" y="10" width="22" height="5" rx="1" fill="#2f5e4e" fill-opacity="0.22" />
+            <rect x="34" y="31" width="22" height="4" rx="1" fill="#b57c2c" fill-opacity="0.3" />
+          </template>
           <template v-else-if="item.id === 'scifi'">
             <rect width="64" height="44" fill="#0c0d0e" />
             <g fill="none" stroke="#e9e7e1" stroke-opacity="0.35"><circle cx="30" cy="22" r="8" /><circle cx="30" cy="22" r="16" stroke-dasharray="1 2.5" /></g>
@@ -148,12 +156,13 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
 @media (min-width: 640px) {
   .cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 10px;
   }
 }
@@ -300,6 +309,24 @@ function onKeydown(event: KeyboardEvent, index: number) {
     0 10px 18px -12px rgba(0, 0, 0, 0.6);
 }
 
+/* 人生模拟器: archival linen, sage ruler ticks, brass highlight when picked */
+.card.is-life {
+  --paper: #f3efe6;
+  --ink: #24302b;
+  --accent: #2f5e4e;
+  border-radius: 6px;
+}
+
+.is-life[aria-checked='true'] {
+  box-shadow:
+    inset 0 0 0 1.5px #2f5e4e,
+    0 10px 18px -12px rgba(47, 94, 78, 0.55);
+}
+
+.is-life[aria-checked='true'] .name {
+  color: #2f5e4e;
+}
+
 /* 星海观测站: graphite, mono type, orange corner brackets when picked */
 .card.is-scifi {
   --paper: #0c0d0e;
@@ -316,7 +343,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 @media (width < 640px) {
   .adv-home[data-locale='en'] .cards {
-    grid-template-columns: 1fr 1.35fr repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .card {

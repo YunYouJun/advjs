@@ -1,0 +1,13 @@
+{
+  "title": "Life Simulator",
+  "entryChapterId": "birth",
+  "variables": {
+    "age": 0,
+    "alive": true,
+    "health": 8,
+    "wealth": 5,
+    "mood": 7,
+    "bonds": [],
+    "traits": []
+  }
+}

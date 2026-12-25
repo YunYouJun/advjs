@@ -1,0 +1,589 @@
+{
+  "title": "人生模拟器",
+  "variables": {
+    "age": 0,
+    "alive": true,
+    "bonds": [],
+    "health": 8,
+    "mood": 7,
+    "traits": [],
+    "wealth": 5
+  },
+  "chapters": [
+    {
+      "id": "birth",
+      "sources": [
+        "adv/chapters/birth/01-birth.adv.md"
+      ]
+    },
+    {
+      "id": "sketch",
+      "sources": [
+        "adv/chapters/sketch/01-childhood.adv.md",
+        "adv/chapters/sketch/02-youth.adv.md"
+      ]
+    }
+  ],
+  "files": [
+    "adv.config.json",
+    "adv/chapters/birth/01-birth.adv.md",
+    "adv/chapters/sketch/01-childhood.adv.md",
+    "adv/chapters/sketch/02-youth.adv.md",
+    "adv/settings/game.json",
+    "adv/world.md"
+  ],
+  "nodes": {
+    "birth#start": {
+      "file": "adv/chapters/birth/01-birth.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "birth#node-1": {
+      "file": "adv/chapters/birth/01-birth.adv.md",
+      "lines": [
+        3
+      ]
+    },
+    "birth#node-2": {
+      "file": "adv/chapters/birth/01-birth.adv.md",
+      "lines": [
+        5
+      ]
+    },
+    "birth#node-3": {
+      "file": "adv/chapters/birth/01-birth.adv.md",
+      "lines": [
+        7,
+        8
+      ]
+    },
+    "sketch#age6": {
+      "file": "adv/chapters/sketch/01-childhood.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "sketch#node-1": {
+      "file": "adv/chapters/sketch/01-childhood.adv.md",
+      "lines": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    "sketch#node-2": {
+      "file": "adv/chapters/sketch/01-childhood.adv.md",
+      "lines": [
+        11
+      ]
+    },
+    "sketch#node-3": {
+      "file": "adv/chapters/sketch/01-childhood.adv.md",
+      "lines": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32
+      ]
+    },
+    "sketch#age12": {
+      "file": "adv/chapters/sketch/01-childhood.adv.md",
+      "lines": [
+        34
+      ]
+    },
+    "sketch#node-5": {
+      "file": "adv/chapters/sketch/01-childhood.adv.md",
+      "lines": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42
+      ]
+    },
+    "sketch#node-6": {
+      "file": "adv/chapters/sketch/01-childhood.adv.md",
+      "lines": [
+        44
+      ]
+    },
+    "sketch#node-7": {
+      "file": "adv/chapters/sketch/01-childhood.adv.md",
+      "lines": [
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68
+      ]
+    },
+    "sketch#age18": {
+      "file": "adv/chapters/sketch/02-youth.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "sketch#node-9": {
+      "file": "adv/chapters/sketch/02-youth.adv.md",
+      "lines": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    "sketch#node-10": {
+      "file": "adv/chapters/sketch/02-youth.adv.md",
+      "lines": [
+        11
+      ]
+    },
+    "sketch#node-11": {
+      "file": "adv/chapters/sketch/02-youth.adv.md",
+      "lines": [
+        13
+      ]
+    },
+    "sketch#node-12": {
+      "file": "adv/chapters/sketch/02-youth.adv.md",
+      "lines": [
+        15
+      ]
+    }
+  },
+  "program": {
+    "schemaVersion": 2,
+    "id": "life-sim",
+    "entry": {
+      "chapterId": "birth",
+      "nodeId": "start"
+    },
+    "chapters": {
+      "birth": {
+        "id": "birth",
+        "title": "birth",
+        "entry": "start",
+        "nodes": {
+          "start": {
+            "id": "start",
+            "kind": "scene",
+            "data": {
+              "place": "某座小城",
+              "time": "清晨",
+              "inOrOut": "内景"
+            },
+            "next": {
+              "chapterId": "birth",
+              "nodeId": "node-1"
+            }
+          },
+          "node-1": {
+            "id": "node-1",
+            "kind": "narration",
+            "data": {
+              "text": "窗外有很轻的雨声。新的一年刚翻开第一页，你还没有名字，也没有决定要往哪里走。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "birth",
+              "nodeId": "node-2"
+            }
+          },
+          "node-2": {
+            "id": "node-2",
+            "kind": "narration",
+            "data": {
+              "text": "时间没有催你，只是把刻度轻轻拨向了前面。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "birth",
+              "nodeId": "node-3"
+            }
+          },
+          "node-3": {
+            "id": "node-3",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "记住六岁那年的院子",
+                  "target": {
+                    "chapterId": "sketch",
+                    "nodeId": "age6"
+                  }
+                },
+                {
+                  "id": "choice-2",
+                  "label": "直接去看十二岁的窗台",
+                  "target": {
+                    "chapterId": "sketch",
+                    "nodeId": "age12"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "birth",
+              "nodeId": "end"
+            }
+          },
+          "end": {
+            "id": "end",
+            "kind": "end"
+          }
+        },
+        "order": [
+          "start",
+          "node-1",
+          "node-2",
+          "node-3",
+          "end"
+        ]
+      },
+      "sketch": {
+        "id": "sketch",
+        "title": "sketch",
+        "entry": "age6",
+        "nodes": {
+          "age6": {
+            "id": "age6",
+            "kind": "anchor",
+            "data": {
+              "depth": 2,
+              "text": "六岁"
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-1"
+            }
+          },
+          "node-1": {
+            "id": "node-1",
+            "kind": "actions",
+            "actions": [
+              {
+                "type": "variables/set",
+                "args": {
+                  "key": "age",
+                  "value": 6
+                }
+              }
+            ],
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-2"
+            }
+          },
+          "node-2": {
+            "id": "node-2",
+            "kind": "narration",
+            "data": {
+              "text": "夏天的傍晚很长。你在巷口捡到一只掉了漆的铁皮小车，蹲在槐树下面研究它怎么才能重新滚起来。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-3"
+            }
+          },
+          "node-3": {
+            "id": "node-3",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "把小车送给邻居的小孩",
+                  "target": {
+                    "chapterId": "sketch",
+                    "nodeId": "age12"
+                  },
+                  "actions": [
+                    {
+                      "type": "variables/push-unique",
+                      "args": {
+                        "key": "bonds",
+                        "value": "巷口的阿明"
+                      }
+                    },
+                    {
+                      "type": "variables/increment",
+                      "args": {
+                        "key": "mood",
+                        "by": 1
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "choice-2",
+                  "label": "自己留着，拆开研究",
+                  "target": {
+                    "chapterId": "sketch",
+                    "nodeId": "age12"
+                  },
+                  "actions": [
+                    {
+                      "type": "variables/push-unique",
+                      "args": {
+                        "key": "traits",
+                        "value": "爱拆东西"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "age12"
+            }
+          },
+          "age12": {
+            "id": "age12",
+            "kind": "anchor",
+            "data": {
+              "depth": 2,
+              "text": "十二岁"
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-5"
+            }
+          },
+          "node-5": {
+            "id": "node-5",
+            "kind": "actions",
+            "actions": [
+              {
+                "type": "variables/set",
+                "args": {
+                  "key": "age",
+                  "value": 12
+                }
+              }
+            ],
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-6"
+            }
+          },
+          "node-6": {
+            "id": "node-6",
+            "kind": "narration",
+            "data": {
+              "text": "毕业前的那个午后，黑板擦落下一层白粉。窗外有人在打羽毛球，风把草坪的气味吹进了教室。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-7"
+            }
+          },
+          "node-7": {
+            "id": "node-7",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "约阿明去海边骑车",
+                  "target": {
+                    "chapterId": "sketch",
+                    "nodeId": "age18"
+                  },
+                  "actions": [
+                    {
+                      "type": "variables/increment",
+                      "args": {
+                        "key": "health",
+                        "by": 1
+                      }
+                    },
+                    {
+                      "type": "variables/increment",
+                      "args": {
+                        "key": "mood",
+                        "by": 1
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "choice-2",
+                  "label": "在图书馆看完一整套旧地图",
+                  "target": {
+                    "chapterId": "sketch",
+                    "nodeId": "age18"
+                  },
+                  "actions": [
+                    {
+                      "type": "variables/push-unique",
+                      "args": {
+                        "key": "traits",
+                        "value": "喜欢看地图"
+                      }
+                    },
+                    {
+                      "type": "variables/increment",
+                      "args": {
+                        "key": "wealth",
+                        "by": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "age18"
+            }
+          },
+          "age18": {
+            "id": "age18",
+            "kind": "anchor",
+            "data": {
+              "depth": 2,
+              "text": "十八岁"
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-9"
+            }
+          },
+          "node-9": {
+            "id": "node-9",
+            "kind": "actions",
+            "actions": [
+              {
+                "type": "variables/set",
+                "args": {
+                  "key": "age",
+                  "value": 18
+                }
+              }
+            ],
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-10"
+            }
+          },
+          "node-10": {
+            "id": "node-10",
+            "kind": "narration",
+            "data": {
+              "text": "行李箱拉链卡了一下，还是合上了。你回头看了一眼客厅的挂钟，它走得很慢，好像还想留住什么。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-11"
+            }
+          },
+          "node-11": {
+            "id": "node-11",
+            "kind": "narration",
+            "data": {
+              "text": "这一段手写速写到这里结束。开启 AI 模式，就可以从出生一直走到一百岁。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "node-12"
+            }
+          },
+          "node-12": {
+            "id": "node-12",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "回到出生重新看看",
+                  "target": {
+                    "chapterId": "birth",
+                    "nodeId": "start"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "sketch",
+              "nodeId": "end"
+            }
+          },
+          "end": {
+            "id": "end",
+            "kind": "end"
+          }
+        },
+        "order": [
+          "age6",
+          "node-1",
+          "node-2",
+          "node-3",
+          "age12",
+          "node-5",
+          "node-6",
+          "node-7",
+          "age18",
+          "node-9",
+          "node-10",
+          "node-11",
+          "node-12",
+          "end"
+        ]
+      }
+    },
+    "requiredPlugins": {},
+    "hash": "7e4b73f380ca4bf70aaae2883636f0d896b6e9cccd04dd318d001e1cfdb85b5a"
+  }
+}

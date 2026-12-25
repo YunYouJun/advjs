@@ -119,6 +119,17 @@ export function escapeLinkText(text: string): string {
 }
 
 /**
+ * Normalises a player's single-line free input: removes line breaks, collapses whitespace,
+ * trims edges, and clamps to `maxLength` Unicode code points.
+ */
+export function sanitizeFreeInput(text: string, maxLength?: number): string {
+  const cleaned = text.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (maxLength !== undefined && maxLength >= 0)
+    return [...cleaned].slice(0, maxLength).join('').trim()
+  return cleaned
+}
+
+/**
  * Turns choice items into links. `targets[i]` is `chapter#anchor`; `undefined` leaves item `i`
  * as written. Labels come from the compiled program, so markup in the original is not carried over.
  */
@@ -133,4 +144,36 @@ export function linkChoices(source: string, labels: readonly string[], targets: 
       lines[line] = `- [${escapeLinkText(labels[i])}](${target})`
   })
   return lines.join('\n')
+}
+
+/**
+ * Links existing choices (if any) and appends the player's free input as a real choice pointing
+ * to `freeTarget`. When the chapter had no choices (e.g. a birth scene), appends a new list item.
+ */
+export function appendFreeChoice(
+  source: string,
+  labels: readonly string[],
+  targets: readonly (string | undefined)[],
+  freeLabel: string,
+  freeTarget: string,
+): string {
+  const newChoiceLine = `- [${escapeLinkText(freeLabel)}](${freeTarget})`
+  if (labels.length === 0) {
+    const trimmed = source.trimEnd()
+    return `${trimmed}\n\n${newChoiceLine}\n`
+  }
+  const linked = linkChoices(source, labels, targets)
+  const lines = linked.split('\n')
+  const items = choiceLines(linked)
+  const insertAt = items.at(-1)! + 1
+  lines.splice(insertAt, 0, newChoiceLine)
+  return lines.join('\n')
+}
+
+/**
+ * Appends a single continuation choice to a branchless chapter so exported runs stay playable.
+ */
+export function appendContinueChoice(source: string, label: string, target: string): string {
+  const trimmed = source.trimEnd()
+  return `${trimmed}\n\n- [${escapeLinkText(label)}](${target})\n`
 }

@@ -17,6 +17,32 @@ const failure = ref<string>()
 const cleared = ref(false)
 const dialog = ref<HTMLDialogElement>()
 
+const dialogTitle = computed(() => {
+  if (ai.mode.value === 'life-sim')
+    return t.lifeTitle
+  if (ai.mode.value === 'continuation')
+    return t.continuationTitle
+  return t.title
+})
+
+const dialogIntro = computed(() => {
+  if (ai.mode.value === 'life-sim')
+    return t.lifeIntro
+  if (ai.mode.value === 'continuation')
+    return t.continuationIntro
+  return t.intro
+})
+
+const submitLabel = computed(() => {
+  if (testing.value)
+    return t.testing
+  if (ai.mode.value === 'life-sim')
+    return t.lifeStart
+  if (ai.mode.value === 'continuation')
+    return t.continuationStart
+  return t.start
+})
+
 const preset = computed(() => presetOf(form.value.providerId))
 const needsKey = computed(() => preset.value?.needsKey !== false)
 const host = computed(() => hostOf(form.value.baseURL))
@@ -67,10 +93,10 @@ onMounted(() => dialog.value?.showModal())
   <dialog ref="dialog" class="ai-settings" aria-labelledby="ai-settings-title" @cancel.prevent="cancel">
     <form @submit.prevent="submit">
       <h2 id="ai-settings-title" class="title">
-        {{ t.title }}
+        {{ dialogTitle }}
       </h2>
       <p class="intro">
-        {{ t.intro }}
+        {{ dialogIntro }}
       </p>
 
       <label class="field">
@@ -119,6 +145,9 @@ onMounted(() => dialog.value?.showModal())
           {{ cleared ? t.cleared : t.clear }}
         </button>
         <span class="spacer" />
+        <button v-if="ai.run.value?.hasSavedRun.value" type="button" class="secondary" @click="ai.resume()">
+          {{ t.resume }}
+        </button>
         <button v-if="ai.run.value?.hasSample" type="button" class="secondary" @click="ai.sample()">
           {{ t.sample }}
         </button>
@@ -126,7 +155,7 @@ onMounted(() => dialog.value?.showModal())
           {{ t.cancel }}
         </button>
         <button type="submit" class="primary" :disabled="testing">
-          {{ testing ? t.testing : t.start }}
+          {{ submitLabel }}
         </button>
       </div>
     </form>

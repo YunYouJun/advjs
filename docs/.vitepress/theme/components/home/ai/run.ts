@@ -1,26 +1,38 @@
-import type { AdvProjectCompileResult, RuntimeProgram } from '@advjs/types'
+import type { AdvProjectCompileResult, JsonObject, RuntimeProgram } from '@advjs/types'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
-import type { AiApiErrorType, PlayerChoiceAction, SegmentRecord, StoryLocale, StorySession, StoryUsage } from '../../../../../../packages/ai/src'
+import type { AiApiErrorType, PlayerAction, SegmentRecord, SegmentResult, StoryLocale, StoryModeSpec, StorySession, StoryUsage } from '../../../../../../packages/ai/src'
 import type { StoryPlayer } from '../../../composables/player'
 import type { Story } from '../data/skins'
 import type { SourceLines } from '../data/source-roles'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { AiApiError, createStorySession } from '../../../../../../packages/ai/src'
+import {
+  AiApiError,
+  buildStoryZip,
+  createContinuationMode,
+  createStorySession,
+  prepareContinuationSeed,
+  prepareExportableProject,
+  sanitizeFreeInput,
+} from '../../../../../../packages/ai/src'
 import { compileProject } from '../../../../../../packages/core/src/project/compile'
 import { parseAst } from '../../../../../../packages/parser/src'
 import { mapStoryNodes } from '../data/story-map'
 import { highlight } from './highlight'
 import { endlessTram } from './modes/endless-tram'
-import { endlessTramSample, endlessTramSeed } from './seeds'
+import { lifeSim } from './modes/life-sim'
+import { endlessTramSample, endlessTramSeed, handWrittenStoryFiles, lifeSimSample, lifeSimSeed } from './seeds'
 import { endpointOf, loadSettings } from './settings'
+import { clearStoredRun, hasStoredRun, loadStoredRun, runStorageKey, saveStoredRun } from './storage'
+
+export type AiRunMode = 'endless-tram' | 'life-sim' | 'continuation'
 
 /**
  * - `starting`: compiling the seed
- * - `playing`: the story is on stage; a finished choice at the newest stop starts `writing`
- * - `writing`: the model is writing the next stop
+ * - `playing`: the story is on stage; a finished choice (or branchless beat) starts `writing`
+ * - `writing`: the model is writing the next segment
  * - `error`: the last request failed; `retry()` asks again
  * - `sample`: replaying the pre-generated run, nothing is sent anywhere
- * - `finished`: the passenger got off
+ * - `finished`: the passenger got off / the life ended / user closed the scroll
  */
 export type AiStatus = 'starting' | 'playing' | 'writing' | 'error' | 'sample' | 'finished'
 
@@ -34,9 +46,11 @@ export interface AiWriting {
   path: string
   /** 1 for the first try, 2 while it fixes problems the engine found. */
   attempt: number
-  /** The stop's name, once its `## ` line has arrived. */
+  /** The segment's title, once its `## ` line has arrived. */
   title?: string
   lines: SourceLines
+  /** For life-sim: the age being written. */
+  age?: number
 }
 
 export interface AiStation {
@@ -45,6 +59,7 @@ export interface AiStation {
 }
 
 export interface AiRun {
+  mode: AiRunMode
   status: Ref<AiStatus>
   story: ShallowRef<Story | undefined>
   /** Highlighted files of the run, by project path. */
@@ -57,22 +72,52 @@ export interface AiRun {
   stations: ComputedRef<AiStation[]>
   /** The stop each chapter belongs to. */
   stationOf: (chapterId: string) => string
+  /** Chapter id waiting for the player's next choice or input. */
+  openChapter: ComputedRef<string>
+  /** Maximum characters accepted by free input. */
+  freeInputLimit: number
+  /** True every 20 segments until acknowledged. */
+  quotaPrompt: Ref<boolean>
+  /** True when the run exceeds the 200 KB localStorage save cap. */
+  storageLimitReached: Ref<boolean>
   hasSample: boolean
+  hasSavedRun: Ref<boolean>
   start: () => Promise<void>
   startSample: () => Promise<void>
+  resume: () => Promise<void>
   retry: () => Promise<void>
+  submitFreeInput: (text: string, allowEmpty?: boolean) => Promise<void>
+  forkAt: (segmentIndex: number) => Promise<void>
+  rewriteCurrent: () => Promise<void>
+  exportProjectZip: () => { filename: string, bytes: Uint8Array } | undefined
+  acknowledgeQuota: () => void
   finish: () => void
   dispose: () => void
 }
 
-const STORY_ID = 'endless-tram'
 const DEPARTURE = 'start'
 const STOP = /^s\d+$/
+const YEAR = /^y\d+$/
+const QUOTA_STEP = 20
 
-async function toStory(result: AdvProjectCompileResult, program: RuntimeProgram, files: Record<string, string>): Promise<Story> {
+function defaultEntryChapter(mode: AiRunMode, files: Record<string, string>): string {
+  if (mode === 'life-sim')
+    return 'birth'
+  if (mode === 'endless-tram')
+    return 'tram'
+  try {
+    const parsed = JSON.parse(files['adv/settings/game.json'] ?? '{}')
+    if (typeof parsed?.entryChapterId === 'string')
+      return parsed.entryChapterId
+  }
+  catch {}
+  return 'start'
+}
+
+async function toStory(storyId: string, result: AdvProjectCompileResult, program: RuntimeProgram, files: Record<string, string>): Promise<Story> {
   const { project } = result
   return {
-    id: STORY_ID,
+    id: storyId,
     title: String(project.game.title ?? ''),
     program,
     variables: (project.game.variables ?? {}) as Story['variables'],
@@ -82,7 +127,7 @@ async function toStory(result: AdvProjectCompileResult, program: RuntimeProgram,
   }
 }
 
-/** The stop's name from a reply in progress: its `## ` line, without an anchor. */
+/** The segment title from a reply in progress: its `## ` line, without an anchor. */
 function titleOf(text: string): string | undefined {
   const line = text.match(/^##[ \t](.*)$/m)?.[1]
   return line?.trim().replace(/\{#[^}]*\}$/, '').trim() || undefined
@@ -95,7 +140,6 @@ function titleOf(text: string): string | undefined {
 function streamingView(path: string, onLines: (lines: SourceLines) => void) {
   let text = ''
   let done: SourceLines = []
-  /** Index of the line break that ends the text `done` covers; -1 before any. */
   let covered = -1
   let requested = -1
   const compose = () => {
@@ -104,7 +148,6 @@ function streamingView(path: string, onLines: (lines: SourceLines) => void) {
       pending.pop()
     onLines([...done, ...pending.map(line => [{ text: line }])])
   }
-  // The text only grows within one attempt, so a later cut always covers more.
   return (next: string) => {
     text = next
     compose()
@@ -122,13 +165,41 @@ function streamingView(path: string, onLines: (lines: SourceLines) => void) {
   }
 }
 
-/**
- * Runs the Endless Tram on the home page: compiles the seed, watches the player for a finished
- * choice at the newest stop, has the model write the next one, and hands the grown story back
- * to the player. One instance per script demo; `dispose()` cancels anything in flight.
- */
-export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale }): AiRun {
+function triggerZipDownload(filename: string, bytes: Uint8Array) {
+  if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function')
+    return
+  const copy = new Uint8Array(bytes.byteLength)
+  copy.set(bytes)
+  const blob = new Blob([copy], { type: 'application/zip' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function chapterHasChoices(program: RuntimeProgram, chapterId: string): boolean {
+  const chapter = program.chapters[chapterId]
+  if (!chapter)
+    return false
+  return chapter.order.some(id => chapter.nodes[id]?.kind === 'choices')
+}
+
+export function createAiRun(options: {
+  player: StoryPlayer
+  locale: StoryLocale
+  mode?: AiRunMode
+  continuationStoryId?: string
+}): AiRun {
   const { player, locale } = options
+  const modeId: AiRunMode = options.mode ?? 'endless-tram'
+  const storyId = modeId === 'continuation' ? (options.continuationStoryId ?? 'story') : modeId
+  const storageKey = runStorageKey(modeId === 'continuation' ? `continuation:${storyId}` : modeId, locale)
+
   const status = ref<AiStatus>('starting')
   const story = shallowRef<Story>()
   const tokens = shallowRef<Record<string, SourceLines>>({})
@@ -136,19 +207,32 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
   const error = shallowRef<AiError>()
   const segments = shallowRef<readonly SegmentRecord[]>([])
   const usage = shallowRef<StoryUsage>()
+  const quotaPrompt = ref(false)
+  const storageLimitReached = ref(false)
+  const hasSavedRun = ref(hasStoredRun(storageKey))
+
   const highlighted = new Map<string, string>()
+  let activeMode: StoryModeSpec = modeId === 'life-sim' ? lifeSim : endlessTram
+  let entryChapterId = modeId === 'life-sim' ? 'birth' : 'tram'
   let session: StorySession | undefined
   let controller: AbortController | undefined
-  let pending: PlayerChoiceAction | undefined
+  let prefetchController: AbortController | undefined
+  let prefetchedFor: string | undefined
+  let prefetchedPromise: Promise<SegmentResult> | undefined
+  let pending: PlayerAction | undefined
+  let nextQuotaAt = QUOTA_STEP
   let generation = 0
 
-  /** Stops are the `s<n>` chapters, named by their title anchor; the same for a live run and the sample. */
+  const freeInputLimit = computed(() => activeMode.limits[locale].freeInput ?? (locale === 'zh' ? 60 : 120))
+  const openChapter = computed(() => segments.value.at(-1)?.chapterId ?? entryChapterId)
+
   const stops = computed(() => {
     const program = story.value?.program
     if (!program)
       return []
+    const pattern = modeId === 'life-sim' ? YEAR : STOP
     return Object.keys(program.chapters)
-      .filter(id => STOP.test(id))
+      .filter(id => pattern.test(id))
       .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
       .map(id => ({ id, name: program.chapters[id].nodes[id]?.data?.text as string | undefined }))
   })
@@ -156,15 +240,43 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
   const stations = computed<AiStation[]>(() => [{ id: DEPARTURE }, ...stops.value])
 
   function stationOf(chapterId: string) {
-    return STOP.test(chapterId) ? chapterId : DEPARTURE
+    const pattern = modeId === 'life-sim' ? YEAR : STOP
+    return pattern.test(chapterId) ? chapterId : DEPARTURE
   }
 
-  /** Re-highlights only the files whose text changed since last time. */
+  function resolveSeed(): { mode: StoryModeSpec, files: Record<string, string>, fallback: string, fallbackLast?: string } {
+    if (modeId === 'life-sim') {
+      const seed = lifeSimSeed(locale)
+      return { mode: lifeSim, files: seed.files, fallback: seed.fallback, fallbackLast: seed.fallbackLast }
+    }
+    if (modeId === 'continuation') {
+      const raw = handWrittenStoryFiles(storyId)
+      const prepared = prepareContinuationSeed(raw, locale)
+      return {
+        mode: createContinuationMode({ id: storyId, files: prepared.files }),
+        files: prepared.files,
+        fallback: prepared.fallback,
+      }
+    }
+    const seed = endlessTramSeed(locale)
+    return { mode: endlessTram, files: seed.files, fallback: seed.fallback }
+  }
+
+  function resolveSample(): Record<string, string> | undefined {
+    if (modeId === 'life-sim')
+      return lifeSimSample(locale)
+    if (modeId === 'endless-tram')
+      return endlessTramSample(locale)
+    return undefined
+  }
+
   async function refreshTokens(files: Record<string, string>) {
-    const next = { ...tokens.value }
+    const next: Record<string, SourceLines> = {}
     await Promise.all(Object.entries(files).map(async ([path, source]) => {
-      if (highlighted.get(path) === source && next[path])
+      if (highlighted.get(path) === source && tokens.value[path]) {
+        next[path] = tokens.value[path]
         return
+      }
       next[path] = await highlight(path, source)
       highlighted.set(path, source)
     }))
@@ -172,8 +284,44 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
   }
 
   async function show(result: AdvProjectCompileResult, program: RuntimeProgram, files: Record<string, string>) {
-    const [built] = await Promise.all([toStory(result, program, files), refreshTokens(files)])
+    const [built] = await Promise.all([toStory(storyId, result, program, files), refreshTokens(files)])
     story.value = built
+  }
+
+  function persistCurrent() {
+    if (!session || status.value === 'sample')
+      return
+    const saved = saveStoredRun(storageKey, {
+      run: session.exportRun(),
+      snapshot: player.save(),
+      savedAt: Date.now(),
+    })
+    storageLimitReached.value = saved.tooLarge
+    hasSavedRun.value = saved.saved || hasStoredRun(storageKey)
+  }
+
+  function abortPrefetch() {
+    prefetchController?.abort()
+    prefetchController = undefined
+    prefetchedFor = undefined
+    prefetchedPromise = undefined
+  }
+
+  function maybePrefetchBranchless(chapterId: string, variables: JsonObject, isLast?: boolean) {
+    if (modeId !== 'life-sim' || isLast || !session || !story.value?.program)
+      return
+    if (chapterHasChoices(story.value.program, chapterId))
+      return
+    abortPrefetch()
+    const currentChapter = chapterId
+    const localController = new AbortController()
+    prefetchController = localController
+    prefetchedFor = currentChapter
+    const action: PlayerAction = { kind: 'continue', chapterId: currentChapter }
+    const promise = session.generate(action, variables, { signal: localController.signal })
+    // Prevent unhandled rejection if aborted or consumed later.
+    promise.catch(() => {})
+    prefetchedPromise = promise
   }
 
   function fail(cause: unknown) {
@@ -187,10 +335,12 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
     status.value = 'error'
   }
 
-  /** The chapter whose choices are still open: the newest stop, or the departure. */
-  const openChapter = () => segments.value.at(-1)?.chapterId ?? 'tram'
+  function checkQuota() {
+    if (segments.value.length >= nextQuotaAt)
+      quotaPrompt.value = true
+  }
 
-  async function advance(action: PlayerChoiceAction) {
+  async function advance(action: PlayerAction) {
     if (!session)
       return
     const run = ++generation
@@ -199,28 +349,45 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
     controller = new AbortController()
     error.value = undefined
     status.value = 'writing'
-    const path = `adv/chapters/${endlessTram.chapterId(segments.value.length + 1)}/01.adv.md`
-    writing.value = { path, attempt: 1, lines: [] }
+
+    const nextIndex = segments.value.length + 1
+    const nextChapterId = activeMode.chapterId(nextIndex, player.state.value.variables)
+    const path = `adv/chapters/${nextChapterId}/01.adv.md`
+    writing.value = { path, attempt: 1, lines: [], age: modeId === 'life-sim' ? nextIndex : undefined }
+
     let attempt = 1
     const view = () => streamingView(path, (lines) => {
       if (run === generation && writing.value)
         writing.value = { ...writing.value, lines }
     })
     let update = view()
+
     try {
-      const segment = await session.generate(action, player.state.value.variables, {
-        signal: controller.signal,
-        onText: (text, at) => {
-          if (at !== attempt) {
-            // The repair starts the file over.
-            attempt = at
-            update = view()
-          }
-          if (run === generation && writing.value)
-            writing.value = { ...writing.value, attempt, title: titleOf(text) }
-          update(text)
-        },
-      })
+      let segment: SegmentResult
+      if (action.kind === 'continue' && prefetchedFor === action.chapterId && prefetchedPromise) {
+        const reused = prefetchedPromise
+        prefetchedFor = undefined
+        prefetchedPromise = undefined
+        prefetchController = undefined
+        segment = await reused
+      }
+      else {
+        abortPrefetch()
+        segment = await session.generate(action, player.state.value.variables, {
+          signal: controller.signal,
+          onText: (text, at) => {
+            if (at !== attempt) {
+              attempt = at
+              update = view()
+            }
+            if (run === generation && writing.value)
+              writing.value = { ...writing.value, attempt, title: titleOf(text) }
+            update(text)
+          },
+        })
+      }
+      if (run !== generation)
+        return
       const accepted = await session.accept(segment, action)
       if (run !== generation)
         return
@@ -231,6 +398,9 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
       writing.value = undefined
       status.value = 'playing'
       await player.continueAt(accepted.entry, accepted.variables)
+      persistCurrent()
+      checkQuota()
+      maybePrefetchBranchless(accepted.entry.chapterId, accepted.variables, segment.last)
     }
     catch (cause) {
       if (run === generation)
@@ -238,27 +408,49 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
     }
   }
 
-  // A choice at the open chapter ends its runtime there: that is the cue to write the next stop.
+  // Trigger next segment when a choice finishes, or when a branchless life-sim year ends.
   const stopWatching = watch(() => player.state.value, (state) => {
+    if (status.value !== 'playing' || state.status !== 'ended')
+      return
+    const open = openChapter.value
+    if (state.cursor.chapterId !== open)
+      return
+
+    const lastSeg = segments.value.at(-1)
+    if (lastSeg?.last && lastSeg.chapterId === open) {
+      abortPrefetch()
+      status.value = 'finished'
+      persistCurrent()
+      return
+    }
+
     const choice = player.lastChoice.value
-    if (status.value !== 'playing' || state.status !== 'ended' || !choice)
+    if (choice && choice.chapterId === open) {
+      advance({ kind: 'choice', chapterId: choice.chapterId, choiceId: choice.id, label: choice.label })
       return
-    if (state.cursor.chapterId !== openChapter() || choice.chapterId !== openChapter())
-      return
-    advance({ kind: 'choice', chapterId: choice.chapterId, choiceId: choice.id, label: choice.label })
+    }
+
+    if (modeId === 'life-sim' && lastSeg && lastSeg.chapterId === open && story.value?.program && !chapterHasChoices(story.value.program, open)) {
+      advance({ kind: 'continue', chapterId: open })
+    }
   })
 
   function reset() {
     generation++
     controller?.abort()
+    abortPrefetch()
     pending = undefined
     error.value = undefined
     writing.value = undefined
     segments.value = []
     usage.value = undefined
+    quotaPrompt.value = false
+    storageLimitReached.value = false
+    nextQuotaAt = QUOTA_STEP
   }
 
   return {
+    mode: modeId,
     status,
     story,
     tokens,
@@ -268,7 +460,12 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
     usage,
     stations,
     stationOf,
-    hasSample: !!endlessTramSample(locale),
+    openChapter,
+    freeInputLimit: freeInputLimit.value,
+    quotaPrompt,
+    storageLimitReached,
+    hasSample: !!resolveSample(),
+    hasSavedRun,
 
     async start() {
       reset()
@@ -278,13 +475,16 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
         return
       }
       status.value = 'starting'
-      const seed = endlessTramSeed(locale)
+      const seed = resolveSeed()
+      activeMode = seed.mode
+      entryChapterId = defaultEntryChapter(modeId, seed.files)
       session = createStorySession({
-        mode: endlessTram,
+        mode: activeMode,
         locale,
-        projectId: `${STORY_ID}-${Date.now().toString(36)}`,
+        projectId: `${storyId}-${Date.now().toString(36)}`,
         seedFiles: seed.files,
         fallback: seed.fallback,
+        fallbackLast: seed.fallbackLast,
         chat: endpointOf(settings),
         compile: compileProject,
       })
@@ -301,18 +501,57 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
     async startSample() {
       reset()
       session = undefined
-      const files = endlessTramSample(locale)
+      const files = resolveSample()
       if (!files)
         return
       status.value = 'starting'
       try {
-        const result = await compileProject({ id: `${STORY_ID}-sample-${locale}`, files })
+        const result = await compileProject({ id: `${storyId}-sample-${locale}`, files })
         if (!result.project.program)
           throw new Error('The sample run does not compile')
         await show(result, result.project.program, files)
         status.value = 'sample'
       }
       catch (cause) {
+        fail(cause)
+      }
+    },
+
+    async resume() {
+      const saved = loadStoredRun(storageKey)
+      if (!saved) {
+        hasSavedRun.value = false
+        return
+      }
+      reset()
+      const settings = loadSettings()
+      const seed = resolveSeed()
+      activeMode = seed.mode
+      entryChapterId = defaultEntryChapter(modeId, saved.run.files)
+      session = createStorySession({
+        mode: activeMode,
+        locale,
+        projectId: saved.run.projectId,
+        seedFiles: seed.files,
+        seed: saved.run.seed,
+        fallback: seed.fallback,
+        fallbackLast: seed.fallbackLast,
+        chat: settings ? endpointOf(settings) : { baseURL: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat' },
+        compile: compileProject,
+      })
+      status.value = 'starting'
+      try {
+        const compiled = await session.restoreRun(saved.run)
+        segments.value = [...session.segments]
+        usage.value = { ...session.usage }
+        nextQuotaAt = Math.ceil((segments.value.length + 1) / QUOTA_STEP) * QUOTA_STEP
+        await show(compiled.result, compiled.program, { ...session.files })
+        status.value = 'playing'
+        player.load(saved.snapshot)
+      }
+      catch (cause) {
+        clearStoredRun(storageKey)
+        hasSavedRun.value = false
         fail(cause)
       }
     },
@@ -324,9 +563,123 @@ export function createAiRun(options: { player: StoryPlayer, locale: StoryLocale 
         await this.start()
     },
 
+    async submitFreeInput(text: string, allowEmpty = false) {
+      if (status.value !== 'playing' || !session)
+        return
+      const cleaned = sanitizeFreeInput(text, freeInputLimit.value)
+      if (!cleaned) {
+        if (!allowEmpty)
+          return
+        const fallbackText = locale === 'zh' ? '由时间决定' : 'Let time decide'
+        await advance({ kind: 'free', chapterId: openChapter.value, text: fallbackText })
+        return
+      }
+      await advance({ kind: 'free', chapterId: openChapter.value, text: cleaned })
+    },
+
+    async forkAt(segmentIndex: number) {
+      if (!session || segmentIndex < 0 || segmentIndex > segments.value.length)
+        return
+      const run = ++generation
+      controller?.abort()
+      abortPrefetch()
+      writing.value = undefined
+      error.value = undefined
+      try {
+        const targetRecord = segments.value[segmentIndex]
+        const compiled = await session.forkAt(segmentIndex)
+        if (run !== generation)
+          return
+        segments.value = [...session.segments]
+        await show(compiled.result, compiled.program, { ...session.files })
+        status.value = 'playing'
+        const targetChapter = segments.value.at(-1)?.chapterId ?? entryChapterId
+        const targetNode = compiled.program.chapters[targetChapter]?.order[0] ?? targetChapter
+        const restoreVars = (targetRecord?.variables ?? segments.value.at(-1)?.variablesAfter ?? compiled.result.project.game.variables ?? {}) as JsonObject
+        await player.continueAt({ chapterId: targetChapter, nodeId: targetNode }, restoreVars)
+        persistCurrent()
+      }
+      catch (cause) {
+        if (run === generation)
+          fail(cause)
+      }
+    },
+
+    async rewriteCurrent() {
+      if (!session || !segments.value.length)
+        return
+      const lastSegment = segments.value.at(-1)!
+      const run = ++generation
+      controller?.abort()
+      abortPrefetch()
+      controller = new AbortController()
+      error.value = undefined
+      status.value = 'writing'
+      writing.value = { path: lastSegment.path, attempt: 1, lines: [], age: modeId === 'life-sim' ? lastSegment.index : undefined }
+
+      let attempt = 1
+      const view = () => streamingView(lastSegment.path, (lines) => {
+        if (run === generation && writing.value)
+          writing.value = { ...writing.value, lines }
+      })
+      let update = view()
+
+      try {
+        const replacement = await session.rewriteLast({
+          signal: controller.signal,
+          onText: (text, at) => {
+            if (at !== attempt) {
+              attempt = at
+              update = view()
+            }
+            if (run === generation && writing.value)
+              writing.value = { ...writing.value, attempt, title: titleOf(text) }
+            update(text)
+          },
+        })
+        if (run !== generation)
+          return
+        const accepted = await session.replaceLast(replacement)
+        if (run !== generation)
+          return
+        segments.value = [...session.segments]
+        usage.value = { ...session.usage }
+        await show(accepted.result, accepted.program, { ...session.files })
+        writing.value = undefined
+        status.value = 'playing'
+        await player.continueAt(accepted.entry, accepted.variables)
+        persistCurrent()
+        maybePrefetchBranchless(accepted.entry.chapterId, accepted.variables, replacement.last)
+      }
+      catch (cause) {
+        if (run === generation)
+          fail(cause)
+      }
+    },
+
+    exportProjectZip() {
+      const files = session ? session.files : resolveSample()
+      if (!files)
+        return undefined
+      const prepared = prepareExportableProject(files, {
+        title: story.value?.title || storyId,
+        locale,
+      })
+      const filename = `${storyId}-${locale}.zip`
+      const bytes = buildStoryZip(prepared, storyId)
+      triggerZipDownload(filename, bytes)
+      return { filename, bytes }
+    },
+
+    acknowledgeQuota() {
+      quotaPrompt.value = false
+      nextQuotaAt = segments.value.length + QUOTA_STEP
+    },
+
     finish() {
       generation++
       controller?.abort()
+      abortPrefetch()
       writing.value = undefined
       status.value = 'finished'
     },

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useAiMode } from '../../../composables/ai-mode'
 import { useHomeCopy } from '../../../composables/home'
 import { usePlayer } from '../../../composables/player'
+import AiFreeInput from './AiFreeInput.vue'
 import { aiCopy } from './copy'
 
 /** Stops shown on the route map besides the departure. */
@@ -11,12 +12,14 @@ const RECENT = 4
 const ai = useAiMode()!
 const t = aiCopy[ai.locale]
 const home = useHomeCopy()
-const { chapterId, state, variables } = usePlayer()
+const { chapterId, choices, state, variables } = usePlayer()
 
 const run = computed(() => ai.run.value)
 const status = computed(() => run.value?.status.value)
 const writing = computed(() => run.value?.writing.value)
 const here = computed(() => run.value?.stationOf(chapterId.value) ?? 'start')
+const canFreeInput = computed(() => status.value === 'playing' && choices.value.length > 0 && chapterId.value === run.value?.openChapter.value)
+const canRewrite = computed(() => status.value === 'playing' && (run.value?.segments.value.length ?? 0) > 0)
 
 const route = computed(() => {
   const all = run.value?.stations.value ?? [{ id: 'start' }]
@@ -75,15 +78,42 @@ function openSettings() {
       </template>
     </div>
 
-    <button
-      v-if="status === 'playing' || status === 'writing' || status === 'error'"
-      type="button"
-      class="h-chip get-off"
-      @click="run?.finish()"
-    >
-      {{ t.getOff }}
-    </button>
+    <div v-if="status === 'playing' || status === 'writing' || status === 'error'" class="left-tools">
+      <button type="button" class="h-chip" @click="run?.finish()">
+        {{ t.getOff }}
+      </button>
+      <button v-if="canRewrite" type="button" class="h-chip" @click="run?.rewriteCurrent()">
+        {{ t.rewrite }}
+      </button>
+    </div>
     <span v-else-if="status === 'sample'" class="h-chip sample-note">{{ t.sample.note }}</span>
+
+    <div v-if="run?.quotaPrompt.value" class="quota-banner" role="alert">
+      <span>{{ t.quota.prompt(run.segments.value.length, tokens?.total ?? 0) }}</span>
+      <button type="button" class="h-chip" @click="run?.acknowledgeQuota()">
+        {{ t.quota.continue }}
+      </button>
+      <button type="button" class="h-chip" @click="run?.finish()">
+        {{ t.quota.stop }}
+      </button>
+    </div>
+
+    <div v-if="run?.storageLimitReached.value" class="storage-note" role="status">
+      <span>{{ t.storage.tooLarge }}</span>
+      <button type="button" class="h-chip" @click="run?.exportProjectZip()">
+        {{ t.exportZip }}
+      </button>
+    </div>
+
+    <div v-if="canFreeInput" class="free-input-slot">
+      <AiFreeInput
+        :placeholder="t.freeInput.placeholder"
+        :submit-label="t.freeInput.submit"
+        :aria-label="t.freeInput.label"
+        :max-length="run!.freeInputLimit"
+        @submit="text => run?.submitFreeInput(text)"
+      />
+    </div>
 
     <div class="window-slot" aria-live="polite">
       <div v-if="writing" class="h-led-board board">
@@ -146,6 +176,9 @@ function openSettings() {
         <footer class="ticket-actions">
           <button type="button" class="h-sign" @click="ai.begin()">
             <span class="h-sign-text"><span class="h-sign-label">{{ t.ticket.again }}</span></span>
+          </button>
+          <button type="button" class="h-chip" @click="run?.exportProjectZip()">
+            {{ t.exportZip }}
           </button>
           <button type="button" class="h-chip" @click="ai.leave()">
             {{ t.ticket.back }}
@@ -268,16 +301,49 @@ function openSettings() {
   transform: translateX(-50%);
 }
 
-.get-off,
+.left-tools {
+  position: absolute;
+  top: 100px;
+  left: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .sample-note {
   position: absolute;
   top: 100px;
   left: 24px;
-}
-
-.sample-note {
   cursor: default;
   pointer-events: none;
+}
+
+.quota-banner,
+.storage-note {
+  position: absolute;
+  top: 136px;
+  left: 24px;
+  right: 24px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #f6efe0;
+  background: rgba(14, 24, 20, 0.9);
+  pointer-events: auto;
+}
+
+.free-input-slot {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 8px;
+  z-index: 5;
+  color: #f2f5f3;
 }
 
 /* Boards sit in the car window */

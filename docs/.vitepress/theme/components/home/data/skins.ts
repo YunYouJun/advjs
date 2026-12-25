@@ -4,6 +4,7 @@ import afterSchool from './stories/compiled/after-school.json'
 import beyondTheMap from './stories/compiled/beyond-the-map.json'
 import hamsterSummer from './stories/compiled/hamster-summer.json'
 import lastTram from './stories/compiled/last-tram.json'
+import lifeSim from './stories/compiled/life-sim.json'
 import observatory from './stories/compiled/observatory.json'
 
 export * from './skin-ids'
@@ -30,6 +31,7 @@ const story = (id: string, data: unknown) => ({ id, ...(data as Omit<Story, 'id'
 
 export const stories: Record<SkinId, Story> = {
   tram: story('last-tram', lastTram),
+  life: story('life-sim', lifeSim),
   scifi: story('observatory', observatory),
   romance: story('after-school', afterSchool),
   fantasy: story('beyond-the-map', beyondTheMap),

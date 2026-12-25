@@ -29,15 +29,29 @@ export interface StoryLimits {
   plotSummary: number
   /** Narration and dialogue of one segment, together. */
   text: number
+  /** Longest free-form player input line. */
+  freeInput?: number
   /** Longest string value per variable key. */
   values: Record<string, number>
+}
+
+export interface StoryAdvanceContext {
+  index: number
+  variables: JsonObject
+  seed: number
+}
+
+export interface StoryAdvanceResult {
+  overrides: JsonObject
+  /** When true, this segment must be the final farewell with no choices. */
+  last?: boolean
 }
 
 /** What a kind of story allows. Plain data, so the same mode runs in a browser or in Node. */
 export interface StoryModeSpec {
   id: string
   /** Chapter id of the n-th generated segment, starting at 1. */
-  chapterId: (index: number) => string
+  chapterId: (index: number, variables?: JsonObject) => string
   choices: { min: number, max: number, optional?: boolean }
   /** Runtime nodes per segment, not counting its anchor and end. */
   maxNodes: number
@@ -45,6 +59,10 @@ export interface StoryModeSpec {
   variables: Record<string, StoryVariableRule>
   /** Host-owned values for the segment about to be written, e.g. `{ stop: index }`. */
   engine?: (index: number, variables: JsonObject) => JsonObject
+  /** Host-owned values and ending determination for the next segment. */
+  advance?: (context: StoryAdvanceContext) => StoryAdvanceResult
+  /** Choice label appended when linking a branchless chapter for standalone export playability. */
+  continueLabel?: Record<StoryLocale, string>
   /** Mode rules for the system prompt, in English. */
   rules: string
   /** Seed files shown to the model as examples of voice and format. */
@@ -61,7 +79,20 @@ export interface PlayerChoiceAction {
   label: string
 }
 
-export type PlayerAction = PlayerChoiceAction
+export interface PlayerFreeAction {
+  kind: 'free'
+  /** Chapter where the player submitted a free-form action. */
+  chapterId: string
+  text: string
+}
+
+export interface PlayerContinueAction {
+  kind: 'continue'
+  /** Branchless chapter that advances directly to the next segment. */
+  chapterId: string
+}
+
+export type PlayerAction = PlayerChoiceAction | PlayerFreeAction | PlayerContinueAction
 
 export interface StoryProblem {
   code: string
@@ -86,10 +117,30 @@ export interface SegmentResult {
   problems: StoryProblem[]
   /** Variables the segment starts with: the player's, bounded, plus host-owned values. */
   variables: JsonObject
+  /** True when the mode determined this segment ends the run. */
+  last?: boolean
 }
 
 export interface SegmentRecord extends SegmentResult {
   action: PlayerAction
+  /** File rewritten when linking this segment onto the preceding chapter. */
+  previousChapterPath?: string
+  /** Snapshot of `previousChapterPath` before this segment linked it, for fork/rewrite rollback. */
+  previousChapterSourceBeforeLink?: string
+  /** Variables after this segment started (used when forking/rewriting). */
+  variablesAfter?: JsonObject
+}
+
+/** Credential-free snapshot of a run for localStorage persistence or export. */
+export interface ExportedStoryRun {
+  version: 1
+  projectId: string
+  modeId: string
+  locale: StoryLocale
+  seed: number
+  files: Record<string, string>
+  segments: SegmentRecord[]
+  usage: StoryUsage
 }
 
 export interface CompiledStory {
@@ -127,8 +178,12 @@ export interface StorySessionOptions {
   projectId: string
   /** The seed project: `adv.config.json`, `adv/…`. Must contain an `unwritten` chapter. */
   seedFiles: Record<string, string>
+  /** Deterministic seed for reproducible mode checks (e.g. life-sim). */
+  seed?: number
   /** Segment used when the model's output fails twice; its title line has no anchor. */
   fallback: string
+  /** Optional fallback segment with no choices used when `last === true` and generation fails twice. */
+  fallbackLast?: string
   chat: ChatEndpoint
   compile: (source: AdvProjectSource) => Promise<AdvProjectCompileResult>
   /** Swaps the transport, for tests. @default streamChat */
