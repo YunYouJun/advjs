@@ -516,6 +516,8 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
     'Play a real story route (with full motion enabled by default), capture stage keyframes at desktop and mobile viewports, compute deterministic layout diagnostics (tachie overlap, clipping, dialog occlusion, overlay blocking UI, broken images, console errors), map frames to script source locations, and return structured JSON plus inline PNG previews.',
     {
       url: z.string().url().optional().describe('Use a running game preview instead of starting one'),
+      start: z.string().optional().describe('Playwright selector to click on a custom title screen before sampling'),
+      until: z.string().optional().describe('Stop sampling upon entering the given chapter id'),
       routePath: z.string().optional().describe('Project-relative path to a JSON route file for choices/activities'),
       viewports: z.array(z.string()).optional().describe('Viewports such as "desktop", "mobile", "desktop=1280x720", or "390x844"'),
       targets: z.array(z.string()).optional().describe('Specific nodeId or chapterId#nodeId targets to capture'),
@@ -527,6 +529,8 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
     },
     async ({
       url,
+      start,
+      until,
       routePath,
       viewports,
       targets,
@@ -537,6 +541,8 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
       images,
     }: {
       url?: string
+      start?: string
+      until?: string
       routePath?: string
       viewports?: string[]
       targets?: string[]
@@ -560,6 +566,8 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
         const result = await captureStageReviewFrames({
           cwd,
           url,
+          start,
+          until,
           route,
           viewports: parseStageReviewViewports(viewports),
           targets,

@@ -372,4 +372,90 @@ describe('stage review keyframe capture', () => {
       await new Promise<void>(r => server.close(() => r()))
     }
   }, 60_000)
+
+  it('clicks custom --start selectors, stops cleanly at --until, and uses tight .adv-option bounds for choice occlusion', async () => {
+    const outDir = await makeTempDir('adv-stage-review-c1c2-')
+    const customHtml = `<!doctype html><html><head><style>
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+      .adv-game { position: relative; width: 100vw; height: 100vh; }
+      .adv-background__layer--current { position: absolute; inset: 0; background-image: linear-gradient(#1e3a8a, #0f172a); }
+      .tachie-slot { position: absolute; bottom: 0; width: 220px; height: 480px; }
+      .tachie-character { width: 100%; height: 100%; background: #38bdf8; }
+      .adv-choice { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+      .adv-option { width: 260px; height: 48px; }
+    </style></head><body>
+      <button id="custom-begin">Begin</button>
+      <div class="adv-game" data-adv-ui="game" id="stage" style="display:none;">
+        <div class="adv-background__layer--current"></div>
+        <div class="tachie-slot" data-character-id="alice" data-tachie-status="default" data-position="left" style="left:40px;"><div class="tachie-character"></div></div>
+        <div class="adv-ui">
+          <div class="adv-choice" id="choices"><button class="adv-option">Go</button></div>
+        </div>
+      </div>
+      <script>
+        const state = { status: 'idle', cursor: { chapterId: 'ch1', nodeId: 'n1' }, stage: { background: 'bg', cg: '', tachies: { alice: { status: 'default' } } } }
+        const current = { id: 'n1', data: { options: [{ id: 'go', label: 'Go' }] } }
+        document.getElementById('custom-begin').onclick = () => {
+          document.getElementById('custom-begin').remove()
+          document.getElementById('stage').style.display = 'block'
+          state.status = 'waiting-choice'
+        }
+        window.$adv = {
+          store: { state, current },
+          $auto: { stop() {} },
+          runtime: {
+            choose: async (id) => {
+              if (id === 'go') {
+                state.status = 'playing'
+                state.cursor = { chapterId: 'ch2', nodeId: 'entry' }
+                current.id = 'entry'
+                current.data = {}
+                document.getElementById('choices').style.display = 'none'
+              }
+            },
+            next: async () => {
+              state.cursor.nodeId = 'end'
+              state.status = 'ended'
+            }
+          }
+        }
+      </script>
+    </body></html>`
+
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(customHtml)
+    })
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+    const { port } = server.address() as { port: number }
+    const url = `http://127.0.0.1:${port}/`
+    try {
+      const result = await captureStageReviewFrames({
+        cwd: outDir,
+        url,
+        start: '#custom-begin',
+        until: 'ch2',
+        route: [{ chapter: 'ch1', choice: 'go' }],
+        outDir: join(outDir, 'ok'),
+        viewports: parseStageReviewViewports(['desktop']),
+        sampleDelayMs: 0,
+      })
+      expect(result.frames.map(frame => `${frame.address.chapterId}#${frame.address.nodeId}`)).toEqual(['ch1#n1', 'ch2#entry'])
+      expect(result.frames[0]?.metrics.warnings.map(w => w.code)).not.toContain('TACHIE_DIALOG_OCCLUSION')
+      expect(result.frames[0]?.metrics.choiceRect?.width).toBeLessThanOrEqual(270)
+
+      await expect(captureStageReviewFrames({
+        cwd: outDir,
+        url,
+        start: '#custom-begin',
+        until: 'missing-chapter',
+        route: [{ chapter: 'ch1', choice: 'go' }],
+        outDir: join(outDir, 'missing'),
+        viewports: parseStageReviewViewports(['desktop']),
+        sampleDelayMs: 0,
+      })).rejects.toThrow(/did not reach chapter "missing-chapter"/iu)
+    }
+    finally {
+      await new Promise<void>(r => server.close(() => r()))
+    }
+  }, 60_000)
 })

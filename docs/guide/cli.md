@@ -247,6 +247,8 @@ adv review frames --url http://127.0.0.1:3333 --route export.json --target ch1#n
 | 参数             | 默认值              | 说明                                                                |
 | ---------------- | ------------------- | ------------------------------------------------------------------- |
 | `--url`          | 启动本地预览服务器  | 审查正在运行的游戏预览地址                                          |
+| `--start`        | 默认菜单按钮        | 进入游戏前点击自定义开始页按钮的 Playwright 选择器                  |
+| `--until`        | 走查至结束或帧上限  | 进入指定章节 ID 后停止采样                                          |
 | `--route`        | 默认选第一个选项    | JSON 路线文件，按顺序消费分支选项或活动                             |
 | `--out`          | `.adv/stage-review` | 截图 PNG 与 `report.json` 输出目录                                  |
 | `--viewport`     | `desktop,mobile`    | 视口列表，支持 `desktop`、`mobile`、`narrow` 或 `name=WIDTHxHEIGHT` |

@@ -23,6 +23,8 @@ export function installReviewCommand(cli: Argv) {
     args => args
       .positional('action', { choices: ['frames'] as const, demandOption: true, type: 'string' })
       .option('url', { describe: t('review.url_desc'), type: 'string' })
+      .option('start', { describe: t('review.start_desc'), type: 'string' })
+      .option('until', { describe: t('review.until_desc'), type: 'string' })
       .option('route', { describe: t('review.route_desc'), type: 'string' })
       .option('out', { describe: t('review.out_desc'), type: 'string' })
       .option('viewport', { array: true, describe: t('review.viewport_desc'), type: 'string' })
@@ -58,6 +60,8 @@ export function installReviewCommand(cli: Argv) {
           const captured = await captureStageReviewFrames({
             cwd,
             url: argv.url,
+            start: argv.start,
+            until: argv.until,
             route,
             outDir: argv.out,
             viewports: parseStageReviewViewports(argv.viewport?.map(String)),

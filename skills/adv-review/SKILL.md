@@ -50,12 +50,13 @@ framing, and dialogue legibility:
 adv review frames --viewport desktop,mobile --json
 ```
 
-Via MCP, call `adv_stage_screenshot` (supports `routePath`, `targets`,
-`motion: "full" | "reduced" | "none"`, and `sampleDelayMs`). Full motion stays
-enabled by default so stage animations and camera effects remain observable.
-Inspect both the returned JPEG previews and deterministic `metrics.warnings`
-(`TACHIE_OVERLAP`, `TACHIE_CLIPPED`, `TACHIE_DIALOG_OCCLUSION`,
-`STAGE_OVERLAY_BLOCKS_UI`, `BROKEN_STAGE_IMAGE`, `EMPTY_STAGE_BACKGROUND`).
+Via MCP, call `adv_stage_screenshot` (supports `start`, `until`, `routePath`,
+`targets`, `motion: "full" | "reduced" | "none"`, and `sampleDelayMs`). Full
+motion stays enabled by default so stage animations and camera effects remain
+observable. Inspect both the returned PNG previews and deterministic
+`metrics.warnings` (`TACHIE_OVERLAP`, `TACHIE_CLIPPED`,
+`TACHIE_DIALOG_OCCLUSION`, `STAGE_OVERLAY_BLOCKS_UI`, `BROKEN_STAGE_IMAGE`,
+`EMPTY_STAGE_BACKGROUND`).
 
 ### Step 2: Pick the scope
 

@@ -222,6 +222,8 @@
   "review": {
     "desc": "Capture stage keyframes along a playable route for AI visual review",
     "url_desc": "Review a running game preview instead of starting a dev server",
+    "start_desc": "Playwright selector to click on a custom title screen before sampling",
+    "until_desc": "Stop sampling upon entering the given chapter id",
     "route_desc": "JSON route file for branch choices and activities",
     "out_desc": "Screenshot output directory (default: .adv/stage-review)",
     "viewport_desc": "Viewports such as desktop,mobile or name=WIDTHxHEIGHT",

@@ -74,7 +74,10 @@ export interface StageLayoutDiagnostics {
 
 const OVERLAP_WARNING_THRESHOLD = 0.35
 const CLIPPED_WARNING_THRESHOLD = 0.25
+const BOTTOM_ONLY_CLIPPED_WARNING_THRESHOLD = 0.55
 const DIALOG_OCCLUSION_WARNING_THRESHOLD = 0.55
+const BENIGN_ACCENT_AREA_RATIO = 0.15
+const BENIGN_ACCENT_LOWER_ZONE = 0.35
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000
@@ -103,6 +106,44 @@ export function computeClippedRatio(box: RectBox, bounds: RectBox): number {
   const inside = computeIntersectionArea(box, bounds)
   const outside = Math.max(0, area - inside)
   return round3(Math.min(1, outside / area))
+}
+
+function computeEdgeClippedRatios(box: RectBox, bounds: RectBox): { horizontalOrTop: number, bottomOnly: number } {
+  const area = rectArea(box)
+  if (area <= 0)
+    return { horizontalOrTop: 0, bottomOnly: 0 }
+  const extendedBottom: RectBox = {
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: Math.max(bounds.height, box.y + box.height - bounds.y),
+  }
+  const insideNoBottom = computeIntersectionArea(box, extendedBottom)
+  const horizontalOrTop = round3(Math.max(0, Math.min(1, 1 - insideNoBottom / area)))
+  const total = computeClippedRatio(box, bounds)
+  return {
+    horizontalOrTop,
+    bottomOnly: round3(Math.max(0, total - horizontalOrTop)),
+  }
+}
+
+function isBenignForegroundAccentOverlap(
+  a: StageTachieMetrics,
+  b: StageTachieMetrics,
+  intersectionArea: number,
+): boolean {
+  const areaA = rectArea(a.rect)
+  const areaB = rectArea(b.rect)
+  if (areaA <= 0 || areaB <= 0)
+    return false
+  const [small, large, smallArea, largeArea] = areaA <= areaB
+    ? [a, b, areaA, areaB]
+    : [b, a, areaB, areaA]
+  return (
+    smallArea / largeArea < BENIGN_ACCENT_AREA_RATIO
+    && intersectionArea / largeArea < BENIGN_ACCENT_AREA_RATIO
+    && small.rect.y >= large.rect.y + large.rect.height * BENIGN_ACCENT_LOWER_ZONE
+  )
 }
 
 export function computeTachieOverlaps(tachies: readonly StageTachieMetrics[]): TachieOverlapMetric[] {
@@ -169,24 +210,39 @@ export function analyzeStageSnapshot(raw: RawDomStageInspection): StageLayoutDia
   }
 
   for (const overlap of tachieOverlaps) {
-    if (overlap.overlapRatio >= OVERLAP_WARNING_THRESHOLD) {
-      warnings.push({
-        code: 'TACHIE_OVERLAP',
-        severity: 'warning',
-        message: `Tachies "${overlap.pair[0]}" and "${overlap.pair[1]}" overlap by ${(overlap.overlapRatio * 100).toFixed(1)}%.`,
-        target: `${overlap.pair[0]},${overlap.pair[1]}`,
-      })
-    }
+    if (overlap.overlapRatio < OVERLAP_WARNING_THRESHOLD)
+      continue
+    const first = tachies.find(item => item.characterId === overlap.pair[0] && item.visible && !item.leaving)
+    const second = tachies.find(item => item.characterId === overlap.pair[1] && item.visible && !item.leaving)
+    if (first && second && isBenignForegroundAccentOverlap(first, second, overlap.intersectionArea))
+      continue
+    warnings.push({
+      code: 'TACHIE_OVERLAP',
+      severity: 'warning',
+      message: `Tachies "${overlap.pair[0]}" and "${overlap.pair[1]}" overlap by ${(overlap.overlapRatio * 100).toFixed(1)}%.`,
+      target: `${overlap.pair[0]},${overlap.pair[1]}`,
+    })
   }
 
   for (const tachie of tachies) {
-    if (tachie.clippedRatio >= CLIPPED_WARNING_THRESHOLD) {
-      warnings.push({
-        code: 'TACHIE_CLIPPED',
-        severity: 'warning',
-        message: `Tachie "${tachie.characterId}" is clipped by ${(tachie.clippedRatio * 100).toFixed(1)}% outside the stage.`,
-        target: tachie.characterId,
-      })
+    if (raw.stageRect && tachie.visible && !tachie.leaving) {
+      const { horizontalOrTop, bottomOnly } = computeEdgeClippedRatios(tachie.rect, raw.stageRect)
+      if (horizontalOrTop >= CLIPPED_WARNING_THRESHOLD) {
+        warnings.push({
+          code: 'TACHIE_CLIPPED',
+          severity: 'warning',
+          message: `Tachie "${tachie.characterId}" is clipped by ${(horizontalOrTop * 100).toFixed(1)}% outside the stage.`,
+          target: tachie.characterId,
+        })
+      }
+      else if (bottomOnly >= BOTTOM_ONLY_CLIPPED_WARNING_THRESHOLD) {
+        warnings.push({
+          code: 'TACHIE_CLIPPED',
+          severity: 'warning',
+          message: `Tachie "${tachie.characterId}" is clipped by ${(bottomOnly * 100).toFixed(1)}% below the stage bottom.`,
+          target: tachie.characterId,
+        })
+      }
     }
     if (tachie.dialogOcclusionRatio >= DIALOG_OCCLUSION_WARNING_THRESHOLD) {
       warnings.push({

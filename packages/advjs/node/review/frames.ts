@@ -36,8 +36,10 @@ export function parseStageReviewViewports(inputs: readonly string[] | undefined)
 export interface StageFrameReviewOptions {
   cwd: string
   url?: string
-  outDir?: string
+  start?: string
+  until?: string
   route?: RouteStep[]
+  outDir?: string
   viewports?: GameUiViewport[]
   targets?: string[]
   maxFrames?: number
@@ -175,7 +177,21 @@ async function loadSourceLocations(cwd: string): Promise<Map<string, StageReview
   return map
 }
 
-async function waitForPlayerReady(page: Page, deadlineMs: number): Promise<void> {
+async function waitForPlayerReady(page: Page, deadlineMs: number, startSelector?: string): Promise<void> {
+  if (startSelector) {
+    const startButton = page.locator(startSelector).first()
+    await startButton.waitFor({
+      state: 'visible',
+      timeout: remainingTimeout(deadlineMs, 30_000),
+    })
+    await startButton.click({ timeout: remainingTimeout(deadlineMs, 10_000) })
+    await page.waitForFunction(() => {
+      const state = (window as any).$adv?.store?.state
+      return Boolean(state?.cursor?.nodeId && state.status !== 'idle')
+    }, undefined, { timeout: remainingTimeout(deadlineMs, 30_000) })
+    return
+  }
+
   const startMenu = page.locator('[data-adv-ui="game"] .start-menu-item').first()
   const readyPromise = page.waitForFunction(() => {
     const state = (window as any).$adv?.store?.state
@@ -278,7 +294,46 @@ async function inspectDomStage(page: Page, status: string): Promise<RawDomStageI
 
     const stageRect = stageEl ? toBox(stageEl.getBoundingClientRect()) : null
     const dialogRect = isVisibleElement(dialogEl) ? toBox(dialogEl.getBoundingClientRect()) : null
-    const choiceRect = isVisibleElement(choiceEl) ? toBox(choiceEl.getBoundingClientRect()) : null
+    // Use tight bounds of visible .adv-option buttons so a full-screen .adv-choice wrapper
+    // does not report false-positive occlusion over side-positioned tachies.
+    let choiceRect: { x: number, y: number, width: number, height: number } | null = null
+    let choiceHitEl: HTMLElement | null = null
+    if (isVisibleElement(choiceEl)) {
+      const visibleOptions = Array.from(choiceEl.querySelectorAll<HTMLElement>('.adv-option')).filter(isVisibleElement)
+      if (visibleOptions.length > 0) {
+        let minX = Infinity
+        let minY = Infinity
+        let maxX = -Infinity
+        let maxY = -Infinity
+        for (const opt of visibleOptions) {
+          const r = opt.getBoundingClientRect()
+          minX = Math.min(minX, r.left)
+          minY = Math.min(minY, r.top)
+          maxX = Math.max(maxX, r.right)
+          maxY = Math.max(maxY, r.bottom)
+        }
+        if (Number.isFinite(minX) && maxX > minX && maxY > minY) {
+          choiceRect = {
+            x: Math.round(minX * 100) / 100,
+            y: Math.round(minY * 100) / 100,
+            width: Math.round((maxX - minX) * 100) / 100,
+            height: Math.round((maxY - minY) * 100) / 100,
+          }
+        }
+        choiceHitEl = visibleOptions[0]
+      }
+      else {
+        const container = choiceEl.querySelector<HTMLElement>('.adv-options-container')
+        if (isVisibleElement(container)) {
+          choiceRect = toBox(container.getBoundingClientRect())
+          choiceHitEl = container
+        }
+        else {
+          choiceRect = toBox(choiceEl.getBoundingClientRect())
+          choiceHitEl = choiceEl
+        }
+      }
+    }
 
     const checkOccluded = (el: HTMLElement | null) => {
       if (!isVisibleElement(el))
@@ -295,7 +350,7 @@ async function inspectDomStage(page: Page, status: string): Promise<RawDomStageI
         return false
       return Boolean(hit.closest('.adv-stage-effects') || hit.closest('.adv-game'))
     }
-    const dialogOccludedByStage = checkOccluded(dialogEl) || checkOccluded(choiceEl)
+    const dialogOccludedByStage = checkOccluded(dialogEl) || checkOccluded(choiceHitEl)
 
     const brokenImages: string[] = []
     const rootForImages = stageEl ?? document.body
@@ -493,6 +548,8 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
       throw new AdvCommandError('ADV_USAGE', `Duplicate viewport name "${viewport.name}"; give each viewport a unique name.`)
     seenViewportNames.add(viewport.name)
   }
+  const startSelector = options.start?.trim() || undefined
+  const untilChapter = options.until?.trim() || undefined
   const targets = options.targets?.map(item => item.trim()).filter(Boolean) ?? []
   const targetSet = new Set(targets)
   const outDir = resolve(options.cwd, options.outDir ?? '.adv/stage-review')
@@ -546,13 +603,15 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
       let previousSignature = ''
       let previousCueSignature = ''
       let previousChapter = ''
+      let lastChapter = ''
+      let reachedUntil = false
       let viewportFrames = 0
       const viewportMatched = new Set<string>()
       matchedByViewport.set(viewport.name, viewportMatched)
 
       try {
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: remainingTimeout(deadlineMs, 30_000) })
-        await waitForPlayerReady(page, deadlineMs)
+        await waitForPlayerReady(page, deadlineMs, startSelector)
         await installTraceCounter(page)
         await page.evaluate(() => {
           (window as any).$adv?.$auto?.stop?.()
@@ -563,6 +622,9 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
           const snapshot = await readRuntimeSnapshot(page)
           if (snapshot.status === 'error')
             throw new AdvCommandError('ADV_INTERNAL', `Runtime error at ${snapshot.chapterId}#${snapshot.nodeId}`)
+          lastChapter = snapshot.chapterId
+          if (untilChapter && snapshot.chapterId === untilChapter)
+            reachedUntil = true
 
           const fullAddress = `${snapshot.chapterId}#${snapshot.nodeId}`
           const signature = JSON.stringify({
@@ -636,7 +698,7 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
           previousSignature = signature
           previousCueSignature = snapshot.cueSignature
 
-          if (snapshot.status === 'ended')
+          if (snapshot.status === 'ended' || reachedUntil)
             break
           if (targetSet.size > 0 && viewportMatched.size >= targetSet.size)
             break
@@ -665,6 +727,8 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
           if (afterAdvance.status === 'error')
             throw new AdvCommandError('ADV_INTERNAL', `Runtime error at ${afterAdvance.chapterId}#${afterAdvance.nodeId}`)
         }
+        if (untilChapter && !reachedUntil && viewportFrames < maxFrames)
+          throw new AdvCommandError('ADV_INTERNAL', `Stage review did not reach chapter "${untilChapter}" (stopped at "${lastChapter || 'unknown'}")`)
       }
       finally {
         await page.evaluate(() => {

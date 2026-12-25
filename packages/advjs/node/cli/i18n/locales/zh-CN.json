@@ -222,6 +222,8 @@
   "review": {
     "desc": "沿可玩路线截取舞台关键帧并输出几何诊断，供 AI 视觉自审",
     "url_desc": "审查正在运行的游戏预览地址，而不是启动开发服务器",
+    "start_desc": "进入游戏前点击自定义开始页按钮的 Playwright 选择器",
+    "until_desc": "进入指定章节 ID 后停止采样",
     "route_desc": "用于分支选项与活动的 JSON 路线文件",
     "out_desc": "截图输出目录（默认：.adv/stage-review）",
     "viewport_desc": "视口，支持 desktop,mobile 或 name=WIDTHxHEIGHT",
