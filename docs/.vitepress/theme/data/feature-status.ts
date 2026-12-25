@@ -218,6 +218,7 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
       zh: '#167（be213533）与 43fa054e 在仓库中新增 CG、参考图一致性、表情批量生成与候选对比协议及 Editor 候选审阅面板，尚未发布或接入托管 Studio 入口。',
       en: '#167 (be213533) and 43fa054e add the CG, reference consistency, expression batch, and candidate comparison protocol plus the Editor candidate review panel; not yet published or exposed in hosted Studio.',
     },
+    docs: '/guide/assets/catalog',
     checked: '2026-12-26',
   },
   'mystery-template': {

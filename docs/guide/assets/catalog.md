@@ -235,9 +235,12 @@ duration: 24
 
 ```bash
 adv assets plan --scene summer-room --json
+adv assets plan --kind cg --cg intro --prompt "..." --json
+adv assets plan --kind expression --character aria --expressions happy,sad --json
+adv assets compare --task <taskId> --json
 ```
 
-候选仅保存在 Git 忽略的 `.adv/generated/`，导入候选不会修改正式目录。只有用户预览并明确确认后，`adv assets accept --confirm` 才会写入内容哈希文件、资源清单、场景 `assetId` 和 `adv/generations/{taskId}.json` 回执。拒绝和重试不会污染正式资源。
+`adv assets plan` 支持 `--kind background|cg|character|expression`（配合 `--scene`、`--cg`、`--character` 与 `--expressions` 批量规划），`adv assets compare` 用于并排对比已导入候选图。候选仅保存在 Git 忽略的 `.adv/generated/`，导入候选不会修改正式目录。只有用户预览并明确确认后，`adv assets accept --confirm` 或 Editor 的「AI 资产候选审阅」面板才会写入内容哈希文件、资源清单、场景 `assetId` 和 `adv/generations/{taskId}.json` 回执。拒绝和重试不会污染正式资源。
 
 Editor 通过 `adv editor .` 的本地桥接提供 Codex 就绪状态、任务提示复制、外部变更刷新和本地资源预览；它不内嵌 Codex 或重复实现 Agent。完整阶段边界与云端延期事项见 [Codex 资产工作流与云端 Agent 路线图](/specs/2026-08-13-codex-asset-workflow-roadmap)。
 

@@ -85,8 +85,8 @@ function statusClass(status: string): string {
       <span class="i-ri-checkbox-multiple-line empty-icon" aria-hidden="true" />
       <p>
         {{ zh
-          ? '当前项目尚无 AI 资产生成任务。使用 adv asset 或 MCP adv_asset_generate 创建任务后，可在此对比候选图并显式确认入库。'
-          : 'No AI asset generation tasks found. Create a task via adv asset or MCP adv_asset_generate to compare candidates and register them here.' }}
+          ? '当前项目尚无 AI 资产生成任务。使用 adv assets plan 或 MCP adv_asset_plan_* 创建任务后，可在此对比候选图并显式确认入库。'
+          : 'No AI asset generation tasks found. Create a task via adv assets plan or MCP adv_asset_plan_* to compare candidates and register them here.' }}
       </p>
     </div>
 
