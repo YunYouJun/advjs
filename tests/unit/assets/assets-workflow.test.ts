@@ -145,11 +145,22 @@ describe('asset generation workflow', () => {
     expect(cg.inputFingerprint).toMatch(/^fnv1a64:[a-f0-9]{16}$/u)
 
     expect(() => markAdvAssetGenerationRunning(cg, generatedAt)).toThrow('requires an estimated cost')
+    expect(() => markAdvAssetGenerationRunning(cg, generatedAt, { estimatedCostMicros: -1 })).toThrow('non-negative integer')
+    expect(() => markAdvAssetGenerationRunning(cg, generatedAt, { estimatedCostMicros: Number.NaN })).toThrow('non-negative integer')
+    expect(() => markAdvAssetGenerationRunning(cg, generatedAt, { estimatedCostMicros: 1.5 })).toThrow('non-negative integer')
     expect(() => markAdvAssetGenerationRunning(cg, generatedAt, { estimatedCostMicros: 900_000 })).toThrow('exceeds budget.maxCostMicros')
 
     const running = markAdvAssetGenerationRunning(cg, generatedAt, { estimatedCostMicros: 200_000, remoteJobId: 'job-1' })
     expect(running.status).toBe('running')
     expect(running.chargeState).toBe('reserved')
+    expect(running.spentCostMicros).toBe(200_000)
+    expect(() => markAdvAssetGenerationRunning(running, '2026-08-13T08:01:30.000Z', { estimatedCostMicros: 100_000 })).toThrow('already running')
+
+    const cancelledReserved = cancelAdvAssetGenerationTask(running, '2026-08-13T08:01:45.000Z', 'cancelled without refund proof')
+    expect(cancelledReserved.chargeState).toBe('unknown')
+    const cancelledRefunded = cancelAdvAssetGenerationTask(running, '2026-08-13T08:01:45.000Z', 'confirmed refund', { chargeRefunded: true })
+    expect(cancelledRefunded.chargeState).toBe('refunded')
+    expect(cancelledRefunded.spentCostMicros).toBe(0)
 
     const unknown = markAdvAssetGenerationUnknown(running, '2026-08-13T08:02:00.000Z', { errorCode: 'TIMEOUT' })
     expect(unknown.status).toBe('unknown')
@@ -168,6 +179,7 @@ describe('asset generation workflow', () => {
       createdAt: '2026-08-13T08:04:00.000Z',
     })
     expect(withCandidate.chargeState).toBe('settled')
+    expect(() => markAdvAssetGenerationRunning(withCandidate, '2026-08-13T08:04:30.000Z', { estimatedCostMicros: 400_000 })).toThrow('plus spent (200000)')
     const withSecond = addAdvAssetGenerationCandidate(withCandidate, {
       id: 'c2',
       path: '.adv/generated/tasks/cg-star/candidates/c2.webp',
@@ -189,6 +201,47 @@ describe('asset generation workflow', () => {
 
     const failed = markAdvAssetGenerationFailed(running, '2026-08-13T08:02:00.000Z', 'PROVIDER_500', { releaseCharge: true })
     expect(failed.chargeState).toBe('refunded')
+
+    // Reject/accept must be blocked while a job is running or has an unresolved reserved charge.
+    const rerunning = markAdvAssetGenerationRunning(withCandidate, '2026-08-13T08:04:40.000Z', { estimatedCostMicros: 100_000, remoteJobId: 'job-2' })
+    expect(() => rejectAdvAssetGenerationCandidate(rerunning, 'c1', '2026-08-13T08:04:45.000Z', 'too early')).toThrow('active or unresolved job')
+    expect(() => acceptAdvAssetGenerationCandidate(rerunning, 'c1', '2026-08-13T08:04:45.000Z')).toThrow('active or unresolved job')
+
+    const failedUnreleased = markAdvAssetGenerationFailed(rerunning, '2026-08-13T08:04:50.000Z', 'PROVIDER_503')
+    expect(failedUnreleased.chargeState).toBe('reserved')
+    expect(() => markAdvAssetGenerationRunning(failedUnreleased, '2026-08-13T08:04:55.000Z', { estimatedCostMicros: 50_000 })).toThrow('ADV_ASSET_WORKFLOW_UNKNOWN_CHARGE')
+    const reconciledFailed = markAdvAssetGenerationFailed(failedUnreleased, '2026-08-13T08:04:56.000Z', 'PROVIDER_503', { releaseCharge: true })
+    expect(reconciledFailed.chargeState).toBe('refunded')
+    expect(reconciledFailed.spentCostMicros).toBe(200_000)
+
+    // Unknown-price retry must not inherit or refund a previous reservation's cost.
+    const allowUnknown = createAdvAssetGenerationTask({
+      id: 'cg-unknown-cost',
+      projectId: 'example',
+      kind: 'cg',
+      cgId: 'star-reveal-2',
+      prompt: 'Starry sky sequel',
+      width: 1536,
+      height: 864,
+      createdAt,
+      budget: { maxCandidates: 3, maxCostMicros: 500_000, allowUnknownCost: true },
+    })
+    const firstPaid = markAdvAssetGenerationRunning(allowUnknown, '2026-08-13T08:01:00.000Z', { estimatedCostMicros: 200_000, remoteJobId: 'p1' })
+    const firstDone = addAdvAssetGenerationCandidate(firstPaid, {
+      id: 'u1',
+      path: '.adv/generated/tasks/cg-unknown-cost/candidates/u1.webp',
+      sha256: 'f'.repeat(64),
+      bytes: 1024,
+      mimeType: 'image/webp',
+      width: 1536,
+      height: 864,
+      executor: { id: 'provider-x' },
+      createdAt: '2026-08-13T08:02:00.000Z',
+    })
+    const unknownRetry = markAdvAssetGenerationRunning(firstDone, '2026-08-13T08:03:00.000Z', { remoteJobId: 'p2' })
+    expect(unknownRetry.reservedCostMicros).toBeUndefined()
+    const unknownRetryFailed = markAdvAssetGenerationFailed(unknownRetry, '2026-08-13T08:04:00.000Z', 'ERR', { releaseCharge: true })
+    expect(unknownRetryFailed.spentCostMicros).toBe(200_000)
 
     const cancelledUnknown = cancelAdvAssetGenerationTask(unknown, '2026-08-13T08:02:30.000Z', 'user cancelled')
     expect(cancelledUnknown.status).toBe('cancelled')

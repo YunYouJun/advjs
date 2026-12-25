@@ -80,6 +80,19 @@ export interface PlanCharacterExpressionBatchOptions {
   now?: string
 }
 
+export interface PlanCharacterAssetOptions {
+  root?: string
+  characterId: string
+  prompt?: string
+  assetId?: string
+  width?: number
+  height?: number
+  referenceImages?: ReferenceImageInput[]
+  budget?: AdvAssetGenerationBudget
+  taskId?: string
+  now?: string
+}
+
 export interface CompareAssetCandidatesOptions {
   root?: string
   taskId: string
@@ -425,6 +438,64 @@ async function assertCandidateFile(projectRoot: string, taskId: string, candidat
   return { normalized, target }
 }
 
+const projectLocks = new Map<string, Promise<unknown>>()
+
+async function withProjectLock<T>(projectRoot: string, task: () => Promise<T>): Promise<T> {
+  const previous = projectLocks.get(projectRoot) ?? Promise.resolve()
+  let releaseQueue!: () => void
+  const gate = new Promise<void>((resolve) => {
+    releaseQueue = resolve
+  })
+  const queued = previous.then(() => gate, () => gate)
+  projectLocks.set(projectRoot, queued)
+
+  await previous.catch(() => undefined)
+  const lockDir = resolve(projectRoot, '.adv')
+  const lockPath = resolve(lockDir, '.assets-commit.lock')
+  let lockAcquired = false
+  try {
+    await assertSafeWriteTarget(projectRoot, lockPath, '.adv/.assets-commit.lock')
+    for (let attempt = 0; attempt < 200; attempt++) {
+      try {
+        await writeFile(lockPath, `${process.pid}:${Date.now()}\n`, { flag: 'wx' })
+        lockAcquired = true
+        break
+      }
+      catch (error: any) {
+        if (error?.code !== 'EEXIST')
+          throw error
+        await new Promise<void>(resolve => setTimeout(resolve, 10))
+      }
+    }
+    if (!lockAcquired) {
+      let holder = 'unknown holder'
+      try {
+        const raw = (await readFile(lockPath, 'utf8')).trim()
+        const [pidText, tsText] = raw.split(':')
+        const pid = Number(pidText)
+        const ts = Number(tsText)
+        if (Number.isInteger(pid) && pid > 0 && Number.isFinite(ts)) {
+          const ageSec = Math.max(0, Math.round((Date.now() - ts) / 1000))
+          holder = `PID ${pid} (age ${ageSec}s)`
+        }
+        else if (raw) {
+          holder = raw
+        }
+      }
+      catch {}
+      throw validationError(`Timed out acquiring project asset lock (${holder}). If no other adv process is running, remove .adv/.assets-commit.lock and retry.`)
+    }
+    return await task()
+  }
+  finally {
+    if (lockAcquired)
+      await rm(lockPath, { force: true }).catch(() => undefined)
+    releaseQueue()
+    if (projectLocks.get(projectRoot) === queued)
+      projectLocks.delete(projectRoot)
+  }
+}
+
 async function resolveReferenceImages(
   projectRoot: string,
   inputs: readonly ReferenceImageInput[] | undefined,
@@ -459,82 +530,128 @@ async function resolveReferenceImages(
 
 export async function planCgAssetGeneration(options: PlanCgAssetOptions) {
   const projectRoot = await realpath(resolve(options.root ?? process.cwd()))
-  const loaded = await loadProject({ root: projectRoot })
-  const createdAt = now(options.now)
-  const referenceImages = await resolveReferenceImages(projectRoot, options.referenceImages)
-  const task = createAdvAssetGenerationTask({
-    id: options.taskId ?? generatedTaskId(`cg-${options.cgId}`, createdAt),
-    projectId: loaded.result.project.id,
-    kind: 'cg',
-    cgId: options.cgId,
-    assetId: options.assetId ?? `cg/${options.cgId}`,
-    prompt: options.prompt,
-    width: options.width ?? 1536,
-    height: options.height ?? 864,
-    createdAt,
-    referenceImages,
-    budget: options.budget,
-  })
-  const taskPath = advAssetGenerationTaskPath(task.id)
-  const absoluteTaskPath = resolveProjectPath(projectRoot, taskPath)
-  if (await exists(absoluteTaskPath))
-    throw validationError(`Asset generation task already exists: ${task.id}`)
-  const candidateDirectory = advAssetGenerationCandidateDirectory(task.id)
-  const absoluteCandidateDir = resolveProjectPath(projectRoot, candidateDirectory)
-  await assertSafeWriteTarget(projectRoot, absoluteTaskPath, taskPath)
-  await assertSafeWriteTarget(projectRoot, resolve(absoluteCandidateDir, '.candidate-boundary'), `${candidateDirectory}/`)
-  const gitignoreChanged = await ensureGeneratedIgnore(projectRoot)
-  await atomicWrite(absoluteTaskPath, json(task))
-  return { task, taskPath, candidateDirectory, gitignoreChanged }
-}
-
-export async function planCharacterExpressionBatch(options: PlanCharacterExpressionBatchOptions) {
-  const projectRoot = await realpath(resolve(options.root ?? process.cwd()))
-  const loaded = await loadProject({ root: projectRoot })
-  const character = loaded.result.project.characters.find(item => item.id === options.characterId)
-  if (!character)
-    throw validationError(`Character not found: ${options.characterId}`)
-  const basePrompt = options.basePrompt?.trim() || (character as { imagePrompt?: string }).imagePrompt?.trim() || ''
-  if (!basePrompt)
-    throw validationError(`Character "${options.characterId}" has no imagePrompt and no basePrompt was provided`)
-  const createdAt = now(options.now)
-  const referenceImages = await resolveReferenceImages(projectRoot, options.referenceImages)
-  const batchId = options.batchId ?? generatedTaskId(`${options.characterId}-expr`, createdAt)
-  const tasks = createAdvExpressionBatchTasks({
-    projectId: loaded.result.project.id,
-    batchId,
-    characterId: options.characterId,
-    basePrompt,
-    expressions: options.expressions,
-    width: options.width ?? 1024,
-    height: options.height ?? 1536,
-    createdAt,
-    referenceImages,
-    budget: options.budget,
-  })
-  const writes: TransactionWrite[] = []
-  for (const task of tasks) {
+  return await withProjectLock(projectRoot, async () => {
+    const loaded = await loadProject({ root: projectRoot })
+    const createdAt = now(options.now)
+    const referenceImages = await resolveReferenceImages(projectRoot, options.referenceImages)
+    const task = createAdvAssetGenerationTask({
+      id: options.taskId ?? generatedTaskId(`cg-${options.cgId}`, createdAt),
+      projectId: loaded.result.project.id,
+      kind: 'cg',
+      cgId: options.cgId,
+      assetId: options.assetId ?? `cg/${options.cgId}`,
+      prompt: options.prompt,
+      width: options.width ?? 1536,
+      height: options.height ?? 864,
+      createdAt,
+      referenceImages,
+      budget: options.budget,
+    })
     const taskPath = advAssetGenerationTaskPath(task.id)
     const absoluteTaskPath = resolveProjectPath(projectRoot, taskPath)
     if (await exists(absoluteTaskPath))
       throw validationError(`Asset generation task already exists: ${task.id}`)
     const candidateDirectory = advAssetGenerationCandidateDirectory(task.id)
+    const absoluteCandidateDir = resolveProjectPath(projectRoot, candidateDirectory)
     await assertSafeWriteTarget(projectRoot, absoluteTaskPath, taskPath)
-    await assertSafeWriteTarget(projectRoot, resolve(resolveProjectPath(projectRoot, candidateDirectory), '.candidate-boundary'), `${candidateDirectory}/`)
-    writes.push({ path: taskPath, content: json(task) })
-  }
-  const gitignoreChanged = await ensureGeneratedIgnore(projectRoot)
-  await commitProjectWrites(projectRoot, writes)
-  return {
-    batchId,
-    tasks: tasks.map(task => ({
-      task,
-      taskPath: advAssetGenerationTaskPath(task.id),
-      candidateDirectory: advAssetGenerationCandidateDirectory(task.id),
-    })),
-    gitignoreChanged,
-  }
+    await assertSafeWriteTarget(projectRoot, resolve(absoluteCandidateDir, '.candidate-boundary'), `${candidateDirectory}/`)
+    const gitignoreChanged = await ensureGeneratedIgnore(projectRoot)
+    await atomicWrite(absoluteTaskPath, json(task))
+    return { task, taskPath, candidateDirectory, gitignoreChanged }
+  })
 }
+
+export async function planCharacterAssetGeneration(options: PlanCharacterAssetOptions) {
+  const projectRoot = await realpath(resolve(options.root ?? process.cwd()))
+  return await withProjectLock(projectRoot, async () => {
+    const loaded = await loadProject({ root: projectRoot })
+    const character = loaded.result.project.characters.find(item => item.id === options.characterId)
+    if (!character)
+      throw validationError(`Character not found: ${options.characterId}`)
+    const prompt = options.prompt?.trim() || (character as { imagePrompt?: string }).imagePrompt?.trim() || ''
+    if (!prompt)
+      throw validationError(`Character "${options.characterId}" has no imagePrompt and no prompt was provided`)
+    const createdAt = now(options.now)
+    const referenceImages = await resolveReferenceImages(projectRoot, options.referenceImages)
+    const task = createAdvAssetGenerationTask({
+      id: options.taskId ?? generatedTaskId(`char-${options.characterId}`, createdAt),
+      projectId: loaded.result.project.id,
+      kind: 'character',
+      characterId: options.characterId,
+      assetId: options.assetId ?? `character/${options.characterId}/default`,
+      prompt,
+      width: options.width ?? 1024,
+      height: options.height ?? 1536,
+      createdAt,
+      referenceImages,
+      budget: options.budget,
+    })
+    const taskPath = advAssetGenerationTaskPath(task.id)
+    const absoluteTaskPath = resolveProjectPath(projectRoot, taskPath)
+    if (await exists(absoluteTaskPath))
+      throw validationError(`Asset generation task already exists: ${task.id}`)
+    const candidateDirectory = advAssetGenerationCandidateDirectory(task.id)
+    const absoluteCandidateDir = resolveProjectPath(projectRoot, candidateDirectory)
+    await assertSafeWriteTarget(projectRoot, absoluteTaskPath, taskPath)
+    await assertSafeWriteTarget(projectRoot, resolve(absoluteCandidateDir, '.candidate-boundary'), `${candidateDirectory}/`)
+    const gitignoreChanged = await ensureGeneratedIgnore(projectRoot)
+    await atomicWrite(absoluteTaskPath, json(task))
+    return { task, taskPath, candidateDirectory, gitignoreChanged }
+  })
+}
+
+export async function planCharacterExpressionBatch(options: PlanCharacterExpressionBatchOptions) {
+  const projectRoot = await realpath(resolve(options.root ?? process.cwd()))
+  return await withProjectLock(projectRoot, async () => {
+    const loaded = await loadProject({ root: projectRoot })
+    const character = loaded.result.project.characters.find(item => item.id === options.characterId)
+    if (!character)
+      throw validationError(`Character not found: ${options.characterId}`)
+    const basePrompt = options.basePrompt?.trim() || (character as { imagePrompt?: string }).imagePrompt?.trim() || ''
+    if (!basePrompt)
+      throw validationError(`Character "${options.characterId}" has no imagePrompt and no basePrompt was provided`)
+    const createdAt = now(options.now)
+    const referenceImages = await resolveReferenceImages(projectRoot, options.referenceImages)
+    const batchId = options.batchId ?? generatedTaskId(`${options.characterId}-expr`, createdAt)
+    const tasks = createAdvExpressionBatchTasks({
+      projectId: loaded.result.project.id,
+      batchId,
+      characterId: options.characterId,
+      basePrompt,
+      expressions: options.expressions,
+      width: options.width ?? 1024,
+      height: options.height ?? 1536,
+      createdAt,
+      referenceImages,
+      budget: options.budget,
+    })
+    const writes: TransactionWrite[] = []
+    for (const task of tasks) {
+      const taskPath = advAssetGenerationTaskPath(task.id)
+      const absoluteTaskPath = resolveProjectPath(projectRoot, taskPath)
+      if (await exists(absoluteTaskPath))
+        throw validationError(`Asset generation task already exists: ${task.id}`)
+      const candidateDirectory = advAssetGenerationCandidateDirectory(task.id)
+      await assertSafeWriteTarget(projectRoot, absoluteTaskPath, taskPath)
+      await assertSafeWriteTarget(projectRoot, resolve(resolveProjectPath(projectRoot, candidateDirectory), '.candidate-boundary'), `${candidateDirectory}/`)
+      writes.push({ path: taskPath, content: json(task) })
+    }
+    const gitignoreChanged = await ensureGeneratedIgnore(projectRoot)
+    await commitProjectWrites(projectRoot, writes)
+    return {
+      batchId,
+      tasks: tasks.map(task => ({
+        task,
+        taskPath: advAssetGenerationTaskPath(task.id),
+        candidateDirectory: advAssetGenerationCandidateDirectory(task.id),
+      })),
+      gitignoreChanged,
+    }
+  })
+}
+
+const MAX_CANDIDATE_PREVIEW_BYTES = 8 * 1024 * 1024
+const MAX_TOTAL_PREVIEW_BYTES = 16 * 1024 * 1024
 
 export async function compareAssetGenerationCandidates(options: CompareAssetCandidatesOptions) {
   const projectRoot = await realpath(resolve(options.root ?? process.cwd()))
@@ -542,16 +659,23 @@ export async function compareAssetGenerationCandidates(options: CompareAssetCand
   const comparison = compareAdvAssetGenerationCandidates(taskFile.task)
   const previews: Array<{ id: string, mimeType: 'image/png' | 'image/jpeg' | 'image/webp', base64: string }> = []
   if (options.inline) {
+    let totalPreviewBytes = 0
     for (const candidate of taskFile.task.candidates) {
       const file = await assertCandidateFile(projectRoot, taskFile.task.id, candidate.path)
+      const fileStats = await stat(file.target)
+      if (fileStats.size > MAX_CANDIDATE_PREVIEW_BYTES)
+        continue
+      if (totalPreviewBytes + fileStats.size > MAX_TOTAL_PREVIEW_BYTES)
+        break
       const bytes = await readFile(file.target)
-      if (bytes.byteLength <= 8 * 1024 * 1024) {
-        previews.push({
-          id: candidate.id,
-          mimeType: candidate.mimeType,
-          base64: Buffer.from(bytes).toString('base64'),
-        })
-      }
+      if (sha256(bytes) !== candidate.sha256 || bytes.byteLength !== candidate.bytes)
+        throw validationError(`Candidate changed after ingestion: ${candidate.path}`)
+      totalPreviewBytes += bytes.byteLength
+      previews.push({
+        id: candidate.id,
+        mimeType: candidate.mimeType,
+        base64: Buffer.from(bytes).toString('base64'),
+      })
     }
   }
   return { comparison, previews }
@@ -559,229 +683,241 @@ export async function compareAssetGenerationCandidates(options: CompareAssetCand
 
 export async function planBackgroundAssetGeneration(options: PlanBackgroundAssetOptions) {
   const projectRoot = await realpath(resolve(options.root ?? process.cwd()))
-  const loaded = await loadProject({ root: projectRoot })
-  const scene = loaded.result.project.scenes.find(item => item.id === options.sceneId)
-  if (!scene)
-    throw validationError(`Scene not found: ${options.sceneId}`)
-  if (!scene.imagePrompt?.trim())
-    throw validationError(`Scene "${options.sceneId}" has no imagePrompt`)
-  const createdAt = now(options.now)
-  const task = createAdvAssetGenerationTask({
-    id: options.taskId ?? generatedTaskId(scene.id, createdAt),
-    projectId: loaded.result.project.id,
-    sceneId: scene.id,
-    assetId: scene.assetId ?? `background/${scene.id}`,
-    prompt: scene.imagePrompt,
-    width: options.width ?? 1536,
-    height: options.height ?? 864,
-    createdAt,
+  return await withProjectLock(projectRoot, async () => {
+    const loaded = await loadProject({ root: projectRoot })
+    const scene = loaded.result.project.scenes.find(item => item.id === options.sceneId)
+    if (!scene)
+      throw validationError(`Scene not found: ${options.sceneId}`)
+    if (!scene.imagePrompt?.trim())
+      throw validationError(`Scene "${options.sceneId}" has no imagePrompt`)
+    const createdAt = now(options.now)
+    const task = createAdvAssetGenerationTask({
+      id: options.taskId ?? generatedTaskId(scene.id, createdAt),
+      projectId: loaded.result.project.id,
+      sceneId: scene.id,
+      assetId: scene.assetId ?? `background/${scene.id}`,
+      prompt: scene.imagePrompt,
+      width: options.width ?? 1536,
+      height: options.height ?? 864,
+      createdAt,
+    })
+    const taskPath = advAssetGenerationTaskPath(task.id)
+    const absoluteTaskPath = resolveProjectPath(projectRoot, taskPath)
+    if (await exists(absoluteTaskPath))
+      throw validationError(`Asset generation task already exists: ${task.id}`)
+    const candidateDirectory = resolveProjectPath(projectRoot, advAssetGenerationCandidateDirectory(task.id))
+    await assertSafeWriteTarget(projectRoot, absoluteTaskPath, taskPath)
+    await assertSafeWriteTarget(projectRoot, resolve(candidateDirectory, '.candidate-boundary'), `${advAssetGenerationCandidateDirectory(task.id)}/`)
+    const gitignoreChanged = await ensureGeneratedIgnore(projectRoot)
+    await atomicWrite(absoluteTaskPath, json(task))
+    return {
+      task,
+      taskPath,
+      candidateDirectory: advAssetGenerationCandidateDirectory(task.id),
+      gitignoreChanged,
+    }
   })
-  const taskPath = advAssetGenerationTaskPath(task.id)
-  const absoluteTaskPath = resolveProjectPath(projectRoot, taskPath)
-  if (await exists(absoluteTaskPath))
-    throw validationError(`Asset generation task already exists: ${task.id}`)
-  const candidateDirectory = resolveProjectPath(projectRoot, advAssetGenerationCandidateDirectory(task.id))
-  await assertSafeWriteTarget(projectRoot, absoluteTaskPath, taskPath)
-  await assertSafeWriteTarget(projectRoot, resolve(candidateDirectory, '.candidate-boundary'), `${advAssetGenerationCandidateDirectory(task.id)}/`)
-  const gitignoreChanged = await ensureGeneratedIgnore(projectRoot)
-  await atomicWrite(absoluteTaskPath, json(task))
-  return {
-    task,
-    taskPath,
-    candidateDirectory: advAssetGenerationCandidateDirectory(task.id),
-    gitignoreChanged,
-  }
 }
 
 export async function ingestAssetGenerationCandidate(options: IngestAssetCandidateOptions) {
   const projectRoot = await realpath(resolve(options.root ?? process.cwd()))
-  const taskFile = await readTask(projectRoot, options.taskId)
-  const candidateFile = await assertCandidateFile(projectRoot, taskFile.task.id, options.candidatePath)
-  const bytes = await readFile(candidateFile.target)
-  const metadata = readImageMetadata(bytes)
-  const generatedAt = now(options.now)
-  const fallbackId = basename(candidateFile.normalized, extname(candidateFile.normalized))
-  const candidateId = safeGeneratedId(options.candidateId ?? fallbackId, 'candidate id')
-  const task = addAdvAssetGenerationCandidate(taskFile.task, {
-    id: candidateId,
-    path: candidateFile.normalized,
-    sha256: sha256(bytes),
-    bytes: bytes.byteLength,
-    mimeType: metadata.mimeType,
-    width: metadata.width,
-    height: metadata.height,
-    executor: options.executor,
-    createdAt: generatedAt,
+  return await withProjectLock(projectRoot, async () => {
+    const taskFile = await readTask(projectRoot, options.taskId)
+    const candidateFile = await assertCandidateFile(projectRoot, taskFile.task.id, options.candidatePath)
+    const bytes = await readFile(candidateFile.target)
+    const metadata = readImageMetadata(bytes)
+    const generatedAt = now(options.now)
+    const fallbackId = basename(candidateFile.normalized, extname(candidateFile.normalized))
+    const candidateId = safeGeneratedId(options.candidateId ?? fallbackId, 'candidate id')
+    const task = addAdvAssetGenerationCandidate(taskFile.task, {
+      id: candidateId,
+      path: candidateFile.normalized,
+      sha256: sha256(bytes),
+      bytes: bytes.byteLength,
+      mimeType: metadata.mimeType,
+      width: metadata.width,
+      height: metadata.height,
+      executor: options.executor,
+      createdAt: generatedAt,
+    })
+    await commitProjectWrites(projectRoot, [{
+      path: taskFile.path,
+      content: json(task),
+      expected: taskFile.content,
+    }])
+    return { task, candidate: task.candidates.at(-1) }
   })
-  await commitProjectWrites(projectRoot, [{
-    path: taskFile.path,
-    content: json(task),
-    expected: taskFile.content,
-  }])
-  return { task, candidate: task.candidates.at(-1) }
 }
 
 export async function rejectAssetGenerationCandidate(options: RejectAssetCandidateOptions) {
   const projectRoot = await realpath(resolve(options.root ?? process.cwd()))
-  const taskFile = await readTask(projectRoot, options.taskId)
-  const task = rejectAdvAssetGenerationCandidate(
-    taskFile.task,
-    options.candidateId,
-    now(options.now),
-    options.reason,
-  )
-  await commitProjectWrites(projectRoot, [{
-    path: taskFile.path,
-    content: json(task),
-    expected: taskFile.content,
-  }])
-  return { task }
+  return await withProjectLock(projectRoot, async () => {
+    const taskFile = await readTask(projectRoot, options.taskId)
+    const task = rejectAdvAssetGenerationCandidate(
+      taskFile.task,
+      options.candidateId,
+      now(options.now),
+      options.reason,
+    )
+    await commitProjectWrites(projectRoot, [{
+      path: taskFile.path,
+      content: json(task),
+      expected: taskFile.content,
+    }])
+    return { task }
+  })
 }
 
 export async function acceptAssetGenerationCandidate(options: AcceptAssetCandidateOptions) {
   const projectRoot = await realpath(resolve(options.root ?? process.cwd()))
-  const taskFile = await readTask(projectRoot, options.taskId)
-  const reviewedAt = now(options.now)
-  const accepted = acceptAdvAssetGenerationCandidate(taskFile.task, options.candidateId, reviewedAt)
-  const candidate = accepted.candidates.find(item => item.id === options.candidateId)!
-  const candidateFile = await assertCandidateFile(projectRoot, accepted.id, candidate.path)
-  const bytes = await readFile(candidateFile.target)
-  const metadata = readImageMetadata(bytes)
-  const digest = sha256(bytes)
-  if (digest !== candidate.sha256
-    || bytes.byteLength !== candidate.bytes
-    || metadata.mimeType !== candidate.mimeType
-    || metadata.width !== candidate.width
-    || metadata.height !== candidate.height) {
-    throw validationError(`Candidate changed after ingestion: ${candidate.path}`)
-  }
+  return await withProjectLock(projectRoot, async () => {
+    const taskFile = await readTask(projectRoot, options.taskId)
+    const reviewedAt = now(options.now)
+    const accepted = acceptAdvAssetGenerationCandidate(taskFile.task, options.candidateId, reviewedAt)
+    const candidate = accepted.candidates.find(item => item.id === options.candidateId)!
+    const candidateFile = await assertCandidateFile(projectRoot, accepted.id, candidate.path)
+    const bytes = await readFile(candidateFile.target)
+    const metadata = readImageMetadata(bytes)
+    const digest = sha256(bytes)
+    if (digest !== candidate.sha256
+      || bytes.byteLength !== candidate.bytes
+      || metadata.mimeType !== candidate.mimeType
+      || metadata.width !== candidate.width
+      || metadata.height !== candidate.height) {
+      throw validationError(`Candidate changed after ingestion: ${candidate.path}`)
+    }
 
-  const loaded = await loadProject({ root: projectRoot })
-  if (loaded.result.project.id !== accepted.projectId)
-    throw validationError(`Task belongs to project "${accepted.projectId}", not "${loaded.result.project.id}"`)
-  const extension = metadata.extension
-  let assetRelativePath: string
-  let scenePath: string | undefined
-  let characterPath: string | undefined
-  let entry: AdvAssetEntry
-  if (accepted.kind === 'background') {
-    const sceneId = accepted.sceneId!
-    scenePath = loaded.result.sourceMap.scenes[sceneId]
-    if (!scenePath)
-      throw validationError(`Scene source not found: ${sceneId}`)
-    assetRelativePath = `backgrounds/${sceneId}.${digest.slice(0, 12)}.${extension}`
-    entry = {
-      id: accepted.assetId,
-      kind: 'background',
-      type: 'image',
-      path: assetRelativePath,
-      sha256: digest,
-      bytes: bytes.byteLength,
-      mimeType: metadata.mimeType,
-      width: metadata.width,
-      height: metadata.height,
-      sceneId,
-      source: {
-        type: 'generated',
-        model: candidate.executor.model ?? candidate.executor.id,
-        promptVersion: accepted.promptVersion,
-        createdAt: candidate.createdAt,
-      },
+    const loaded = await loadProject({ root: projectRoot })
+    if (loaded.result.project.id !== accepted.projectId)
+      throw validationError(`Task belongs to project "${accepted.projectId}", not "${loaded.result.project.id}"`)
+    const extension = metadata.extension
+    let assetRelativePath: string
+    let scenePath: string | undefined
+    let characterPath: string | undefined
+    let bindingNote: string | undefined
+    let entry: AdvAssetEntry
+    if (accepted.kind === 'background') {
+      const sceneId = accepted.sceneId!
+      scenePath = loaded.result.sourceMap.scenes[sceneId]
+      if (!scenePath)
+        throw validationError(`Scene source not found: ${sceneId}`)
+      assetRelativePath = `backgrounds/${sceneId}.${digest.slice(0, 12)}.${extension}`
+      entry = {
+        id: accepted.assetId,
+        kind: 'background',
+        type: 'image',
+        path: assetRelativePath,
+        sha256: digest,
+        bytes: bytes.byteLength,
+        mimeType: metadata.mimeType,
+        width: metadata.width,
+        height: metadata.height,
+        sceneId,
+        source: {
+          type: 'generated',
+          model: candidate.executor.model ?? candidate.executor.id,
+          promptVersion: accepted.promptVersion,
+          createdAt: candidate.createdAt,
+        },
+      }
     }
-  }
-  else if (accepted.kind === 'cg') {
-    const cgId = accepted.cgId!
-    assetRelativePath = `cg/${cgId}.${digest.slice(0, 12)}.${extension}`
-    entry = {
-      id: accepted.assetId,
-      kind: 'cg',
-      type: 'image',
-      path: assetRelativePath,
-      sha256: digest,
-      bytes: bytes.byteLength,
-      mimeType: metadata.mimeType,
-      width: metadata.width,
-      height: metadata.height,
-      source: {
-        type: 'generated',
-        model: candidate.executor.model ?? candidate.executor.id,
-        promptVersion: accepted.promptVersion,
-        createdAt: candidate.createdAt,
-      },
+    else if (accepted.kind === 'cg') {
+      const cgId = accepted.cgId!
+      assetRelativePath = `cg/${cgId}.${digest.slice(0, 12)}.${extension}`
+      bindingNote = 'Registered in asset manifest only; add this asset to gameConfig.gallery to expose it in the CG gallery.'
+      entry = {
+        id: accepted.assetId,
+        kind: 'cg',
+        type: 'image',
+        path: assetRelativePath,
+        sha256: digest,
+        bytes: bytes.byteLength,
+        mimeType: metadata.mimeType,
+        width: metadata.width,
+        height: metadata.height,
+        source: {
+          type: 'generated',
+          model: candidate.executor.model ?? candidate.executor.id,
+          promptVersion: accepted.promptVersion,
+          createdAt: candidate.createdAt,
+        },
+      }
     }
-  }
-  else {
-    const characterId = accepted.characterId!
-    const expression = accepted.expression ?? 'default'
-    characterPath = loaded.result.sourceMap.characters[characterId]
-    assetRelativePath = `characters/${characterId}/${expression}.${digest.slice(0, 12)}.${extension}`
-    entry = {
-      id: accepted.assetId,
-      kind: 'character',
-      type: 'image',
-      path: assetRelativePath,
-      sha256: digest,
-      bytes: bytes.byteLength,
-      mimeType: metadata.mimeType,
-      width: metadata.width,
-      height: metadata.height,
-      characterId,
-      expression,
-      source: {
-        type: 'generated',
-        model: candidate.executor.model ?? candidate.executor.id,
-        promptVersion: accepted.promptVersion,
-        createdAt: candidate.createdAt,
-      },
+    else {
+      const characterId = accepted.characterId!
+      const expression = accepted.expression ?? 'default'
+      characterPath = loaded.result.sourceMap.characters[characterId]
+      assetRelativePath = `characters/${characterId}/${expression}.${digest.slice(0, 12)}.${extension}`
+      bindingNote = 'Registered in asset manifest only; bind this asset in the character card tachies map to display it in gameplay.'
+      entry = {
+        id: accepted.assetId,
+        kind: 'character',
+        type: 'image',
+        path: assetRelativePath,
+        sha256: digest,
+        bytes: bytes.byteLength,
+        mimeType: metadata.mimeType,
+        width: metadata.width,
+        height: metadata.height,
+        characterId,
+        expression,
+        source: {
+          type: 'generated',
+          model: candidate.executor.model ?? candidate.executor.id,
+          promptVersion: accepted.promptVersion,
+          createdAt: candidate.createdAt,
+        },
+      }
     }
-  }
 
-  const assetProjectPath = `${loaded.result.project.root}/assets/${assetRelativePath}`
-  const manifestPath = `${loaded.result.project.root}/assets.json`
-  const receiptPath = `${loaded.result.project.root}/generations/${accepted.id}.json`
-  const manifestPlan = planAdvAssetManifestUpsert({
-    files: loaded.files,
-    rootPath: manifestPath,
-    catalogId: accepted.projectId,
-    asset: entry,
-    replaceExisting: options.replaceExisting,
-  })
-  const registered = registerAdvAssetGenerationTask(accepted, {
-    assetPath: assetProjectPath,
-    manifestPath,
-    ...(scenePath ? { scenePath } : {}),
-    ...(characterPath ? { characterPath } : {}),
-    receiptPath,
-    registeredAt: reviewedAt,
-  })
-  const receipt = createAdvAssetGenerationReceipt(registered)
-  const writes: TransactionWrite[] = [
-    { path: assetProjectPath, content: bytes },
-    ...Object.entries(manifestPlan.writes).map(([path, content]) => ({
-      path,
-      content,
-      expected: loaded.files[path],
-    })),
-    ...(scenePath
-      ? [{
-          path: scenePath,
-          content: applyProjectPatches(loaded.files, [{
-            kind: 'frontmatter-set',
+    const assetProjectPath = `${loaded.result.project.root}/assets/${assetRelativePath}`
+    const manifestPath = `${loaded.result.project.root}/assets.json`
+    const receiptPath = `${loaded.result.project.root}/generations/${accepted.id}.json`
+    const manifestPlan = planAdvAssetManifestUpsert({
+      files: loaded.files,
+      rootPath: manifestPath,
+      catalogId: accepted.projectId,
+      asset: entry,
+      replaceExisting: options.replaceExisting,
+    })
+    const registered = registerAdvAssetGenerationTask(accepted, {
+      assetPath: assetProjectPath,
+      manifestPath,
+      ...(scenePath ? { scenePath } : {}),
+      ...(characterPath ? { characterPath } : {}),
+      receiptPath,
+      registeredAt: reviewedAt,
+    })
+    const receipt = createAdvAssetGenerationReceipt(registered)
+    const writes: TransactionWrite[] = [
+      { path: assetProjectPath, content: bytes },
+      ...Object.entries(manifestPlan.writes).map(([path, content]) => ({
+        path,
+        content,
+        expected: loaded.files[path],
+      })),
+      ...(scenePath
+        ? [{
             path: scenePath,
-            key: 'assetId',
-            value: accepted.assetId,
-          }]).files[scenePath],
-          expected: loaded.files[scenePath],
-        }]
-      : []),
-    { path: receiptPath, content: json(receipt) },
-    { path: taskFile.path, content: json(registered), expected: taskFile.content },
-  ]
-  await commitProjectWrites(projectRoot, writes)
-  return {
-    task: registered,
-    asset: entry,
-    receipt,
-    writes: writes.map(write => write.path),
-  }
+            content: applyProjectPatches(loaded.files, [{
+              kind: 'frontmatter-set',
+              path: scenePath,
+              key: 'assetId',
+              value: accepted.assetId,
+            }]).files[scenePath],
+            expected: loaded.files[scenePath],
+          }]
+        : []),
+      { path: receiptPath, content: json(receipt) },
+      { path: taskFile.path, content: json(registered), expected: taskFile.content },
+    ]
+    await commitProjectWrites(projectRoot, writes)
+    return {
+      task: registered,
+      asset: entry,
+      receipt,
+      writes: writes.map(write => write.path),
+      ...(bindingNote ? { bindingNote } : {}),
+    }
+  })
 }

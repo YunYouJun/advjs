@@ -34,7 +34,7 @@ export function installAssetsCommand(cli: Argv) {
         type: 'string',
       })
       .option('character', {
-        describe: 'Character id used when planning expression batch tasks',
+        describe: 'Character id used when planning character or expression batch tasks',
         type: 'string',
       })
       .option('expressions', {
@@ -42,7 +42,7 @@ export function installAssetsCommand(cli: Argv) {
         type: 'string',
       })
       .option('prompt', {
-        describe: 'Explicit prompt override for CG or expression batch planning',
+        describe: 'Explicit prompt override for CG, character, or expression batch planning',
         type: 'string',
       })
       .option('ref', {
@@ -89,11 +89,11 @@ export function installAssetsCommand(cli: Argv) {
         type: 'string',
       })
       .option('width', {
-        default: 1536,
+        describe: 'Target width override (defaults: 1536 for background/cg, 1024 for character/expression)',
         type: 'number',
       })
       .option('height', {
-        default: 864,
+        describe: 'Target height override (defaults: 864 for background/cg, 1536 for character/expression)',
         type: 'number',
       })
       .option('confirm', {
@@ -135,13 +135,15 @@ export function installAssetsCommand(cli: Argv) {
           if (action === 'plan') {
             const kind = String(argv.kind ?? 'background')
             const referenceImages = argv.ref?.map(path => ({ path: String(path), role: 'identity' as const }))
+            const explicitWidth = argv.width !== undefined ? Number(argv.width) : undefined
+            const explicitHeight = argv.height !== undefined ? Number(argv.height) : undefined
             if (kind === 'cg') {
               const planned = await commands.planCgAssetGeneration({
                 root,
                 cgId: required(argv.cg, '--cg'),
                 prompt: required(argv.prompt, '--prompt'),
-                width: Number(argv.width),
-                height: Number(argv.height),
+                width: explicitWidth ?? 1536,
+                height: explicitHeight ?? 864,
                 referenceImages,
               })
               return {
@@ -152,15 +154,32 @@ export function installAssetsCommand(cli: Argv) {
                 candidateDirectory: planned.candidateDirectory,
               }
             }
-            if (kind === 'expression' || kind === 'character') {
+            if (kind === 'character') {
+              const planned = await commands.planCharacterAssetGeneration({
+                root,
+                characterId: required(argv.character, '--character'),
+                prompt: argv.prompt ? String(argv.prompt) : undefined,
+                width: explicitWidth ?? 1024,
+                height: explicitHeight ?? 1536,
+                referenceImages,
+              })
+              return {
+                action,
+                root: projectRoot,
+                taskId: planned.task.id,
+                status: planned.task.status,
+                candidateDirectory: planned.candidateDirectory,
+              }
+            }
+            if (kind === 'expression') {
               const list = required(argv.expressions, '--expressions').split(',').map(s => s.trim()).filter(Boolean)
               const batched = await commands.planCharacterExpressionBatch({
                 root,
                 characterId: required(argv.character, '--character'),
                 expressions: list,
                 basePrompt: argv.prompt ? String(argv.prompt) : undefined,
-                width: Number(argv.width),
-                height: Number(argv.height),
+                width: explicitWidth ?? 1024,
+                height: explicitHeight ?? 1536,
                 referenceImages,
               })
               return {
@@ -172,11 +191,13 @@ export function installAssetsCommand(cli: Argv) {
                 candidateDirectories: batched.tasks.map(item => item.candidateDirectory),
               }
             }
+            if (referenceImages?.length)
+              throw new AdvCommandError('ADV_USAGE', '--ref is supported with --kind cg, character, or expression (not background)')
             const planned = await commands.planBackgroundAssetGeneration({
               root,
               sceneId: required(argv.scene, '--scene'),
-              width: Number(argv.width),
-              height: Number(argv.height),
+              width: explicitWidth ?? 1536,
+              height: explicitHeight ?? 864,
             })
             return {
               action,
@@ -249,6 +270,7 @@ export function installAssetsCommand(cli: Argv) {
             candidateId: String(argv.candidateId),
             assetId: accepted.asset.id,
             writes: accepted.writes,
+            ...(accepted.bindingNote ? { bindingNote: accepted.bindingNote } : {}),
           }
         },
         mapError: error => createCliError(
@@ -265,13 +287,19 @@ export function installAssetsCommand(cli: Argv) {
             process.stdout.write('Run git lfs pull to download the content of lfs-pointer entries\n')
         }
         else if ('comparison' in result && result.comparison) {
-          process.stdout.write(`compare: ${result.taskId} (${result.comparison.candidateCount} candidate(s))\n`)
+          process.stdout.write(`compare: ${result.taskId} (${result.comparison.candidateCount} candidate(s), target ${result.comparison.target.width}x${result.comparison.target.height})\n`)
+          for (const candidate of result.comparison.candidates)
+            process.stdout.write(`  - ${candidate.id}: ${candidate.width}x${candidate.height} (${candidate.aspectRatio}, delta=${candidate.aspectRatioDelta}, status=${candidate.status})\n`)
         }
         else if ('batchId' in result && result.taskIds) {
           process.stdout.write(`plan: ${result.batchId} (${result.taskIds.length} task(s))\n`)
+          for (const id of result.taskIds)
+            process.stdout.write(`  - ${id}\n`)
         }
         else {
           process.stdout.write(`${result.action}: ${result.taskId} (${result.status})\n`)
+          if ('bindingNote' in result && result.bindingNote)
+            process.stdout.write(`note: ${result.bindingNote}\n`)
         }
       }
     },

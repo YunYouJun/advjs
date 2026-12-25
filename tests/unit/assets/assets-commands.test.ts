@@ -1,7 +1,10 @@
 import { Buffer } from 'node:buffer'
+import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { promisify } from 'node:util'
+import Ajv2020 from 'ajv/dist/2020'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   acceptAssetGenerationCandidate,
@@ -177,6 +180,7 @@ describe('asset authoring commands', () => {
       now: '2026-08-13T08:02:00.000Z',
     })
     expect(cgAccepted.asset).toMatchObject({ id: 'cg/star-cg', kind: 'cg' })
+    expect(cgAccepted.bindingNote).toContain('gallery')
 
     const batch = await planCharacterExpressionBatch({
       root,
@@ -210,5 +214,97 @@ describe('asset authoring commands', () => {
       expression: 'happy',
     })
     expect(happyAccepted.receipt.referenceImages?.[0]?.sha256).toMatch(/^[a-f0-9]{64}$/u)
+    expect(happyAccepted.bindingNote).toContain('tachies')
+
+    // Tampered candidate bytes must be rejected by inline compare previews.
+    await writeFile(join(root, cgCandidate), makeVp8x(1536, 864))
+    await writeFile(join(root, happyCand), makeVp8x(800, 600))
+    await expect(compareAssetGenerationCandidates({ root, taskId: happyTask.task.id, inline: true })).rejects.toThrow('Candidate changed after ingestion')
+  })
+
+  it('serializes concurrent expression acceptances so no manifest entry is lost', async () => {
+    const root = await project()
+    await mkdir(join(root, 'adv/characters'), { recursive: true })
+    await writeFile(join(root, 'adv/characters/hero.character.md'), [
+      '---',
+      'id: hero',
+      'name: Hero',
+      'imagePrompt: anime protagonist portrait',
+      '---',
+      '',
+    ].join('\n'))
+    const batch = await planCharacterExpressionBatch({
+      root,
+      characterId: 'hero',
+      expressions: ['happy', 'sad'],
+      batchId: 'concurrent-batch',
+      now: '2026-08-13T08:00:00.000Z',
+    })
+    const [happyTask, sadTask] = batch.tasks
+    await writeFile(join(root, `${happyTask.candidateDirectory}/happy.webp`), makeVp8x(1024, 1536))
+    await writeFile(join(root, `${sadTask.candidateDirectory}/sad.webp`), makeVp8x(1024, 1536))
+    const happyIng = await ingestAssetGenerationCandidate({
+      root,
+      taskId: happyTask.task.id,
+      candidatePath: `${happyTask.candidateDirectory}/happy.webp`,
+      executor: { id: 'codex-imagegen' },
+      now: '2026-08-13T08:01:00.000Z',
+    })
+    const sadIng = await ingestAssetGenerationCandidate({
+      root,
+      taskId: sadTask.task.id,
+      candidatePath: `${sadTask.candidateDirectory}/sad.webp`,
+      executor: { id: 'codex-imagegen' },
+      now: '2026-08-13T08:01:00.000Z',
+    })
+
+    await Promise.all([
+      acceptAssetGenerationCandidate({ root, taskId: happyTask.task.id, candidateId: happyIng.candidate!.id, now: '2026-08-13T08:02:00.000Z' }),
+      acceptAssetGenerationCandidate({ root, taskId: sadTask.task.id, candidateId: sadIng.candidate!.id, now: '2026-08-13T08:02:00.000Z' }),
+    ])
+
+    const manifest = JSON.parse(await readFile(join(root, 'adv/assets.json'), 'utf8')) as { includes: string[] }
+    const fragmentPath = join(root, 'adv', manifest.includes[0]!)
+    const fragment = JSON.parse(await readFile(fragmentPath, 'utf8')) as { assets: Array<{ id: string }> }
+    expect(fragment.assets.map(item => item.id).sort()).toEqual(['character/hero/happy', 'character/hero/sad'])
+
+    // Verify CLI JSON output exposes bindingNote and satisfies cli-output.schema.json.
+    const execute = promisify(execFile)
+    const cg = await planCgAssetGeneration({
+      root,
+      cgId: 'schema-cg',
+      prompt: 'starry sky',
+      taskId: 'cg-schema-task',
+      now: '2026-08-13T08:03:00.000Z',
+    })
+    const candPath = `${cg.candidateDirectory}/v1.webp`
+    await writeFile(join(root, candPath), makeVp8x(1536, 864))
+    const candIng = await ingestAssetGenerationCandidate({
+      root,
+      taskId: cg.task.id,
+      candidatePath: candPath,
+      executor: { id: 'codex-imagegen' },
+      now: '2026-08-13T08:04:00.000Z',
+    })
+    const { stdout } = await execute(process.execPath, [
+      resolve('packages/advjs/bin/adv.mjs'),
+      'assets',
+      'accept',
+      '--root',
+      root,
+      '--task',
+      cg.task.id,
+      '--candidate-id',
+      candIng.candidate!.id,
+      '--confirm',
+      '--json',
+    ])
+    const envelope = JSON.parse(stdout) as { ok: boolean, data: { bindingNote?: string } }
+    expect(envelope.ok).toBe(true)
+    expect(envelope.data.bindingNote).toContain('gallery')
+    const schema = JSON.parse(await readFile(resolve('tests/launch/contracts/cli-output.schema.json'), 'utf8'))
+    const ajv = new Ajv2020({ strict: false })
+    const validate = ajv.compile({ $ref: 'https://advjs.org/schemas/cli-output.v1.json#/$defs/assetsSuccess', ...schema })
+    expect(validate(envelope), JSON.stringify(validate.errors)).toBe(true)
   })
 })

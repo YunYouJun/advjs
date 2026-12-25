@@ -87,6 +87,8 @@ export interface AdvAssetGenerationTask {
   referenceImages?: AdvAssetReferenceImage[]
   budget?: AdvAssetGenerationBudget
   chargeState?: AdvAssetGenerationChargeState
+  spentCostMicros?: number
+  reservedCostMicros?: number
   idempotencyKey?: string
   inputFingerprint?: string
   remoteJobId?: string
@@ -501,24 +503,39 @@ export function markAdvAssetGenerationRunning(
 ): AdvAssetGenerationTask {
   validateAdvAssetGenerationTask(task)
   assertIsoDate(startedAt, 'startedAt')
+  if (task.status === 'running')
+    fail(`task "${task.id}" is already running`)
+  if (task.chargeState === 'reserved' || task.reservedCostMicros !== undefined)
+    fail(`task "${task.id}" has an unresolved reserved charge and must be reconciled before retrying`, 'ADV_ASSET_WORKFLOW_UNKNOWN_CHARGE')
   if (task.status === 'unknown' || task.chargeState === 'unknown')
     fail(`task "${task.id}" has unknown charge state and must be reconciled before retrying`, 'ADV_ASSET_WORKFLOW_UNKNOWN_CHARGE')
   if (task.status === 'accepted' || task.status === 'registered' || task.status === 'cancelled')
     fail(`task "${task.id}" cannot start from status "${task.status}"`)
+  if (options.estimatedCostMicros !== undefined
+    && (!Number.isInteger(options.estimatedCostMicros) || options.estimatedCostMicros < 0)) {
+    fail('estimatedCostMicros must be a non-negative integer')
+  }
+  const spent = task.spentCostMicros ?? 0
+  const reserved = options.estimatedCostMicros ?? 0
   if (task.budget) {
     if (task.candidates.length >= task.budget.maxCandidates)
       fail(`task "${task.id}" reached budget.maxCandidates (${task.budget.maxCandidates})`)
     if (options.estimatedCostMicros === undefined && !task.budget.allowUnknownCost)
       fail(`task "${task.id}" requires an estimated cost unless budget.allowUnknownCost is true`)
-    if (options.estimatedCostMicros !== undefined
-      && task.budget.maxCostMicros !== undefined
-      && options.estimatedCostMicros > task.budget.maxCostMicros) {
-      fail(`estimated cost (${options.estimatedCostMicros}) exceeds budget.maxCostMicros (${task.budget.maxCostMicros})`)
+    if (task.budget.maxCostMicros !== undefined && spent + reserved > task.budget.maxCostMicros) {
+      fail(`estimated cost (${reserved}) plus spent (${spent}) exceeds budget.maxCostMicros (${task.budget.maxCostMicros})`)
     }
   }
   const next = cloneTask(task)
   next.status = 'running'
   next.chargeState = 'reserved'
+  if (options.estimatedCostMicros !== undefined) {
+    next.reservedCostMicros = options.estimatedCostMicros
+    next.spentCostMicros = spent + options.estimatedCostMicros
+  }
+  else {
+    next.reservedCostMicros = undefined
+  }
   if (options.remoteJobId !== undefined)
     next.remoteJobId = options.remoteJobId
   next.errorCode = undefined
@@ -555,12 +572,23 @@ export function markAdvAssetGenerationFailed(
   validateAdvAssetGenerationTask(task)
   assertIsoDate(failedAt, 'failedAt')
   assertNonEmpty(errorCode, 'errorCode')
-  if (task.status !== 'running' && task.status !== 'unknown')
+  const canReconcileFailed = task.status === 'failed'
+    && (task.chargeState === 'reserved' || task.chargeState === 'unknown')
+    && options.releaseCharge === true
+  if (task.status !== 'running' && task.status !== 'unknown' && !canReconcileFailed)
     fail(`task "${task.id}" must be running or unknown before failing`)
   const next = cloneTask(task)
   next.status = 'failed'
   next.errorCode = errorCode.trim()
-  next.chargeState = options.releaseCharge ? 'refunded' : (task.chargeState ?? 'unbilled')
+  if (options.releaseCharge && (task.chargeState === 'reserved' || task.chargeState === 'unknown')) {
+    const refund = next.reservedCostMicros ?? 0
+    next.spentCostMicros = Math.max(0, (next.spentCostMicros ?? 0) - refund)
+    next.reservedCostMicros = undefined
+    next.chargeState = 'refunded'
+  }
+  else {
+    next.chargeState = task.chargeState ?? 'unbilled'
+  }
   next.updatedAt = failedAt
   return next
 }
@@ -569,20 +597,40 @@ export function cancelAdvAssetGenerationTask(
   task: AdvAssetGenerationTask,
   cancelledAt: string,
   reason?: string,
+  options: { chargeRefunded?: boolean } = {},
 ): AdvAssetGenerationTask {
   validateAdvAssetGenerationTask(task)
   assertIsoDate(cancelledAt, 'cancelledAt')
-  if (!['planned', 'running', 'unknown', 'generated', 'reviewed'].includes(task.status))
+  if (!['planned', 'running', 'unknown', 'failed', 'generated', 'reviewed'].includes(task.status))
     fail(`task "${task.id}" cannot be cancelled from status "${task.status}"`)
   const next = cloneTask(task)
   next.status = 'cancelled'
   next.cancelledAt = cancelledAt
   if (reason?.trim())
     next.cancelReason = reason.trim()
-  if (task.chargeState === 'unknown')
-    next.chargeState = 'unknown'
-  else if (task.chargeState === 'reserved')
-    next.chargeState = 'refunded'
+  if (task.chargeState === 'unknown') {
+    if (options.chargeRefunded) {
+      const refund = next.reservedCostMicros ?? 0
+      next.spentCostMicros = Math.max(0, (next.spentCostMicros ?? 0) - refund)
+      next.reservedCostMicros = undefined
+      next.chargeState = 'refunded'
+    }
+    else {
+      next.chargeState = 'unknown'
+    }
+  }
+  else if (task.chargeState === 'reserved') {
+    if (options.chargeRefunded) {
+      const refund = next.reservedCostMicros ?? 0
+      next.spentCostMicros = Math.max(0, (next.spentCostMicros ?? 0) - refund)
+      next.reservedCostMicros = undefined
+      next.chargeState = 'refunded'
+    }
+    else {
+      // Without explicit refund confirmation, retain reservation as unknown for reconciliation.
+      next.chargeState = 'unknown'
+    }
+  }
   next.updatedAt = cancelledAt
   return next
 }
@@ -618,8 +666,10 @@ export function addAdvAssetGenerationCandidate(
     status: 'generated',
   })
   next.status = 'generated'
-  if (next.chargeState === 'reserved' || next.chargeState === 'unknown')
+  if (next.chargeState === 'reserved' || next.chargeState === 'unknown') {
     next.chargeState = 'settled'
+    next.reservedCostMicros = undefined
+  }
   next.errorCode = undefined
   next.updatedAt = input.createdAt
   return next
@@ -634,6 +684,8 @@ export function rejectAdvAssetGenerationCandidate(
   validateAdvAssetGenerationTask(task)
   assertIsoDate(reviewedAt, 'reviewedAt')
   assertNonEmpty(reason, 'rejection reason')
+  if (task.status === 'running' || task.status === 'unknown' || task.chargeState === 'reserved' || task.chargeState === 'unknown' || task.reservedCostMicros !== undefined)
+    fail(`task "${task.id}" has an active or unresolved job and cannot reject candidates until it settles`)
   if (task.status === 'accepted' || task.status === 'registered' || task.status === 'cancelled')
     fail(`task "${task.id}" has already been accepted or cancelled`)
   const next = cloneTask(task)
@@ -657,6 +709,8 @@ export function acceptAdvAssetGenerationCandidate(
 ): AdvAssetGenerationTask {
   validateAdvAssetGenerationTask(task)
   assertIsoDate(reviewedAt, 'reviewedAt')
+  if (task.status === 'running' || task.status === 'unknown' || task.chargeState === 'reserved' || task.chargeState === 'unknown' || task.reservedCostMicros !== undefined)
+    fail(`task "${task.id}" has an active or unresolved job and cannot accept candidates until it settles`)
   if (task.status === 'accepted' || task.status === 'registered' || task.status === 'cancelled')
     fail(`task "${task.id}" has already been accepted or cancelled`)
   const next = cloneTask(task)
@@ -781,6 +835,14 @@ export function validateAdvAssetGenerationTask(task: AdvAssetGenerationTask) {
     fail(`unsupported charge state: ${task.chargeState}`)
   validateReferenceImages(task.referenceImages)
   validateBudget(task.budget)
+  if (task.spentCostMicros !== undefined && (!Number.isInteger(task.spentCostMicros) || task.spentCostMicros < 0))
+    fail('spentCostMicros must be a non-negative integer')
+  if (task.reservedCostMicros !== undefined && (!Number.isInteger(task.reservedCostMicros) || task.reservedCostMicros < 0))
+    fail('reservedCostMicros must be a non-negative integer')
+  if (task.reservedCostMicros !== undefined && task.chargeState !== 'reserved' && task.chargeState !== 'unknown')
+    fail('reservedCostMicros is only allowed when chargeState is reserved or unknown')
+  if (task.spentCostMicros !== undefined && task.reservedCostMicros !== undefined && task.reservedCostMicros > task.spentCostMicros)
+    fail('reservedCostMicros must not exceed spentCostMicros')
   assertPositiveInteger(task.target.width, 'target width')
   assertPositiveInteger(task.target.height, 'target height')
   assertIsoDate(task.createdAt, 'createdAt')

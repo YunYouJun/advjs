@@ -66,6 +66,8 @@ export function validateTarget(
     throw new Error('Invalid timeline mode (expected realtime or deterministic)')
   if (timeline === 'deterministic' && mode !== 'frames')
     throw new Error('--timeline deterministic requires --mode frames')
+  if (timeline === 'deterministic' && record !== undefined)
+    throw new Error('--timeline deterministic does not support --record; use --timeline realtime with --record')
   if (timeline === 'deterministic' && options?.stems !== undefined)
     throw new Error('--timeline deterministic does not support realtime WebAudio --stems capture; use --timeline realtime with --stems')
   const fps = options?.fps ?? 30
@@ -211,6 +213,7 @@ export async function finalizeStems(params: {
 export async function finalizeFrameVideo(params: {
   framesDir: string
   concatPath?: string
+  emittedSlots?: number
   fps: number
   result: string
   signal: AbortSignal
@@ -241,7 +244,13 @@ export async function finalizeFrameVideo(params: {
     args.push('-map', '0:v:0', '-an')
   }
 
-  args.push('-r', String(params.fps), '-fps_mode', 'cfr', '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-crf', '24', '-b:v', '0', params.result)
+  if (params.concatPath)
+    args.push('-vf', `fps=${params.fps}`, '-fps_mode', 'cfr')
+  else
+    args.push('-r', String(params.fps), '-fps_mode', 'cfr')
+  if (params.concatPath && params.emittedSlots && params.emittedSlots > 0)
+    args.push('-frames:v', String(params.emittedSlots))
+  args.push('-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p', '-crf', '24', '-b:v', '0', params.result)
   await execute('ffmpeg', args, { signal: params.signal })
 
   // Verify video contains at least one visible non-black frame.
@@ -391,6 +400,7 @@ async function exportVideo(options: Options) {
     let durationMs = 0
     let frameCount: number | undefined
     let concatPath: string | undefined
+    let emittedSlots: number | undefined
     let deterministicSummary: { chapters: string[], steps: number, status: string, node: string } | undefined
     signal.addEventListener('abort', () => {
       void browser.close()
@@ -418,6 +428,10 @@ async function exportVideo(options: Options) {
       if (mode === 'frames' && timeline === 'deterministic' && framesTempDir) {
         if (start)
           await page.locator(start).click()
+        await page.waitForFunction(() => {
+          const state = (window as any).$adv?.store?.state
+          return Boolean(state?.cursor?.nodeId && state.status !== 'idle')
+        })
         const det = await captureDeterministicFrames({
           page,
           framesDir: framesTempDir,
@@ -458,6 +472,7 @@ async function exportVideo(options: Options) {
           const frames = await finishFrames()
           frameCount = frames.frameCount
           concatPath = frames.concatPath
+          emittedSlots = frames.timelineStats.emittedSlots
         }
         if (finishStems)
           await finishStems()
@@ -482,7 +497,7 @@ async function exportVideo(options: Options) {
     }
 
     const peak = mode === 'frames' && framesTempDir
-      ? await finalizeFrameVideo({ framesDir: framesTempDir, concatPath, fps, result, signal, stemsDir: stemsTempDir, stemsManifest })
+      ? await finalizeFrameVideo({ framesDir: framesTempDir, concatPath, emittedSlots, fps, result, signal, stemsDir: stemsTempDir, stemsManifest })
       : await finalizeVideo(raw, result, options.audioOffset, signal)
 
     let recordTemp: string | undefined

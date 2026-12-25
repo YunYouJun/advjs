@@ -631,6 +631,10 @@
                 "minLength": 1
               },
               "uniqueItems": true
+            },
+            "bindingNote": {
+              "type": "string",
+              "minLength": 1
             }
           }
         },
@@ -945,6 +949,36 @@
         "output": {
           "type": "string"
         },
+        "record": {
+          "type": "string"
+        },
+        "stems": {
+          "type": "string"
+        },
+        "stemsCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "framesDir": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["realtime", "frames"]
+        },
+        "timeline": {
+          "type": "string",
+          "enum": ["realtime", "deterministic"]
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "frameCount": {
+          "type": "integer",
+          "minimum": 1
+        },
         "width": {
           "type": "integer"
         },
@@ -952,7 +986,7 @@
           "type": "integer"
         },
         "peak": {
-          "type": "number"
+          "type": ["number", "null"]
         },
         "chapters": {
           "type": "array",

@@ -198,4 +198,178 @@ describe('stage review keyframe capture', () => {
       await new Promise<void>(r => server.close(() => r()))
     }
   }, 60_000)
+
+  it('clicks an asynchronously loaded start menu, reports uncaptured targets, and throws on runtime errors', async () => {
+    const outDir = await makeTempDir('adv-stage-review-edge-')
+    const asyncStartHtml = `<!doctype html><html><body>
+      <div data-adv-ui="game" class="adv-game">
+        <div id="menu"></div>
+        <div class="adv-dialog-box">Ready</div>
+      </div>
+      <script>
+        const state = { status: 'idle', cursor: { chapterId: 'ch1', nodeId: 'n1' }, stage: { background: 'bg' } }
+        window.$adv = {
+          store: { state, current: { id: 'n1', data: {} } },
+          $auto: { stop() {} },
+          runtime: {
+            next: async () => { state.cursor.nodeId = 'n2'; state.status = 'ended' }
+          }
+        }
+        setTimeout(() => {
+          const btn = document.createElement('button')
+          btn.className = 'start-menu-item'
+          btn.textContent = 'Start'
+          btn.onclick = () => { btn.remove(); state.status = 'playing' }
+          document.getElementById('menu').appendChild(btn)
+        }, 120)
+      </script>
+    </body></html>`
+    const errorHtml = `<!doctype html><html><body><script>
+      window.$adv = {
+        store: { state: { status: 'error', cursor: { chapterId: 'ch1', nodeId: 'boom' }, stage: {} } },
+        $auto: { stop() {} }
+      }
+    </script></body></html>`
+    const server = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(req.url === '/error' ? errorHtml : asyncStartHtml)
+    })
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+    const { port } = server.address() as { port: number }
+    try {
+      const result = await captureStageReviewFrames({
+        cwd: outDir,
+        url: `http://127.0.0.1:${port}/`,
+        outDir,
+        viewports: parseStageReviewViewports(['desktop']),
+        targets: ['ch1#n1', 'ch1#n2'],
+        maxFrames: 1,
+        sampleDelayMs: 0,
+        inline: true,
+      })
+      expect(result.frames).toHaveLength(1)
+      expect(result.frames[0]?.inlineMimeType).toBe('image/png')
+      const diskBytes = await readFile(result.frames[0]!.file)
+      expect(diskBytes.toString('base64')).toBe(result.frames[0]!.inline)
+      expect(result.missingTargets).toEqual(['ch1#n2'])
+
+      await expect(captureStageReviewFrames({
+        cwd: outDir,
+        url: `http://127.0.0.1:${port}/error`,
+        outDir: join(outDir, 'err'),
+        viewports: parseStageReviewViewports(['desktop']),
+        sampleDelayMs: 0,
+      })).rejects.toThrow(/Runtime error at ch1#boom/u)
+    }
+    finally {
+      await new Promise<void>(r => server.close(() => r()))
+    }
+  }, 60_000)
+
+  it('seeds global reduced-motion preference, rejects duplicate viewports, catches final-step errors, and scopes background diagnostics', async () => {
+    const outDir = await makeTempDir('adv-stage-review-c2-')
+
+    await expect(captureStageReviewFrames({
+      cwd: outDir,
+      url: 'http://127.0.0.1:1/',
+      outDir,
+      viewports: [
+        { name: 'same', width: 1280, height: 720 },
+        { name: 'same', width: 390, height: 844 },
+      ],
+      sampleDelayMs: 0,
+    })).rejects.toThrow(/Duplicate viewport name "same"/u)
+
+    const diagHtml = `<!doctype html><html><head><style>
+      html, body { margin: 0; width: 100%; height: 100%; }
+      .adv-game { position: relative; width: 100vw; height: 100vh; }
+      .adv-background__layer--current { position: absolute; inset: 0; background-image: linear-gradient(#1e3a8a, #0f172a); }
+      .adv-dialog-box { position: absolute; left: 20px; right: 20px; bottom: 20px; height: 80px; }
+    </style></head><body>
+      <div class="adv-game" data-adv-ui="game">
+        <div class="adv-background__layer adv-background__layer--current" id="bg"></div>
+        <div class="adv-ui"><div class="adv-dialog-box" id="d"></div></div>
+      </div>
+      <script>
+        const legacyStorage = localStorage.getItem('advjs:settings')
+        const globalStorage = localStorage.getItem('advjs:settings:global:v1')
+        const parsedGlobal = globalStorage ? JSON.parse(globalStorage) : null
+        const storageOk = legacyStorage === null && parsedGlobal && parsedGlobal.motion === 'reduced'
+        document.getElementById('d').textContent = JSON.stringify({ legacy: legacyStorage, global: parsedGlobal })
+        const scenes = [{ id: 'broken', src: '/img/broken.png' }, { id: 'good', src: '/img/good.png' }]
+        const diagnostics = { value: [{ code: 'ADV_RUNTIME_RESOURCE_LOAD_FAILED', message: 'Unable to load scene background: /img/broken.png' }] }
+        const state = storageOk
+          ? { status: 'playing', cursor: { chapterId: 'ch1', nodeId: 'n1' }, stage: { background: 'broken', cg: '' } }
+          : { status: 'error', cursor: { chapterId: 'ch1', nodeId: 'bad-motion-storage' }, stage: {} }
+        window.$adv = {
+          store: { state, current: { id: 'n1', data: {} } },
+          gameConfig: { value: { scenes } },
+          compileDiagnostics: diagnostics,
+          $auto: { stop() {} },
+          runtime: {
+            next: async () => {
+              if (state.cursor.nodeId === 'n1') {
+                state.cursor.nodeId = 'n2'
+                state.stage = { background: 'good', cg: '' }
+              } else {
+                state.cursor.nodeId = 'end'
+                state.status = 'ended'
+              }
+            }
+          }
+        }
+      </script>
+    </body></html>`
+
+    const finalStepErrHtml = `<!doctype html><html><body>
+      <div class="adv-game" data-adv-ui="game"><div class="adv-background__layer--current" style="width:100px;height:100px;background-image:linear-gradient(#000,#111)"></div></div>
+      <script>
+        const state = { status: 'playing', cursor: { chapterId: 'ch1', nodeId: 'n1' }, stage: { background: 'ok' } }
+        window.$adv = {
+          store: { state, current: { id: 'n1', data: {} } },
+          $auto: { stop() {} },
+          runtime: {
+            next: async () => {
+              state.cursor.nodeId = 'boom'
+              state.status = 'error'
+            }
+          }
+        }
+      </script>
+    </body></html>`
+
+    const server = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(req.url === '/final-err' ? finalStepErrHtml : diagHtml)
+    })
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+    const { port } = server.address() as { port: number }
+    try {
+      const reduced = await captureStageReviewFrames({
+        cwd: outDir,
+        url: `http://127.0.0.1:${port}/`,
+        outDir: join(outDir, 'reduced'),
+        viewports: parseStageReviewViewports(['desktop']),
+        motion: 'reduced',
+        sampleDelayMs: 0,
+      })
+      expect(reduced.frames).toHaveLength(3)
+      expect(reduced.frames[0]?.metrics.brokenImages).toEqual(['Unable to load scene background: /img/broken.png'])
+      expect(reduced.frames[0]?.metrics.warnings.map(w => w.code)).toContain('EMPTY_STAGE_BACKGROUND')
+      expect(reduced.frames[1]?.metrics.brokenImages).toEqual([])
+      expect(reduced.frames[1]?.metrics.warnings.map(w => w.code)).not.toContain('EMPTY_STAGE_BACKGROUND')
+
+      await expect(captureStageReviewFrames({
+        cwd: outDir,
+        url: `http://127.0.0.1:${port}/final-err`,
+        outDir: join(outDir, 'final-err'),
+        viewports: parseStageReviewViewports(['desktop']),
+        maxSteps: 1,
+        sampleDelayMs: 0,
+      })).rejects.toThrow(/Runtime error at ch1#boom/u)
+    }
+    finally {
+      await new Promise<void>(r => server.close(() => r()))
+    }
+  }, 60_000)
 })

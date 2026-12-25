@@ -40,6 +40,7 @@ export interface DeterministicCaptureResult {
 /**
  * Build a timestamped FFmpeg concat timeline from monotonically captured frames so
  * host CPU lag holds prior frames instead of compressing total video duration.
+ * Durations are normalized to exactly `emittedSlots / fps`.
  */
 export function buildCfrFrameTimeline(params: {
   frames: readonly CapturedFrameEntry[]
@@ -51,17 +52,24 @@ export function buildCfrFrameTimeline(params: {
     throw new Error('Cannot build CFR frame timeline without captured frames')
   const frameStepMs = 1000 / fps
   const lastElapsed = Math.max(0, frames.at(-1)!.elapsedMs)
-  const totalDurationMs = Math.max(params.totalDurationMs, lastElapsed + frameStepMs)
+  const rawTotalDurationMs = Math.max(params.totalDurationMs, lastElapsed + frameStepMs)
+  const emittedSlots = Math.max(frames.length, Math.round((rawTotalDurationMs * fps) / 1000))
+  const exactTotalDurationMs = (emittedSlots * 1000) / fps
+
   const entries: Array<{ file: string, durationSec: number }> = []
   let maxGapMs = 0
+  let consumedMs = 0
 
   for (let i = 0; i < frames.length; i++) {
     const current = frames[i]!
-    const startMs = i === 0 ? 0 : Math.max(0, current.elapsedMs)
-    const nextMs = i + 1 < frames.length
-      ? Math.max(startMs + 1, frames[i + 1]!.elapsedMs)
-      : Math.max(startMs + 1, totalDurationMs)
-    const gapMs = Math.max(1, nextMs - startMs)
+    const startMs = i === 0 ? 0 : Math.max(consumedMs, current.elapsedMs)
+    const remainingFrames = frames.length - i - 1
+    const maxAllowedEnd = Math.max(startMs + 1, exactTotalDurationMs - remainingFrames)
+    const rawNextMs = i + 1 < frames.length
+      ? Math.min(maxAllowedEnd, Math.max(startMs + 1, frames[i + 1]!.elapsedMs))
+      : exactTotalDurationMs
+    const gapMs = Math.max(1, rawNextMs - startMs)
+    consumedMs = startMs + gapMs
     if (gapMs > maxGapMs)
       maxGapMs = gapMs
     entries.push({
@@ -70,12 +78,11 @@ export function buildCfrFrameTimeline(params: {
     })
   }
 
-  const emittedSlots = Math.max(1, Math.round((totalDurationMs * fps) / 1000))
   return {
     entries,
     stats: {
       fps,
-      totalDurationMs: Math.round(totalDurationMs),
+      totalDurationMs: Math.round(exactTotalDurationMs),
       capturedFrames: frames.length,
       emittedSlots,
       heldSlots: Math.max(0, emittedSlots - frames.length),
@@ -113,53 +120,125 @@ export async function writeCfrTimelineFiles(
 }
 
 /**
- * Self-contained init script that installs a deterministic virtual clock and
- * locks active Web Animations (`document.getAnimations()`) to virtual ticks.
+ * Self-contained init script that delegates to native browser clocks during initial boot
+ * so loading screens and `--start` work normally, then switches cleanly to a virtual clock
+ * with Vue microtask flushing and Web Animations synchronization once `freeze()` is called.
  */
 export const DETERMINISTIC_CLOCK_INIT_SCRIPT = `(() => {
   if (window.__advDeterministicClock) return
-  const baseEpoch = Date.now()
+  const origDateNow = Date.now.bind(Date)
+  const origPerfNow = typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now.bind(performance)
+    : () => origDateNow()
+  const origSetTimeout = window.setTimeout.bind(window)
+  const origClearTimeout = window.clearTimeout.bind(window)
+  const origSetInterval = window.setInterval.bind(window)
+  const origClearInterval = window.clearInterval.bind(window)
+  const origRaf = window.requestAnimationFrame.bind(window)
+  const origCancelRaf = window.cancelAnimationFrame.bind(window)
+
+  let frozen = false
+  let baseEpoch = origDateNow()
   let nowMs = 0
-  let nextTimerId = 1
-  let nextRafId = 1
+  let nextTimerId = 1_000_000
+  let nextRafId = 1_000_000
   const timers = new Map()
   const rafs = new Map()
+  const nativeRafs = new Map()
   const animStartTime = new WeakMap()
+  const errors = []
 
-  const origNow = Date.now.bind(Date)
-  Date.now = () => Math.round(baseEpoch + nowMs)
+  Date.now = () => (frozen ? Math.round(baseEpoch + nowMs) : origDateNow())
   if (typeof performance !== 'undefined') {
     Object.defineProperty(performance, 'now', {
       configurable: true,
-      value: () => nowMs,
+      value: () => (frozen ? nowMs : origPerfNow()),
     })
   }
 
+  const clearTimerEntry = (id) => {
+    const key = Number(id)
+    const entry = timers.get(key)
+    if (!entry) {
+      if (!frozen) {
+        origClearTimeout(id)
+        origClearInterval(id)
+      }
+      return
+    }
+    timers.delete(key)
+    if (entry.nativeTimeoutId !== undefined) origClearTimeout(entry.nativeTimeoutId)
+    if (entry.nativeIntervalId !== undefined) origClearInterval(entry.nativeIntervalId)
+  }
+
   const scheduleTimer = (fn, delay, repeat, args) => {
-    if (typeof fn !== 'function') return 0
     const ms = Math.max(0, Number(delay) || 0)
+    const interval = repeat ? Math.max(1, ms) : 0
+    if (!frozen) {
+      if (typeof fn !== 'function') {
+        return repeat ? origSetInterval(fn, delay, ...args) : origSetTimeout(fn, delay, ...args)
+      }
+      const id = nextTimerId++
+      const entry = { id, fn, args, interval, dueAt: 0, dueRealMs: origPerfNow() + ms }
+      if (repeat) {
+        entry.nativeIntervalId = origSetInterval(() => {
+          if (!timers.has(id)) return
+          entry.dueRealMs = origPerfNow() + interval
+          fn(...args)
+        }, ms)
+      } else {
+        entry.nativeTimeoutId = origSetTimeout(() => {
+          if (!timers.has(id)) return
+          timers.delete(id)
+          fn(...args)
+        }, ms)
+      }
+      timers.set(id, entry)
+      return id
+    }
+    if (typeof fn !== 'function') return 0
     const id = nextTimerId++
-    timers.set(id, { id, fn, args, interval: repeat ? Math.max(1, ms) : 0, dueAt: nowMs + ms })
+    timers.set(id, { id, fn, args, interval, dueAt: nowMs + ms })
     return id
   }
   window.setTimeout = (fn, delay, ...args) => scheduleTimer(fn, delay, false, args)
-  window.clearTimeout = (id) => { timers.delete(Number(id)) }
+  window.clearTimeout = clearTimerEntry
   window.setInterval = (fn, delay, ...args) => scheduleTimer(fn, delay, true, args)
-  window.clearInterval = (id) => { timers.delete(Number(id)) }
+  window.clearInterval = clearTimerEntry
   window.requestAnimationFrame = (cb) => {
-    if (typeof cb !== 'function') return 0
+    if (typeof cb !== 'function') return frozen ? 0 : origRaf(cb)
     const id = nextRafId++
+    if (!frozen) {
+      const nativeId = origRaf((ts) => {
+        if (!nativeRafs.has(id)) return
+        nativeRafs.delete(id)
+        cb(ts)
+      })
+      nativeRafs.set(id, { nativeId, cb })
+      return id
+    }
     rafs.set(id, cb)
     return id
   }
-  window.cancelAnimationFrame = (id) => { rafs.delete(Number(id)) }
+  window.cancelAnimationFrame = (id) => {
+    const key = Number(id)
+    const nativeEntry = nativeRafs.get(key)
+    if (nativeEntry) {
+      nativeRafs.delete(key)
+      origCancelRaf(nativeEntry.nativeId)
+    }
+    rafs.delete(key)
+  }
 
   const syncAnimations = () => {
     let active = 0
     if (typeof document !== 'undefined' && typeof document.getAnimations === 'function') {
       for (const anim of document.getAnimations()) {
         if (!animStartTime.has(anim)) {
-          animStartTime.set(anim, nowMs)
+          const existing = typeof anim.currentTime === 'number' && Number.isFinite(anim.currentTime)
+            ? anim.currentTime
+            : 0
+          animStartTime.set(anim, nowMs - existing)
         }
         const elapsed = Math.max(0, nowMs - animStartTime.get(anim))
         try {
@@ -172,53 +251,96 @@ export const DETERMINISTIC_CLOCK_INIT_SCRIPT = `(() => {
     return active
   }
 
-  const flushAt = (targetMs) => {
+  const drainMicrotasks = async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+
+  const flushAt = async (targetMs) => {
+    const safeTarget = Math.max(nowMs, targetMs)
     let firedTimers = 0
     let guard = 0
-    while (guard++ < 500) {
+    while (true) {
       let due = null
       for (const entry of timers.values()) {
-        if (entry.dueAt <= targetMs && (!due || entry.dueAt < due.dueAt || (entry.dueAt === due.dueAt && entry.id < due.id))) {
+        if (entry.dueAt <= safeTarget && (!due || entry.dueAt < due.dueAt || (entry.dueAt === due.dueAt && entry.id < due.id))) {
           due = entry
         }
       }
       if (!due) break
-      nowMs = due.dueAt
+      if (guard++ >= 500) {
+        errors.push('Deterministic timer storm exceeded 500 callbacks in one tick')
+        break
+      }
+      nowMs = Math.max(nowMs, due.dueAt)
       if (due.interval > 0) {
         due.dueAt = nowMs + due.interval
       } else {
         timers.delete(due.id)
       }
       firedTimers++
-      try { due.fn(...due.args) } catch (err) { console.error(err) }
+      try { due.fn(...due.args) } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err))
+      }
     }
-    nowMs = targetMs
+    nowMs = Math.max(nowMs, safeTarget)
     const pendingRafs = Array.from(rafs.values())
     rafs.clear()
     for (const cb of pendingRafs) {
-      try { cb(nowMs) } catch (err) { console.error(err) }
+      try { cb(nowMs) } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err))
+      }
     }
+    await drainMicrotasks()
     const activeAnimations = syncAnimations()
-    return { nowMs, firedTimers, firedRafs: pendingRafs.length, activeAnimations }
+    return { nowMs, firedTimers, firedRafs: pendingRafs.length, activeAnimations, errors: errors.slice() }
   }
 
   window.__advDeterministicClock = {
-    originEpoch: baseEpoch,
-    realNow: origNow,
-    now: () => nowMs,
+    isFrozen: () => frozen,
+    realNow: origDateNow,
+    now: () => (frozen ? nowMs : origPerfNow()),
     pendingTimers: () => timers.size,
     pendingRafs: () => rafs.size,
+    errors: () => errors.slice(),
+    freeze() {
+      if (!frozen) {
+        const realNow = origPerfNow()
+        frozen = true
+        nowMs = realNow
+        baseEpoch = origDateNow() - nowMs
+        for (const entry of timers.values()) {
+          if (entry.nativeTimeoutId !== undefined) {
+            origClearTimeout(entry.nativeTimeoutId)
+            delete entry.nativeTimeoutId
+            entry.dueAt = Math.max(nowMs, entry.dueRealMs ?? realNow)
+          }
+          if (entry.nativeIntervalId !== undefined) {
+            origClearInterval(entry.nativeIntervalId)
+            delete entry.nativeIntervalId
+            entry.dueAt = Math.max(nowMs, entry.dueRealMs ?? realNow)
+          }
+        }
+        for (const [id, entry] of nativeRafs.entries()) {
+          origCancelRaf(entry.nativeId)
+          rafs.set(id, entry.cb)
+        }
+        nativeRafs.clear()
+      }
+      return { frozen, nowMs }
+    },
     syncAnimations,
-    advance(deltaMs) {
+    async advance(deltaMs) {
+      if (!frozen) this.freeze()
       const target = nowMs + Math.max(0, Number(deltaMs) || 0)
-      return flushAt(target)
+      return await flushAt(target)
     },
   }
 })()`
 
 /**
- * Step the virtual clock strictly by `1000 / fps` per frame and capture every PNG
- * deterministically via CDP `Page.captureScreenshot` with zero dropped slots.
+ * Freeze the virtual clock at recording start, step strictly by `1000 / fps` per frame,
+ * and capture every PNG deterministically via CDP `Page.captureScreenshot`.
  */
 export async function captureDeterministicFrames(params: {
   page: Page
@@ -242,14 +364,24 @@ export async function captureDeterministicFrames(params: {
   let lastAdvanceAtMs = 0
   let virtualNowMs = 0
   let endTailRemainingFrames = -1
+  let finished = false
   let status = 'playing'
   let node = ''
 
   try {
-    // Flush initial queued RAFs / microtasks at virtual t = 0 without advancing past frame 0.
-    await page.evaluate(() => {
-      (window as any).__advDeterministicClock?.advance(0)
+    await page.waitForFunction(() => {
+      const state = (window as any).$adv?.store?.state
+      return Boolean(state?.cursor?.nodeId && state.status !== 'idle')
+    }, undefined, { timeout: Math.max(1000, params.timeoutMs) })
+    const initialTick = await page.evaluate(async () => {
+      const clock = (window as any).__advDeterministicClock
+      clock?.freeze()
+      return await clock?.advance(0)
     })
+    if (initialTick && Number.isFinite(Number(initialTick.nowMs))) {
+      virtualNowMs = Number(initialTick.nowMs)
+      lastAdvanceAtMs = virtualNowMs
+    }
 
     while (!signal.aborted && frameCount < maxFrames) {
       const state = await page.evaluate(() => {
@@ -258,11 +390,16 @@ export async function captureDeterministicFrames(params: {
         const cursor = storeState.cursor ?? { chapterId: 'unknown', nodeId: 'unknown' }
         const current = adv?.store?.current
         const options = Array.isArray(current?.data?.options) ? current.data.options : []
+        const audioError = typeof adv?.$audio?.inspect === 'function'
+          ? adv.$audio.inspect()?.errors?.[0]
+          : undefined
         return {
           chapter: String(cursor.chapterId ?? 'unknown'),
           node: String(cursor.nodeId ?? 'unknown'),
           status: String(storeState.status ?? 'playing'),
           speaking: Boolean(adv?.$audio?.voicePlaying?.value),
+          audioError: audioError ? `${audioError.assetId}: ${audioError.message}` : undefined,
+          hasAuto: Boolean(typeof adv?.$auto?.toggle === 'function' && adv?.$auto?.delay && 'value' in adv.$auto.delay),
           choices: storeState.status === 'waiting-choice'
             ? options.map((o: { id?: string }) => String(o?.id ?? '')).filter(Boolean)
             : [],
@@ -272,6 +409,10 @@ export async function captureDeterministicFrames(params: {
 
       status = state.status
       node = state.node
+      if (state.audioError)
+        throw new Error(`Audio failed for ${state.audioError}`)
+      if (state.status === 'error')
+        throw new Error(`Runtime error at ${state.chapter}/${state.node}`)
       if (chapters.at(-1) !== state.chapter)
         chapters.push(state.chapter)
 
@@ -287,17 +428,23 @@ export async function captureDeterministicFrames(params: {
       await writeFile(join(framesDir, `frame-${String(frameCount).padStart(6, '0')}.png`), Buffer.from(data, 'base64'))
 
       const atTargetEnd = state.status === 'ended' || Boolean(until && state.chapter === until)
-      if (atTargetEnd && !state.speaking) {
-        if (endTailRemainingFrames < 0) {
-          if (until && state.chapter !== until)
-            throw new Error(`Did not reach ${until}`)
-          if (routeIndex !== steps.length)
-            throw new Error(`Unused route steps: ${steps.length - routeIndex}`)
-          endTailRemainingFrames = Math.max(0, Math.round((Math.min(delay, 200) * fps) / 1000))
+      if (atTargetEnd) {
+        if (state.hasAuto)
+          await page.evaluate(() => (window as any).$adv?.$auto?.stop?.())
+        if (!state.speaking) {
+          if (endTailRemainingFrames < 0) {
+            if (until && state.chapter !== until)
+              throw new Error(`Did not reach ${until}`)
+            if (routeIndex !== steps.length)
+              throw new Error(`Unused route steps: ${steps.length - routeIndex}`)
+            endTailRemainingFrames = Math.round((1200 * fps) / 1000)
+          }
+          if (endTailRemainingFrames === 0) {
+            finished = true
+            break
+          }
+          endTailRemainingFrames -= 1
         }
-        if (endTailRemainingFrames === 0)
-          break
-        endTailRemainingFrames -= 1
       }
       else if (!state.speaking && (state.status === 'waiting-choice' || state.status === 'waiting-activity')) {
         const step = matchStep(steps[routeIndex++], state.chapter, state.choices, state.activity)
@@ -317,34 +464,54 @@ export async function captureDeterministicFrames(params: {
           }
         }
       }
+      else if (state.hasAuto && state.status === 'playing') {
+        // Delegate typewriter completion, pagination, and voice gating to $auto under the virtual clock.
+        await page.evaluate((nextDelay: number) => {
+          const auto = (window as any).$adv?.$auto
+          if (!auto)
+            return
+          if (auto.delay)
+            auto.delay.value = nextDelay
+          if (!auto.enabled?.value)
+            auto.toggle()
+        }, delay)
+      }
       else if (
         !state.speaking
         && state.status === 'playing'
-        && delay > 0
         && virtualNowMs - lastAdvanceAtMs >= delay
       ) {
         await page.evaluate(async () => {
           const adv = (window as any).$adv
-          if (typeof adv?.$nav?.next === 'function')
+          if (typeof adv?.runtime?.next === 'function')
+            await adv.runtime.next()
+          else if (typeof adv?.$nav?.next === 'function')
             await adv.$nav.next()
         })
         lastAdvanceAtMs = virtualNowMs
       }
 
-      const tick = await page.evaluate((deltaMs: number) => {
-        return (window as any).__advDeterministicClock.advance(deltaMs)
+      const tick = await page.evaluate(async (deltaMs: number) => {
+        return await (window as any).__advDeterministicClock.advance(deltaMs)
       }, stepMs)
+      if (Array.isArray(tick.errors) && tick.errors.length > 0)
+        throw new Error(`Deterministic clock callback error: ${tick.errors[0]}`)
       virtualNowMs = Number(tick.nowMs)
     }
 
+    if (!finished) {
+      signal.throwIfAborted()
+      throw new Error(`Deterministic export did not reach end before limit (${frameCount} frames, status=${status}, node=${node})`)
+    }
     if (frameCount < 1)
       throw new Error('No frames captured during deterministic frame export')
 
+    const totalDurationMs = Math.max(1, Math.round(frameCount * stepMs))
     const timelinePath = join(framesDir, 'timeline.json')
     await writeFile(timelinePath, `${JSON.stringify({
       mode: 'deterministic',
       fps,
-      totalDurationMs: Math.round(virtualNowMs),
+      totalDurationMs,
       capturedFrames: frameCount,
       emittedSlots: frameCount,
       droppedSlots: 0,
@@ -353,7 +520,7 @@ export async function captureDeterministicFrames(params: {
     return {
       frameCount,
       fps,
-      durationMs: Math.max(1, Math.round(virtualNowMs)),
+      durationMs: totalDurationMs,
       framesDir,
       timelinePath,
       chapters,

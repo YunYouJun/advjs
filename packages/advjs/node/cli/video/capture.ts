@@ -166,8 +166,8 @@ export async function startStemCapture(page: Page, rawStemsDir: string, abort: (
 }
 
 /**
- * Sample deterministic PNG frames via CDP `Page.captureScreenshot` at the requested FPS.
- * Frames are written sequentially as `frame-000001.png` ... for CFR FFmpeg encoding.
+ * Sample wall-clock timestamped PNG frames via CDP `Page.captureScreenshot` at the target FPS.
+ * Frames are written sequentially as `frame-000001.png` ... alongside `frames.ffconcat` for CFR alignment.
  */
 export async function startFrameCapture(page: Page, framesDir: string, fps: number, signal: AbortSignal) {
   await mkdir(framesDir, { recursive: true })

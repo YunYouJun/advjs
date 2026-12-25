@@ -513,7 +513,7 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
 
   server.tool(
     'adv_stage_screenshot',
-    'Play a real story route (with full motion enabled by default), capture stage keyframes at desktop and mobile viewports, compute deterministic layout diagnostics (tachie overlap, clipping, dialog occlusion, overlay blocking UI, broken images, console errors), map frames to script source locations, and return structured JSON plus inline JPEG previews.',
+    'Play a real story route (with full motion enabled by default), capture stage keyframes at desktop and mobile viewports, compute deterministic layout diagnostics (tachie overlap, clipping, dialog occlusion, overlay blocking UI, broken images, console errors), map frames to script source locations, and return structured JSON plus inline PNG previews.',
     {
       url: z.string().url().optional().describe('Use a running game preview instead of starting one'),
       routePath: z.string().optional().describe('Project-relative path to a JSON route file for choices/activities'),
@@ -523,7 +523,7 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
       motion: z.enum(['full', 'reduced', 'none']).default('full').describe('Motion preference during capture'),
       sampleDelayMs: z.number().int().min(0).max(5000).default(250).describe('Delay in ms before sampling each keyframe'),
       colorScheme: z.enum(['light', 'dark']).optional().describe('Host colour-scheme preference to emulate'),
-      images: z.boolean().default(true).describe('Return inline JPEG previews in the result'),
+      images: z.boolean().default(true).describe('Return inline PNG previews in the result'),
     },
     async ({
       url,
@@ -588,7 +588,7 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
             ...result.frames.flatMap(frame => frame.inline
               ? [
                   { type: 'text' as const, text: `${frame.viewport} / ${frame.address.chapterId}#${frame.address.nodeId} (${frame.metrics.warnings.length} warnings)` },
-                  { type: 'image' as const, data: frame.inline, mimeType: 'image/jpeg' },
+                  { type: 'image' as const, data: frame.inline, mimeType: frame.inlineMimeType ?? 'image/png' },
                 ]
               : []),
           ],
@@ -809,6 +809,7 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
           asset: result.asset,
           receipt: result.receipt.registration.receiptPath,
           writes: result.writes,
+          ...(result.bindingNote ? { bindingNote: result.bindingNote } : {}),
         }),
       )
     },

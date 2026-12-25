@@ -68,6 +68,7 @@ export interface StageReviewFrame {
   metrics: StageLayoutDiagnostics
   file: string
   inline?: string
+  inlineMimeType?: 'image/png'
 }
 
 export interface StageReviewSummary {
@@ -99,6 +100,8 @@ interface RuntimeSnapshotPayload {
   choices: string[]
   activityType?: string
   activityId?: string
+  traceSeq: number
+  cueSignature: string
 }
 
 function validatePositiveInt(name: string, value: number, min: number, max: number): number {
@@ -110,6 +113,18 @@ function validatePositiveInt(name: string, value: number, min: number, max: numb
 function sanitizeSegment(value: string): string {
   const cleaned = value.replace(/[^\w-]+/giu, '-').replace(/^-+|-+$/gu, '')
   return cleaned.slice(0, 48) || 'frame'
+}
+
+function ensureDeadline(deadlineMs: number) {
+  if (Date.now() > deadlineMs)
+    throw new AdvCommandError('ADV_INTERNAL', 'Stage review timed out before finishing capture.')
+}
+
+function remainingTimeout(deadlineMs: number, capMs = 20_000): number {
+  const left = deadlineMs - Date.now()
+  if (left <= 0)
+    throw new AdvCommandError('ADV_INTERNAL', 'Stage review timed out before finishing capture.')
+  return Math.min(capMs, left)
 }
 
 async function importPlaywright(): Promise<typeof import('@playwright/test')> {
@@ -160,23 +175,62 @@ async function loadSourceLocations(cwd: string): Promise<Map<string, StageReview
   return map
 }
 
-async function waitForPlayerReady(page: Page, timeoutMs: number): Promise<void> {
+async function waitForPlayerReady(page: Page, deadlineMs: number): Promise<void> {
   const startMenu = page.locator('[data-adv-ui="game"] .start-menu-item').first()
-  if (await startMenu.isVisible({ timeout: 2500 }).catch(() => false))
-    await startMenu.click()
-  await page.waitForFunction(() => {
+  const readyPromise = page.waitForFunction(() => {
     const state = (window as any).$adv?.store?.state
     return Boolean(state?.cursor?.nodeId && state.status !== 'idle')
-  }, { timeout: timeoutMs })
+  }, undefined, { timeout: remainingTimeout(deadlineMs, 30_000) }).then(() => 'ready' as const)
+  const startPromise = startMenu.waitFor({
+    state: 'visible',
+    timeout: remainingTimeout(deadlineMs, 30_000),
+  }).then(() => 'start' as const, () => 'no-start' as const)
+
+  const winner = await Promise.race([readyPromise, startPromise])
+  if (winner === 'start') {
+    await startMenu.click({ timeout: remainingTimeout(deadlineMs, 10_000) })
+    await page.waitForFunction(() => {
+      const state = (window as any).$adv?.store?.state
+      return Boolean(state?.cursor?.nodeId && state.status !== 'idle')
+    }, undefined, { timeout: remainingTimeout(deadlineMs, 30_000) })
+    return
+  }
+  if (winner === 'no-start') {
+    await readyPromise
+  }
+}
+
+async function installTraceCounter(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const host = window as any
+    host.__advReviewSeq = 0
+    host.__advReviewTraceCleanup?.()
+    delete host.__advReviewTraceCleanup
+    const subscribe = host.$adv?.runtime?.subscribeTrace
+    if (typeof subscribe === 'function') {
+      host.__advReviewTraceCleanup = subscribe((entry: { sequence?: number }) => {
+        if (entry && typeof entry.sequence === 'number' && entry.sequence > host.__advReviewSeq)
+          host.__advReviewSeq = entry.sequence
+      })
+    }
+  })
 }
 
 async function readRuntimeSnapshot(page: Page): Promise<RuntimeSnapshotPayload> {
   return await page.evaluate(() => {
-    const adv = (window as any).$adv
+    const host = window as any
+    const adv = host.$adv
     const state = adv?.store?.state ?? {}
     const cursor = state.cursor ?? { chapterId: 'unknown', nodeId: 'unknown' }
     const current = adv?.store?.current
     const options = Array.isArray(current?.data?.options) ? current.data.options : []
+    const resources = adv?.resources
+    const cueSignature = JSON.stringify({
+      fx: resources?.stageFxCueRef?.value?.sequence ?? 0,
+      camera: resources?.cameraCueRef?.value?.sequence ?? 0,
+      shake: resources?.cameraShakeCueRef?.value?.sequence ?? 0,
+      flash: resources?.cameraFlashCueRef?.value?.sequence ?? 0,
+    })
     return {
       chapterId: String(cursor.chapterId ?? 'unknown'),
       nodeId: String(cursor.nodeId ?? 'unknown'),
@@ -187,6 +241,8 @@ async function readRuntimeSnapshot(page: Page): Promise<RuntimeSnapshotPayload> 
         : [],
       activityType: typeof state.pendingActivity?.type === 'string' ? state.pendingActivity.type : undefined,
       activityId: typeof state.pendingActivity?.id === 'string' ? state.pendingActivity.id : undefined,
+      traceSeq: Number(host.__advReviewSeq ?? 0),
+      cueSignature,
     }
   })
 }
@@ -249,6 +305,43 @@ async function inspectDomStage(page: Page, status: string): Promise<RawDomStageI
         brokenImages.push(label)
       }
     }
+    for (const bgErr of Array.from(rootForImages.querySelectorAll<HTMLElement>('[data-bg-error], [data-image-error]'))) {
+      const value = bgErr.dataset.bgError || bgErr.dataset.imageError
+      if (value)
+        brokenImages.push(value)
+    }
+
+    const stageState = ((window as any).$adv?.store?.state?.stage ?? {}) as Record<string, unknown>
+    const rawBg = typeof stageState.background === 'string' ? stageState.background.trim() : ''
+    const rawCg = typeof stageState.cg === 'string' ? stageState.cg.trim() : ''
+    const sceneConfigs = ((window as any).$adv?.gameConfig?.value?.scenes ?? []) as Array<{ id?: string, name?: string, src?: string }>
+    const matchedScene = rawBg && Array.isArray(sceneConfigs)
+      ? sceneConfigs.find(entry => entry && (entry.id === rawBg || entry.name === rawBg))
+      : undefined
+    const resolvedBg = typeof matchedScene?.src === 'string' && matchedScene.src.trim()
+      ? matchedScene.src.trim()
+      : rawBg
+
+    const diagnostics = ((window as any).$adv?.compileDiagnostics?.value ?? []) as Array<{ code?: string, message?: string }>
+    const bgFailedDiag = rawBg
+      ? diagnostics.find(diagnostic => (
+          diagnostic?.code === 'ADV_RUNTIME_RESOURCE_LOAD_FAILED'
+          && typeof diagnostic.message === 'string'
+          && (diagnostic.message.includes(resolvedBg) || diagnostic.message.includes(rawBg))
+        ))
+      : undefined
+    if (bgFailedDiag?.message)
+      brokenImages.push(bgFailedDiag.message)
+
+    const cgFailedDiag = rawCg
+      ? diagnostics.find(diagnostic => (
+          diagnostic?.code === 'ADV_RUNTIME_RESOURCE_LOAD_FAILED'
+          && typeof diagnostic.message === 'string'
+          && diagnostic.message.includes(rawCg)
+        ))
+      : undefined
+    if (cgFailedDiag?.message)
+      brokenImages.push(cgFailedDiag.message)
 
     const tachies = Array.from(document.querySelectorAll<HTMLElement>('.tachie-slot')).map((slot) => {
       const charEl = slot.querySelector<HTMLElement>('.tachie-character') ?? slot
@@ -267,16 +360,20 @@ async function inspectDomStage(page: Page, status: string): Promise<RawDomStageI
       }
     })
 
-    const stageState = ((window as any).$adv?.store?.state?.stage ?? {}) as Record<string, unknown>
+    const bgLayers = Array.from(document.querySelectorAll<HTMLElement>('.adv-background__layer--current, .adv-background__layer, .adv-scene .adv-bg, .adv-scene [data-bg-layer], .adv-game .bg-image'))
+    const hasLoadedCssBackground = !bgFailedDiag && bgLayers.some((el) => {
+      const style = getComputedStyle(el)
+      return style.backgroundImage && style.backgroundImage !== 'none' && !el.dataset.bgError
+    })
     const bgCanvasOrImg = Boolean(
-      document.querySelector('.adv-scene img, .adv-cg img, .adv-pixi-canvas canvas, .adv-game .bg-image'),
+      document.querySelector('.adv-cg img, .adv-pixi-canvas canvas')
+      || Array.from(document.querySelectorAll<HTMLImageElement>('.adv-scene img')).some(img => img.complete && img.naturalWidth > 0),
     )
     const hasVisualStageContent = Boolean(
-      stageState.background
-      || stageState.cg
-      || (stageState.tachies && typeof stageState.tachies === 'object' && Object.keys(stageState.tachies as object).length > 0)
-      || tachies.some(item => item.visible && !item.leaving)
-      || bgCanvasOrImg,
+      hasLoadedCssBackground
+      || bgCanvasOrImg
+      || tachies.some(item => item.visible && !item.leaving && !item.brokenImage)
+      || (Boolean(rawCg) && !cgFailedDiag),
     )
 
     return {
@@ -301,6 +398,7 @@ async function advanceNode(
   snapshot: RuntimeSnapshotPayload,
   route: RouteStep[] | undefined,
   routeState: { index: number },
+  deadlineMs: number,
 ): Promise<boolean> {
   if (snapshot.status === 'ended' || snapshot.status === 'error')
     return false
@@ -324,7 +422,7 @@ async function advanceNode(
         return true
       const option = page.locator('.adv-option').first()
       if (await option.isVisible().catch(() => false)) {
-        await option.click()
+        await option.click({ timeout: remainingTimeout(deadlineMs, 10_000) })
         return true
       }
     }
@@ -342,17 +440,18 @@ async function advanceNode(
     if ('actions' in step) {
       for (const action of step.actions) {
         const target = page.locator(action.selector)
+        const actionTimeout = remainingTimeout(deadlineMs, 10_000)
         if (action.fill === undefined)
-          await target.click()
+          await target.click({ timeout: actionTimeout })
         else
-          await target.fill(action.fill)
+          await target.fill(action.fill, { timeout: actionTimeout })
       }
       return true
     }
     return false
   }
 
-  const advanced = await page.evaluate(async () => {
+  return await page.evaluate(async () => {
     const adv = (window as any).$adv
     if (typeof adv?.$nav?.next === 'function') {
       await adv.$nav.next()
@@ -364,7 +463,6 @@ async function advanceNode(
     }
     return false
   })
-  return advanced
 }
 
 async function launchBrowser(playwright: typeof import('@playwright/test')): Promise<Browser> {
@@ -387,10 +485,16 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
   if (!['full', 'reduced', 'none'].includes(motion))
     throw new AdvCommandError('ADV_USAGE', `Invalid motion "${motion}"; expected full, reduced, or none.`)
 
+  const deadlineMs = Date.now() + timeoutMs
   const viewports = options.viewports?.length ? options.viewports : defaultStageReviewViewports
+  const seenViewportNames = new Set<string>()
+  for (const viewport of viewports) {
+    if (seenViewportNames.has(viewport.name))
+      throw new AdvCommandError('ADV_USAGE', `Duplicate viewport name "${viewport.name}"; give each viewport a unique name.`)
+    seenViewportNames.add(viewport.name)
+  }
   const targets = options.targets?.map(item => item.trim()).filter(Boolean) ?? []
   const targetSet = new Set(targets)
-  const matchedTargets = new Set<string>()
   const outDir = resolve(options.cwd, options.outDir ?? '.adv/stage-review')
 
   const sourceLocations = await loadSourceLocations(options.cwd)
@@ -400,11 +504,13 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
 
   const frames: StageReviewFrame[] = []
   const consoleErrors: string[] = []
+  const matchedByViewport = new Map<string, Set<string>>()
   let browser: Browser | undefined
 
   try {
     browser = await launchBrowser(playwright)
     for (const viewport of viewports) {
+      ensureDeadline(deadlineMs)
       const context = await browser.newContext({
         viewport: { width: viewport.width, height: viewport.height },
         deviceScaleFactor: 1,
@@ -413,7 +519,21 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
         colorScheme: options.colorScheme,
       })
       const page = await context.newPage()
-      page.setDefaultTimeout(Math.min(timeoutMs, 20_000))
+      page.setDefaultTimeout(remainingTimeout(deadlineMs, 20_000))
+      if (motion === 'reduced') {
+        await page.addInitScript(() => {
+          document.documentElement?.setAttribute('data-adv-review-motion', 'reduced')
+          try {
+            const raw = localStorage.getItem('advjs:settings:global:v1')
+            const parsed = raw ? JSON.parse(raw) : {}
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              parsed.motion = 'reduced'
+              localStorage.setItem('advjs:settings:global:v1', JSON.stringify(parsed))
+            }
+          }
+          catch {}
+        })
+      }
       page.on('pageerror', error => consoleErrors.push(`[${viewport.name}] ${error.message}`))
       page.on('console', (message) => {
         if (message.type() === 'error')
@@ -424,19 +544,26 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
       mkdirSync(viewportDir, { recursive: true })
       const routeState = { index: 0 }
       let previousSignature = ''
+      let previousCueSignature = ''
       let previousChapter = ''
       let viewportFrames = 0
       const viewportMatched = new Set<string>()
+      matchedByViewport.set(viewport.name, viewportMatched)
 
       try {
-        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
-        await waitForPlayerReady(page, timeoutMs)
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: remainingTimeout(deadlineMs, 30_000) })
+        await waitForPlayerReady(page, deadlineMs)
+        await installTraceCounter(page)
         await page.evaluate(() => {
           (window as any).$adv?.$auto?.stop?.()
         })
 
         for (let step = 0; step < maxSteps; step++) {
+          ensureDeadline(deadlineMs)
           const snapshot = await readRuntimeSnapshot(page)
+          if (snapshot.status === 'error')
+            throw new AdvCommandError('ADV_INTERNAL', `Runtime error at ${snapshot.chapterId}#${snapshot.nodeId}`)
+
           const fullAddress = `${snapshot.chapterId}#${snapshot.nodeId}`
           const signature = JSON.stringify({
             background: snapshot.stage.background ?? '',
@@ -446,43 +573,49 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
             tachies: snapshot.stage.tachies ?? {},
           })
 
-          let shouldCapture = false
-          if (targetSet.size > 0) {
-            if (targetSet.has(fullAddress)) {
-              shouldCapture = true
-              matchedTargets.add(fullAddress)
-              viewportMatched.add(fullAddress)
-            }
-            if (targetSet.has(snapshot.nodeId)) {
-              shouldCapture = true
-              matchedTargets.add(snapshot.nodeId)
-              viewportMatched.add(snapshot.nodeId)
-            }
-          }
-          else {
-            shouldCapture = step === 0
+          let matchesTarget = false
+          if (targetSet.size > 0)
+            matchesTarget = targetSet.has(fullAddress) || targetSet.has(snapshot.nodeId)
+
+          const shouldCapture = targetSet.size > 0
+            ? matchesTarget
+            : (step === 0
               || snapshot.chapterId !== previousChapter
               || signature !== previousSignature
+              || snapshot.cueSignature !== previousCueSignature
               || snapshot.status === 'waiting-choice'
-              || snapshot.status === 'ended'
-          }
+              || snapshot.status === 'ended')
 
           if (shouldCapture && viewportFrames < maxFrames) {
             viewportFrames++
             await page.mouse.move(0, 0)
             await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
-            if (viewportFrames === 1)
-              await page.evaluate(() => document.fonts?.ready).catch(() => {})
+            if (viewportFrames === 1) {
+              const fontsBudgetMs = remainingTimeout(deadlineMs, 10_000)
+              await page.evaluate(async (budget: number) => {
+                if (!document.fonts?.ready)
+                  return
+                await Promise.race([
+                  document.fonts.ready,
+                  new Promise<void>(resolve => setTimeout(resolve, budget)),
+                ])
+              }, fontsBudgetMs).catch(() => {})
+            }
             if (sampleDelayMs > 0)
-              await page.waitForTimeout(sampleDelayMs)
+              await page.waitForTimeout(Math.min(sampleDelayMs, remainingTimeout(deadlineMs, sampleDelayMs)))
 
             const metrics = analyzeStageSnapshot(await inspectDomStage(page, snapshot.status))
             const padded = String(viewportFrames).padStart(2, '0')
             const file = join(viewportDir, `${padded}-${sanitizeSegment(snapshot.chapterId)}-${sanitizeSegment(snapshot.nodeId)}.png`)
-            await page.screenshot({ path: file })
-            const inline = options.inline
-              ? (await page.screenshot({ type: 'jpeg', quality: 72 })).toString('base64')
-              : undefined
+            // Single capture ensures disk PNG and inline MCP preview are bit-for-bit identical.
+            const pngBuffer = await page.screenshot({ timeout: remainingTimeout(deadlineMs, 20_000) })
+            writeFileSync(file, pngBuffer)
+            const inline = options.inline ? pngBuffer.toString('base64') : undefined
+
+            if (targetSet.has(fullAddress))
+              viewportMatched.add(fullAddress)
+            if (targetSet.has(snapshot.nodeId))
+              viewportMatched.add(snapshot.nodeId)
 
             frames.push({
               viewport: viewport.name,
@@ -495,37 +628,50 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
               stage: snapshot.stage,
               metrics,
               file,
-              ...(inline ? { inline } : {}),
+              ...(inline ? { inline, inlineMimeType: 'image/png' as const } : {}),
             })
           }
 
           previousChapter = snapshot.chapterId
           previousSignature = signature
+          previousCueSignature = snapshot.cueSignature
 
           if (snapshot.status === 'ended')
             break
           if (targetSet.size > 0 && viewportMatched.size >= targetSet.size)
             break
-          if (targetSet.size === 0 && viewportFrames >= maxFrames)
+          if (viewportFrames >= maxFrames)
             break
 
           const beforeKey = `${snapshot.chapterId}#${snapshot.nodeId}:${snapshot.status}`
-          const moved = await advanceNode(page, snapshot, options.route, routeState)
+          const beforeSeq = snapshot.traceSeq
+          const moved = await advanceNode(page, snapshot, options.route, routeState, deadlineMs)
           if (!moved)
             break
-          await page.waitForFunction((prev: string) => {
-            const state = (window as any).$adv?.store?.state
+          await page.waitForFunction((expected: { key: string, seq: number }) => {
+            const host = window as any
+            const state = host.$adv?.store?.state
             if (!state?.cursor)
               return true
-            return `${state.cursor.chapterId}#${state.cursor.nodeId}:${state.status}` !== prev
-          }, beforeKey, { timeout: 5000 }).catch(() => {})
-          const after = await readRuntimeSnapshot(page)
-          const afterKey = `${after.chapterId}#${after.nodeId}:${after.status}`
-          if (afterKey === beforeKey)
-            break
+            const nextKey = `${state.cursor.chapterId}#${state.cursor.nodeId}:${state.status}`
+            if (nextKey !== expected.key)
+              return true
+            return Number(host.__advReviewSeq ?? 0) !== expected.seq
+          }, { key: beforeKey, seq: beforeSeq }, { timeout: remainingTimeout(deadlineMs, 5_000) }).catch(() => {
+            throw new AdvCommandError('ADV_INTERNAL', `Stage review timed out advancing past ${beforeKey}`)
+          })
+          // Catch runtime errors triggered by the final permitted step as well.
+          const afterAdvance = await readRuntimeSnapshot(page)
+          if (afterAdvance.status === 'error')
+            throw new AdvCommandError('ADV_INTERNAL', `Runtime error at ${afterAdvance.chapterId}#${afterAdvance.nodeId}`)
         }
       }
       finally {
+        await page.evaluate(() => {
+          (window as any).__advReviewTraceCleanup?.()
+          delete (window as any).__advReviewTraceCleanup
+          delete (window as any).__advReviewSeq
+        }).catch(() => undefined)
         await context.close()
       }
     }
@@ -535,7 +681,9 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
     await started?.server.close()
   }
 
-  const missingTargets = targets.filter(target => !matchedTargets.has(target))
+  const missingTargets = targets.filter(target => (
+    viewports.some(vp => !matchedByViewport.get(vp.name)?.has(target))
+  ))
   const summary: StageReviewSummary = {
     totalFrames: frames.length,
     errorCount: frames.reduce((sum, frame) => sum + frame.metrics.warnings.filter(w => w.severity === 'error').length, 0) + consoleErrors.length,
@@ -551,7 +699,7 @@ export async function captureStageReviewFrames(options: StageFrameReviewOptions)
     url,
     motion,
     sampleDelayMs,
-    frames: frames.map(({ inline: _inline, ...frame }) => frame),
+    frames: frames.map(({ inline: _inline, inlineMimeType: _mime, ...frame }) => frame),
     missingTargets,
     consoleErrors,
     summary,
