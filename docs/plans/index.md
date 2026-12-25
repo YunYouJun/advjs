@@ -23,7 +23,7 @@
 
 - [Studio Web 去 Ionic 与清理 Capacitor iOS 壳实施计划](./2026-12-03-studio-web-remove-ionic)（已完成，[报告](/reports/studio-web-remove-ionic)）：迁出 `@ionic/vue`／`ionicons`，统一到 Reka UI + UnoCSS + `S*` 组件层。
 - [Studio Web 去 Ionic 执行交接提示词](./2026-12-03-studio-web-remove-ionic-handoff)（交接提示词）：引用主计划启动执行会话。
-- [Studio 创作 Agent 渐进迁移实施计划](./2026-12-24-studio-authoring-agent-migration)（待执行，P0 起步）：取代旧六角色固定 DAG 编排，按 P0–P6 收敛为单主创 Agent + 独立验证 + 异步媒体 + 统一候选采用（Issue [#159](https://github.com/YunYouJun/advjs/issues/159)）；旧六角色方案与试跑记录已归档至[历史资料](/archive/#studio-六角色创作伙伴旧方案)。
+- [Studio 创作 Agent 渐进迁移实施计划](./2026-12-24-studio-authoring-agent-migration)（已完成并收口）：P0–P6、双仓旧制作组清理（`8a382de9` / `YunLeFun/api@245b413`）与生产部署已关闭收口（Issue [#159](https://github.com/YunYouJun/advjs/issues/159)）；旧六角色方案与试跑记录已归档至[历史资料](/archive/#studio-六角色创作伙伴旧方案)。
 - [Studio iPhone／iPad 原生 App 实施计划](./2026-10-21-studio-native-ios)（进行中，[报告](/reports/studio-native-ios-acceptance)）：SwiftUI 原生界面、JavaScriptCore 引擎、WKWebView 试玩与发布。
 - [Studio 原生 App 执行交接提示词](./2026-10-21-studio-native-ios-handoff)（交接提示词）：续做 P3／P4 尾项与 P5–P8，需 macOS + Xcode。
 

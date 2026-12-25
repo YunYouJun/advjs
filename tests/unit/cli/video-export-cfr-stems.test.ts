@@ -319,6 +319,11 @@ describe('video export CFR frames and audio stems', () => {
     const stageEffectsSource = await readFile(resolve('packages/client/components/scene/AdvStageEffects.vue'), 'utf8')
     expect(advGameSource).toContain('isolation: isolate;')
     expect(stageEffectsSource).toContain('z-index: 7;')
+    // AdvBlack must live inside .adv-ui so .adv-game's isolation boundary never blocks narration clicks.
+    const advUiIndex = advGameSource.indexOf('<div class="adv-ui')
+    const advBlackIndex = advGameSource.indexOf('<AdvBlack')
+    expect(advUiIndex).toBeGreaterThan(-1)
+    expect(advBlackIndex).toBeGreaterThan(advUiIndex)
 
     const browser = await chromium.launch({ channel: 'chromium', headless: true })
     try {
@@ -334,18 +339,27 @@ describe('video export CFR frames and audio stems', () => {
       <div class="adv-stage-effects" style="position:absolute;inset:0;z-index:7;pointer-events:none;background:rgb(255 0 0 / 35%);"></div>
     </div>
     <div class="adv-ui" style="position:absolute;inset:0;">
-      <button id="dialog-hit" style="position:absolute;left:120px;bottom:24px;width:400px;height:80px;z-index:2;">Dialog</button>
+      <div class="adv-black" id="narration-hit" style="position:absolute;inset:0;z-index:9;">Narration</div>
+      <button id="dialog-hit" style="position:absolute;left:120px;bottom:24px;width:400px;height:80px;z-index:2;display:none;">Dialog</button>
     </div>
   </div>
 </body>
 </html>`)
-      const topElementId = await page.evaluate(() => {
+      const narrationTopId = await page.evaluate(() => {
+        const hit = document.elementFromPoint(320, 180)
+        return hit?.id ?? hit?.className ?? ''
+      })
+      expect(narrationTopId).toBe('narration-hit')
+
+      const dialogTopId = await page.evaluate(() => {
+        document.getElementById('narration-hit')!.style.display = 'none'
         const el = document.getElementById('dialog-hit')!
+        el.style.display = 'block'
         const rect = el.getBoundingClientRect()
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
         return hit?.id ?? hit?.className ?? ''
       })
-      expect(topElementId).toBe('dialog-hit')
+      expect(dialogTopId).toBe('dialog-hit')
     }
     finally {
       await browser.close()

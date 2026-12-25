@@ -193,13 +193,13 @@ const stageViewportStyle = computed(() => {
 
       <AdvStageEffects />
 
-      <AdvBlack v-if="curNode?.kind === 'narration'" class="z-9" :node="curNode" />
-
       <slot />
     </div>
 
     <div class="adv-ui absolute" w="full" h="full">
       <BaseLayer v-if="!app.showUi" />
+
+      <AdvBlack v-if="curNode?.kind === 'narration'" class="z-9" :node="curNode" />
 
       <Transition enter-active-class="animate-fade-in-up" leave-active-class="animate-fade-out-down">
         <AdvDialogBox v-if="curNode && showsDialog" v-show="app.showUi" :node="curNode" class="z-2 animate-duration-200" @resize="dialogHeight = $event" />

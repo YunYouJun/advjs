@@ -1,7 +1,7 @@
 # Studio 创作 Agent 渐进迁移实施计划
 
 - 日期：2026-12-24
-- 状态：待执行（P0 起步；本轮已完成架构规格确认、文档归档与 Issue #159 建立，尚未修改运行时业务代码）
+- 状态：已完成并收口（2026-12-24；M1–M6、P0–P6、双仓旧 creative-team 清理 `8a382de9`／`YunLeFun/api@245b413` 与 `ai-runtime` 生产部署均已验证完成，Issue #159 已关闭）
 - 权威规格：[Studio 创作 Agent 架构规格](/specs/2026-12-24-studio-authoring-agent)
 - 跟踪 Issue：[#159 feat(studio): 重构创作 Agent 为单主创 + 独立验证 + 统一候选采用架构](https://github.com/YunYouJun/advjs/issues/159)
 - 前置约束：本计划独立于 [Studio 原生 App 实施计划](./2026-10-21-studio-native-ios)的 P0–P8 阶段编号；执行前须遵守 M1–M6 红线，不得在迁移完成前删除 `packages/agent/src/creative-team/` 或破坏 `scripts/sync-creative-team-contracts.mjs`。
