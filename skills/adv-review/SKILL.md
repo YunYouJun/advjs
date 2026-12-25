@@ -40,6 +40,23 @@ From `adv context` extract, for every character, their `personality`,
 `deadOptions` / `orphanScenes` / per-chapter `distinctPaths` so you do not
 re-derive structure.
 
+### Visual Stage Self-Review (optional, when visuals/staging exist)
+
+When a chapter includes backgrounds, tachies, `fx` filters, or `camera` moves,
+capture keyframes along the playable route to verify layout, overlap, clipping,
+framing, and dialogue legibility:
+
+```bash
+adv review frames --viewport desktop,mobile --json
+```
+
+Via MCP, call `adv_stage_screenshot` (supports `routePath`, `targets`,
+`motion: "full" | "reduced" | "none"`, and `sampleDelayMs`). Full motion stays
+enabled by default so stage animations and camera effects remain observable.
+Inspect both the returned JPEG previews and deterministic `metrics.warnings`
+(`TACHIE_OVERLAP`, `TACHIE_CLIPPED`, `TACHIE_DIALOG_OCCLUSION`,
+`STAGE_OVERLAY_BLOCKS_UI`, `BROKEN_STAGE_IMAGE`, `EMPTY_STAGE_BACKGROUND`).
+
 ### Step 2: Pick the scope
 
 A single chapter (deep review) or the whole project (breadth pass). Default to

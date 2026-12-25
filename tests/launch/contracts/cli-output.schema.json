@@ -92,7 +92,8 @@
             "flow.read",
             "flow.plan",
             "theme.init",
-            "theme.screenshot"
+            "theme.screenshot",
+            "review.frames"
           ]
         },
         "ok": {
@@ -3328,6 +3329,153 @@
           "properties": {
             "command": {
               "const": "theme.screenshot"
+            }
+          }
+        }
+      ]
+    },
+    "reviewFramesData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "outDir",
+        "report",
+        "motion",
+        "sampleDelayMs",
+        "frames",
+        "missingTargets",
+        "consoleErrors",
+        "summary"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outDir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "report": {
+          "type": "string",
+          "minLength": 1
+        },
+        "motion": {
+          "type": "string",
+          "enum": ["full", "reduced", "none"]
+        },
+        "sampleDelayMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "viewport",
+              "width",
+              "height",
+              "index",
+              "address",
+              "status",
+              "stage",
+              "metrics",
+              "file"
+            ],
+            "properties": {
+              "viewport": { "type": "string", "minLength": 1 },
+              "width": { "type": "integer", "minimum": 1 },
+              "height": { "type": "integer", "minimum": 1 },
+              "index": { "type": "integer", "minimum": 1 },
+              "address": {
+                "type": "object",
+                "required": ["chapterId", "nodeId"],
+                "properties": {
+                  "chapterId": { "type": "string", "minLength": 1 },
+                  "nodeId": { "type": "string", "minLength": 1 }
+                }
+              },
+              "status": { "type": "string", "minLength": 1 },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "file": { "type": "string" },
+                  "line": { "type": "integer" },
+                  "column": { "type": "integer" }
+                }
+              },
+              "stage": { "type": "object" },
+              "metrics": { "type": "object" },
+              "file": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "missingTargets": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "consoleErrors": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "summary": {
+          "type": "object",
+          "required": [
+            "totalFrames",
+            "errorCount",
+            "warningCount",
+            "brokenImageCount",
+            "overlapCount",
+            "clippedCount"
+          ],
+          "properties": {
+            "totalFrames": { "type": "integer", "minimum": 0 },
+            "errorCount": { "type": "integer", "minimum": 0 },
+            "warningCount": { "type": "integer", "minimum": 0 },
+            "brokenImageCount": { "type": "integer", "minimum": 0 },
+            "overlapCount": { "type": "integer", "minimum": 0 },
+            "clippedCount": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "reviewFramesSuccess": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "review.frames"
+            },
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/reviewFramesData"
+            },
+            "errors": {
+              "type": "array",
+              "maxItems": 0
+            }
+          }
+        }
+      ]
+    },
+    "reviewFramesFailure": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "const": "review.frames"
             }
           }
         }

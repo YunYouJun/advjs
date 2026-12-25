@@ -22,6 +22,7 @@ import { installInitCommand } from './init'
 import { installMigrateAudioCommand } from './migrate-audio'
 import { configureCliOutput, createCliError, hasWrittenCliEnvelope, writeCliFailure } from './output'
 import { installPlayCommand } from './play'
+import { installReviewCommand } from './review'
 import { installSyncCommand } from './sync'
 import { installThemeCommand } from './theme'
 import { installVoiceCommand } from './voice'
@@ -69,6 +70,7 @@ installFlowCommand(cli)
 installConfigCommand(cli)
 installInitCommand(cli)
 installPlayCommand(cli)
+installReviewCommand(cli)
 installCheckCommand(cli)
 installContextCommand(cli)
 installDebugCommand(cli)
@@ -82,6 +84,8 @@ function inferContractCommand() {
   }
   if (rawArguments[0] === 'theme')
     return rawArguments.includes('init') ? 'theme.init' : 'theme.screenshot'
+  if (rawArguments[0] === 'review')
+    return 'review.frames'
   if (rawArguments.includes('migrate-audio'))
     return 'migrate.audio'
   if (rawArguments.includes('voice')) {

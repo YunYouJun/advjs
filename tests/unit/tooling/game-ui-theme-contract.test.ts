@@ -136,6 +136,7 @@ describe('adv://theme MCP resource', () => {
       expect(resources.resources.map(resource => resource.uri)).toContain('adv://theme')
       const tools = await client.listTools()
       expect(tools.tools.map(tool => tool.name)).toContain('adv_theme_screenshot')
+      expect(tools.tools.map(tool => tool.name)).toContain('adv_stage_screenshot')
       const response = await client.readResource({ uri: 'adv://theme' })
       const data = JSON.parse((response.contents[0] as { text: string }).text)
       expect(data.schemaVersion).toBe(1)

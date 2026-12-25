@@ -98,6 +98,10 @@
     "theme.screenshot": {
       "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/themeScreenshotSuccess",
       "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/themeScreenshotFailure"
+    },
+    "review.frames": {
+      "success": "https://advjs.org/schemas/cli-output.v1.json#/$defs/reviewFramesSuccess",
+      "failure": "https://advjs.org/schemas/cli-output.v1.json#/$defs/reviewFramesFailure"
     }
   }
 }

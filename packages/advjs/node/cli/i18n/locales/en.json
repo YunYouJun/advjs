@@ -217,5 +217,20 @@
     "locale_desc": "Browser locale for the game UI (default: zh-CN)",
     "init_done": "Wrote {0} from the \"{1}\" preset; adapt it to the story, then run adv check",
     "screenshot_done": "Wrote {0} screenshot(s) to {1}"
+  },
+  "review": {
+    "desc": "Capture stage keyframes along a playable route for AI visual review",
+    "url_desc": "Review a running game preview instead of starting a dev server",
+    "route_desc": "JSON route file for branch choices and activities",
+    "out_desc": "Screenshot output directory (default: .adv/stage-review)",
+    "viewport_desc": "Viewports such as desktop,mobile or name=WIDTHxHEIGHT",
+    "target_desc": "Specific nodeId or chapterId#nodeId targets to capture",
+    "max_frames_desc": "Maximum frames captured per viewport (1-40)",
+    "motion_desc": "Motion preference during capture: full (default), reduced, or none",
+    "sample_delay_desc": "Wait time in ms before sampling each frame (0-5000)",
+    "color_scheme_desc": "Host colour-scheme preference to emulate",
+    "locale_desc": "Browser locale for the game UI (default: zh-CN)",
+    "timeout_desc": "Total capture timeout in seconds",
+    "frames_done": "Captured {0} stage review frame(s) to {1}"
   }
 }

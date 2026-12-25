@@ -231,6 +231,32 @@ pnpm exec adv export --url http://localhost:3457/ \
 ffmpeg -i dist/videos/hamster.webm -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart dist/videos/hamster.mp4
 ```
 
+## `adv review frames`
+
+沿可玩路线（支持 `--route` 与 `--target`）在多视口下截取舞台关键帧，默认保留完整动态效果（`--motion full`）以便观察 `fx` 滤镜、镜头推拉、震屏与闪光，并输出几何诊断 JSON（立绘重叠率、裁切率、对白遮挡、舞台遮罩阻挡 UI、断图、空背景与控制台报错）及对应源码位置。
+
+```bash
+# 使用项目预览服务器自动走查桌面与移动端
+adv review frames --viewport desktop,mobile --json
+
+# 针对正在运行的游戏预览与指定分支路线采样
+adv review frames --url http://127.0.0.1:3333 --route export.json --target ch1#node-3 --motion full --sample-delay 300
+```
+
+| 参数             | 默认值              | 说明                                                                |
+| ---------------- | ------------------- | ------------------------------------------------------------------- |
+| `--url`          | 启动本地预览服务器  | 审查正在运行的游戏预览地址                                          |
+| `--route`        | 默认选第一个选项    | JSON 路线文件，按顺序消费分支选项或活动                             |
+| `--out`          | `.adv/stage-review` | 截图 PNG 与 `report.json` 输出目录                                  |
+| `--viewport`     | `desktop,mobile`    | 视口列表，支持 `desktop`、`mobile`、`narrow` 或 `name=WIDTHxHEIGHT` |
+| `--target`       | 自动选取关键帧      | 指定要截取的 `nodeId` 或 `chapterId#nodeId`                         |
+| `--max-frames`   | `12`                | 每个视口最多截取帧数（1–40）                                        |
+| `--motion`       | `full`              | 动态效果偏好：`full`、`reduced` 或 `none`                           |
+| `--sample-delay` | `250`               | 每帧采样前等待毫秒数（0–5000）                                      |
+| `--color-scheme` | 浏览器默认          | 模拟 `light` 或 `dark` 配色偏好                                     |
+| `--locale`       | `zh-CN`             | 浏览器语言                                                          |
+| `--timeout`      | `90`                | 总采样超时秒数                                                      |
+
 ## `adv config`
 
 将游戏配置合并为单个 `.adv.json` 文件，便于分发或 CDN 部署。

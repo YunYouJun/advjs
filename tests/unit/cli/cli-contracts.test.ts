@@ -74,6 +74,7 @@ describe('launch CLI contracts', () => {
       'flow.plan',
       'theme.init',
       'theme.screenshot',
+      'review.frames',
     ])
     expect(ADV_ERROR_CODES).toEqual([
       'ADV_USAGE',

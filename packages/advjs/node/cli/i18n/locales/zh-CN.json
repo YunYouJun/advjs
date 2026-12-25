@@ -217,5 +217,20 @@
     "locale_desc": "游戏 UI 的浏览器语言（默认：zh-CN）",
     "init_done": "已按「{1}」预设写入 {0}；请结合故事调整后运行 adv check",
     "screenshot_done": "已写入 {0} 张截图到 {1}"
+  },
+  "review": {
+    "desc": "沿可玩路线截取舞台关键帧并输出几何诊断，供 AI 视觉自审",
+    "url_desc": "审查正在运行的游戏预览地址，而不是启动开发服务器",
+    "route_desc": "用于分支选项与活动的 JSON 路线文件",
+    "out_desc": "截图输出目录（默认：.adv/stage-review）",
+    "viewport_desc": "视口，支持 desktop,mobile 或 name=WIDTHxHEIGHT",
+    "target_desc": "指定要截取的 nodeId 或 chapterId#nodeId",
+    "max_frames_desc": "每个视口最多截取帧数（1–40）",
+    "motion_desc": "采样时的动态效果偏好：full（默认）、reduced 或 none",
+    "sample_delay_desc": "每帧采样前等待毫秒数（0–5000）",
+    "color_scheme_desc": "模拟的宿主配色偏好",
+    "locale_desc": "游戏 UI 的浏览器语言（默认：zh-CN）",
+    "timeout_desc": "总采样超时（秒）",
+    "frames_done": "已输出 {0} 张舞台审查关键帧到 {1}"
   }
 }

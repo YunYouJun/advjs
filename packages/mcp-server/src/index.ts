@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { basename, join, relative } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { analyzeBranches, analyzeCoverage } from '@advjs/core'
 import { parseAst, parseCharacterMd, stringifyCharacterMd } from '@advjs/parser'
@@ -497,6 +497,95 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
               ? [
                   { type: 'text' as const, text: `${shot.viewport} / ${shot.state}` },
                   { type: 'image' as const, data: shot.inline, mimeType: 'image/jpeg' },
+                ]
+              : []),
+          ],
+        }
+      }
+      catch (error) {
+        return { content: [{ type: 'text' as const, text: error instanceof Error ? error.message : String(error) }], isError: true }
+      }
+    },
+  )
+
+  server.tool(
+    'adv_stage_screenshot',
+    'Play a real story route (with full motion enabled by default), capture stage keyframes at desktop and mobile viewports, compute deterministic layout diagnostics (tachie overlap, clipping, dialog occlusion, overlay blocking UI, broken images, console errors), map frames to script source locations, and return structured JSON plus inline JPEG previews.',
+    {
+      url: z.string().url().optional().describe('Use a running game preview instead of starting one'),
+      routePath: z.string().optional().describe('Project-relative path to a JSON route file for choices/activities'),
+      viewports: z.array(z.string()).optional().describe('Viewports such as "desktop", "mobile", "desktop=1280x720", or "390x844"'),
+      targets: z.array(z.string()).optional().describe('Specific nodeId or chapterId#nodeId targets to capture'),
+      maxFrames: z.number().int().min(1).max(24).default(8).describe('Maximum frames per viewport'),
+      motion: z.enum(['full', 'reduced', 'none']).default('full').describe('Motion preference during capture'),
+      sampleDelayMs: z.number().int().min(0).max(5000).default(250).describe('Delay in ms before sampling each keyframe'),
+      colorScheme: z.enum(['light', 'dark']).optional().describe('Host colour-scheme preference to emulate'),
+      images: z.boolean().default(true).describe('Return inline JPEG previews in the result'),
+    },
+    async ({
+      url,
+      routePath,
+      viewports,
+      targets,
+      maxFrames,
+      motion,
+      sampleDelayMs,
+      colorScheme,
+      images,
+    }: {
+      url?: string
+      routePath?: string
+      viewports?: string[]
+      targets?: string[]
+      maxFrames: number
+      motion: 'full' | 'reduced' | 'none'
+      sampleDelayMs: number
+      colorScheme?: 'light' | 'dark'
+      images: boolean
+    }) => {
+      try {
+        const { captureStageReviewFrames, parseRoute, parseStageReviewViewports } = await import('advjs')
+        let route
+        if (routePath) {
+          const resolvedRoot = resolve(cwd)
+          const resolvedRoute = resolve(resolvedRoot, routePath)
+          const relRoute = relative(resolvedRoot, resolvedRoute)
+          if (!relRoute || relRoute.startsWith('..') || isAbsolute(relRoute))
+            throw new Error(`routePath must stay within the project directory: ${routePath}`)
+          route = parseRoute(JSON.parse(readFileSync(resolvedRoute, 'utf-8')))
+        }
+        const result = await captureStageReviewFrames({
+          cwd,
+          url,
+          route,
+          viewports: parseStageReviewViewports(viewports),
+          targets,
+          maxFrames,
+          motion,
+          sampleDelayMs,
+          colorScheme,
+          inline: images,
+        })
+        const summary = {
+          outDir: relative(cwd, result.outDir),
+          report: relative(cwd, result.report),
+          motion: result.motion,
+          sampleDelayMs: result.sampleDelayMs,
+          frames: result.frames.map(({ inline: _inline, ...frame }) => ({
+            ...frame,
+            file: relative(cwd, frame.file),
+          })),
+          missingTargets: result.missingTargets,
+          consoleErrors: result.consoleErrors,
+          summary: result.summary,
+        }
+        return {
+          content: [
+            { type: 'text' as const, text: JSON.stringify(summary, null, 2) },
+            ...result.frames.flatMap(frame => frame.inline
+              ? [
+                  { type: 'text' as const, text: `${frame.viewport} / ${frame.address.chapterId}#${frame.address.nodeId} (${frame.metrics.warnings.length} warnings)` },
+                  { type: 'image' as const, data: frame.inline, mimeType: 'image/jpeg' },
                 ]
               : []),
           ],

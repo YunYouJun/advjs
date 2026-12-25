@@ -25,4 +25,5 @@ export * from './markdown'
 export * from './options'
 
 export * from './project'
+export * from './review'
 export * from './utils'

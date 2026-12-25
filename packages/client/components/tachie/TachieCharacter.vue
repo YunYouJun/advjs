@@ -84,6 +84,8 @@ const spriteStyle = computed(() => {
 <template>
   <div
     class="tachie-slot"
+    :data-character-id="characterId"
+    :data-tachie-status="tachie.status || 'default'"
     :data-position="tachie.position ?? 'center'"
     :class="[motionClass, { 'has-sprite': Boolean(curTachie?.sprite), 'is-leaving': leaving, 'is-instant': instant }]"
     :style="wrapperStyle"

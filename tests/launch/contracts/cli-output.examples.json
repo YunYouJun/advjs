@@ -952,5 +952,79 @@
         }
       ]
     }
+  },
+  "review.frames": {
+    "success": {
+      "schemaVersion": 1,
+      "command": "review.frames",
+      "ok": true,
+      "data": {
+        "url": "http://127.0.0.1:4300",
+        "outDir": ".adv/stage-review",
+        "report": ".adv/stage-review/report.json",
+        "motion": "full",
+        "sampleDelayMs": 250,
+        "frames": [
+          {
+            "viewport": "desktop",
+            "width": 1280,
+            "height": 720,
+            "index": 1,
+            "address": {
+              "chapterId": "ch1",
+              "nodeId": "node-1"
+            },
+            "status": "playing",
+            "source": {
+              "file": "adv/chapters/ch1.adv.md",
+              "line": 12,
+              "column": 1
+            },
+            "stage": {
+              "background": "classroom",
+              "cg": "",
+              "tachies": {}
+            },
+            "metrics": {
+              "fxPreset": "none",
+              "cameraTransform": "none",
+              "cameraShaking": false,
+              "flashVisible": false,
+              "dialogOccludedByStage": false,
+              "brokenImages": [],
+              "tachies": [],
+              "tachieOverlaps": [],
+              "warnings": []
+            },
+            "file": ".adv/stage-review/desktop/01-ch1-node-1.png"
+          }
+        ],
+        "missingTargets": [],
+        "consoleErrors": [],
+        "summary": {
+          "totalFrames": 1,
+          "errorCount": 0,
+          "warningCount": 0,
+          "brokenImageCount": 0,
+          "overlapCount": 0,
+          "clippedCount": 0
+        }
+      },
+      "warnings": [],
+      "errors": []
+    },
+    "failure": {
+      "schemaVersion": 1,
+      "command": "review.frames",
+      "ok": false,
+      "data": null,
+      "warnings": [],
+      "errors": [
+        {
+          "code": "ADV_USAGE",
+          "message": "Stage review screenshots need Playwright. Install it in the project with \"npm i -D playwright\" and run \"npx playwright install chromium\"."
+        }
+      ]
+    }
   }
 }

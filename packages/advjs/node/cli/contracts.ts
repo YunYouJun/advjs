@@ -27,6 +27,7 @@ export const ADV_CLI_COMMANDS = [
   'flow.plan',
   'theme.init',
   'theme.screenshot',
+  'review.frames',
 ] as const
 
 export type AdvCliCommand = typeof ADV_CLI_COMMANDS[number]
