@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { validateTarget } from '../../../packages/advjs/node/cli/export'
 import {
   extractChapterMarkers,
+  extractEditMarkers,
   extractSubtitleCues,
   generateAss,
   generateEdl,
@@ -199,5 +200,22 @@ describe('video export post-production sidecars', () => {
     await expect(execute(process.execPath, [cliEntry, 'export', '--json'])).rejects.toMatchObject({
       stdout: expect.stringContaining('"ADV_USAGE"'),
     })
+  })
+
+  it('omits instantaneous entered scene stops from subtitles while preserving chapter-entry scene markers', () => {
+    const rec: ExecutionRecord = {
+      ...sampleRecord(5000),
+      timeline: [
+        { elapsedMs: 0, chapter: 'ch1', node: 's1', status: 'entered', kind: 'scene', text: '屋顶 · 黄昏 · 外景' },
+        { elapsedMs: 0, chapter: 'ch1', node: 'd1', status: 'playing', kind: 'dialog', speaker: '小云', text: '看夕阳。' },
+      ],
+    }
+    const cues = extractSubtitleCues(rec)
+    expect(cues).toHaveLength(1)
+    expect(cues[0].text).toBe('看夕阳。')
+
+    const markers = extractEditMarkers(rec)
+    expect(markers.some(m => m.kind === 'chapter' && m.note === 'ch1/s1')).toBe(true)
+    expect(markers.some(m => m.kind === 'scene' && m.label === '屋顶 · 黄昏 · 外景')).toBe(true)
   })
 })

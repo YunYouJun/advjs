@@ -125,6 +125,10 @@ export function validateSegment(input: ValidateSegmentInput): StoryProblem[] {
     problems.push({ code: 'segment/text-length', message: `Narration and dialogue together are at most ${limits.text} characters; this has ${text}.` })
 
   const { min, max, optional } = mode.choices
+  const hasPlayableNode = nodes.some(node => node.kind === 'dialog' || node.kind === 'narration' || node.kind === 'text')
+  const explicitEndNodes = nodes.filter(node => node.kind === 'end' && !node.id.startsWith('end'))
+  if (!input.last && explicitEndNodes.length > 0)
+    problems.push({ code: 'segment/early-end', message: 'Do not include an explicit `type: end` block in a non-final segment.', line: lineOf(explicitEndNodes[0]) })
   if (input.last) {
     if (choiceNodes.length > 0)
       problems.push({ code: 'segment/choices-forbidden', message: 'This is the final segment; do not include any choices.', line: lineOf(choiceNodes[0]) })
@@ -135,6 +139,8 @@ export function validateSegment(input: ValidateSegmentInput): StoryProblem[] {
   else if (!choiceNodes.length) {
     if (!optional)
       problems.push({ code: 'segment/choices-missing', message: `End with ${min}–${max} choices, each on its own "- " line.` })
+    else if (!hasPlayableNode)
+      problems.push({ code: 'segment/empty-body', message: 'Write at least one narration or dialogue line so the segment is playable.' })
   }
   else {
     const node = choiceNodes[0]

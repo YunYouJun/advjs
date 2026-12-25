@@ -88,21 +88,23 @@ function openSettings() {
     </div>
     <span v-else-if="status === 'sample'" class="h-chip sample-note">{{ t.sample.note }}</span>
 
-    <div v-if="run?.quotaPrompt.value" class="quota-banner" role="alert">
-      <span>{{ t.quota.prompt(run.segments.value.length, tokens?.total ?? 0) }}</span>
-      <button type="button" class="h-chip" @click="run?.acknowledgeQuota()">
-        {{ t.quota.continue }}
-      </button>
-      <button type="button" class="h-chip" @click="run?.finish()">
-        {{ t.quota.stop }}
-      </button>
-    </div>
+    <div v-if="run?.quotaPrompt.value || run?.storageLimitReached.value" class="banner-stack">
+      <div v-if="run?.quotaPrompt.value" class="quota-banner" role="alert">
+        <span>{{ t.quota.prompt(run.segments.value.length, tokens?.total ?? 0) }}</span>
+        <button type="button" class="h-chip" @click="run?.acknowledgeQuota()">
+          {{ t.quota.continue }}
+        </button>
+        <button type="button" class="h-chip" @click="run?.finish()">
+          {{ t.quota.stop }}
+        </button>
+      </div>
 
-    <div v-if="run?.storageLimitReached.value" class="storage-note" role="status">
-      <span>{{ t.storage.tooLarge }}</span>
-      <button type="button" class="h-chip" @click="run?.exportProjectZip()">
-        {{ t.exportZip }}
-      </button>
+      <div v-if="run?.storageLimitReached.value" class="storage-note" role="status">
+        <span>{{ t.storage.tooLarge }}</span>
+        <button type="button" class="h-chip" @click="run?.exportProjectZip()">
+          {{ t.exportZip }}
+        </button>
+      </div>
     </div>
 
     <div v-if="canFreeInput" class="free-input-slot">
@@ -318,13 +320,19 @@ function openSettings() {
   pointer-events: none;
 }
 
-.quota-banner,
-.storage-note {
+.banner-stack {
   position: absolute;
   top: 136px;
   left: 24px;
   right: 24px;
-  z-index: 6;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quota-banner,
+.storage-note {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

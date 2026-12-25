@@ -149,8 +149,58 @@ export function useAssetGenerationReview() {
     }
   }
 
+  function localAssetRootDir(files: Readonly<Record<string, string>>, manifestPath: string): string {
+    try {
+      const parsed = JSON.parse(files[manifestPath] ?? '{}') as Record<string, unknown>
+      const profiles = parsed.profiles as Record<string, Record<string, unknown>> | undefined
+      const localRoot = profiles?.local?.provider === 'project' ? profiles.local.root : undefined
+      if (typeof localRoot === 'string' && localRoot.trim())
+        return localRoot.replace(/^\.\//u, '').replace(/\/+$/u, '')
+    }
+    catch {
+      // Fall back to default content root assets directory.
+    }
+    return `${contentRootDir()}/assets`
+  }
+
+  async function verifyCandidateBlob(workspace: NonNullable<typeof projectStore.workspace>, candidate: { path: string, sha256: string, bytes: number }) {
+    if (!workspace.readAsset)
+      return undefined
+    const blob = await workspace.readAsset(candidate.path)
+    const buffer = await blob.arrayBuffer()
+    const digest = await sha256Hex(buffer)
+    if (digest !== candidate.sha256 || buffer.byteLength !== candidate.bytes)
+      throw new Error(`Candidate changed after ingestion: ${candidate.path}`)
+    return { blob, buffer, digest }
+  }
+
   async function acceptCandidate(candidateId: string) {
-    return await runWrites((files, entry) => [planTaskAcceptanceWrite(files, entry.path, entry.task, candidateId)])
+    const files = projectStore.project?.files
+    const entry = selectedEntry.value
+    const workspace = projectStore.workspace
+    if (!files || !entry || entry.validationErrors.length)
+      return false
+    const candidate = entry.task.candidates.find(item => item.id === candidateId)
+    if (!candidate) {
+      error.value = `Candidate not found: ${candidateId}`
+      return false
+    }
+    busy.value = true
+    error.value = ''
+    try {
+      if (workspace?.readAsset)
+        await verifyCandidateBlob(workspace, candidate)
+      const write = planTaskAcceptanceWrite(files, entry.path, entry.task, candidateId)
+      await projectStore.writeProjectFiles([write], workspace)
+      return true
+    }
+    catch (cause) {
+      error.value = cause instanceof Error ? cause.message : String(cause)
+      return false
+    }
+    finally {
+      busy.value = false
+    }
   }
 
   async function rejectCandidate(candidateId: string, reason = 'Rejected in Editor review') {
@@ -162,11 +212,19 @@ export function useAssetGenerationReview() {
   }
 
   async function registerAccepted(options: { replaceExisting?: boolean } = {}) {
-    const files = projectStore.project?.files
+    const projectSnapshot = projectStore.project
+    const files = projectSnapshot?.files
+    const sourceMap = projectSnapshot?.compilation.sourceMap
+    const projectId = projectSnapshot?.compilation.project.id
+    const catalogId = projectSnapshot?.compilation.project.assets?.id ?? projectId ?? 'project'
     const entry = selectedEntry.value
     const workspace = projectStore.workspace
     if (!files || !entry || entry.validationErrors.length)
       return false
+    if (projectId && entry.task.projectId !== projectId) {
+      error.value = `Task belongs to project "${entry.task.projectId}", not "${projectId}".`
+      return false
+    }
     const accepted = entry.task.candidates.find(candidate => candidate.status === 'accepted')
     if (!accepted) {
       error.value = `Task "${entry.task.id}" has no accepted candidate to register`
@@ -176,7 +234,8 @@ export function useAssetGenerationReview() {
       error.value = 'Current workspace does not support publishing candidate asset bytes.'
       return false
     }
-    const existing = findExistingManifestAsset(files, manifestRootPath(), entry.task.assetId)
+    const manifestPath = manifestRootPath()
+    const existing = findExistingManifestAsset(files, manifestPath, entry.task.assetId)
     if (existing && !options.replaceExisting) {
       error.value = `Asset "${entry.task.assetId}" already exists (${existing.path}). Confirm replacement explicitly to overwrite it.`
       return false
@@ -184,19 +243,19 @@ export function useAssetGenerationReview() {
 
     busy.value = true
     error.value = ''
+    let importedAssetPath: string | undefined
+    let importedBlob: Blob | undefined
+    let metadataCommitted = false
     try {
-      const blob = await workspace.readAsset(accepted.path)
-      const buffer = await blob.arrayBuffer()
-      const digest = await sha256Hex(buffer)
-      if (digest !== accepted.sha256 || buffer.byteLength !== accepted.bytes) {
-        throw new Error(`Candidate changed after ingestion: ${accepted.path}`)
-      }
+      const verified = await verifyCandidateBlob(workspace, accepted)
+      if (!verified)
+        throw new Error(`Unable to read candidate asset: ${accepted.path}`)
+      const { blob, buffer, digest } = verified
       const extension = extensionForAsset(accepted.mimeType || blob.type, accepted.path)
       const assetRelativePath = computePublishedAssetRelativePath(entry.task, digest, extension)
-      const rootDir = contentRootDir()
-      const assetProjectPath = `${rootDir}/assets/${assetRelativePath}`
+      const assetRoot = localAssetRootDir(files, manifestPath)
+      const assetProjectPath = `${assetRoot}/${assetRelativePath}`
 
-      const sourceMap = projectStore.project?.compilation.sourceMap
       const scenePath = entry.task.kind === 'background' && entry.task.sceneId
         ? sourceMap?.scenes?.[entry.task.sceneId]
         : undefined
@@ -210,8 +269,8 @@ export function useAssetGenerationReview() {
 
       const writes = planTaskRegistrationWrites({
         files,
-        rootPath: manifestRootPath(),
-        catalogId: projectStore.project?.compilation.project.assets?.id ?? projectStore.project?.compilation.project.id ?? 'project',
+        rootPath: manifestPath,
+        catalogId,
         taskPath: entry.path,
         task: entry.task,
         assetRelativePath,
@@ -221,11 +280,31 @@ export function useAssetGenerationReview() {
         replaceExisting: options.replaceExisting ?? false,
       })
 
-      await workspace.importAsset(assetProjectPath, new Blob([buffer], { type: accepted.mimeType || blob.type || 'image/png' }))
-      await projectStore.writeProjectFiles(writes)
+      const publishedBlob = new Blob([buffer], { type: accepted.mimeType || blob.type || 'image/png' })
+      // Reuse already-published identical bytes on retry instead of failing import.
+      let alreadyPublishedIdentical = false
+      try {
+        const existingBlob = await workspace.readAsset(assetProjectPath)
+        const existingBuffer = await existingBlob.arrayBuffer()
+        if (existingBuffer.byteLength === buffer.byteLength && await sha256Hex(existingBuffer) === digest)
+          alreadyPublishedIdentical = true
+      }
+      catch {
+        // Not yet published; proceed to import below.
+      }
+      if (!alreadyPublishedIdentical) {
+        await workspace.importAsset(assetProjectPath, publishedBlob)
+        importedAssetPath = assetProjectPath
+        importedBlob = publishedBlob
+      }
+      await projectStore.writeProjectFiles(writes, workspace)
+      metadataCommitted = true
       return true
     }
     catch (cause) {
+      if (!metadataCommitted && importedAssetPath && importedBlob && workspace.removeImportedAsset) {
+        await workspace.removeImportedAsset(importedAssetPath, importedBlob).catch(() => {})
+      }
       error.value = cause instanceof Error ? cause.message : String(cause)
       return false
     }

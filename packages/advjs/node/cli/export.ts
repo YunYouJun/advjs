@@ -518,10 +518,10 @@ async function exportVideo(options: Options) {
         }
       }
       else {
-        const startedAt = Date.now()
         const finishVideo = mode === 'realtime'
           ? await startCapture(page, raw, error => controller.abort(error))
           : undefined
+        let captureStartedAt = finishVideo ? Date.now() : 0
         if (stems) {
           await page.waitForFunction(() => {
             const host = window as any
@@ -535,12 +535,14 @@ async function exportVideo(options: Options) {
         const finishFrames = mode === 'frames' && framesTempDir
           ? await startFrameCapture(page, framesTempDir, fps, signal)
           : undefined
+        if (!captureStartedAt)
+          captureStartedAt = Date.now()
 
         if (start)
           await page.locator(start).click()
         else if (!await page.evaluate(() => (window as any).$adv.$audio.unlock()))
           throw new Error('Cannot unlock player audio. Use --start from the title page.')
-        playback = await playRoute(page, steps, delay, signal, until, { collectRecord: shouldCollectRecord, startedAt })
+        playback = await playRoute(page, steps, delay, signal, until, { collectRecord: shouldCollectRecord, startedAt: captureStartedAt })
         if (finishFrames) {
           const frames = await finishFrames()
           frameCount = frames.frameCount
@@ -551,7 +553,7 @@ async function exportVideo(options: Options) {
           await finishStems()
         if (finishVideo)
           await finishVideo()
-        durationMs = Math.max(1, Date.now() - startedAt)
+        durationMs = Math.max(1, Date.now() - captureStartedAt)
       }
     }
     finally {

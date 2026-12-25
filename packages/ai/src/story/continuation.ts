@@ -64,9 +64,21 @@ export function prepareContinuationSeed(
   })()
 
   if (!Object.keys(files).some(path => /^adv\/chapters\/unwritten\//.test(path))) {
-    const returnTarget = entryChapter ? `${entryChapter}#start` : undefined
-    files['adv/chapters/unwritten/01.adv.md'] = returnTarget
-      ? unwrittenChapter(locale).replace('start#start', returnTarget)
+    const entryAnchor = (() => {
+      if (!entryChapter)
+        return undefined
+      const chapterFiles = Object.keys(files)
+        .filter(path => path.startsWith(`adv/chapters/${entryChapter}/`) && path.endsWith('.adv.md'))
+        .sort()
+      for (const path of chapterFiles) {
+        const match = files[path]?.match(/\{#([\w-]+)\}/)
+        if (match)
+          return `${entryChapter}#${match[1]}`
+      }
+      return `${entryChapter}#${entryChapter}`
+    })()
+    files['adv/chapters/unwritten/01.adv.md'] = entryAnchor
+      ? unwrittenChapter(locale).replace('start#start', entryAnchor)
       : unwrittenChapter(locale)
   }
 

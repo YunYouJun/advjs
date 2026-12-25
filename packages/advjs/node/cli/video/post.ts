@@ -167,6 +167,9 @@ export function extractSubtitleCues(record: ExecutionRecord, options: PostProduc
       continue
     if (stop.kind && SKIP_SUBTITLE_KINDS.has(stop.kind))
       continue
+    // Instantaneous scene traversals logged at the same timestamp as the following line belong in edit markers, not 1ms subtitle cues.
+    if (stop.kind === 'scene' && stop.status === 'entered')
+      continue
     const startMs = clampMs(stop.elapsedMs)
     const nextElapsed = timeline[i + 1]?.elapsedMs
     let endMs = nextElapsed !== undefined ? clampMs(nextElapsed) : Math.max(startMs + 1, totalDurationMs)
@@ -238,7 +241,7 @@ export function extractEditMarkers(record: ExecutionRecord): EditMarker[] {
         note: `${stop.chapter}/${stop.node}`,
       })
     }
-    else if (stop.kind === 'scene' && stop.text?.trim()) {
+    if (stop.kind === 'scene' && stop.text?.trim()) {
       markers.push({
         kind: 'scene',
         timeMs: clampMs(stop.elapsedMs),

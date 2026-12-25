@@ -232,4 +232,55 @@ type: end
     const errors = result.diagnostics.filter(d => d.code === 'ADV_MYSTERY_UNOBTAINABLE_CLUE')
     expect(errors.map(d => d.clueId)).toEqual(['clue_key'])
   })
+
+  it('allows zero-satisfied comparisons, preserves case-sensitive flag paths, matches nested clues.* with dossiers, and handles malformed metadata', async () => {
+    const zeroResult = await analyzeFiles({
+      'adv.config.json': '{"format":"adv-md","root":"./adv"}',
+      'adv/settings/game.json': JSON.stringify({
+        title: 'Zero Comparison Mystery',
+        entryChapterId: 'ch1',
+        variables: { clue_count: 0, clue_key: true, clue_Key: false, clues: { note: true } },
+      }),
+      'adv/characters/suspect.character.md': `---
+id: suspect
+name: Suspect
+attributes:
+  template: mystery
+  mystery:
+    clues:
+      - note
+      - 123
+---
+`,
+      'adv/chapters/ch1/01.adv.md': `## Start {#start}
+
+- [Always open at zero](#finale)
+
+  \`\`\`yaml
+  when: clue_count >= 0 && clue_count < 2
+  \`\`\`
+
+- [Case-sensitive missing flag](#finale)
+
+  \`\`\`yaml
+  when: clue_Key == true
+  \`\`\`
+
+- [Use nested clue](#finale)
+
+  \`\`\`yaml
+  when: clues.note == true
+  \`\`\`
+
+## Finale {#finale}
+
+\`\`\`yaml
+type: end
+\`\`\`
+`,
+    })
+    const errors = zeroResult.diagnostics.filter(d => d.code === 'ADV_MYSTERY_UNOBTAINABLE_CLUE')
+    expect(errors.map(d => d.clueId)).toEqual(['clue_Key'])
+    expect(zeroResult.diagnostics.some(d => d.code === 'ADV_MYSTERY_UNUSED_DECLARED_CLUE' && d.clueId === 'note')).toBe(false)
+  })
 })

@@ -106,31 +106,33 @@ function openSettings() {
       </button>
     </nav>
 
-    <div v-if="forkCandidate" class="banner" role="dialog" :aria-label="t.life.forkAction(forkCandidate.age)">
-      <span>{{ t.life.forkPrompt(forkCandidate.age) }}</span>
-      <button type="button" class="lf-chip is-primary" @click="confirmFork">
-        {{ t.life.forkAction(forkCandidate.age) }}
-      </button>
-      <button type="button" class="lf-chip" @click="forkCandidate = undefined">
-        {{ t.life.forkCancel }}
-      </button>
-    </div>
+    <div v-if="forkCandidate || run?.quotaPrompt.value || run?.storageLimitReached.value" class="banner-stack">
+      <div v-if="forkCandidate" class="banner" role="dialog" :aria-label="t.life.forkAction(forkCandidate.age)">
+        <span>{{ t.life.forkPrompt(forkCandidate.age) }}</span>
+        <button type="button" class="lf-chip is-primary" @click="confirmFork">
+          {{ t.life.forkAction(forkCandidate.age) }}
+        </button>
+        <button type="button" class="lf-chip" @click="forkCandidate = undefined">
+          {{ t.life.forkCancel }}
+        </button>
+      </div>
 
-    <div v-if="run?.quotaPrompt.value" class="banner" role="alert">
-      <span>{{ t.quota.prompt(segments.length, tokens?.total ?? 0) }}</span>
-      <button type="button" class="lf-chip is-primary" @click="run?.acknowledgeQuota()">
-        {{ t.quota.continue }}
-      </button>
-      <button type="button" class="lf-chip" @click="run?.finish()">
-        {{ t.quota.stop }}
-      </button>
-    </div>
+      <div v-if="run?.quotaPrompt.value" class="banner" role="alert">
+        <span>{{ t.quota.prompt(segments.length, tokens?.total ?? 0) }}</span>
+        <button type="button" class="lf-chip is-primary" @click="run?.acknowledgeQuota()">
+          {{ t.quota.continue }}
+        </button>
+        <button type="button" class="lf-chip" @click="run?.finish()">
+          {{ t.quota.stop }}
+        </button>
+      </div>
 
-    <div v-if="run?.storageLimitReached.value" class="banner" role="status">
-      <span>{{ t.storage.tooLarge }}</span>
-      <button type="button" class="lf-chip" @click="run?.exportProjectZip()">
-        {{ t.exportZip }}
-      </button>
+      <div v-if="run?.storageLimitReached.value" class="banner" role="status">
+        <span>{{ t.storage.tooLarge }}</span>
+        <button type="button" class="lf-chip" @click="run?.exportProjectZip()">
+          {{ t.exportZip }}
+        </button>
+      </div>
     </div>
 
     <div class="window-slot" aria-live="polite">
@@ -410,12 +412,18 @@ function openSettings() {
   border-color: #2f5e4e;
 }
 
-.banner {
+.banner-stack {
   position: absolute;
   top: 136px;
   left: 16px;
   right: 16px;
-  z-index: 7;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.banner {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

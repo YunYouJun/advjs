@@ -15,6 +15,10 @@ const writing = computed(() => run.value?.writing.value)
 const canFreeInput = computed(() => status.value === 'playing' && choices.value.length > 0 && chapterId.value === run.value?.openChapter.value)
 const canRewrite = computed(() => status.value === 'playing' && (run.value?.segments.value.length ?? 0) > 0)
 const fallbackHere = computed(() => run.value?.segments.value.find(seg => seg.chapterId === chapterId.value)?.fallback)
+const tokens = computed(() => {
+  const usage = run.value?.usage.value
+  return usage && { total: usage.promptTokens + usage.completionTokens, estimated: usage.estimated }
+})
 
 function openSettings() {
   ai.settingsOpen.value = true
@@ -35,8 +39,17 @@ function openSettings() {
       </button>
     </div>
 
-    <div v-if="writing || status === 'starting' || status === 'error' || fallbackHere" class="status-slot" aria-live="polite">
-      <div v-if="writing" class="pill">
+    <div v-if="writing || status === 'starting' || status === 'error' || fallbackHere || run?.quotaPrompt.value" class="status-slot" aria-live="polite">
+      <div v-if="run?.quotaPrompt.value" class="pill" role="alert">
+        <span>{{ t.quota.prompt(run.segments.value.length, tokens?.total ?? 0) }}</span>
+        <button type="button" class="chip" @click="run?.acknowledgeQuota()">
+          {{ t.quota.continue }}
+        </button>
+        <button type="button" class="chip" @click="run?.finish()">
+          {{ t.quota.stop }}
+        </button>
+      </div>
+      <div v-else-if="writing" class="pill">
         <span>{{ writing.attempt > 1 ? t.continuation.repairing : t.continuation.writing }}</span>
         <b v-if="writing.title">· {{ writing.title }}</b>
       </div>

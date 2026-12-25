@@ -60,20 +60,19 @@ function clueIdFromVarPath(path: string): string | undefined {
   return undefined
 }
 
-function matchKey(target: string, candidates: ReadonlySet<string>): boolean {
-  const lower = normalizeClueKey(target)
+function canonicalFuzzyKey(raw: string): string {
+  const lower = normalizeClueKey(raw)
   const stripped = lower.startsWith('clues.') ? lower.slice(6) : lower
-  if (candidates.has(lower) || candidates.has(stripped))
-    return true
-  if (stripped.startsWith('clue_') && candidates.has(stripped.slice(5)))
-    return true
-  if (!stripped.startsWith('clue_') && candidates.has(`clue_${stripped}`))
-    return true
-  return false
+  return stripped.startsWith('clue_') ? stripped.slice(5) : stripped
 }
 
-function isFalsyLiteral(value: unknown): boolean {
-  return value === false || value === 0 || value === '' || value === null || value === undefined
+function matchKey(target: string, candidates: ReadonlySet<string>): boolean {
+  const targetCanon = canonicalFuzzyKey(target)
+  for (const candidate of candidates) {
+    if (canonicalFuzzyKey(candidate) === targetCanon)
+      return true
+  }
+  return false
 }
 
 function isTruthyLiteral(value: unknown): boolean {
@@ -84,6 +83,50 @@ function isTruthyLiteral(value: unknown): boolean {
   if (typeof value === 'string')
     return value.trim().length > 0
   return false
+}
+
+function evaluateComparisonAtZero(op: '==' | '!=' | '>' | '>=' | '<' | '<=', left: unknown, right: unknown): boolean | undefined {
+  if (typeof left === 'number' && typeof right === 'number') {
+    switch (op) {
+      case '==': return left === right
+      case '!=': return left !== right
+      case '>': return left > right
+      case '>=': return left >= right
+      case '<': return left < right
+      case '<=': return left <= right
+    }
+  }
+  if (typeof left === 'boolean' && typeof right === 'boolean') {
+    if (op === '==')
+      return left === right
+    if (op === '!=')
+      return left !== right
+    return undefined
+  }
+  if (op === '==')
+    return left === right
+  if (op === '!=')
+    return left !== right
+  return undefined
+}
+
+function requiresPositiveGrantForComparison(
+  op: '==' | '!=' | '>' | '>=' | '<' | '<=',
+  clueOnLeft: boolean,
+  literalValue: unknown,
+  negated: boolean,
+): boolean {
+  const zeroBaseline = typeof literalValue === 'number' ? 0 : false
+  const satisfied = evaluateComparisonAtZero(
+    op,
+    clueOnLeft ? zeroBaseline : literalValue,
+    clueOnLeft ? literalValue : zeroBaseline,
+  )
+  if (satisfied === undefined)
+    return !negated
+  const zeroMatches = negated ? !satisfied : satisfied
+  // Only require a positive grant when the un-granted baseline (0 / false) cannot satisfy the expression.
+  return !zeroMatches
 }
 
 function collectClueChecks(expr: RuntimeExpression | undefined, negated = false, out: ClueCheck[] = []): ClueCheck[] {
@@ -103,48 +146,28 @@ function collectClueChecks(expr: RuntimeExpression | undefined, negated = false,
   }
   if (expr.type === 'binary') {
     const op = expr.operator
-    if (op === '==' || op === '!=') {
-      const isEq = op === '=='
+    if (op === '==' || op === '!=' || op === '>' || op === '>=' || op === '<' || op === '<=') {
       const leftVar = expr.left.type === 'variable' ? expr.left.path.join('.') : undefined
       const rightVar = expr.right.type === 'variable' ? expr.right.path.join('.') : undefined
-      const leftLit = expr.left.type === 'literal' ? expr.left.value : undefined
-      const rightLit = expr.right.type === 'literal' ? expr.right.value : undefined
-
       if (leftVar && expr.right.type === 'literal') {
         const clueId = clueIdFromVarPath(leftVar)
         if (clueId) {
-          const expectsPositive = isEq ? isTruthyLiteral(rightLit) : isFalsyLiteral(rightLit)
-          out.push({ path: leftVar, clueId, requiresPositive: negated ? !expectsPositive : expectsPositive })
+          out.push({
+            path: leftVar,
+            clueId,
+            requiresPositive: requiresPositiveGrantForComparison(op, true, expr.right.value, negated),
+          })
           return out
         }
       }
       if (rightVar && expr.left.type === 'literal') {
         const clueId = clueIdFromVarPath(rightVar)
         if (clueId) {
-          const expectsPositive = isEq ? isTruthyLiteral(leftLit) : isFalsyLiteral(leftLit)
-          out.push({ path: rightVar, clueId, requiresPositive: negated ? !expectsPositive : expectsPositive })
-          return out
-        }
-      }
-    }
-    if (op === '>' || op === '>=') {
-      if (expr.left.type === 'variable' && expr.right.type === 'literal' && typeof expr.right.value === 'number') {
-        const path = expr.left.path.join('.')
-        const clueId = clueIdFromVarPath(path)
-        if (clueId) {
-          const requiresPositive = expr.right.value >= 0 ? !negated : false
-          out.push({ path, clueId, requiresPositive })
-          return out
-        }
-      }
-    }
-    if (op === '<' || op === '<=') {
-      if (expr.left.type === 'variable' && expr.right.type === 'literal' && typeof expr.right.value === 'number') {
-        const path = expr.left.path.join('.')
-        const clueId = clueIdFromVarPath(path)
-        if (clueId) {
-          const expectsAbsence = (op === '<=' && expr.right.value <= 0) || (op === '<' && expr.right.value <= 1)
-          out.push({ path, clueId, requiresPositive: expectsAbsence ? negated : !negated })
+          out.push({
+            path: rightVar,
+            clueId,
+            requiresPositive: requiresPositiveGrantForComparison(op, false, expr.left.value, negated),
+          })
           return out
         }
       }
@@ -181,13 +204,12 @@ function inspectActions(
     const fromPath = clueIdFromVarPath(key)
     if (fromPath) {
       onClueSeen()
-      const normalizedPath = normalizeClueKey(key)
       if (
         (action.type === 'variables/set' && isTruthyGrant(action.args?.value))
         || action.type === 'variables/toggle'
         || (action.type === 'variables/increment' && isPositiveIncrement(action))
       ) {
-        grantedFlagPaths.set(normalizedPath, key)
+        grantedFlagPaths.set(key, key)
       }
       continue
     }
@@ -230,22 +252,28 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
 
     const file = input.characterFiles?.[character.id] ?? `adv/characters/${character.id}.character.md`
     const charClues = new Set<string>()
-    for (const raw of mystery?.clues ?? []) {
+    const rawClues = Array.isArray(mystery?.clues) ? mystery.clues : []
+    for (const raw of rawClues) {
+      if (typeof raw !== 'string')
+        continue
       const label = raw.trim()
       if (!label)
         continue
-      const key = normalizeClueKey(label)
+      const key = canonicalFuzzyKey(label)
       charClues.add(key)
       if (!declaredClues.has(key))
         declaredClues.set(key, { label, characterId: character.id, file })
     }
 
     const charHerrings = new Set<string>()
-    for (const raw of mystery?.redHerrings ?? []) {
+    const rawHerrings = Array.isArray(mystery?.redHerrings) ? mystery.redHerrings : []
+    for (const raw of rawHerrings) {
+      if (typeof raw !== 'string')
+        continue
       const label = raw.trim()
       if (!label)
         continue
-      const key = normalizeClueKey(label)
+      const key = canonicalFuzzyKey(label)
       charHerrings.add(key)
       if (!declaredRedHerrings.has(key))
         declaredRedHerrings.set(key, { label, characterId: character.id, file })
@@ -262,8 +290,11 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
       }
     }
 
-    const hasSecretOrMotive = Boolean(mystery?.secret?.trim() || mystery?.motive?.trim())
-    if (hasSecretOrMotive && !mystery?.alibi?.trim() && charClues.size === 0) {
+    const secretText = typeof mystery?.secret === 'string' ? mystery.secret.trim() : ''
+    const motiveText = typeof mystery?.motive === 'string' ? mystery.motive.trim() : ''
+    const alibiText = typeof mystery?.alibi === 'string' ? mystery.alibi.trim() : ''
+    const hasSecretOrMotive = Boolean(secretText || motiveText)
+    if (hasSecretOrMotive && !alibiText && charClues.size === 0) {
       diagnostics.push({
         code: 'ADV_MYSTERY_EMPTY_SUSPECT_DOSSIER',
         severity: 'warning',
@@ -292,7 +323,7 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
     if (CLUE_VAR_RE.test(key)) {
       markDetected()
       if (isTruthyGrant(value))
-        grantedFlagPaths.set(normalizeClueKey(key), key)
+        grantedFlagPaths.set(key, key)
     }
     else if (key === 'clues') {
       if (Array.isArray(value)) {
@@ -308,7 +339,7 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
           markDetected()
           const flagPath = `clues.${clueKey}`
           if (isTruthyGrant(flag))
-            grantedFlagPaths.set(normalizeClueKey(flagPath), flagPath)
+            grantedFlagPaths.set(flagPath, flagPath)
         }
       }
     }
@@ -317,7 +348,7 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
   const recordChecks = (expr: RuntimeExpression | undefined, file?: string, line?: number) => {
     for (const check of collectClueChecks(expr)) {
       markDetected()
-      const key = normalizeClueKey(check.path)
+      const key = check.path
       const existing = checkedFlags.get(key)
       if (!existing) {
         checkedFlags.set(key, {
@@ -373,11 +404,11 @@ export function analyzeMysteryClueLoop(input: AnalyzeMysteryInput): MysteryAnaly
   }
 
   const allGrantedFuzzy = new Set<string>([
-    ...grantedFlagPaths.keys(),
-    ...grantedInventoryClues.keys(),
+    ...[...grantedFlagPaths.keys()].map(canonicalFuzzyKey),
+    ...[...grantedInventoryClues.keys()].map(canonicalFuzzyKey),
   ])
-  const checkedKeySet = new Set(checkedFlags.keys())
-  const redHerringKeySet = new Set(declaredRedHerrings.keys())
+  const checkedKeySet = new Set([...checkedFlags.keys()].map(canonicalFuzzyKey))
+  const redHerringKeySet = new Set([...declaredRedHerrings.keys()].map(canonicalFuzzyKey))
 
   // 4. Closed-loop checks
   for (const [pathKey, info] of checkedFlags) {
