@@ -490,6 +490,74 @@
           "required": [
             "action",
             "root",
+            "batchId",
+            "taskIds",
+            "status",
+            "candidateDirectories"
+          ],
+          "properties": {
+            "action": {
+              "const": "plan"
+            },
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "batchId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "taskIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "status": {
+              "const": "planned"
+            },
+            "candidateDirectories": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "root",
+            "taskId",
+            "comparison"
+          ],
+          "properties": {
+            "action": {
+              "const": "compare"
+            },
+            "root": {
+              "type": "string",
+              "minLength": 1
+            },
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "comparison": {
+              "type": "object"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "root",
             "taskId",
             "status",
             "candidateId"

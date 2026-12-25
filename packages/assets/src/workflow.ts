@@ -1,9 +1,20 @@
 export const ADV_ASSET_GENERATION_SCHEMA_VERSION = 1 as const
 export const ADV_ASSET_GENERATION_RECEIPT_SCHEMA_VERSION = 1 as const
 
-export type AdvAssetGenerationKind = 'background'
-export type AdvAssetGenerationTaskStatus = 'planned' | 'generated' | 'reviewed' | 'accepted' | 'registered'
+export type AdvAssetGenerationKind = 'background' | 'cg' | 'character' | 'expression'
+export type AdvAssetGenerationTaskStatus
+  = | 'planned'
+    | 'running'
+    | 'unknown'
+    | 'generated'
+    | 'reviewed'
+    | 'accepted'
+    | 'registered'
+    | 'cancelled'
+    | 'failed'
 export type AdvAssetGenerationCandidateStatus = 'generated' | 'rejected' | 'accepted'
+export type AdvAssetGenerationChargeState = 'unbilled' | 'reserved' | 'settled' | 'unknown' | 'refunded'
+export type AdvAssetReferenceRole = 'identity' | 'style' | 'pose' | 'composition'
 
 export interface AdvAssetGenerationExecutor {
   id: string
@@ -15,6 +26,19 @@ export interface AdvAssetGenerationTarget {
   width: number
   height: number
   aspectRatio: string
+}
+
+export interface AdvAssetReferenceImage {
+  assetId?: string
+  path: string
+  sha256: string
+  role?: AdvAssetReferenceRole
+}
+
+export interface AdvAssetGenerationBudget {
+  maxCandidates: number
+  maxCostMicros?: number
+  allowUnknownCost: boolean
 }
 
 export interface AdvAssetGenerationCandidate {
@@ -35,7 +59,8 @@ export interface AdvAssetGenerationCandidate {
 export interface AdvAssetGenerationRegistration {
   assetPath: string
   manifestPath: string
-  scenePath: string
+  scenePath?: string
+  characterPath?: string
   receiptPath: string
   registeredAt: string
 }
@@ -45,7 +70,11 @@ export interface AdvAssetGenerationTask {
   id: string
   projectId: string
   kind: AdvAssetGenerationKind
-  sceneId: string
+  sceneId?: string
+  cgId?: string
+  characterId?: string
+  expression?: string
+  batchId?: string
   assetId: string
   prompt: string
   promptVersion?: string
@@ -55,18 +84,50 @@ export interface AdvAssetGenerationTask {
   updatedAt: string
   candidates: AdvAssetGenerationCandidate[]
   registration?: AdvAssetGenerationRegistration
+  referenceImages?: AdvAssetReferenceImage[]
+  budget?: AdvAssetGenerationBudget
+  chargeState?: AdvAssetGenerationChargeState
+  idempotencyKey?: string
+  inputFingerprint?: string
+  remoteJobId?: string
+  errorCode?: string
+  cancelledAt?: string
+  cancelReason?: string
 }
 
 export interface CreateAdvAssetGenerationTaskInput {
   id: string
   projectId: string
-  sceneId: string
+  kind?: AdvAssetGenerationKind
+  sceneId?: string
+  cgId?: string
+  characterId?: string
+  expression?: string
+  batchId?: string
   assetId?: string
   prompt: string
   promptVersion?: string
   width: number
   height: number
   createdAt: string
+  referenceImages?: AdvAssetReferenceImage[]
+  budget?: AdvAssetGenerationBudget
+  idempotencyKey?: string
+  inputFingerprint?: string
+}
+
+export interface CreateAdvExpressionBatchInput {
+  projectId: string
+  batchId: string
+  characterId: string
+  basePrompt: string
+  expressions: Array<string | { expression: string, prompt?: string }>
+  width: number
+  height: number
+  createdAt: string
+  promptVersion?: string
+  referenceImages?: AdvAssetReferenceImage[]
+  budget?: AdvAssetGenerationBudget
 }
 
 export interface AddAdvAssetGenerationCandidateInput {
@@ -86,13 +147,49 @@ export interface AdvAssetGenerationReceipt {
   taskId: string
   projectId: string
   kind: AdvAssetGenerationKind
-  sceneId: string
+  sceneId?: string
+  cgId?: string
+  characterId?: string
+  expression?: string
+  batchId?: string
   assetId: string
   prompt: string
   promptVersion?: string
   target: AdvAssetGenerationTarget
   candidate: Omit<AdvAssetGenerationCandidate, 'status' | 'rejectionReason'>
   registration: AdvAssetGenerationRegistration
+  referenceImages?: AdvAssetReferenceImage[]
+  idempotencyKey?: string
+  inputFingerprint?: string
+}
+
+export interface AdvAssetCandidateComparisonItem {
+  id: string
+  path: string
+  status: AdvAssetGenerationCandidateStatus
+  width: number
+  height: number
+  aspectRatio: string
+  matchesTargetSize: boolean
+  aspectRatioDelta: number
+  bytes: number
+  mimeType: AdvAssetGenerationCandidate['mimeType']
+  sha256: string
+  executor: AdvAssetGenerationExecutor
+  createdAt: string
+  reviewedAt?: string
+  rejectionReason?: string
+}
+
+export interface AdvAssetCandidateComparison {
+  taskId: string
+  kind: AdvAssetGenerationKind
+  assetId: string
+  target: AdvAssetGenerationTarget
+  status: AdvAssetGenerationTaskStatus
+  chargeState: AdvAssetGenerationChargeState
+  candidateCount: number
+  candidates: AdvAssetCandidateComparisonItem[]
 }
 
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9._-]*$/u
@@ -103,11 +200,24 @@ const MIME_TYPES = new Set<AdvAssetGenerationCandidate['mimeType']>([
   'image/png',
   'image/webp',
 ])
-const TASK_STATUSES = new Set<AdvAssetGenerationTaskStatus>(['planned', 'generated', 'reviewed', 'accepted', 'registered'])
+const GENERATION_KINDS = new Set<AdvAssetGenerationKind>(['background', 'cg', 'character', 'expression'])
+const REFERENCE_ROLES = new Set<AdvAssetReferenceRole>(['identity', 'style', 'pose', 'composition'])
+const CHARGE_STATES = new Set<AdvAssetGenerationChargeState>(['unbilled', 'reserved', 'settled', 'unknown', 'refunded'])
+const TASK_STATUSES = new Set<AdvAssetGenerationTaskStatus>([
+  'planned',
+  'running',
+  'unknown',
+  'generated',
+  'reviewed',
+  'accepted',
+  'registered',
+  'cancelled',
+  'failed',
+])
 const CANDIDATE_STATUSES = new Set<AdvAssetGenerationCandidateStatus>(['generated', 'rejected', 'accepted'])
 
-function fail(message: string): never {
-  throw new Error(`ADV_ASSET_WORKFLOW_INVALID: ${message}`)
+function fail(message: string, code = 'ADV_ASSET_WORKFLOW_INVALID'): never {
+  throw new Error(`${code}: ${message}`)
 }
 
 function assertSafeId(value: string, label: string) {
@@ -138,6 +248,118 @@ function normalizeProjectPath(path: string) {
   return segments.join('/')
 }
 
+function greatestCommonDivisor(left: number, right: number): number {
+  let a = left
+  let b = right
+  while (b !== 0)
+    [a, b] = [b, a % b]
+  return a
+}
+
+function formatAspectRatio(width: number, height: number): string {
+  const divisor = greatestCommonDivisor(width, height)
+  return `${width / divisor}:${height / divisor}`
+}
+
+function round4(value: number): number {
+  return Math.round(value * 10000) / 10000
+}
+
+function canonicalize(value: unknown): string {
+  if (value === null || typeof value !== 'object')
+    return JSON.stringify(value)
+  if (Array.isArray(value))
+    return `[${value.map(canonicalize).join(',')}]`
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record).filter(key => record[key] !== undefined).sort()
+  return `{${keys.map(key => `${JSON.stringify(key)}:${canonicalize(record[key])}`).join(',')}}`
+}
+
+/** Pure-JS deterministic fingerprint (JSC-compatible, no node:crypto). */
+function computeInputFingerprint(payload: Record<string, unknown>): string {
+  const text = canonicalize(payload)
+  let h1 = 0x811C9DC5
+  let h2 = 0x01000193
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    h1 ^= code
+    h1 = Math.imul(h1, 0x01000193)
+    h2 ^= code + i
+    h2 = Math.imul(h2, 0x85EBCA6B)
+  }
+  return `fnv1a64:${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`
+}
+
+function validateReferenceImages(refs: readonly AdvAssetReferenceImage[] | undefined): AdvAssetReferenceImage[] | undefined {
+  if (refs === undefined)
+    return undefined
+  if (!Array.isArray(refs) || refs.length > 16)
+    fail('referenceImages must be an array with at most 16 items')
+  return refs.map((ref, index) => {
+    if (!ref || typeof ref !== 'object' || Array.isArray(ref))
+      fail(`referenceImages[${index}] must be an object`)
+    const path = normalizeProjectPath(ref.path)
+    if (!SHA256_RE.test(ref.sha256))
+      fail(`referenceImages[${index}].sha256 must be a lowercase SHA-256 digest`)
+    if (ref.role !== undefined && !REFERENCE_ROLES.has(ref.role))
+      fail(`referenceImages[${index}].role must be identity, style, pose, or composition`)
+    if (ref.assetId !== undefined)
+      assertNonEmpty(ref.assetId, `referenceImages[${index}].assetId`)
+    return {
+      ...(ref.assetId !== undefined ? { assetId: ref.assetId } : {}),
+      path,
+      sha256: ref.sha256,
+      ...(ref.role !== undefined ? { role: ref.role } : {}),
+    }
+  })
+}
+
+function validateBudget(budget: AdvAssetGenerationBudget | undefined): AdvAssetGenerationBudget | undefined {
+  if (budget === undefined)
+    return undefined
+  if (!Number.isInteger(budget.maxCandidates) || budget.maxCandidates <= 0 || budget.maxCandidates > 64)
+    fail('budget.maxCandidates must be an integer between 1 and 64')
+  if (budget.maxCostMicros !== undefined && (!Number.isInteger(budget.maxCostMicros) || budget.maxCostMicros < 0))
+    fail('budget.maxCostMicros must be a non-negative integer')
+  if (typeof budget.allowUnknownCost !== 'boolean')
+    fail('budget.allowUnknownCost must be a boolean')
+  return {
+    maxCandidates: budget.maxCandidates,
+    ...(budget.maxCostMicros !== undefined ? { maxCostMicros: budget.maxCostMicros } : {}),
+    allowUnknownCost: budget.allowUnknownCost,
+  }
+}
+
+function validateKindTargets(kind: AdvAssetGenerationKind, target: { sceneId?: string, cgId?: string, characterId?: string, expression?: string }): string {
+  if (kind === 'background') {
+    if (!target.sceneId)
+      fail('background task requires sceneId')
+    assertSafeId(target.sceneId, 'scene id')
+    return `background/${target.sceneId}`
+  }
+  if (kind === 'cg') {
+    if (!target.cgId)
+      fail('cg task requires cgId')
+    assertSafeId(target.cgId, 'cg id')
+    return `cg/${target.cgId}`
+  }
+  if (kind === 'character') {
+    if (!target.characterId)
+      fail('character task requires characterId')
+    assertSafeId(target.characterId, 'character id')
+    if (target.expression !== undefined)
+      assertSafeId(target.expression, 'expression')
+    return `character/${target.characterId}/${target.expression ?? 'default'}`
+  }
+  if (!target.characterId)
+    fail('expression task requires characterId')
+  if (!target.expression)
+    fail('expression task requires expression')
+  assertSafeId(target.characterId, 'character id')
+  assertSafeId(target.expression, 'expression')
+  return `character/${target.characterId}/${target.expression}`
+}
+
 function cloneTask(task: AdvAssetGenerationTask): AdvAssetGenerationTask {
   return {
     ...task,
@@ -146,7 +368,9 @@ function cloneTask(task: AdvAssetGenerationTask): AdvAssetGenerationTask {
       ...candidate,
       executor: { ...candidate.executor },
     })),
-    registration: task.registration ? { ...task.registration } : undefined,
+    ...(task.registration ? { registration: { ...task.registration } } : {}),
+    ...(task.referenceImages ? { referenceImages: task.referenceImages.map(ref => ({ ...ref })) } : {}),
+    ...(task.budget ? { budget: { ...task.budget } } : {}),
   }
 }
 
@@ -174,31 +398,193 @@ export function assertAdvAssetGenerationCandidatePath(taskId: string, path: stri
 export function createAdvAssetGenerationTask(input: CreateAdvAssetGenerationTaskInput): AdvAssetGenerationTask {
   assertSafeId(input.id, 'task id')
   assertNonEmpty(input.projectId, 'project id')
-  assertSafeId(input.sceneId, 'scene id')
+  const kind = input.kind ?? 'background'
+  if (!GENERATION_KINDS.has(kind))
+    fail(`unsupported asset generation kind: ${kind}`)
+  const defaultAssetId = validateKindTargets(kind, input)
+  if (input.batchId !== undefined)
+    assertSafeId(input.batchId, 'batch id')
   assertNonEmpty(input.prompt, 'prompt')
   assertPositiveInteger(input.width, 'target width')
   assertPositiveInteger(input.height, 'target height')
   assertIsoDate(input.createdAt, 'createdAt')
-  const divisor = greatestCommonDivisor(input.width, input.height)
+  const referenceImages = validateReferenceImages(input.referenceImages)
+  const budget = validateBudget(input.budget)
+  const prompt = input.prompt.trim()
+  const assetId = input.assetId ?? defaultAssetId
+  assertNonEmpty(assetId, 'asset id')
+  const inputFingerprint = input.inputFingerprint ?? computeInputFingerprint({
+    projectId: input.projectId,
+    kind,
+    sceneId: input.sceneId,
+    cgId: input.cgId,
+    characterId: input.characterId,
+    expression: input.expression,
+    assetId,
+    prompt,
+    promptVersion: input.promptVersion,
+    width: input.width,
+    height: input.height,
+    referenceImages,
+  })
+
   return {
     schemaVersion: ADV_ASSET_GENERATION_SCHEMA_VERSION,
     id: input.id,
     projectId: input.projectId,
-    kind: 'background',
-    sceneId: input.sceneId,
-    assetId: input.assetId ?? `background/${input.sceneId}`,
-    prompt: input.prompt.trim(),
-    promptVersion: input.promptVersion,
+    kind,
+    ...(input.sceneId !== undefined ? { sceneId: input.sceneId } : {}),
+    ...(input.cgId !== undefined ? { cgId: input.cgId } : {}),
+    ...(input.characterId !== undefined ? { characterId: input.characterId } : {}),
+    ...(input.expression !== undefined ? { expression: input.expression } : {}),
+    ...(input.batchId !== undefined ? { batchId: input.batchId } : {}),
+    assetId,
+    prompt,
+    ...(input.promptVersion !== undefined ? { promptVersion: input.promptVersion } : {}),
     target: {
       width: input.width,
       height: input.height,
-      aspectRatio: `${input.width / divisor}:${input.height / divisor}`,
+      aspectRatio: formatAspectRatio(input.width, input.height),
     },
     status: 'planned',
     createdAt: input.createdAt,
     updatedAt: input.createdAt,
     candidates: [],
+    ...(referenceImages !== undefined ? { referenceImages } : {}),
+    ...(budget !== undefined ? { budget, chargeState: 'unbilled' as const } : {}),
+    ...(input.idempotencyKey !== undefined ? { idempotencyKey: input.idempotencyKey } : {}),
+    ...(kind !== 'background' || input.inputFingerprint !== undefined || referenceImages !== undefined || budget !== undefined
+      ? { inputFingerprint }
+      : {}),
   }
+}
+
+export function createAdvExpressionBatchTasks(input: CreateAdvExpressionBatchInput): AdvAssetGenerationTask[] {
+  assertNonEmpty(input.projectId, 'project id')
+  assertSafeId(input.batchId, 'batch id')
+  assertSafeId(input.characterId, 'character id')
+  assertNonEmpty(input.basePrompt, 'basePrompt')
+  if (!Array.isArray(input.expressions) || input.expressions.length === 0 || input.expressions.length > 32)
+    fail('expressions must contain between 1 and 32 items')
+  const seen = new Set<string>()
+  return input.expressions.map((item) => {
+    const expression = typeof item === 'string' ? item.trim() : item.expression.trim()
+    assertSafeId(expression, 'expression')
+    if (seen.has(expression))
+      fail(`duplicate expression in batch: ${expression}`)
+    seen.add(expression)
+    const extra = typeof item === 'string' ? undefined : item.prompt?.trim()
+    const prompt = extra ? `${input.basePrompt.trim()}, ${extra}` : `${input.basePrompt.trim()}, expression: ${expression}`
+    return createAdvAssetGenerationTask({
+      id: `${input.batchId}-${expression}`,
+      projectId: input.projectId,
+      kind: 'expression',
+      characterId: input.characterId,
+      expression,
+      batchId: input.batchId,
+      prompt,
+      promptVersion: input.promptVersion,
+      width: input.width,
+      height: input.height,
+      createdAt: input.createdAt,
+      referenceImages: input.referenceImages,
+      budget: input.budget,
+      idempotencyKey: `${input.batchId}:${input.characterId}:${expression}`,
+    })
+  })
+}
+
+export function markAdvAssetGenerationRunning(
+  task: AdvAssetGenerationTask,
+  startedAt: string,
+  options: { remoteJobId?: string, estimatedCostMicros?: number } = {},
+): AdvAssetGenerationTask {
+  validateAdvAssetGenerationTask(task)
+  assertIsoDate(startedAt, 'startedAt')
+  if (task.status === 'unknown' || task.chargeState === 'unknown')
+    fail(`task "${task.id}" has unknown charge state and must be reconciled before retrying`, 'ADV_ASSET_WORKFLOW_UNKNOWN_CHARGE')
+  if (task.status === 'accepted' || task.status === 'registered' || task.status === 'cancelled')
+    fail(`task "${task.id}" cannot start from status "${task.status}"`)
+  if (task.budget) {
+    if (task.candidates.length >= task.budget.maxCandidates)
+      fail(`task "${task.id}" reached budget.maxCandidates (${task.budget.maxCandidates})`)
+    if (options.estimatedCostMicros === undefined && !task.budget.allowUnknownCost)
+      fail(`task "${task.id}" requires an estimated cost unless budget.allowUnknownCost is true`)
+    if (options.estimatedCostMicros !== undefined
+      && task.budget.maxCostMicros !== undefined
+      && options.estimatedCostMicros > task.budget.maxCostMicros) {
+      fail(`estimated cost (${options.estimatedCostMicros}) exceeds budget.maxCostMicros (${task.budget.maxCostMicros})`)
+    }
+  }
+  const next = cloneTask(task)
+  next.status = 'running'
+  next.chargeState = 'reserved'
+  if (options.remoteJobId !== undefined)
+    next.remoteJobId = options.remoteJobId
+  next.errorCode = undefined
+  next.updatedAt = startedAt
+  return next
+}
+
+export function markAdvAssetGenerationUnknown(
+  task: AdvAssetGenerationTask,
+  updatedAt: string,
+  options: { remoteJobId?: string, errorCode?: string } = {},
+): AdvAssetGenerationTask {
+  validateAdvAssetGenerationTask(task)
+  assertIsoDate(updatedAt, 'updatedAt')
+  if (task.status !== 'running')
+    fail(`task "${task.id}" must be running before entering unknown state`)
+  const next = cloneTask(task)
+  next.status = 'unknown'
+  next.chargeState = 'unknown'
+  if (options.remoteJobId !== undefined)
+    next.remoteJobId = options.remoteJobId
+  if (options.errorCode !== undefined)
+    next.errorCode = options.errorCode
+  next.updatedAt = updatedAt
+  return next
+}
+
+export function markAdvAssetGenerationFailed(
+  task: AdvAssetGenerationTask,
+  failedAt: string,
+  errorCode: string,
+  options: { releaseCharge?: boolean } = {},
+): AdvAssetGenerationTask {
+  validateAdvAssetGenerationTask(task)
+  assertIsoDate(failedAt, 'failedAt')
+  assertNonEmpty(errorCode, 'errorCode')
+  if (task.status !== 'running' && task.status !== 'unknown')
+    fail(`task "${task.id}" must be running or unknown before failing`)
+  const next = cloneTask(task)
+  next.status = 'failed'
+  next.errorCode = errorCode.trim()
+  next.chargeState = options.releaseCharge ? 'refunded' : (task.chargeState ?? 'unbilled')
+  next.updatedAt = failedAt
+  return next
+}
+
+export function cancelAdvAssetGenerationTask(
+  task: AdvAssetGenerationTask,
+  cancelledAt: string,
+  reason?: string,
+): AdvAssetGenerationTask {
+  validateAdvAssetGenerationTask(task)
+  assertIsoDate(cancelledAt, 'cancelledAt')
+  if (!['planned', 'running', 'unknown', 'generated', 'reviewed'].includes(task.status))
+    fail(`task "${task.id}" cannot be cancelled from status "${task.status}"`)
+  const next = cloneTask(task)
+  next.status = 'cancelled'
+  next.cancelledAt = cancelledAt
+  if (reason?.trim())
+    next.cancelReason = reason.trim()
+  if (task.chargeState === 'unknown')
+    next.chargeState = 'unknown'
+  else if (task.chargeState === 'reserved')
+    next.chargeState = 'refunded'
+  next.updatedAt = cancelledAt
+  return next
 }
 
 export function addAdvAssetGenerationCandidate(
@@ -206,8 +592,10 @@ export function addAdvAssetGenerationCandidate(
   input: AddAdvAssetGenerationCandidateInput,
 ): AdvAssetGenerationTask {
   validateAdvAssetGenerationTask(task)
-  if (task.status === 'accepted' || task.status === 'registered')
+  if (task.status === 'accepted' || task.status === 'registered' || task.status === 'cancelled')
     fail(`task "${task.id}" no longer accepts candidates`)
+  if (task.budget && task.candidates.length >= task.budget.maxCandidates)
+    fail(`task "${task.id}" reached budget.maxCandidates (${task.budget.maxCandidates})`)
   assertSafeId(input.id, 'candidate id')
   if (task.candidates.some(candidate => candidate.id === input.id))
     fail(`duplicate candidate id: ${input.id}`)
@@ -230,6 +618,9 @@ export function addAdvAssetGenerationCandidate(
     status: 'generated',
   })
   next.status = 'generated'
+  if (next.chargeState === 'reserved' || next.chargeState === 'unknown')
+    next.chargeState = 'settled'
+  next.errorCode = undefined
   next.updatedAt = input.createdAt
   return next
 }
@@ -243,8 +634,8 @@ export function rejectAdvAssetGenerationCandidate(
   validateAdvAssetGenerationTask(task)
   assertIsoDate(reviewedAt, 'reviewedAt')
   assertNonEmpty(reason, 'rejection reason')
-  if (task.status === 'accepted' || task.status === 'registered')
-    fail(`task "${task.id}" has already been accepted`)
+  if (task.status === 'accepted' || task.status === 'registered' || task.status === 'cancelled')
+    fail(`task "${task.id}" has already been accepted or cancelled`)
   const next = cloneTask(task)
   const candidate = next.candidates.find(item => item.id === candidateId)
   if (!candidate)
@@ -266,8 +657,8 @@ export function acceptAdvAssetGenerationCandidate(
 ): AdvAssetGenerationTask {
   validateAdvAssetGenerationTask(task)
   assertIsoDate(reviewedAt, 'reviewedAt')
-  if (task.status === 'accepted' || task.status === 'registered')
-    fail(`task "${task.id}" has already been accepted`)
+  if (task.status === 'accepted' || task.status === 'registered' || task.status === 'cancelled')
+    fail(`task "${task.id}" has already been accepted or cancelled`)
   const next = cloneTask(task)
   const candidate = next.candidates.find(item => item.id === candidateId)
   if (!candidate)
@@ -289,11 +680,14 @@ export function registerAdvAssetGenerationTask(
   if (task.status !== 'accepted')
     fail(`task "${task.id}" must be accepted before registration`)
   assertIsoDate(registration.registeredAt, 'registeredAt')
+  if (task.kind === 'background' && !registration.scenePath)
+    fail(`background task "${task.id}" requires registration.scenePath`)
   const next = cloneTask(task)
   next.registration = {
     assetPath: normalizeProjectPath(registration.assetPath),
     manifestPath: normalizeProjectPath(registration.manifestPath),
-    scenePath: normalizeProjectPath(registration.scenePath),
+    ...(registration.scenePath ? { scenePath: normalizeProjectPath(registration.scenePath) } : {}),
+    ...(registration.characterPath ? { characterPath: normalizeProjectPath(registration.characterPath) } : {}),
     receiptPath: normalizeProjectPath(registration.receiptPath),
     registeredAt: registration.registeredAt,
   }
@@ -315,16 +709,57 @@ export function createAdvAssetGenerationReceipt(task: AdvAssetGenerationTask): A
     taskId: task.id,
     projectId: task.projectId,
     kind: task.kind,
-    sceneId: task.sceneId,
+    ...(task.sceneId !== undefined ? { sceneId: task.sceneId } : {}),
+    ...(task.cgId !== undefined ? { cgId: task.cgId } : {}),
+    ...(task.characterId !== undefined ? { characterId: task.characterId } : {}),
+    ...(task.expression !== undefined ? { expression: task.expression } : {}),
+    ...(task.batchId !== undefined ? { batchId: task.batchId } : {}),
     assetId: task.assetId,
     prompt: task.prompt,
-    promptVersion: task.promptVersion,
+    ...(task.promptVersion !== undefined ? { promptVersion: task.promptVersion } : {}),
     target: { ...task.target },
     candidate: {
       ...acceptedCandidate,
       executor: { ...acceptedCandidate.executor },
     },
     registration: { ...task.registration },
+    ...(task.referenceImages ? { referenceImages: task.referenceImages.map(ref => ({ ...ref })) } : {}),
+    ...(task.idempotencyKey !== undefined ? { idempotencyKey: task.idempotencyKey } : {}),
+    ...(task.inputFingerprint !== undefined ? { inputFingerprint: task.inputFingerprint } : {}),
+  }
+}
+
+export function compareAdvAssetGenerationCandidates(task: AdvAssetGenerationTask): AdvAssetCandidateComparison {
+  validateAdvAssetGenerationTask(task)
+  const targetRatio = task.target.width / task.target.height
+  return {
+    taskId: task.id,
+    kind: task.kind,
+    assetId: task.assetId,
+    target: { ...task.target },
+    status: task.status,
+    chargeState: task.chargeState ?? 'unbilled',
+    candidateCount: task.candidates.length,
+    candidates: task.candidates.map((candidate) => {
+      const ratio = candidate.width / candidate.height
+      return {
+        id: candidate.id,
+        path: candidate.path,
+        status: candidate.status,
+        width: candidate.width,
+        height: candidate.height,
+        aspectRatio: formatAspectRatio(candidate.width, candidate.height),
+        matchesTargetSize: candidate.width === task.target.width && candidate.height === task.target.height,
+        aspectRatioDelta: round4(Math.abs(ratio - targetRatio)),
+        bytes: candidate.bytes,
+        mimeType: candidate.mimeType,
+        sha256: candidate.sha256,
+        executor: { ...candidate.executor },
+        createdAt: candidate.createdAt,
+        ...(candidate.reviewedAt !== undefined ? { reviewedAt: candidate.reviewedAt } : {}),
+        ...(candidate.rejectionReason !== undefined ? { rejectionReason: candidate.rejectionReason } : {}),
+      }
+    }),
   }
 }
 
@@ -333,15 +768,25 @@ export function validateAdvAssetGenerationTask(task: AdvAssetGenerationTask) {
     fail(`unsupported task schema version: ${task.schemaVersion}`)
   assertSafeId(task.id, 'task id')
   assertNonEmpty(task.projectId, 'project id')
-  assertSafeId(task.sceneId, 'scene id')
+  if (!GENERATION_KINDS.has(task.kind))
+    fail(`unsupported asset generation kind: ${task.kind}`)
+  validateKindTargets(task.kind, task)
+  if (task.batchId !== undefined)
+    assertSafeId(task.batchId, 'batch id')
   assertNonEmpty(task.assetId, 'asset id')
   assertNonEmpty(task.prompt, 'prompt')
   if (!TASK_STATUSES.has(task.status))
     fail(`unsupported task status: ${task.status}`)
+  if (task.chargeState !== undefined && !CHARGE_STATES.has(task.chargeState))
+    fail(`unsupported charge state: ${task.chargeState}`)
+  validateReferenceImages(task.referenceImages)
+  validateBudget(task.budget)
   assertPositiveInteger(task.target.width, 'target width')
   assertPositiveInteger(task.target.height, 'target height')
   assertIsoDate(task.createdAt, 'createdAt')
   assertIsoDate(task.updatedAt, 'updatedAt')
+  if (task.cancelledAt !== undefined)
+    assertIsoDate(task.cancelledAt, 'cancelledAt')
   const candidateIds = new Set<string>()
   let acceptedCandidates = 0
   let generatedCandidates = 0
@@ -399,14 +844,21 @@ export function validateAdvAssetGenerationTask(task: AdvAssetGenerationTask) {
   if (task.status === 'registered') {
     if (!task.registration)
       fail(`registered task "${task.id}" must declare registration metadata`)
-    for (const [label, path] of Object.entries({
-      assetPath: task.registration.assetPath,
-      manifestPath: task.registration.manifestPath,
-      scenePath: task.registration.scenePath,
-      receiptPath: task.registration.receiptPath,
-    })) {
+    const entries: Array<[string, string | undefined]> = [
+      ['assetPath', task.registration.assetPath],
+      ['manifestPath', task.registration.manifestPath],
+      ['receiptPath', task.registration.receiptPath],
+    ]
+    if (task.kind === 'background')
+      entries.push(['scenePath', task.registration.scenePath])
+    else if (task.registration.scenePath !== undefined)
+      entries.push(['scenePath', task.registration.scenePath])
+    if (task.registration.characterPath !== undefined)
+      entries.push(['characterPath', task.registration.characterPath])
+    for (const [label, path] of entries) {
+      if (!path)
+        fail(`registration ${label} must not be empty`)
       normalizeProjectPath(path)
-      assertNonEmpty(path, `registration ${label}`)
     }
     assertIsoDate(task.registration.registeredAt, 'registeredAt')
   }
@@ -414,12 +866,4 @@ export function validateAdvAssetGenerationTask(task: AdvAssetGenerationTask) {
     fail(`${task.status} task "${task.id}" must not contain registration metadata`)
   }
   return task
-}
-
-function greatestCommonDivisor(left: number, right: number): number {
-  let a = left
-  let b = right
-  while (b !== 0)
-    [a, b] = [b, a % b]
-  return a
 }

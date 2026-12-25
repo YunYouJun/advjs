@@ -1,8 +1,14 @@
 import {
   acceptAdvAssetGenerationCandidate,
   addAdvAssetGenerationCandidate,
+  cancelAdvAssetGenerationTask,
+  compareAdvAssetGenerationCandidates,
   createAdvAssetGenerationReceipt,
   createAdvAssetGenerationTask,
+  createAdvExpressionBatchTasks,
+  markAdvAssetGenerationFailed,
+  markAdvAssetGenerationRunning,
+  markAdvAssetGenerationUnknown,
   registerAdvAssetGenerationTask,
   rejectAdvAssetGenerationCandidate,
   validateAdvAssetGenerationTask,
@@ -118,5 +124,89 @@ describe('asset generation workflow', () => {
       ...generated,
       candidates: [{ ...generated.candidates[0], reviewedAt: '2026-08-13T08:02:00.000Z' }],
     })).toThrow('must not contain review metadata')
+  })
+
+  it('supports cg, expression batches, reference images, budget/unknown/cancel states, and comparison', () => {
+    const referenceImages = [{ path: 'adv/assets/characters/hero/base.webp', sha256: 'c'.repeat(64), role: 'identity' as const }]
+    const cg = createAdvAssetGenerationTask({
+      id: 'cg-star',
+      projectId: 'example',
+      kind: 'cg',
+      cgId: 'star-reveal',
+      prompt: 'Hero holding a glowing star under night sky',
+      width: 1536,
+      height: 864,
+      createdAt,
+      referenceImages,
+      budget: { maxCandidates: 2, maxCostMicros: 500_000, allowUnknownCost: false },
+    })
+    expect(cg.assetId).toBe('cg/star-reveal')
+    expect(cg.chargeState).toBe('unbilled')
+    expect(cg.inputFingerprint).toMatch(/^fnv1a64:[a-f0-9]{16}$/u)
+
+    expect(() => markAdvAssetGenerationRunning(cg, generatedAt)).toThrow('requires an estimated cost')
+    expect(() => markAdvAssetGenerationRunning(cg, generatedAt, { estimatedCostMicros: 900_000 })).toThrow('exceeds budget.maxCostMicros')
+
+    const running = markAdvAssetGenerationRunning(cg, generatedAt, { estimatedCostMicros: 200_000, remoteJobId: 'job-1' })
+    expect(running.status).toBe('running')
+    expect(running.chargeState).toBe('reserved')
+
+    const unknown = markAdvAssetGenerationUnknown(running, '2026-08-13T08:02:00.000Z', { errorCode: 'TIMEOUT' })
+    expect(unknown.status).toBe('unknown')
+    expect(unknown.chargeState).toBe('unknown')
+    expect(() => markAdvAssetGenerationRunning(unknown, '2026-08-13T08:03:00.000Z', { estimatedCostMicros: 200_000 })).toThrow('ADV_ASSET_WORKFLOW_UNKNOWN_CHARGE')
+
+    const withCandidate = addAdvAssetGenerationCandidate(unknown, {
+      id: 'c1',
+      path: '.adv/generated/tasks/cg-star/candidates/c1.webp',
+      sha256: 'd'.repeat(64),
+      bytes: 4096,
+      mimeType: 'image/webp',
+      width: 1536,
+      height: 864,
+      executor: { id: 'provider-x', model: 'img-v2' },
+      createdAt: '2026-08-13T08:04:00.000Z',
+    })
+    expect(withCandidate.chargeState).toBe('settled')
+    const withSecond = addAdvAssetGenerationCandidate(withCandidate, {
+      id: 'c2',
+      path: '.adv/generated/tasks/cg-star/candidates/c2.webp',
+      sha256: 'e'.repeat(64),
+      bytes: 2048,
+      mimeType: 'image/webp',
+      width: 1024,
+      height: 1024,
+      executor: { id: 'provider-x', model: 'img-v2' },
+      createdAt: '2026-08-13T08:05:00.000Z',
+    })
+    expect(() => markAdvAssetGenerationRunning(withSecond, '2026-08-13T08:06:00.000Z', { estimatedCostMicros: 100_000 })).toThrow('maxCandidates')
+
+    const comparison = compareAdvAssetGenerationCandidates(withSecond)
+    expect(comparison.candidateCount).toBe(2)
+    expect(comparison.candidates[0]).toMatchObject({ id: 'c1', matchesTargetSize: true, aspectRatioDelta: 0 })
+    expect(comparison.candidates[1]).toMatchObject({ id: 'c2', matchesTargetSize: false })
+    expect(comparison.candidates[1].aspectRatioDelta).toBeGreaterThan(0.5)
+
+    const failed = markAdvAssetGenerationFailed(running, '2026-08-13T08:02:00.000Z', 'PROVIDER_500', { releaseCharge: true })
+    expect(failed.chargeState).toBe('refunded')
+
+    const cancelledUnknown = cancelAdvAssetGenerationTask(unknown, '2026-08-13T08:02:30.000Z', 'user cancelled')
+    expect(cancelledUnknown.status).toBe('cancelled')
+    expect(cancelledUnknown.chargeState).toBe('unknown')
+
+    const batch = createAdvExpressionBatchTasks({
+      projectId: 'example',
+      batchId: 'hero-b1',
+      characterId: 'hero',
+      basePrompt: 'anime girl navy blazer',
+      expressions: ['happy', { expression: 'sad', prompt: 'teary eyes' }],
+      width: 1024,
+      height: 1536,
+      createdAt,
+      referenceImages,
+    })
+    expect(batch).toHaveLength(2)
+    expect(batch[0]).toMatchObject({ id: 'hero-b1-happy', kind: 'expression', batchId: 'hero-b1', assetId: 'character/hero/happy' })
+    expect(batch[1].prompt).toContain('teary eyes')
   })
 })

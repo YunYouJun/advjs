@@ -10,7 +10,7 @@ export function installAssetsCommand(cli: Argv) {
     'Pull, verify, inspect, generate, and register project assets',
     args => args
       .positional('action', {
-        choices: ['pull', 'status', 'verify', 'plan', 'ingest', 'reject', 'accept'] as const,
+        choices: ['pull', 'status', 'verify', 'plan', 'ingest', 'reject', 'accept', 'compare'] as const,
         demandOption: true,
         type: 'string',
       })
@@ -19,9 +19,36 @@ export function installAssetsCommand(cli: Argv) {
         describe: 'ADV.JS project root',
         type: 'string',
       })
+      .option('kind', {
+        choices: ['background', 'cg', 'character', 'expression'] as const,
+        default: 'background',
+        describe: 'Asset generation kind used by adv assets plan',
+        type: 'string',
+      })
       .option('scene', {
         describe: 'Scene id whose imagePrompt should become a generation task',
         type: 'string',
+      })
+      .option('cg', {
+        describe: 'CG id used when planning a CG generation task',
+        type: 'string',
+      })
+      .option('character', {
+        describe: 'Character id used when planning expression batch tasks',
+        type: 'string',
+      })
+      .option('expressions', {
+        describe: 'Comma-separated expression IDs for batch planning',
+        type: 'string',
+      })
+      .option('prompt', {
+        describe: 'Explicit prompt override for CG or expression batch planning',
+        type: 'string',
+      })
+      .option('ref', {
+        describe: 'Project-relative consistency reference image (repeatable)',
+        type: 'string',
+        array: true,
       })
       .option('variant', {
         describe: 'Download variant (repeatable); default selects the base entry',
@@ -82,7 +109,7 @@ export function installAssetsCommand(cli: Argv) {
       .strict()
       .help(),
     async (argv) => {
-      const action = String(argv.action) as 'pull' | 'status' | 'verify' | 'plan' | 'ingest' | 'reject' | 'accept'
+      const action = String(argv.action) as 'pull' | 'status' | 'verify' | 'plan' | 'ingest' | 'reject' | 'accept' | 'compare'
       const root = String(argv.root)
       const projectRoot = resolve(root)
       const commands = await import('../commands/assets')
@@ -106,6 +133,45 @@ export function installAssetsCommand(cli: Argv) {
             })
           }
           if (action === 'plan') {
+            const kind = String(argv.kind ?? 'background')
+            const referenceImages = argv.ref?.map(path => ({ path: String(path), role: 'identity' as const }))
+            if (kind === 'cg') {
+              const planned = await commands.planCgAssetGeneration({
+                root,
+                cgId: required(argv.cg, '--cg'),
+                prompt: required(argv.prompt, '--prompt'),
+                width: Number(argv.width),
+                height: Number(argv.height),
+                referenceImages,
+              })
+              return {
+                action,
+                root: projectRoot,
+                taskId: planned.task.id,
+                status: planned.task.status,
+                candidateDirectory: planned.candidateDirectory,
+              }
+            }
+            if (kind === 'expression' || kind === 'character') {
+              const list = required(argv.expressions, '--expressions').split(',').map(s => s.trim()).filter(Boolean)
+              const batched = await commands.planCharacterExpressionBatch({
+                root,
+                characterId: required(argv.character, '--character'),
+                expressions: list,
+                basePrompt: argv.prompt ? String(argv.prompt) : undefined,
+                width: Number(argv.width),
+                height: Number(argv.height),
+                referenceImages,
+              })
+              return {
+                action,
+                root: projectRoot,
+                batchId: batched.batchId,
+                taskIds: batched.tasks.map(item => item.task.id),
+                status: 'planned' as const,
+                candidateDirectories: batched.tasks.map(item => item.candidateDirectory),
+              }
+            }
             const planned = await commands.planBackgroundAssetGeneration({
               root,
               sceneId: required(argv.scene, '--scene'),
@@ -118,6 +184,16 @@ export function installAssetsCommand(cli: Argv) {
               taskId: planned.task.id,
               status: planned.task.status,
               candidateDirectory: planned.candidateDirectory,
+            }
+          }
+          if (action === 'compare') {
+            const taskId = required(argv.task, '--task')
+            const compared = await commands.compareAssetGenerationCandidates({ root, taskId })
+            return {
+              action,
+              root: projectRoot,
+              taskId,
+              comparison: compared.comparison,
             }
           }
           if (action === 'ingest') {
@@ -187,6 +263,12 @@ export function installAssetsCommand(cli: Argv) {
           process.stdout.write(`${result.action}: ${result.verified} verified, ${result.missing} missing, ${result.corrupt} corrupt, ${result.lfsPointer} lfs-pointer, ${result.downloaded} downloaded\n`)
           if (result.lfsPointer)
             process.stdout.write('Run git lfs pull to download the content of lfs-pointer entries\n')
+        }
+        else if ('comparison' in result && result.comparison) {
+          process.stdout.write(`compare: ${result.taskId} (${result.comparison.candidateCount} candidate(s))\n`)
+        }
+        else if ('batchId' in result && result.taskIds) {
+          process.stdout.write(`plan: ${result.batchId} (${result.taskIds.length} task(s))\n`)
         }
         else {
           process.stdout.write(`${result.action}: ${result.taskId} (${result.status})\n`)

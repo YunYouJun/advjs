@@ -34,6 +34,8 @@ Inspect each result before accepting it. Reject identity drift, accidental text,
 
 For scene backgrounds in a local Codex workflow, read [references/codex-authoring.md](references/codex-authoring.md) and use the task/candidate protocol. Codex built-in image generation is the preferred first executor when available, but it is not part of the asset domain contract. A successful generation is only a candidate; never register it before the user visually confirms that exact file.
 
+The same unified job protocol now supports CG illustrations (`--kind cg --cg <id> --prompt ...`), consistent character expression batches (`--kind expression --character <id> --expressions happy,sad --ref <reference.png>`), budget/charge-state tracking (`unbilled | reserved | settled | unknown | refunded`), and side-by-side candidate comparison (`adv assets compare --task <id>` or MCP `adv_asset_compare_candidates` alongside `adv_asset_plan_cg` and `adv_asset_plan_expressions`).
+
 ### 4. Normalize release derivatives
 
 - Export tachie with alpha, consistent canvas dimensions, ground line, and framing.

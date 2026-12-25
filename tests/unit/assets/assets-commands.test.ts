@@ -5,8 +5,11 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   acceptAssetGenerationCandidate,
+  compareAssetGenerationCandidates,
   ingestAssetGenerationCandidate,
   planBackgroundAssetGeneration,
+  planCgAssetGeneration,
+  planCharacterExpressionBatch,
   rejectAssetGenerationCandidate,
 } from '../../../packages/advjs/node/commands/assets'
 
@@ -129,5 +132,83 @@ describe('asset authoring commands', () => {
       now: '2026-08-13T08:00:00.000Z',
     })).rejects.toThrow('Project write parent escapes the project root')
     await expect(readdir(outside)).resolves.toEqual([])
+  })
+
+  it('plans, compares, and registers CG and character expression batches with consistency references', async () => {
+    const root = await project()
+    await mkdir(join(root, 'adv/characters'), { recursive: true })
+    await mkdir(join(root, 'adv/refs'), { recursive: true })
+    await writeFile(join(root, 'adv/characters/hero.character.md'), [
+      '---',
+      'id: hero',
+      'name: Hero',
+      'imagePrompt: anime protagonist portrait',
+      '---',
+      '',
+    ].join('\n'))
+    await writeFile(join(root, 'adv/refs/hero-ref.webp'), makeVp8x(1024, 1536))
+
+    const cgPlanned = await planCgAssetGeneration({
+      root,
+      cgId: 'star-cg',
+      prompt: 'dramatic starry sky reveal',
+      taskId: 'cg-star-task',
+      referenceImages: [{ path: 'adv/refs/hero-ref.webp', role: 'identity' }],
+      now: '2026-08-13T08:00:00.000Z',
+    })
+    const cgCandidate = `${cgPlanned.candidateDirectory}/v1.webp`
+    await writeFile(join(root, cgCandidate), makeVp8x(1536, 864))
+    const cgIngested = await ingestAssetGenerationCandidate({
+      root,
+      taskId: cgPlanned.task.id,
+      candidatePath: cgCandidate,
+      executor: { id: 'codex-imagegen' },
+      now: '2026-08-13T08:01:00.000Z',
+    })
+    const compared = await compareAssetGenerationCandidates({ root, taskId: cgPlanned.task.id, inline: true })
+    expect(compared.comparison.candidateCount).toBe(1)
+    expect(compared.comparison.candidates[0]?.matchesTargetSize).toBe(true)
+    expect(compared.previews[0]?.base64.length).toBeGreaterThan(0)
+
+    const cgAccepted = await acceptAssetGenerationCandidate({
+      root,
+      taskId: cgPlanned.task.id,
+      candidateId: cgIngested.candidate!.id,
+      now: '2026-08-13T08:02:00.000Z',
+    })
+    expect(cgAccepted.asset).toMatchObject({ id: 'cg/star-cg', kind: 'cg' })
+
+    const batch = await planCharacterExpressionBatch({
+      root,
+      characterId: 'hero',
+      expressions: ['happy', 'sad'],
+      referenceImages: [{ path: 'adv/refs/hero-ref.webp', role: 'identity' }],
+      batchId: 'hero-batch',
+      now: '2026-08-13T08:03:00.000Z',
+    })
+    expect(batch.tasks).toHaveLength(2)
+    const happyTask = batch.tasks[0]!
+    const happyCand = `${happyTask.candidateDirectory}/happy.webp`
+    await writeFile(join(root, happyCand), makeVp8x(1024, 1536))
+    const happyIngested = await ingestAssetGenerationCandidate({
+      root,
+      taskId: happyTask.task.id,
+      candidatePath: happyCand,
+      executor: { id: 'codex-imagegen' },
+      now: '2026-08-13T08:04:00.000Z',
+    })
+    const happyAccepted = await acceptAssetGenerationCandidate({
+      root,
+      taskId: happyTask.task.id,
+      candidateId: happyIngested.candidate!.id,
+      now: '2026-08-13T08:05:00.000Z',
+    })
+    expect(happyAccepted.asset).toMatchObject({
+      id: 'character/hero/happy',
+      kind: 'character',
+      characterId: 'hero',
+      expression: 'happy',
+    })
+    expect(happyAccepted.receipt.referenceImages?.[0]?.sha256).toMatch(/^[a-f0-9]{64}$/u)
   })
 })

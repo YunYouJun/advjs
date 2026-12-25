@@ -8,9 +8,12 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mc
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import {
   acceptAssetGenerationCandidate,
+  compareAssetGenerationCandidates,
   ingestAssetGenerationCandidate,
   loadProject,
   planBackgroundAssetGeneration,
+  planCgAssetGeneration,
+  planCharacterExpressionBatch,
   rejectAssetGenerationCandidate,
   resolveGameRoot,
   scanFiles,
@@ -648,6 +651,92 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
           candidateDirectory: result.candidateDirectory,
         }),
       )
+    },
+  )
+
+  server.tool(
+    'adv_asset_plan_cg',
+    'Create a provider-neutral CG generation task with optional consistency reference images. Creates only an ignored candidate workspace.',
+    {
+      cgId: z.string().describe('Stable lowercase CG identifier'),
+      prompt: z.string().min(1).describe('Visual generation prompt for the CG'),
+      width: z.number().int().positive().default(1536),
+      height: z.number().int().positive().default(864),
+      referenceImages: z.array(z.object({
+        path: z.string().describe('Project-relative reference image path'),
+        role: z.enum(['identity', 'style', 'pose', 'composition']).optional(),
+      })).optional(),
+    },
+    async ({ cgId, prompt, width, height, referenceImages }: { cgId: string, prompt: string, width: number, height: number, referenceImages?: Array<{ path: string, role?: 'identity' | 'style' | 'pose' | 'composition' }> }) => {
+      return await toolResult(
+        () => planCgAssetGeneration({ root: cwd, cgId, prompt, width, height, referenceImages }),
+        result => ({
+          taskId: result.task.id,
+          status: result.task.status,
+          assetId: result.task.assetId,
+          prompt: result.task.prompt,
+          target: result.task.target,
+          candidateDirectory: result.candidateDirectory,
+          referenceImages: result.task.referenceImages,
+        }),
+      )
+    },
+  )
+
+  server.tool(
+    'adv_asset_plan_expressions',
+    'Plan a batch of consistent character expression generation tasks referencing an existing character card and optional consistency reference images.',
+    {
+      characterId: z.string().describe('Existing character id'),
+      expressions: z.array(z.string().min(1)).min(1).max(32).describe('Semantic expression IDs such as happy, sad, surprised'),
+      basePrompt: z.string().optional().describe('Optional base prompt override; defaults to character imagePrompt'),
+      width: z.number().int().positive().default(1024),
+      height: z.number().int().positive().default(1536),
+      referenceImages: z.array(z.object({
+        path: z.string().describe('Project-relative reference image path'),
+        role: z.enum(['identity', 'style', 'pose', 'composition']).optional(),
+      })).optional(),
+    },
+    async ({ characterId, expressions, basePrompt, width, height, referenceImages }: { characterId: string, expressions: string[], basePrompt?: string, width: number, height: number, referenceImages?: Array<{ path: string, role?: 'identity' | 'style' | 'pose' | 'composition' }> }) => {
+      return await toolResult(
+        () => planCharacterExpressionBatch({ root: cwd, characterId, expressions, basePrompt, width, height, referenceImages }),
+        result => ({
+          batchId: result.batchId,
+          tasks: result.tasks.map(item => ({
+            taskId: item.task.id,
+            expression: item.task.expression,
+            assetId: item.task.assetId,
+            status: item.task.status,
+            candidateDirectory: item.candidateDirectory,
+          })),
+        }),
+      )
+    },
+  )
+
+  server.tool(
+    'adv_asset_compare_candidates',
+    'Compare ingested candidates for an asset generation task side by side (dimensions, aspect ratio delta, bytes, review status) with optional inline image previews.',
+    {
+      taskId: z.string().describe('Asset generation task id'),
+      images: z.boolean().default(true).describe('Include inline image previews for visual comparison'),
+    },
+    async ({ taskId, images }: { taskId: string, images: boolean }) => {
+      try {
+        const result = await compareAssetGenerationCandidates({ root: cwd, taskId, inline: images })
+        return {
+          content: [
+            { type: 'text' as const, text: JSON.stringify(result.comparison, null, 2) },
+            ...result.previews.flatMap(preview => [
+              { type: 'text' as const, text: `candidate: ${preview.id}` },
+              { type: 'image' as const, data: preview.base64, mimeType: preview.mimeType },
+            ]),
+          ],
+        }
+      }
+      catch (error) {
+        return { content: [{ type: 'text' as const, text: error instanceof Error ? error.message : String(error) }], isError: true }
+      }
     },
   )
 
