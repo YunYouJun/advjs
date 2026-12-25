@@ -119,6 +119,11 @@ export interface AdvAudioNode extends AdvBaseNode {
   operations: Array<AdvAst.Bgm | AdvAst.Ambience | AdvAst.Sfx>
 }
 
+export interface AdvStageNode extends AdvBaseNode {
+  type: 'stage'
+  operations: Array<AdvAst.StageFx | AdvAst.Camera | AdvAst.Transition>
+}
+
 export interface AdvNarrationNode extends AdvBaseNode {
   type: 'narration'
   text: string
@@ -170,4 +175,4 @@ export interface AdvStartNode extends AdvBaseNode {
 /**
  * adv node
  */
-export type AdvFlowNode = AdvStartNode | AdvBackgroundNode | AdvTachieNode | AdvDialoguesNode | AdvAudioNode | AdvNarrationNode | AdvChoicesNode | AdvEndNode | AdvFountainNode
+export type AdvFlowNode = AdvStartNode | AdvBackgroundNode | AdvTachieNode | AdvDialoguesNode | AdvAudioNode | AdvStageNode | AdvNarrationNode | AdvChoicesNode | AdvEndNode | AdvFountainNode

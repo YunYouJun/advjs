@@ -29,7 +29,21 @@ duration: 420
 
 ## 舞台后处理滤镜与镜头演出
 
-面向 AI 创作与无头 CFR 导出，可以通过声明式 `yaml` 代码块（或 JSON Flow 的 `operations`）控制全舞台滤镜与 2D 镜头演出。效果仅作用于 `.adv-stage-viewport`（背景、CG、立绘等视觉舞台层），不会模糊或缩放对话框、选项按钮与工具栏。
+面向 AI 创作与无头 CFR 导出，可以通过声明式 `yaml` 代码块或 JSON Flow 的 `type: "stage"` 节点控制全舞台滤镜与 2D 镜头演出。效果仅作用于 `.adv-stage-viewport`（背景、CG、立绘等视觉舞台层），且 `.adv-game` 建立独立层叠上下文，不会模糊、缩放或遮挡对话框、选项按钮与工具栏。
+
+JSON Flow 示例：
+
+```json
+{
+  "id": "dramatic-hit",
+  "type": "stage",
+  "operations": [
+    { "type": "fx", "preset": "noir", "intensity": 0.85 },
+    { "type": "camera", "action": "set", "zoom": 1.2, "duration": 600 },
+    { "type": "camera", "action": "shake", "intensity": "medium", "duration": 380 }
+  ]
+}
+```
 
 ### 滤镜预设（`type: fx`）
 

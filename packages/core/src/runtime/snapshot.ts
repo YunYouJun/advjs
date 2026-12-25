@@ -8,6 +8,7 @@ import type { Frame } from './checkpoints'
 import { RUNTIME_SNAPSHOT_SCHEMA_VERSION } from '@advjs/types'
 import { encodeFrames, frameFor } from './checkpoints'
 import { isHistoryValue, isRouteList, TIMELINE_INTERVAL } from './history'
+import { STAGE_FX_PRESETS } from './stage-validation'
 import { getRuntimeNode } from './state'
 
 export class RuntimeSnapshotError extends Error {
@@ -62,19 +63,7 @@ function assertJsonData(value: unknown, path: string, ancestors: Set<object>): v
 }
 
 const statuses = new Set(['idle', 'playing', 'waiting-choice', 'waiting-activity', 'ended', 'error'])
-const stageFxPresets = new Set([
-  'none',
-  'grayscale',
-  'sepia',
-  'noir',
-  'sunset',
-  'night',
-  'dreamy',
-  'cold',
-  'warm',
-  'retro',
-  'blur',
-])
+const stageFxPresets = new Set<string>(STAGE_FX_PRESETS)
 
 function assertRuntimeState(value: unknown, program: RuntimeProgram, path: string, history?: RuntimeState, delta = false): void {
   if (!isRecord(value))

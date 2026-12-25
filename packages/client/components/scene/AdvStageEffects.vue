@@ -12,6 +12,7 @@ const flashVisible = ref(false)
 const flashColor = ref<CameraFlashColor>('white')
 const flashDurationMs = ref(360)
 let flashTimer: ReturnType<typeof setTimeout> | undefined
+let flashRafId: number | undefined
 
 const fxCue = computed(() => $adv.resources.stageFxCueRef?.value)
 const fxStyle = computed(() => resolveStageFxStyle(
@@ -41,31 +42,47 @@ const flashStyle = computed(() => ({
   '--adv-camera-flash-duration': `${flashDurationMs.value}ms`,
 }))
 
-function clearFlashTimer() {
+function cancelPendingFlash() {
+  if (flashRafId !== undefined) {
+    cancelAnimationFrame(flashRafId)
+    flashRafId = undefined
+  }
   if (flashTimer) {
     clearTimeout(flashTimer)
     flashTimer = undefined
   }
 }
 
-watch(() => $adv.resources.cameraCueRef?.value, (cue) => {
+watch(motion, (value) => {
+  if (value === 'none') {
+    cancelPendingFlash()
+    flashVisible.value = false
+  }
+})
+
+watch(() => (
+  $adv.resources.cameraFlashCueRef
+    ? $adv.resources.cameraFlashCueRef.value
+    : $adv.resources.cameraCueRef?.value
+), (cue) => {
   if (!cue)
     return
   if (cue.value.instant || motion.value === 'none') {
-    clearFlashTimer()
+    cancelPendingFlash()
     flashVisible.value = false
     return
   }
-  if (cue.value.action !== 'flash')
+  if ('action' in cue.value && cue.value.action !== 'flash')
     return
 
-  clearFlashTimer()
+  cancelPendingFlash()
   flashColor.value = cue.value.color ?? 'white'
   flashDurationMs.value = resolveTransitionDurationMs(cue.value.duration, 360, motion.value)
   flashVisible.value = false
   if (flashDurationMs.value <= 0)
     return
-  requestAnimationFrame(() => {
+  flashRafId = requestAnimationFrame(() => {
+    flashRafId = undefined
     flashVisible.value = true
     flashTimer = setTimeout(() => {
       flashVisible.value = false
@@ -74,7 +91,7 @@ watch(() => $adv.resources.cameraCueRef?.value, (cue) => {
   })
 })
 
-onBeforeUnmount(clearFlashTimer)
+onBeforeUnmount(cancelPendingFlash)
 </script>
 
 <template>

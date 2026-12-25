@@ -2057,6 +2057,7 @@
       "background": "Scene",
       "tachie": "Character appearance",
       "audio": "Audio",
+      "stage": "Stage effects",
       "end": "End"
     },
     "audioKinds": {

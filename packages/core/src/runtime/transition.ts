@@ -108,12 +108,6 @@ function applyOperation(state: RuntimeState, operation: Operation): RuntimeEffec
     }
   }
 
-  if (operation.type === 'fx')
-    return { type: 'stage.fx', payload: structuredClone(operation) }
-
-  if (operation.type === 'camera')
-    return { type: 'stage.camera', payload: structuredClone(operation) }
-
   return { type: `stage.${operation.type}`, payload: structuredClone(operation) }
 }
 

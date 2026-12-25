@@ -99,6 +99,7 @@ export function projectRuntimeFlowChapter(chapter: AdvChapter): AdvChapter {
         case 'narration': return { ...base, type: node.type, text: node.text, ...(node.lineId !== undefined ? { lineId: node.lineId } : {}) }
         case 'choices': return { ...base, type: node.type, choices: node.choices.map(choice => ({ id: choice.id, text: choice.text, target: target(choice.target)!, ...(choice.when !== undefined ? { when: choice.when } : {}) })) }
         case 'audio': return { ...base, type: node.type, operations: node.operations }
+        case 'stage': return { ...base, type: node.type, operations: node.operations }
         case 'background': return { ...base, type: node.type, name: node.name, ...(node.src !== undefined ? { src: node.src } : {}) }
         case 'tachie': return { ...base, type: node.type, name: node.name, action: node.action, ...(node.status !== undefined ? { status: node.status } : {}), ...(node.enter !== undefined ? { enter: node.enter } : {}), ...(node.exit !== undefined ? { exit: node.exit } : {}) }
         case 'start': return { ...base, type: node.type }

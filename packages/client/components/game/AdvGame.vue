@@ -74,32 +74,49 @@ const shakeActive = ref(false)
 const shakeAmplitude = ref(9)
 const shakeDurationMs = ref(380)
 let shakeTimer: ReturnType<typeof setTimeout> | undefined
+let shakeRafId: number | undefined
 
-function clearShakeTimer() {
+function cancelPendingShake() {
+  if (shakeRafId !== undefined) {
+    cancelAnimationFrame(shakeRafId)
+    shakeRafId = undefined
+  }
   if (shakeTimer) {
     clearTimeout(shakeTimer)
     shakeTimer = undefined
   }
 }
 
-watch(() => $adv.resources.cameraCueRef?.value, (cue) => {
+watch(choiceMotion, (value) => {
+  if (value === 'none') {
+    cancelPendingShake()
+    shakeActive.value = false
+  }
+})
+
+watch(() => (
+  $adv.resources.cameraShakeCueRef
+    ? $adv.resources.cameraShakeCueRef.value
+    : $adv.resources.cameraCueRef?.value
+), (cue) => {
   if (!cue)
     return
   if (cue.value.instant || choiceMotion.value === 'none') {
-    clearShakeTimer()
+    cancelPendingShake()
     shakeActive.value = false
     return
   }
-  if (cue.value.action !== 'shake')
+  if ('action' in cue.value && cue.value.action !== 'shake')
     return
 
-  clearShakeTimer()
+  cancelPendingShake()
   shakeAmplitude.value = resolveCameraShakeAmplitude(cue.value.intensity)
   shakeDurationMs.value = resolveTransitionDurationMs(cue.value.duration, 380, choiceMotion.value)
   shakeActive.value = false
   if (shakeDurationMs.value <= 0)
     return
-  requestAnimationFrame(() => {
+  shakeRafId = requestAnimationFrame(() => {
+    shakeRafId = undefined
     shakeActive.value = true
     shakeTimer = setTimeout(() => {
       shakeActive.value = false
@@ -108,7 +125,7 @@ watch(() => $adv.resources.cameraCueRef?.value, (cue) => {
   })
 })
 
-onBeforeUnmount(clearShakeTimer)
+onBeforeUnmount(cancelPendingShake)
 
 const stageFxStyle = computed(() => resolveStageFxStyle(
   $adv.store.state.stage.fx,
@@ -246,6 +263,10 @@ const stageViewportStyle = computed(() => {
   80% {
     translate: calc(var(--adv-camera-shake-amp, 9px) * -0.25) 0;
   }
+}
+
+.adv-game {
+  isolation: isolate;
 }
 
 .adv-game,

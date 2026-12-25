@@ -1,13 +1,23 @@
+// @vitest-environment jsdom
 import type { AdvGameConfig, RuntimeState } from '@advjs/types'
 import type { AdvPresentationResources } from '../../../packages/client/runtime/effects'
-import { describe, expect, it } from 'vitest'
-import { ref } from 'vue'
+import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, reactive, ref } from 'vue'
+import AdvStageEffects from '../../../packages/client/components/scene/AdvStageEffects.vue'
+import { injectionAdvContext } from '../../../packages/client/constants'
 import { applyRuntimePresentationEffects } from '../../../packages/client/runtime/effects'
 import {
   resolveCameraShakeAmplitude,
   resolveStageCameraStyle,
   resolveStageFxStyle,
 } from '../../../packages/client/runtime/stage-fx'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 function createResources(): AdvPresentationResources {
   return {
@@ -19,6 +29,8 @@ function createResources(): AdvPresentationResources {
     tachieCueRef: ref(),
     stageFxCueRef: ref(),
     cameraCueRef: ref(),
+    cameraShakeCueRef: ref(),
+    cameraFlashCueRef: ref(),
   }
 }
 
@@ -86,14 +98,16 @@ describe('stage fx and camera client presentation', () => {
     expect(resolveCameraShakeAmplitude('hard')).toBe(16)
   })
 
-  it('routes live fx/camera cues and snaps instantly without replay on history navigation', () => {
+  it('routes simultaneous set, shake, and flash camera cues to separate channels without overwriting', () => {
     const resources = createResources()
     const config = { characters: [] } as unknown as AdvGameConfig
 
     applyRuntimePresentationEffects(
       [
         { type: 'stage.fx', payload: { type: 'fx', preset: 'sepia', intensity: 0.7, duration: 500 } },
-        { type: 'stage.camera', payload: { type: 'camera', action: 'shake', intensity: 'hard', duration: 300 } },
+        { type: 'stage.camera', payload: { type: 'camera', action: 'set', zoom: 1.3, duration: 800 } },
+        { type: 'stage.camera', payload: { type: 'camera', action: 'shake', intensity: 'hard', duration: 380 } },
+        { type: 'stage.camera', payload: { type: 'camera', action: 'flash', color: 'red', duration: 240 } },
       ],
       baseState,
       resources,
@@ -105,9 +119,17 @@ describe('stage fx and camera client presentation', () => {
       duration: 500,
     })
     expect(resources.cameraCueRef?.value?.value).toEqual({
-      action: 'shake',
+      action: 'set',
+      zoom: 1.3,
+      duration: 800,
+    })
+    expect(resources.cameraShakeCueRef?.value?.value).toEqual({
       intensity: 'hard',
-      duration: 300,
+      duration: 380,
+    })
+    expect(resources.cameraFlashCueRef?.value?.value).toEqual({
+      color: 'red',
+      duration: 240,
     })
 
     applyRuntimePresentationEffects(
@@ -130,5 +152,57 @@ describe('stage fx and camera client presentation', () => {
       duration: 0,
       instant: true,
     })
+    expect(resources.cameraShakeCueRef?.value?.value).toEqual({ instant: true })
+    expect(resources.cameraFlashCueRef?.value?.value).toEqual({ instant: true })
+  })
+
+  it('cancels queued flash requestAnimationFrame immediately on history navigation', async () => {
+    const rafCallbacks = new Map<number, FrameRequestCallback>()
+    let nextRafId = 1
+    const cancelSpy = vi.fn((id: number) => {
+      rafCallbacks.delete(id)
+    })
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      const id = nextRafId++
+      rafCallbacks.set(id, cb)
+      return id
+    })
+    vi.stubGlobal('cancelAnimationFrame', cancelSpy)
+
+    const resources = createResources()
+    const state = reactive(structuredClone(baseState))
+    const config = { characters: [] } as unknown as AdvGameConfig
+    const wrapper = mount(AdvStageEffects, {
+      global: {
+        plugins: [createPinia()],
+        provide: {
+          [injectionAdvContext as symbol]: {
+            store: { state },
+            resources,
+          },
+        },
+      },
+    })
+
+    applyRuntimePresentationEffects(
+      [{ type: 'stage.camera', payload: { type: 'camera', action: 'flash', color: 'white', duration: 240 } }],
+      state,
+      resources,
+      config,
+    )
+    await nextTick()
+    expect(rafCallbacks.size).toBe(1)
+
+    applyRuntimePresentationEffects(
+      [{ type: 'runtime.back' }],
+      state,
+      resources,
+      config,
+    )
+    await nextTick()
+    expect(cancelSpy).toHaveBeenCalledWith(1)
+    expect(rafCallbacks.size).toBe(0)
+    expect(wrapper.find('.adv-stage-effects__flash').exists()).toBe(false)
+    wrapper.unmount()
   })
 })

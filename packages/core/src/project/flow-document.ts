@@ -1,7 +1,7 @@
 import type { AdvProjectFileMap, RuntimeAddress } from '@advjs/types'
 import { isRuntimeIdentifier } from '../compiler/address'
 
-export const FLOW_NODE_KINDS = ['start', 'dialogues', 'narration', 'choices', 'background', 'tachie', 'audio', 'end'] as const
+export const FLOW_NODE_KINDS = ['start', 'dialogues', 'narration', 'choices', 'background', 'tachie', 'audio', 'stage', 'end'] as const
 export type FlowNodeKind = typeof FLOW_NODE_KINDS[number]
 export type FlowEditTarget = string | RuntimeAddress
 export interface FlowEditPosition { x: number, y: number }

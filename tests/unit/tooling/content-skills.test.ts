@@ -44,11 +44,15 @@ function readFrontmatterKeys(content: string) {
     .sort()
 }
 
+const IGNORED_SKILL_ENTRIES = new Set(['node_modules', '.vite', '.DS_Store'])
+
 function skillIntegrity(directory: string) {
   const hash = createHash('sha256')
   const files: string[] = []
   function walk(current: string, prefix = '') {
     for (const entry of readdirSync(current).sort()) {
+      if (IGNORED_SKILL_ENTRIES.has(entry))
+        continue
       const path = prefix ? `${prefix}/${entry}` : entry
       const absolutePath = join(current, entry)
       if (statSync(absolutePath).isDirectory())

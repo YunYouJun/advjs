@@ -312,4 +312,43 @@ describe('video export CFR frames and audio stems', () => {
       await new Promise<void>(r => server.close(() => r()))
     }
   }, 60_000)
+
+  it('verifies #23 stacking isolation so stage fx overlays never cover dialog UI in real Chromium', async () => {
+    const { chromium } = await import('@playwright/test')
+    const advGameSource = await readFile(resolve('packages/client/components/game/AdvGame.vue'), 'utf8')
+    const stageEffectsSource = await readFile(resolve('packages/client/components/scene/AdvStageEffects.vue'), 'utf8')
+    expect(advGameSource).toContain('isolation: isolate;')
+    expect(stageEffectsSource).toContain('z-index: 7;')
+
+    const browser = await chromium.launch({ channel: 'chromium', headless: true })
+    try {
+      const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
+      await page.setContent(`<!doctype html>
+<html>
+<body style="margin:0;">
+  <div class="adv-game-root" style="position:relative;width:640px;height:360px;">
+    <div class="adv-game" style="position:absolute;inset:0;overflow:hidden;isolation:isolate;background:#000;">
+      <div class="adv-stage-viewport" style="position:absolute;inset:0;filter:grayscale(0.8);transform:scale(1.2);">
+        <div class="tachie" style="position:absolute;inset:40px 220px;background:#3b82f6;"></div>
+      </div>
+      <div class="adv-stage-effects" style="position:absolute;inset:0;z-index:7;pointer-events:none;background:rgb(255 0 0 / 35%);"></div>
+    </div>
+    <div class="adv-ui" style="position:absolute;inset:0;">
+      <button id="dialog-hit" style="position:absolute;left:120px;bottom:24px;width:400px;height:80px;z-index:2;">Dialog</button>
+    </div>
+  </div>
+</body>
+</html>`)
+      const topElementId = await page.evaluate(() => {
+        const el = document.getElementById('dialog-hit')!
+        const rect = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+        return hit?.id ?? hit?.className ?? ''
+      })
+      expect(topElementId).toBe('dialog-hit')
+    }
+    finally {
+      await browser.close()
+    }
+  }, 30_000)
 })

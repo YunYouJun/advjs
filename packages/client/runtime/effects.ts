@@ -14,7 +14,9 @@ import type {
 import type { ref } from 'vue'
 import type {
   BackgroundPresentation,
+  CameraFlashPresentation,
   CameraPresentation,
+  CameraShakePresentation,
   CgPresentation,
   PresentationCue,
   StageFxPresentation,
@@ -34,6 +36,8 @@ export interface AdvPresentationResources {
   tachieCueRef: ReturnType<typeof ref<PresentationCue<TachiePresentation> | undefined>>
   stageFxCueRef?: ReturnType<typeof ref<PresentationCue<StageFxPresentation> | undefined>>
   cameraCueRef?: ReturnType<typeof ref<PresentationCue<CameraPresentation> | undefined>>
+  cameraShakeCueRef?: ReturnType<typeof ref<PresentationCue<CameraShakePresentation> | undefined>>
+  cameraFlashCueRef?: ReturnType<typeof ref<PresentationCue<CameraFlashPresentation> | undefined>>
 }
 
 function record(value: unknown): JsonObject | undefined {
@@ -125,6 +129,16 @@ export function applyRuntimePresentationEffects(
         instant: true,
       })
     }
+    if (resources.cameraShakeCueRef) {
+      resources.cameraShakeCueRef.value = nextCue(resources.cameraShakeCueRef.value, {
+        instant: true,
+      })
+    }
+    if (resources.cameraFlashCueRef) {
+      resources.cameraFlashCueRef.value = nextCue(resources.cameraFlashCueRef.value, {
+        instant: true,
+      })
+    }
     return
   }
 
@@ -202,19 +216,33 @@ export function applyRuntimePresentationEffects(
       }
       resources.stageFxCueRef.value = nextCue(resources.stageFxCueRef.value, cue)
     }
-    else if (effect.type === 'stage.camera' && resources.cameraCueRef) {
+    else if (effect.type === 'stage.camera') {
       const action = typeof payload.action === 'string' ? payload.action as CameraAction : 'set'
-      const cue: CameraPresentation = {
-        action,
-        ...(typeof payload.zoom === 'number' ? { zoom: payload.zoom } : {}),
-        ...(typeof payload.panX === 'number' ? { panX: payload.panX } : {}),
-        ...(typeof payload.panY === 'number' ? { panY: payload.panY } : {}),
-        ...(typeof payload.duration === 'number' ? { duration: payload.duration } : {}),
-        ...(typeof payload.easing === 'string' ? { easing: payload.easing } : {}),
-        ...(typeof payload.intensity === 'string' ? { intensity: payload.intensity as CameraShakeIntensity } : {}),
-        ...(typeof payload.color === 'string' ? { color: payload.color as CameraFlashColor } : {}),
+      if (action === 'shake' && resources.cameraShakeCueRef) {
+        resources.cameraShakeCueRef.value = nextCue(resources.cameraShakeCueRef.value, {
+          ...(typeof payload.intensity === 'string' ? { intensity: payload.intensity as CameraShakeIntensity } : {}),
+          ...(typeof payload.duration === 'number' ? { duration: payload.duration } : {}),
+        })
       }
-      resources.cameraCueRef.value = nextCue(resources.cameraCueRef.value, cue)
+      else if (action === 'flash' && resources.cameraFlashCueRef) {
+        resources.cameraFlashCueRef.value = nextCue(resources.cameraFlashCueRef.value, {
+          ...(typeof payload.color === 'string' ? { color: payload.color as CameraFlashColor } : {}),
+          ...(typeof payload.duration === 'number' ? { duration: payload.duration } : {}),
+        })
+      }
+      else if (resources.cameraCueRef) {
+        const cue: CameraPresentation = {
+          action,
+          ...(typeof payload.zoom === 'number' ? { zoom: payload.zoom } : {}),
+          ...(typeof payload.panX === 'number' ? { panX: payload.panX } : {}),
+          ...(typeof payload.panY === 'number' ? { panY: payload.panY } : {}),
+          ...(typeof payload.duration === 'number' ? { duration: payload.duration } : {}),
+          ...(typeof payload.easing === 'string' ? { easing: payload.easing } : {}),
+          ...(typeof payload.intensity === 'string' ? { intensity: payload.intensity as CameraShakeIntensity } : {}),
+          ...(typeof payload.color === 'string' ? { color: payload.color as CameraFlashColor } : {}),
+        }
+        resources.cameraCueRef.value = nextCue(resources.cameraCueRef.value, cue)
+      }
     }
   }
 }

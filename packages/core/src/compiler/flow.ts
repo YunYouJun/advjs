@@ -106,6 +106,8 @@ function compileFlowNode(
       return [{ id: node.id, kind: 'anchor', next }]
     case 'audio':
       return [{ id: node.id, kind: 'effects', data: { operations: JSON.parse(JSON.stringify(node.operations)) as JsonValue }, next }]
+    case 'stage':
+      return [{ id: node.id, kind: 'effects', data: { operations: JSON.parse(JSON.stringify(node.operations)) as JsonValue }, next }]
     case 'background':
       return [{
         id: node.id,

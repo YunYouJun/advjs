@@ -74,6 +74,20 @@ export interface CameraPresentation {
   instant?: boolean
 }
 
+export interface CameraShakePresentation {
+  intensity?: CameraShakeIntensity
+  duration?: number
+  /** Cancel any queued or active shake without replaying. */
+  instant?: boolean
+}
+
+export interface CameraFlashPresentation {
+  color?: CameraFlashColor
+  duration?: number
+  /** Cancel any queued or active flash without replaying. */
+  instant?: boolean
+}
+
 /**
  * 运行时变量
  */
@@ -94,6 +108,8 @@ export const ADV_RUNTIME: {
   tachieCueRef: Ref<PresentationCue<TachiePresentation> | undefined>
   stageFxCueRef: Ref<PresentationCue<StageFxPresentation> | undefined>
   cameraCueRef: Ref<PresentationCue<CameraPresentation> | undefined>
+  cameraShakeCueRef: Ref<PresentationCue<CameraShakePresentation> | undefined>
+  cameraFlashCueRef: Ref<PresentationCue<CameraFlashPresentation> | undefined>
 } = {
   charactersMap: new Map(),
   tachiesMapRef: ref(new Map()),
@@ -103,6 +119,8 @@ export const ADV_RUNTIME: {
   tachieCueRef: ref(),
   stageFxCueRef: ref(),
   cameraCueRef: ref(),
+  cameraShakeCueRef: ref(),
+  cameraFlashCueRef: ref(),
 }
 
 /**
@@ -136,6 +154,8 @@ export async function initGameRuntime($adv: AdvContext) {
   ADV_RUNTIME.tachieCueRef.value = undefined
   ADV_RUNTIME.stageFxCueRef.value = undefined
   ADV_RUNTIME.cameraCueRef.value = undefined
+  ADV_RUNTIME.cameraShakeCueRef.value = undefined
+  ADV_RUNTIME.cameraFlashCueRef.value = undefined
 
   consola.debug('Game presentation resources initialized')
   return ADV_RUNTIME

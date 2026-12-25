@@ -1,5 +1,8 @@
+import type { AdvChapter } from '@advjs/types'
 import { describe, expect, it } from 'vitest'
-import { compileMarkdownProgram } from '../../../packages/core/src/compiler'
+import { compileFlowProgram, compileMarkdownProgram, linkRuntimeProgram } from '../../../packages/core/src/compiler'
+import { validateFlowChapter } from '../../../packages/core/src/compiler/flow-validation'
+import { createFlowNode, projectRuntimeFlowChapter } from '../../../packages/core/src/project'
 import {
   applyRuntimeStageOperation,
   createAdvRuntime,
@@ -8,7 +11,7 @@ import {
 } from '../../../packages/core/src/runtime'
 
 describe('declarative stage fx and camera directives', () => {
-  it('validates fx presets, ranges, and camera fields in markdown compilation', async () => {
+  it('validates fx presets, ranges, allowlists, and camera fields in markdown compilation', async () => {
     const valid = await compileMarkdownProgram({
       id: 'stage-fx-valid',
       chapters: [{
@@ -31,7 +34,7 @@ describe('declarative stage fx and camera directives', () => {
           'panX: -10',
           'panY: 5',
           'duration: 800',
-          'easing: ease-out',
+          'easing: cubic-bezier(0.22, 1, 0.36, 1)',
           '```',
           '',
           '```yaml',
@@ -73,6 +76,12 @@ describe('declarative stage fx and camera directives', () => {
           '```',
           '',
           '```yaml',
+          'type: fx',
+          'action: clear',
+          'preset: noir',
+          '```',
+          '',
+          '```yaml',
           'type: camera',
           'action: orbit',
           '```',
@@ -80,12 +89,29 @@ describe('declarative stage fx and camera directives', () => {
           '```yaml',
           'type: camera',
           'action: set',
+          'zom: 1.4',
           'zoom: 5',
           'panX: 80',
           'panY: -60',
           'duration: -10',
+          'easing: not-an-easing',
           'intensity: extreme',
           'color: green',
+          '```',
+          '',
+          '```yaml',
+          'type: camera',
+          'action: shake',
+          'zoom: 1.2',
+          '```',
+          '',
+          '```yaml',
+          'type: camera',
+          'target:',
+          '  x: 0',
+          '  y: 1',
+          '  z: 2',
+          'zoom: 1.2',
           '```',
           '',
           '（错误测试。）',
@@ -93,11 +119,116 @@ describe('declarative stage fx and camera directives', () => {
       }],
     })
     const codes = invalid.diagnostics.map(item => item.code)
+    const messages = invalid.diagnostics.map(item => item.message).join('\n')
     expect(codes).toContain('ADV_RUNTIME_UNKNOWN_STAGE_FX')
     expect(codes).toContain('ADV_RUNTIME_INVALID_STAGE_FX')
     expect(codes).toContain('ADV_RUNTIME_INVALID_CAMERA')
-    expect(codes.filter(code => code === 'ADV_RUNTIME_INVALID_STAGE_FX').length).toBeGreaterThanOrEqual(3)
-    expect(codes.filter(code => code === 'ADV_RUNTIME_INVALID_CAMERA').length).toBeGreaterThanOrEqual(6)
+    expect(messages).toContain('unsupported fields: preset')
+    expect(messages).toContain('unsupported fields: zom')
+    expect(messages).toContain('unsupported fields: zoom')
+    expect(messages).toContain('Invalid camera easing: not-an-easing')
+    expect(messages).toContain('cannot mix 3D and 2D')
+  })
+
+  it('rejects invalid fx and camera operations during direct linkRuntimeProgram', async () => {
+    const linked = await linkRuntimeProgram({
+      id: 'direct-link-invalid-stage',
+      entry: { chapterId: 'ch1', nodeId: 'fx' },
+      chapters: [{
+        id: 'ch1',
+        entry: 'fx',
+        nodes: [
+          {
+            id: 'fx',
+            kind: 'effects',
+            data: {
+              operations: [
+                { type: 'fx', preset: 'bad' },
+                { type: 'camera', action: 'set', zoom: 9 },
+              ],
+            },
+            next: { chapterId: 'ch1', nodeId: 'end' },
+          },
+          { id: 'end', kind: 'end' },
+        ],
+      }],
+    })
+    expect(linked.program).toBeUndefined()
+    const codes = linked.diagnostics.map(item => item.code)
+    expect(codes).toContain('ADV_RUNTIME_UNKNOWN_STAGE_FX')
+    expect(codes).toContain('ADV_RUNTIME_INVALID_CAMERA')
+  })
+
+  it('supports native JSON Flow stage nodes across validation, projection, compilation, and rewind', async () => {
+    const draft = createFlowNode('stage', { id: 'stage-hit' })
+    expect(draft).toMatchObject({ id: 'stage-hit', type: 'stage', operations: [], next: null })
+
+    const chapter: AdvChapter = {
+      id: 'flow-ch1',
+      title: 'Flow Stage',
+      startNodeId: 'start',
+      nodes: [
+        { id: 'start', type: 'start', next: 'stage-1' },
+        {
+          id: 'stage-1',
+          type: 'stage',
+          operations: [
+            { type: 'fx', preset: 'noir', intensity: 0.85 },
+            { type: 'camera', action: 'set', zoom: 1.25, panX: -8, duration: 700 },
+            { type: 'camera', action: 'shake', intensity: 'medium', duration: 350 },
+            { type: 'camera', action: 'flash', color: 'white', duration: 240 },
+          ],
+          next: 'line-1',
+        },
+        { id: 'line-1', type: 'narration', text: 'First beat.', next: 'stage-reset' },
+        {
+          id: 'stage-reset',
+          type: 'stage',
+          operations: [
+            { type: 'fx', action: 'clear' },
+            { type: 'camera', action: 'reset' },
+          ],
+          next: 'line-2',
+        },
+        { id: 'line-2', type: 'narration', text: 'Second beat.', next: 'end' },
+        { id: 'end', type: 'end' },
+      ],
+    }
+
+    const validationIssues: Parameters<typeof validateFlowChapter>[1] = []
+    expect(validateFlowChapter(chapter, validationIssues)).toBe(true)
+    expect(validationIssues).toEqual([])
+
+    const projected = projectRuntimeFlowChapter(chapter)
+    expect(projected.nodes[1]).toMatchObject({ type: 'stage', operations: chapter.nodes[1].operations })
+
+    const compiled = await compileFlowProgram({ id: 'flow-stage-test', chapters: [projected] })
+    expect(compiled.diagnostics).toEqual([])
+    expect(compiled.program).toBeDefined()
+
+    const runtime = createAdvRuntime({ program: compiled.program! })
+    const start = await runtime.start()
+    expect(start.state.stage.fx).toEqual({ preset: 'noir', intensity: 0.85 })
+    expect(start.state.stage.camera).toEqual({ zoom: 1.25, panX: -8 })
+    expect(start.effects.filter(e => e.type === 'stage.camera')).toHaveLength(3)
+
+    const second = await runtime.next()
+    expect(second.state.stage.fx).toBeUndefined()
+    expect(second.state.stage.camera).toBeUndefined()
+
+    const back = runtime.back()
+    expect(back.state.stage.fx).toEqual({ preset: 'noir', intensity: 0.85 })
+    expect(back.state.stage.camera).toEqual({ zoom: 1.25, panX: -8 })
+
+    const badChapter = {
+      ...chapter,
+      nodes: [
+        { id: 'stage-bad', type: 'stage', operations: [{ type: 'bgm', action: 'clear' }] },
+      ],
+    }
+    const badIssues: Parameters<typeof validateFlowChapter>[1] = []
+    expect(validateFlowChapter(badChapter, badIssues)).toBe(false)
+    expect(badIssues[0]?.code).toBe('ADV_RUNTIME_INVALID_FLOW_NODE')
   })
 
   it('preserves legacy 3D camera operations without diagnostics or 2D stage mutation', async () => {

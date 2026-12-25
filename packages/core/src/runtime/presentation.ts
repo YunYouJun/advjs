@@ -10,6 +10,7 @@ import type {
 } from '@advjs/types'
 import { validateAudioOperation } from './audio-validation'
 import { runtimeConditionMatches } from './expression'
+import { validateStageOperation } from './stage-validation'
 
 export interface RuntimePresentationDiagnostic {
   code: 'ADV_RUNTIME_PREVIEW_SCENE_BASELINE_MISSING' | 'ADV_RUNTIME_PREVIEW_BACKGROUND_MISSING'
@@ -53,6 +54,7 @@ export function applyRuntimeStageOperation(
 ): void {
   const diagnostics: Parameters<typeof validateAudioOperation>[1] = []
   validateAudioOperation(operation, diagnostics)
+  validateStageOperation(operation, diagnostics)
   if (diagnostics.length)
     throw new Error(`${diagnostics[0].code}: ${diagnostics[0].message}`)
   if (operation.type === 'background') {

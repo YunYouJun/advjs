@@ -11,6 +11,8 @@ export const ADV_AGENT_CLIENTS = ['codex', 'claude-code', 'cursor'] as const
 export type AdvAgentClient = typeof ADV_AGENT_CLIENTS[number]
 export type AgentInstallOperationKind = 'create' | 'update' | 'unchanged'
 
+const IGNORED_SKILL_ENTRIES = new Set(['node_modules', '.vite', '.DS_Store'])
+
 interface SkillCatalogEntry {
   group: 'default' | 'optional' | 'repository-only'
   integrity: string
@@ -126,6 +128,8 @@ export async function calculateSkillIntegrity(directory: string) {
   const files: string[] = []
   async function walk(current: string, prefix = ''): Promise<void> {
     for (const entry of (await readdir(current)).sort()) {
+      if (IGNORED_SKILL_ENTRIES.has(entry))
+        continue
       const path = prefix ? `${prefix}/${entry}` : entry
       const absolutePath = join(current, entry)
       const stats = await lstat(absolutePath)
@@ -174,7 +178,10 @@ async function replaceDirectory(source: string, destination: string, previousInt
   await mkdir(parent, { recursive: true })
   const temporary = await mkdtemp(join(parent, `.${basename(destination)}.advjs-tmp-`))
   try {
-    await cp(source, temporary, { recursive: true })
+    await cp(source, temporary, {
+      recursive: true,
+      filter: src => !IGNORED_SKILL_ENTRIES.has(basename(src)),
+    })
     if (await pathExists(destination)) {
       const backup = `${destination}.advjs-backup.${previousIntegrity?.slice(0, 12) || 'unknown'}`
       if (!await pathExists(backup))

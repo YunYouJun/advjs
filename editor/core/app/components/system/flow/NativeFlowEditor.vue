@@ -33,7 +33,7 @@ const kind = ref<FlowNodeKind>('narration')
 const newChapter = ref(false)
 const chapterId = ref('')
 const chapterTitle = ref('新章节')
-const labels = ['入口', '对白', '旁白', '条件选项', '背景', '角色演出', '音频', '结束']
+const labels = ['入口', '对白', '旁白', '条件选项', '背景', '角色演出', '音频', '舞台演出', '结束']
 const otherChapters = computed(() => {
   try {
     return flowDocumentsFromFiles(project.project?.files ?? {}).filter(document => document.id !== state.document.value?.id)

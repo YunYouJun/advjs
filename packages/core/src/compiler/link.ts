@@ -20,6 +20,7 @@ import { isDialogueLineId } from '@advjs/parser'
 import { RUNTIME_SCHEMA_VERSION } from '@advjs/types'
 import { validateAudioOperation } from '../runtime/audio-validation'
 import { parseRuntimeExpression, RuntimeExpressionError } from '../runtime/expression'
+import { validateStageOperation } from '../runtime/stage-validation'
 import { cloneJsonData } from '../utils/json'
 import { isRuntimeIdentifier, parseRuntimeTarget } from './address'
 import { analyzeRuntimeProgram, isDynamicRuntimeTarget } from './analyze'
@@ -119,8 +120,12 @@ export async function linkRuntimeProgram(input: RuntimeProgramInput): Promise<Co
           lineIds.add(lineId)
         }
       }
-      if (node.kind === 'effects' && Array.isArray(node.data?.operations))
-        node.data.operations.forEach(operation => validateAudioOperation(operation, diagnostics, node.source))
+      if (node.kind === 'effects' && Array.isArray(node.data?.operations)) {
+        node.data.operations.forEach((operation) => {
+          validateAudioOperation(operation, diagnostics, node.source)
+          validateStageOperation(operation, diagnostics, node.source)
+        })
+      }
       if (Object.hasOwn(nodes, node.id)) {
         diagnostics.push(error(
           'ADV_RUNTIME_DUPLICATE_NODE',

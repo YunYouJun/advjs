@@ -13,6 +13,7 @@ export function createFlowNode(type: FlowNodeKind, options: { id?: string, lineI
     case 'background': return { ...base, name: '' }
     case 'tachie': return { ...base, name: '', action: 'enter' }
     case 'audio': return { ...base, operations: [] }
+    case 'stage': return { ...base, operations: [] }
     case 'start': return base
     case 'end': return { id, type }
   }

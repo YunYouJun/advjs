@@ -45,6 +45,12 @@ export function validateFlowChapter(value: unknown, diagnostics: CompileDiagnost
           fail(`Flow audio ${context} requires at most 64 canonical audio operations`)
         }
         break
+      case 'stage':
+        if (!Array.isArray(node.operations) || node.operations.length > 64
+          || node.operations.some(operation => !record(operation) || !['fx', 'camera', 'transition'].includes(String(operation.type)))) {
+          fail(`Flow stage ${context} requires at most 64 canonical stage operations`)
+        }
+        break
       case 'background':
         if (typeof node.name !== 'string' || !node.name.trim() || (node.src !== undefined && typeof node.src !== 'string'))
           fail(`Flow background ${context} requires a scene or asset name and optional src`)

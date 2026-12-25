@@ -217,8 +217,9 @@ async function initGame() {
     previewVariables.value = structuredClone(gameConfigRef.value.variables ?? {})
     await nextTick()
     await $adv.init()
-    await goToChapter(props.chapterFile)
     ready.value = true
+    await nextTick()
+    await goToChapter(props.chapterFile)
   }
   catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
