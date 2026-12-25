@@ -81,6 +81,7 @@
     "route": "JSON route file",
     "record": "Write replayable execution record JSON",
     "mode": "Export mode: realtime (tab capture) or frames (offline CFR PNG sequence)",
+    "timeline": "Frame timing mode: realtime (ffconcat wall-clock alignment) or deterministic (virtual clock stepping)",
     "fps": "Target frame rate for frame-by-frame export (1-60)",
     "stems": "Output directory for independent audio stems (music/ambience/voice/sfx/ui)",
     "keep_frames": "Keep captured PNG frame sequence directory",

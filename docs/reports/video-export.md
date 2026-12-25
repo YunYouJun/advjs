@@ -75,3 +75,10 @@ ffmpeg -nostats -i evidence/sync.webm -vf 'scale=16:16,blackdetect=d=0.1' \
 ### 边界说明
 
 - 本轮端到端 Chromium 实测使用本地合成 Web Audio 正弦波与测试页面，未涉及真实《仓鼠》长时长逐帧压测或真人对白口型核对。精灵立绘编辑、图像后处理与 WebRTC 传输继续留在 [#23](https://github.com/YunYouJun/advjs/issues/23) 跟踪。
+
+## 2026-12-25 确定性演出时间轴与 CFR 帧时序对齐（#168）
+
+针对 `#163` 遗留的高负载下实时采样压缩时长与短闪光遗漏风险，新增 `packages/advjs/node/cli/video/timeline.ts` 与 `--timeline <realtime|deterministic>` 选项：
+
+- **时间戳 CFR 对齐（`--mode frames --timeline realtime`，默认）**：`startFrameCapture` 记录每帧单调 `elapsedMs` 并写出 `frames.ffconcat` 与 `timeline.json`，FFmpeg 使用 `-f concat -safe 0 -i frames.ffconcat -r <fps> -fps_mode cfr` 按真实时长保持帧间隔，高负载下保持前一帧而不压缩总时长，确保与 `--stems` 严格对齐。
+- **确定性虚拟时钟（`--mode frames --timeline deterministic`）**：在页面加载前注入 `DETERMINISTIC_CLOCK_INIT_SCRIPT`（接管 `Date.now`、`performance.now`、`setTimeout`/`setInterval`、`requestAnimationFrame` 并通过 `document.getAnimations()` 暂停/精确寻址 CSS 动画），严格按 `1000 / fps` 步进并逐帧截取 PNG，确保短促演出（如 100 ms 闪光）在任意机器负载下都不会丢失。明确拒绝 `--timeline deterministic --stems` 组合以免产生失步音频。

@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test'
+import type { CapturedFrameEntry, CfrFrameTimelineStats } from './timeline'
 import { Buffer } from 'node:buffer'
 import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'pathe'
+import { buildCfrFrameTimeline, writeCfrTimelineFiles } from './timeline'
 
 export const AUDIO_STEM_BUSES = ['music', 'ambience', 'voice', 'sfx', 'ui'] as const
 export type AudioStemBus = typeof AUDIO_STEM_BUSES[number]
@@ -11,6 +13,8 @@ export interface FrameCaptureResult {
   fps: number
   durationMs: number
   framesDir: string
+  concatPath: string
+  timelineStats: CfrFrameTimelineStats
 }
 
 export async function startCapture(page: Page, file: string, abort: (error: Error) => void) {
@@ -170,8 +174,10 @@ export async function startFrameCapture(page: Page, framesDir: string, fps: numb
   const cdp = await page.context().newCDPSession(page)
   const intervalMs = 1000 / fps
   const startedAt = Date.now()
+  const startPerf = performance.now()
   const stopController = new AbortController()
   const activeSignal = AbortSignal.any([signal, stopController.signal])
+  const captured: CapturedFrameEntry[] = []
   let frameCount = 0
   let loopError: unknown
 
@@ -187,12 +193,12 @@ export async function startFrameCapture(page: Page, framesDir: string, fps: numb
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true })
       if (activeSignal.aborted)
         break
+      const elapsedMs = Math.max(0, performance.now() - startPerf)
       frameCount += 1
       const name = `frame-${String(frameCount).padStart(6, '0')}.png`
       await writeFile(join(framesDir, name), Buffer.from(data, 'base64'))
+      captured.push({ index: frameCount, file: name, elapsedMs })
       nextTick += intervalMs
-      if (nextTick < performance.now() - intervalMs * 2)
-        nextTick = performance.now()
     }
   })().catch((error) => {
     if (!activeSignal.aborted)
@@ -207,11 +213,16 @@ export async function startFrameCapture(page: Page, framesDir: string, fps: numb
       throw loopError
     if (frameCount < 1)
       throw new Error('No frames captured during offline frame export')
+    const durationMs = Math.max(1, Date.now() - startedAt)
+    const timeline = buildCfrFrameTimeline({ frames: captured, fps, totalDurationMs: durationMs })
+    const { concatPath } = await writeCfrTimelineFiles(framesDir, timeline)
     return {
       frameCount,
       fps,
-      durationMs: Math.max(1, Date.now() - startedAt),
+      durationMs,
       framesDir,
+      concatPath,
+      timelineStats: timeline.stats,
     }
   }
 }

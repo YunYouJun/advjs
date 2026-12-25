@@ -13,10 +13,12 @@ import { t } from './i18n'
 import { runCliCommand } from './output'
 import { AUDIO_STEM_BUSES, startCapture, startFrameCapture, startStemCapture } from './video/capture'
 import { parseRoute, playRoute } from './video/route'
+import { captureDeterministicFrames, DETERMINISTIC_CLOCK_INIT_SCRIPT } from './video/timeline'
 
 const execute = promisify(execFile)
 
 export type VideoExportMode = 'realtime' | 'frames'
+export type VideoExportTimeline = 'realtime' | 'deterministic'
 
 export interface AudioStemManifestEntry {
   bus: AudioStemBus
@@ -43,7 +45,7 @@ export function validateTarget(
   timeout: number,
   delay: number,
   record?: string,
-  options?: { mode?: string, fps?: number, stems?: string, keepFrames?: boolean },
+  options?: { mode?: string, timeline?: string, fps?: number, stems?: string, keepFrames?: boolean },
 ) {
   const target = new URL(url)
   if (target.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) || target.username || target.password)
@@ -59,6 +61,13 @@ export function validateTarget(
   const mode = options?.mode ?? 'realtime'
   if (mode !== 'realtime' && mode !== 'frames')
     throw new Error('Invalid export mode (expected realtime or frames)')
+  const timeline = options?.timeline ?? 'realtime'
+  if (timeline !== 'realtime' && timeline !== 'deterministic')
+    throw new Error('Invalid timeline mode (expected realtime or deterministic)')
+  if (timeline === 'deterministic' && mode !== 'frames')
+    throw new Error('--timeline deterministic requires --mode frames')
+  if (timeline === 'deterministic' && options?.stems !== undefined)
+    throw new Error('--timeline deterministic does not support realtime WebAudio --stems capture; use --timeline realtime with --stems')
   const fps = options?.fps ?? 30
   if (!Number.isInteger(fps) || fps < 1 || fps > 60)
     throw new Error('Invalid fps (expected integer 1–60)')
@@ -73,6 +82,7 @@ interface Options {
   output: string
   record?: string
   mode: VideoExportMode
+  timeline: VideoExportTimeline
   fps: number
   stems?: string
   keepFrames?: boolean
@@ -200,6 +210,7 @@ export async function finalizeStems(params: {
  */
 export async function finalizeFrameVideo(params: {
   framesDir: string
+  concatPath?: string
   fps: number
   result: string
   signal: AbortSignal
@@ -210,7 +221,9 @@ export async function finalizeFrameVideo(params: {
   const activeStems = params.stemsDir && params.stemsManifest
     ? params.stemsManifest.stems.filter(stem => !stem.silent)
     : []
-  const inputs = ['-framerate', String(params.fps), '-i', join(params.framesDir, 'frame-%06d.png')]
+  const inputs = params.concatPath
+    ? ['-f', 'concat', '-safe', '0', '-i', params.concatPath]
+    : ['-framerate', String(params.fps), '-i', join(params.framesDir, 'frame-%06d.png')]
   const args = [...flags, ...inputs]
 
   if (activeStems.length > 0 && params.stemsDir) {
@@ -326,8 +339,8 @@ export async function publishExportArtifacts(params: {
 }
 
 async function exportVideo(options: Options) {
-  const { url, output, record, mode, fps, stems, keepFrames, width, height, timeout, delay, route, start, until } = options
-  validateTarget(url, output, width, height, timeout, delay, record, { mode, fps, stems, keepFrames })
+  const { url, output, record, mode, timeline, fps, stems, keepFrames, width, height, timeout, delay, route, start, until } = options
+  validateTarget(url, output, width, height, timeout, delay, record, { mode, timeline, fps, stems, keepFrames })
   if (!Number.isInteger(options.audioOffset) || Math.abs(options.audioOffset) > 2000)
     throw new Error('Invalid audio offset (±2000 ms)')
   if (existsSync(output))
@@ -374,9 +387,11 @@ async function exportVideo(options: Options) {
       args: ['--auto-accept-this-tab-capture', '--autoplay-policy=no-user-gesture-required'],
     })
     const { signal } = controller
-    let playback: Awaited<ReturnType<typeof playRoute>>
+    let playback: Awaited<ReturnType<typeof playRoute>> | undefined
     let durationMs = 0
     let frameCount: number | undefined
+    let concatPath: string | undefined
+    let deterministicSummary: { chapters: string[], steps: number, status: string, node: string } | undefined
     signal.addEventListener('abort', () => {
       void browser.close()
     }, { once: true })
@@ -385,6 +400,8 @@ async function exportVideo(options: Options) {
       const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 })
       page.setDefaultTimeout(20000)
       page.on('pageerror', error => controller.abort(error))
+      if (mode === 'frames' && timeline === 'deterministic')
+        await page.addInitScript(DETERMINISTIC_CLOCK_INIT_SCRIPT)
       await page.goto(url, { waitUntil: 'domcontentloaded' })
       if (new URL(page.url()).origin !== new URL(url).origin)
         throw new Error('Player redirected to a different origin')
@@ -398,31 +415,56 @@ async function exportVideo(options: Options) {
         })
       }
       await page.addStyleTag({ content: '#__advjs-devtools-container__ { display: none !important }' })
-      const startedAt = Date.now()
-      const finishVideo = mode === 'realtime'
-        ? await startCapture(page, raw, error => controller.abort(error))
-        : undefined
-      const finishStems = stems
-        ? await startStemCapture(page, rawStemsDir, error => controller.abort(error))
-        : undefined
-      const finishFrames = mode === 'frames' && framesTempDir
-        ? await startFrameCapture(page, framesTempDir, fps, signal)
-        : undefined
-
-      if (start)
-        await page.locator(start).click()
-      else if (!await page.evaluate(() => (window as any).$adv.$audio.unlock()))
-        throw new Error('Cannot unlock player audio. Use --start from the title page.')
-      playback = await playRoute(page, steps, delay, signal, until, { collectRecord: Boolean(record) })
-      if (finishFrames) {
-        const frames = await finishFrames()
-        frameCount = frames.frameCount
+      if (mode === 'frames' && timeline === 'deterministic' && framesTempDir) {
+        if (start)
+          await page.locator(start).click()
+        const det = await captureDeterministicFrames({
+          page,
+          framesDir: framesTempDir,
+          fps,
+          steps,
+          delay,
+          until,
+          timeoutMs: timeout * 1000,
+          signal,
+        })
+        frameCount = det.frameCount
+        durationMs = det.durationMs
+        deterministicSummary = {
+          chapters: det.chapters,
+          steps: det.steps,
+          status: det.status,
+          node: det.node,
+        }
       }
-      if (finishStems)
-        await finishStems()
-      if (finishVideo)
-        await finishVideo()
-      durationMs = Math.max(1, Date.now() - startedAt)
+      else {
+        const startedAt = Date.now()
+        const finishVideo = mode === 'realtime'
+          ? await startCapture(page, raw, error => controller.abort(error))
+          : undefined
+        const finishStems = stems
+          ? await startStemCapture(page, rawStemsDir, error => controller.abort(error))
+          : undefined
+        const finishFrames = mode === 'frames' && framesTempDir
+          ? await startFrameCapture(page, framesTempDir, fps, signal)
+          : undefined
+
+        if (start)
+          await page.locator(start).click()
+        else if (!await page.evaluate(() => (window as any).$adv.$audio.unlock()))
+          throw new Error('Cannot unlock player audio. Use --start from the title page.')
+        playback = await playRoute(page, steps, delay, signal, until, { collectRecord: Boolean(record) })
+        if (finishFrames) {
+          const frames = await finishFrames()
+          frameCount = frames.frameCount
+          concatPath = frames.concatPath
+        }
+        if (finishStems)
+          await finishStems()
+        if (finishVideo)
+          await finishVideo()
+        durationMs = Math.max(1, Date.now() - startedAt)
+      }
     }
     finally {
       await browser.close()
@@ -440,12 +482,12 @@ async function exportVideo(options: Options) {
     }
 
     const peak = mode === 'frames' && framesTempDir
-      ? await finalizeFrameVideo({ framesDir: framesTempDir, fps, result, signal, stemsDir: stemsTempDir, stemsManifest })
+      ? await finalizeFrameVideo({ framesDir: framesTempDir, concatPath, fps, result, signal, stemsDir: stemsTempDir, stemsManifest })
       : await finalizeVideo(raw, result, options.audioOffset, signal)
 
     let recordTemp: string | undefined
     if (record) {
-      if (!playback.record)
+      if (!playback?.record)
         throw new Error('Missing execution record from playback')
       recordTemp = join(dir, 'record.json')
       await writeFile(recordTemp, `${JSON.stringify(playback.record, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
@@ -461,13 +503,16 @@ async function exportVideo(options: Options) {
       framesTempDir: framesTargetDir ? framesTempDir : undefined,
       framesDir: framesTargetDir,
     })
-    const { record: _executionRecord, ...summary } = playback
+    const summary = playback
+      ? (({ record: _executionRecord, ...rest }) => rest)(playback)
+      : deterministicSummary!
     return {
       output: resolve(output),
       ...(record ? { record: resolve(record) } : {}),
       ...(stems ? { stems: resolve(stems), stemsCount: stemsManifest?.stems.length ?? 0 } : {}),
       ...(framesTargetDir ? { framesDir: resolve(framesTargetDir) } : {}),
       mode,
+      timeline,
       ...(frameCount !== undefined ? { fps, frameCount } : {}),
       width,
       height,
@@ -491,6 +536,7 @@ export function installExportCommand(cli: Argv) {
     .option('url', { type: 'string', demandOption: true, describe: t('export.url') })
     .option('output', { type: 'string', default: 'dist/videos/game.webm' })
     .option('mode', { type: 'string', default: 'realtime', choices: ['realtime', 'frames'] as const, describe: t('export.mode') })
+    .option('timeline', { type: 'string', default: 'realtime', choices: ['realtime', 'deterministic'] as const, describe: t('export.timeline') })
     .option('fps', { type: 'number', default: 30, describe: t('export.fps') })
     .option('stems', { type: 'string', describe: t('export.stems') })
     .option('keep-frames', { type: 'boolean', default: false, describe: t('export.keep_frames') })
@@ -509,6 +555,7 @@ export function installExportCommand(cli: Argv) {
       run: () => exportVideo({
         ...argv,
         mode: argv.mode as VideoExportMode,
+        timeline: argv.timeline as VideoExportTimeline,
         keepFrames: argv['keep-frames'],
         audioOffset: argv['audio-offset'],
       }),
