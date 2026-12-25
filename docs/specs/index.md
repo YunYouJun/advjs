@@ -23,7 +23,7 @@
 
 总架构决策见[Studio 创作 Agent 架构规格](./2026-12-24-studio-authoring-agent)，渐进任务分解见[渐进迁移实施计划](/plans/2026-12-24-studio-authoring-agent-migration)（Issue [#159](https://github.com/YunYouJun/advjs/issues/159)）。以下 5 份领域规格由新架构保留复用，实际证据见各自文档及[实施报告](/reports/)：
 
-- [Studio 创作 Agent 架构规格](./2026-12-24-studio-authoring-agent)（已确认，进入渐进迁移）：单主创 Agent（`AuthoringMode` on Managed v2）、独立验证器、异步媒体任务与统一候选采用契约。
+- [Studio 创作 Agent 架构规格](./2026-12-24-studio-authoring-agent)（已完成迁移并收口，#159 已关闭）：单主创 Agent（`AuthoringMode` on Managed v2）、独立验证器、异步媒体任务与统一候选采用契约。
 - [制作组候选采用与恢复协议](./2026-10-27-studio-creative-adoption)（部分实施）：不可变候选修订、事务写入、恢复与条件撤销。
 - [美术方案的本机图片回流](./2026-10-27-studio-creative-art-import)（部分实施）：本机候选、字节核验、Catalog／绑定审阅与正式试玩显示。
 - [配音方案的真实对白回流](./2026-10-27-studio-creative-voice-import)（部分实施）：真实对白导入、VoiceTake 试听选用与 Flow 稳定台词 ID 回流。

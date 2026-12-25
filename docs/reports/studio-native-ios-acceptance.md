@@ -684,7 +684,7 @@ P2 的首轮 CI（[YunYouJun/advjs#82](https://github.com/YunYouJun/advjs/pull/8
 - 安装 iOS 26 模拟器运行时，在最低版本上运行同一探针。
 - 登录配置已上线：Studio 托管文件（[YunYouJun/advjs#77](https://github.com/YunYouJun/advjs/pull/77)、[YunYouJun/advjs#78](https://github.com/YunYouJun/advjs/pull/78)），Provider 修复与 Registry 发布（[YunLeFun/www.yunle.fun#134](https://github.com/YunLeFun/www.yunle.fun/pull/134) 至 [#136](https://github.com/YunLeFun/www.yunle.fun/pull/136)）。
 - 登录端到端：由用户本人在 `ADVSpike iPhone 18 Pro` 模拟器的系统登录页中登录云乐坊，记录兑换、`signin/custom`、`user/me` 与退出结果（探针只记录状态码与字段是否存在）；P1 起按主计划并行推进。
-- Web Studio 编辑已有正文的章节时不写入表单中的标题与梗概（既有行为），原生端已用 `updateChapterMd`；P3 统一章节表单。
+- Web Studio 编辑已有正文的章节时不写入表单中的标题与梗概（既有行为），原生端已用 `updateChapterMd`；P3 统一章节表单。（已解决：Web Studio `apps/studio/src/utils/contentFormMarkdown.ts` 已随 `bfb3dce5` 改为统一调用 `updateChapterMd`。）
 - 引擎关闭后内存不立即回到基线（见 P1 内存表），P7 以 Instruments 复测。
-- 「校园恋爱」模板引用了未附带的角色文件，新建后项目健康显示 4 个错误（Web Studio 相同），P3 修正模板。
+- 「校园恋爱」模板引用了未附带的角色文件，新建后项目健康显示 4 个错误（Web Studio 相同），P3 修正模板。（已解决：`packages/core/src/project/templates.ts` 已随 `aae86dd7` 补齐 `ye-qing`、`lu-yuan`、`su-xiaoyu` 与 `homeroom-teacher` 角色文件。）
 - UI 测试在 iPad 横屏下用 `XCUIApplication.screenshot()` 得到旋转且被裁切的图像，改用整屏截图。

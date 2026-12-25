@@ -36,6 +36,9 @@
 ## 运行时、控件、诊断与首页 AI
 
 - [《仓鼠》游戏界面与角色验收](./hamster-stage)记录多尺寸画面、图片下载量、剧情分支和存档验证。
+- [《仓鼠》存档历史去重验收](./runtime-checkpoint-history)：对应 #150，验证 v3 检查点历史前缀共享与存档体积缩减。
+- [《仓鼠》剧情时间线验收](./runtime-timeline)：对应 #152，验证 v4 块共享与跨章节访问 ID 回溯。
+- [《仓鼠》存档索引与正文分离验收](./runtime-save-index)：对应 #153，验证三浏览器槽位摘要与满槽轮换开销。
 - [有声视频导出验收](./video-export)记录剧情路线、浏览器音频、录制质量和音画同步。
 - [首页无尽列车 P0 验收](./2026-11-18-home-ai-p0-acceptance)：对应[首页 AI 模式 P0 计划](/plans/2026-10-22-home-ai-mode-p0)。
 - [阅读跳过与玩家操作验收](./2026-11-18-reading-skip-controls)：对应[阅读跳过计划](/plans/2026-11-18-reading-skip-controls)。

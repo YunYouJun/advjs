@@ -11,7 +11,7 @@
  * Statuses are checked against what is actually published (npm `latest`, GitHub releases, live
  * sites), not against the docs alone. Record the evidence in `note` and the date in `checked`.
  * The last full review on 2026-12-14 covered npm 0.1.6 and GitHub release v0.1.6.
- * A targeted audit on 2026-12-24 marked features merged after v0.1.6 as unreleased.
+ * A follow-up audit on 2026-12-26 reconciled features merged on main through 5ff607d6 (141 commits ahead of v0.1.6).
  */
 export type FeatureStatusKind = 'preview' | 'unreleased' | 'planned'
 
@@ -102,11 +102,11 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
     status: 'unreleased',
     label: { zh: 'Studio iPhone／iPad 原生 App', en: 'Native Studio app for iPhone and iPad' },
     note: {
-      zh: 'apps/studio-ios 的 P0 只在模拟器上验收过，尚未上架 App Store。',
-      en: 'The P0 in apps/studio-ios has only been accepted on simulators; it is not in the App Store.',
+      zh: 'apps/studio-ios 的 P1–P4、P6、P7、合规与 iOS CI 及 #159 的 M1–M6 已在代码与模拟器／CI 验证通过；真实云乐坊 SSO 登录、云端实传与 TestFlight／App Store 上架待完成。',
+      en: 'P1–P4, P6, P7, compliance, iOS CI, and #159 M1–M6 in apps/studio-ios are verified on simulators and CI; live Yunle SSO sign-in, live cloud uploads, and TestFlight/App Store release are still pending.',
     },
     docs: '/reports/studio-native-ios-acceptance',
-    checked: '2026-10-22',
+    checked: '2026-12-26',
   },
 
   // Merged after v0.1.6
@@ -123,13 +123,13 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
   },
   'video-export': {
     status: 'unreleased',
-    label: { zh: '自动播放路线录制', en: 'Autoplay video export' },
+    label: { zh: '自动播放路线录制与离线导出', en: 'Autoplay video and offline CFR export' },
     note: {
-      zh: '45baa556 新增 `adv export`，按指定路线自动播放并录制有声视频。',
-      en: '45baa556 adds `adv export` to play through a route and record video with audio.',
+      zh: '45baa556 新增 `adv export`，并经 #163、#168 与 4534c724 扩展支持离线逐帧 CFR、五总线独立分轨音频、确定性虚拟时钟对齐、SRT/ASS 字幕、章节、EDL/FCPXML 标记与批量路线导出。',
+      en: '45baa556 adds `adv export`, extended in #163, #168, and 4534c724 with offline CFR frame capture, five-bus audio stems, deterministic virtual-clock alignment, SRT/ASS subtitles, chapters, EDL/FCPXML markers, and batch route export.',
     },
     docs: '/guide/cli',
-    checked: '2026-12-24',
+    checked: '2026-12-26',
   },
   'timeline-rewind': {
     status: 'unreleased',
@@ -191,6 +191,55 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
     docs: '/guide/config/',
     checked: '2026-12-24',
   },
+  'stage-fx-camera': {
+    status: 'unreleased',
+    label: { zh: '声明式舞台滤镜与 2D 镜头演出', en: 'Declarative stage FX and 2D camera actions' },
+    note: {
+      zh: '#164（f33614b9、4fcf518f）新增可静态校验的 `fx` 后处理滤镜预设与 `camera` 2D 缩放／平移／震屏／闪光协议，尚未随 npm 版本发布。',
+      en: '#164 (f33614b9, 4fcf518f) adds statically validated `fx` post-processing presets and 2D `camera` zoom/pan/shake/flash actions; not yet in a published npm release.',
+    },
+    docs: '/guide/runtime/presentation#舞台后处理滤镜与镜头演出',
+    checked: '2026-12-26',
+  },
+  'ai-frame-review': {
+    status: 'unreleased',
+    label: { zh: 'AI 关键帧视觉自审', en: 'AI keyframe visual self-review' },
+    note: {
+      zh: '#166（141c37a7）与 fa97b714 新增 `adv review frames` 与 MCP 截图自审工具，以及 Editor 舞台视觉审阅栏（43fa054e），尚未随 npm 版本发布。',
+      en: '#166 (141c37a7) and fa97b714 add `adv review frames` and MCP screenshot review tools, alongside the Editor stage review bar (43fa054e); not yet published.',
+    },
+    docs: '/guide/cli#adv-review-frames',
+    checked: '2026-12-26',
+  },
+  'ai-image-jobs': {
+    status: 'unreleased',
+    label: { zh: '统一 AI 图片生成任务协议', en: 'Unified AI image generation job protocol' },
+    note: {
+      zh: '#167（be213533）与 43fa054e 在仓库中新增 CG、参考图一致性、表情批量生成与候选对比协议及 Editor 候选审阅面板，尚未发布或接入托管 Studio 入口。',
+      en: '#167 (be213533) and 43fa054e add the CG, reference consistency, expression batch, and candidate comparison protocol plus the Editor candidate review panel; not yet published or exposed in hosted Studio.',
+    },
+    checked: '2026-12-26',
+  },
+  'mystery-template': {
+    status: 'unreleased',
+    label: { zh: '悬疑推理模板与线索闭环校验', en: 'Mystery template and clue-loop checks' },
+    note: {
+      zh: 'f2fec1e2 新增 `adv init --template mystery` 与线索闭环静态检查，尚未随 npm 版本发布。',
+      en: 'f2fec1e2 adds `adv init --template mystery` and clue-loop static checks; not yet in a published npm release.',
+    },
+    docs: '/guide/cli#adv-init',
+    checked: '2026-12-26',
+  },
+  'home-ai-modes': {
+    status: 'unreleased',
+    label: { zh: '首页 AI 模式（无尽列车／人生模拟器）', en: 'Home AI modes (Endless Tram / Life Simulator)' },
+    note: {
+      zh: '0a8a1148 在文档站首页分支新增人生模拟器、自由输入及导出／分叉／续玩，随文档站部署进度生效。',
+      en: '0a8a1148 adds Life Simulator, free input, and export/fork/continuation to the docs homepage AI mode.',
+    },
+    docs: '/specs/2026-10-22-home-ai-mode-design',
+    checked: '2026-12-26',
+  },
 
   // Planned: roadmap pages only
 
@@ -201,8 +250,13 @@ export const featureStatus: Record<string, FeatureStatusEntry> = {
   },
   'camera': {
     status: 'planned',
-    label: { zh: '镜头震动、缩放与天气粒子', en: 'Camera shake, zoom and weather particles' },
-    checked: '2026-10-22',
+    label: { zh: '天气粒子与高级镜头系统', en: 'Weather particles and advanced camera effects' },
+    note: {
+      zh: '基础 2D `camera` 缩放／平移／震屏／闪光与 `fx` 滤镜已在主分支落地（见 `stage-fx-camera`，尚未发布）；天气粒子等高级效果仍为规划中。',
+      en: 'Core 2D `camera` zoom/pan/shake/flash and `fx` filters have landed on main (see `stage-fx-camera`, unreleased); weather particles remain planned.',
+    },
+    docs: '/guide/runtime/presentation#舞台后处理滤镜与镜头演出',
+    checked: '2026-12-26',
   },
   'video': {
     status: 'planned',

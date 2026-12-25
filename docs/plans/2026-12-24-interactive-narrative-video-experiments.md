@@ -1,7 +1,7 @@
 # 交互叙事与视频演化实验计划
 
 - 日期：2026-12-24
-- 状态：开发中，待合并（基础能力实现于工作区；实验一待手工执行）
+- 状态：基础底座已合入 main；实验一待手工执行
 - 适用范围：`@advjs/types`、`@advjs/core`、`advjs` CLI（`adv export`）与后续实验性视频工作流
 - 上游定位：[ADV.JS 产品定位](/about/product-positioning)、[AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map)
 

@@ -25,7 +25,7 @@
 - [Studio Web 去 Ionic 执行交接提示词](./2026-12-03-studio-web-remove-ionic-handoff)（交接提示词）：引用主计划启动执行会话。
 - [Studio 创作 Agent 渐进迁移实施计划](./2026-12-24-studio-authoring-agent-migration)（已完成并收口）：P0–P6、双仓旧制作组清理（`8a382de9` / `YunLeFun/api@245b413`）与生产部署已关闭收口（Issue [#159](https://github.com/YunYouJun/advjs/issues/159)）；旧六角色方案与试跑记录已归档至[历史资料](/archive/#studio-六角色创作伙伴旧方案)。
 - [Studio iPhone／iPad 原生 App 实施计划](./2026-10-21-studio-native-ios)（进行中，[报告](/reports/studio-native-ios-acceptance)）：SwiftUI 原生界面、JavaScriptCore 引擎、WKWebView 试玩与发布。
-- [Studio 原生 App 执行交接提示词](./2026-10-21-studio-native-ios-handoff)（交接提示词）：续做 P3／P4 尾项与 P5–P8，需 macOS + Xcode。
+- [Studio 原生 App 执行交接提示词](./2026-10-21-studio-native-ios-handoff)（交接提示词）：P1–P4、P6、P7 与 M1–M6 已完成，仅余真机/云端与签名门禁项，需 macOS + Xcode。
 
 ## 音频与首发
 
@@ -36,7 +36,7 @@
 
 ## 运行时、阅读体验与示例
 
-- [交互叙事与视频演化实验计划](./2026-12-24-interactive-narrative-video-experiments)（进行中）：确立可执行交互叙事定位、暂缓公共 Shot IR、补齐可重放执行记录底座并定义四项可终止视频验证实验。
+- [交互叙事与视频演化实验计划](./2026-12-24-interactive-narrative-video-experiments)（基础底座已合入，实验一待手工执行）：确立可执行交互叙事定位、暂缓公共 Shot IR、补齐可重放执行记录底座并定义四项可终止视频验证实验。
 - [《仓鼠》第一章视频改编实验包](./2026-12-24-hamster-ch1-video-experiment-kit)（待执行）：实验一手工改编材料包，提供第一章锚点、建议镜头表与返工记录表。
 - [阅读跳过与玩家操作移植](./2026-11-18-reading-skip-controls)（已完成，[报告](/reports/2026-11-18-reading-skip-controls)）：浏览器、Editor、Studio 内嵌预览与 Extras 回想控制。
 - [统一运行时基础](./2026-07-16-unified-runtime-foundation)（已完成）：纯数据 `RuntimeProgram` 契约、编译器与确定性 Runtime。
@@ -51,7 +51,7 @@
 
 ## 首页 AI
 
-- [首页 AI 模式 P0：无尽列车](./2026-10-22-home-ai-mode-p0)（本地已验收，[报告](/reports/2026-11-18-home-ai-p0-acceptance)）：自带密钥、按站生成 `.adv.md`、流式写入与按需加载。
+- [首页 AI 模式 P0：无尽列车](./2026-10-22-home-ai-mode-p0)（本地已验收，[报告](/reports/2026-11-18-home-ai-p0-acceptance)）：自带密钥、按站生成 `.adv.md`、流式写入与按需加载（后续 P1 人生模拟器、自由输入与 P2 导出/分叉/续玩已于 `0a8a1148` 合入主分支）。
 
 技术背景见[规格与设计记录](/specs/)，验证证据见[验收报告](/reports/)，文档维护遵循[写作指南](/contributing/writing-guide)。
 
