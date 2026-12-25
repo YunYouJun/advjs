@@ -10,6 +10,27 @@ Suno 入口打开[官方创作页面](https://suno.com/create)。可使用 [Cust
 
 当前 Suno 集成是创作方案交接与文件回流。打开外部页面不会自动提交提示词或执行收费生成；来源网页地址只保存作者来源，不是播放器地址。方案中的目标时长和循环要求不代表文件的实际时长或无缝循环，需在导入后确认。
 
+## 官方 Google Lyria 音乐生成适配器
+
+除手动或外部工具回流外，仓库已提供官方音乐生成插件 `@advjs/plugin-google-lyria`，可在可信 Node 宿主中通过 Gemini Interactions API（`v1beta/interactions`）生成背景音乐与主题曲（`lyria-4`、`lyria-3.5`、`lyria-3-clip-preview`）：
+
+```ts
+import { createGoogleLyriaMusicProvider } from '@advjs/plugin-google-lyria'
+
+export default defineAdvConfig({
+  authoring: {
+    music: {
+      defaultProvider: 'google-lyria',
+      defaultModel: 'lyria-4',
+      providers: [createGoogleLyriaMusicProvider()],
+    },
+  },
+})
+```
+
+- 通过宿主环境变量 `GEMINI_API_KEY` 或 `options.apiKey` 注入密钥（需要付费层级账号）；不会记录密钥或提示词正文，也不会自动重试收费结果不明的请求。
+- 生成的 48 kHz MP3/WAV（含 C2PA 与 SynthID）默认写入 `<projectRoot>/.advjs/music/previews/google-lyria/`，作为待审核母版，需经作者试听并显式采用后才绑定进剧情。
+
 ## 导入、试听与采用
 
 1. 在素材库选择 BGM 并导入真实音频文件。可以导入自己创作的音乐，也可以导入已取得使用许可的 AI 输出或委托作品。
@@ -46,7 +67,7 @@ Suno 入口打开[官方创作页面](https://suno.com/create)。可使用 [Cust
 
 原生项目保留音乐资料与原件，便于跨端继续编辑。普通 JSON Flow 游戏构建收集剧情实际引用的新版音乐资源，排除未绑定候选和作者创作方案、来源说明与审核资料。播放器从 Catalog 解析真实文件或已验证的发布变体，不请求外部创作页面，也不加载 Suno 或 TTS SDK。
 
-已有转码与 COS 发布继续使用[发布规范](./assets/cos)；音乐方案不授予云资源或发布权限。项目编辑和播放不需要常驻独立音乐服务，也不要求 CFS。未来正式自动音乐生成适配器的范围见[独立音乐计划](/plans/2026-10-12-ai-background-music-generation)。
+已有转码与 COS 发布继续使用[发布规范](./assets/cos)；音乐方案不授予云资源或发布权限。项目编辑和播放不需要常驻独立音乐服务，也不要求 CFS。音乐生成工作流的范围与验收记录见[独立音乐计划](/plans/2026-10-12-ai-background-music-generation)。
 
 ## 验证
 

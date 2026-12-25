@@ -63,6 +63,11 @@ Local Bridge 模式仍由 `adv editor` 启动。首次连接将凭证从地址�
 
 先使用 `adv agent install` 把 Skills 与 MCP 配置到 Codex、Claude Code 或 Cursor。Agent 负责批量生成、校验和审查，Editor 负责可视化精修、冲突处理和试玩；两者操作同一批 Markdown 文件。
 
+配合 [叙事分支图](./flow) 与 [MCP 工具](/ai/mcp)，Editor 还内置了两个审阅入口：
+
+- **舞台体检**（预览区视觉审阅栏）：切换 `当前`、`1280×720` 与 `390×844` 视口，检查立绘重叠、裁切与遮挡诊断并跳回对应源码位置；
+- **AI 资产候选审阅**：集中对比由 Agent/CLI 生成的背景、CG 与角色表情候选图，确认后再写入项目正式资产清单（拒绝的候选图不会进入资产目录）。
+
 ## 支持范围
 
 首发浏览器为 Chromium Stable。Ubuntu 覆盖完整 journey，macOS/Windows 覆盖 Editor 生命周期 smoke。Firefox、Safari、多人云协作和 Studio 的账号积分流程不在本地 Editor 首发范围内。

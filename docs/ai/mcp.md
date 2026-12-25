@@ -94,7 +94,7 @@ Validates the project: checks script syntax, character reference consistency, an
 
 Use the structured MCP result as the source of truth. For CLI automation, run
 `adv check --json`; its success and failure envelopes are validated against the
-frozen [CLI Output v1 Schema](https://github.com/YunYouJun/advjs/blob/dev/tests/launch/contracts/cli-output.schema.json).
+frozen [CLI Output v1 Schema](https://github.com/YunYouJun/advjs/blob/main/tests/launch/contracts/cli-output.schema.json).
 
 Theme problems in `theme.config.*` appear as `ADV_THEME_*` diagnostics (unknown tokens, missing units, WCAG contrast).
 
@@ -108,6 +108,30 @@ Renders the title screen, a dialogue line, the first choice menu, the backlog, t
 - `viewports` (optional): Such as `["desktop=1280x720", "390x844"]`
 - `colorScheme` (optional): Host preference to emulate, `light` or `dark`
 - `images` (default `true`): Return image previews in the result
+
+### Visual Review & Narrative Story Map
+
+| Tool                      | Purpose                                                                                                                                                                                                                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `adv_stage_screenshot`    | Plays a real story route (full motion by default), captures desktop/mobile stage keyframes, computes deterministic layout diagnostics (tachie overlap, clipping, dialog occlusion, overlay blocking UI, broken images, console errors), maps frames to source locations, and returns JSON plus inline PNG previews. |
+| `adv_story_node_context`  | Read-only context anchor for one chapter, story node, or choice: returns exact source anchor, canonical `projectRevision` (`sha256:...`), optional `plotSummary`, bounded source window, incoming/outgoing transitions, and diagnostics.                                                                            |
+| `adv_story_proposal_plan` | Validates and previews a `schemaVersion: 1` Markdown story proposal without modifying files, returning semantic/structural node diffs, line diffs, zero-error compilation gate status, and blocked reasons.                                                                                                         |
+| `adv_flow_read`           | Reads one existing native `.chapter.json` Flow chapter with stable node/line IDs, `expectedRevision`, `projectRevision`, and compiler diagnostics.                                                                                                                                                                  |
+| `adv_flow_plan`           | Plans a reviewable edit to one `.chapter.json` Flow chapter without writing files (reuses both revisions from `adv_flow_read` and stable `lineId`).                                                                                                                                                                 |
+
+### AI Image Generation & Candidate Review
+
+Provider-neutral tools keep generated images inside an ignored candidate workspace until a human explicitly approves registration:
+
+| Tool                           | Purpose                                                                                                                                                         |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `adv_asset_plan_background`    | Creates a background generation task from a scene `imagePrompt` (candidate workspace only).                                                                     |
+| `adv_asset_plan_cg`            | Creates a CG generation task with optional consistency reference images.                                                                                        |
+| `adv_asset_plan_expressions`   | Plans a batch of consistent character expression tasks referencing an existing character card and optional reference images.                                    |
+| `adv_asset_ingest_candidate`   | Validates and attaches one generated PNG, JPEG, or WebP candidate already copied into the task directory.                                                       |
+| `adv_asset_compare_candidates` | Compares ingested candidates side by side (dimensions, aspect ratio delta, bytes, review status) with optional inline previews.                                 |
+| `adv_asset_reject_candidate`   | Records a human rejection reason; rejected candidates never enter the formal catalog.                                                                           |
+| `adv_asset_accept_candidate`   | Explicitly registers one approved candidate (`confirm: true` required), writes its immutable hashed file and receipt, updates the catalog, and binds the scene. |
 
 ## Prompts
 

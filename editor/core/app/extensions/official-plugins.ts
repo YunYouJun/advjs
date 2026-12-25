@@ -67,9 +67,9 @@ export function officialPluginText(text: OfficialPluginText, locale: string) {
   return locale === 'zh-CN' ? text['zh-CN'] : text.en
 }
 
-/** This immutable source snapshot contains all three adapters, even before merge. */
+/** Links to the adapter's README on the repository's default branch. */
 export function officialPluginSource(entry: OfficialPluginDescriptor) {
-  return `https://github.com/YunYouJun/advjs/blob/65b5b6c0a151969489523e8eacc4516434915e73/${entry.sourcePath}/README.md`
+  return `https://github.com/YunYouJun/advjs/blob/main/${entry.sourcePath}/README.md`
 }
 
 export function officialPluginInstallCommands(entry: OfficialPluginDescriptor) {

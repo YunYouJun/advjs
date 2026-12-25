@@ -18,17 +18,18 @@ pnpm add advjs
 adv [command] [options]
 ```
 
-| 命令              | 说明                                           |
-| ----------------- | ---------------------------------------------- |
-| `adv` / `adv dev` | 启动本地开发服务器（默认命令）                 |
-| `adv init`        | 从模板初始化新项目                             |
-| `adv build`       | 构建可托管的 SPA                               |
-| `adv export`      | 导出为视频 <FeatureStatus id="video-export" /> |
-| `adv config`      | 合并配置到单个 JSON 文件                       |
-| `adv play`        | 互动叙事播放（含存档 / 回退）                  |
-| `adv check`       | 验证剧本 / 角色 / 场景（可自动修复）           |
-| `adv context`     | 导出项目上下文供 AI 使用                       |
-| `adv debug`       | 分支图 / 覆盖率分析                            |
+| 命令              | 说明                                                  |
+| ----------------- | ----------------------------------------------------- |
+| `adv` / `adv dev` | 启动本地开发服务器（默认命令）                        |
+| `adv init`        | 从模板初始化新项目                                    |
+| `adv build`       | 构建可托管的 SPA                                      |
+| `adv export`      | 导出为视频 <FeatureStatus id="video-export" />        |
+| `adv review`      | 关键帧视觉自审 <FeatureStatus id="ai-frame-review" /> |
+| `adv config`      | 合并配置到单个 JSON 文件                              |
+| `adv play`        | 互动叙事播放（含存档 / 回退）                         |
+| `adv check`       | 验证剧本 / 角色 / 场景（可自动修复）                  |
+| `adv context`     | 导出项目上下文供 AI 使用                              |
+| `adv debug`       | 分支图 / 覆盖率分析                                   |
 
 其中 `adv play`、`adv check`、`adv context`、`adv debug` 主要面向 AI Agent 协作（[Work with AI](/ai/skills/)），同时也可供人工使用。
 

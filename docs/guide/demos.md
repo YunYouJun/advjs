@@ -27,6 +27,8 @@ pnpm -C demo/hamster build:singlefile
 
 starter 保持一个章节、一名角色和一个本地 SVG 背景。仓鼠 Demo 将来源内容整理为一条无缝的 16 章完整航线，通关后解锁世界内的“回声演算”。它集成稳定选择 ID、条件与动作、跨章导航、双层背景转场、立绘槽位与逐帧动画、8 张 CG 画廊、8 首可循环 BGM、星图与文明互动、自定义标题/设置 UI，以及完整的 Studio 诊断链路。
 
+在 `examples/` 层级中，`examples/2d-rpg`（《雾灯港》）演示如何把异步任务与触控探索嵌入 2D RPG 场景，详见[轻量运行时与 Web 游戏嵌入](./runtime/embedding)。
+
 ## Studio 元数据边界
 
 CLI/Vite 在本地受信任项目中加载 `adv.config.ts`，所以配置可以导入 TypeScript 插件。Studio 面向可能来自导入包或浏览器存储的项目，不会执行任意配置代码；它读取 `adv/settings/game.json` 中的纯 JSON 标题、变量、跨周目进度、CG 画廊和必需插件，再仅运行 Studio 明确允许的插件。

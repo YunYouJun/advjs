@@ -33,7 +33,7 @@ adv build --json
 
 > 使用 adv-create，在当前目录创建一个名为《雨夜来信》的最小游戏：一名角色、一个房间场景、一个章节和一次二选一；完成后运行 adv_validate。
 
-Agent 写入的仍是标准 Markdown 项目。完成后再次运行 `adv check --json`；命令输出遵循仓库冻结的 [CLI Output v1 Schema](https://github.com/YunYouJun/advjs/blob/dev/tests/launch/contracts/cli-output.schema.json)，文档不维护第二份手写 JSON 示例。
+Agent 写入的仍是标准 Markdown 项目。完成后再次运行 `adv check --json`；命令输出遵循仓库冻结的 [CLI Output v1 Schema](https://github.com/YunYouJun/advjs/blob/main/tests/launch/contracts/cli-output.schema.json)，文档不维护第二份手写 JSON 示例。
 
 ## 用本地 Editor 精修
 

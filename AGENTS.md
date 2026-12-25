@@ -52,7 +52,7 @@ Managed with pnpm workspaces. Dependency versions use pnpm catalogs (defined in 
 
 ### Plugins (`plugins/`)
 
-External integrations: Babylon.js 3D (`plugin-babylon`), Three.js (`plugin-three`), Tencent COS storage (`plugin-cos`), OBS WebSocket (`plugin-obs`), OpenAI (`plugin-openai`), Runware AI images (`plugin-runware`), Pominis characters (`plugin-pominis`), Breeze TTS (`plugin-breeze-tts`), Qwen TTS (`plugin-qwen-tts`), Interactions (`plugin-interactions`). Internal Feishu bitable scripts live in `tools/feishu/`.
+External integrations: Babylon.js 3D (`plugin-babylon`), Three.js (`plugin-three`), Tencent COS storage (`plugin-cos`), OBS WebSocket (`plugin-obs`), OpenAI (`plugin-openai`), Google Lyria music generation (`plugin-google-lyria`), Runware AI images (`plugin-runware`), Pominis characters (`plugin-pominis`), Breeze TTS (`plugin-breeze-tts`), Qwen TTS (`plugin-qwen-tts`), Interactions (`plugin-interactions`). Internal Feishu bitable scripts live in `tools/feishu/`.
 
 ### Themes (`themes/`)
 

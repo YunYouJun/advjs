@@ -143,13 +143,15 @@ adv play activity '{"matched":true,"score":0.91}' \
 
 ## 参考互动插件
 
-`@advjs/plugin-interactions` 提供两个小型参考实现：
+`@advjs/plugin-interactions` 提供四个小型参考实现：
 
 - `starMap()`：注册 `star-map/compare`，写入 `starMatched` 和 `starMatchScore`；
-- `civilization()`：注册 `civilization/initialize`，写入文明对象和 `civilizationLevel`。
+- `civilization()`：注册 `civilization/initialize`，写入文明对象和 `civilizationLevel`；
+- `dice()`：注册 `dice/check` 桌上检定活动（支持 `1d20` 等骰式、修正值与 DC/模式判定），写入 `diceRoll`、`diceTotal`、`dicePassed` 和 `diceOutcome`；
+- `randomEncounter()`：注册 `encounter/random` 随机遭遇活动（支持权重池、变量白名单与 `maxDelta` 限幅），写入 `encounter`、`encounterId`、`encounterOutcome` 和 `encounterHistory`。
 
-它们用于仓鼠 Demo 验证通用活动接口，不把星图或文明规则写入 Core。证物、路线锁、战斗和小游戏也应优先以独立插件组合变量、条件、动作和活动，而不是扩大基础运行时 API。
+它们用于官方示例验证通用活动接口，不把具体小游戏规则写入 Core。证物、路线锁、战斗和小游戏也应优先以独立插件组合变量、条件、动作和活动，而不是扩大基础运行时 API。
 
-参考插件已经内置客户端工厂描述，所以使用侧仍只有 `plugins: [starMap(), civilization()]`，不需要额外注册浏览器入口。
+参考插件已经内置客户端工厂描述，所以使用侧仍只有 `plugins: [starMap(), civilization(), dice(), randomEncounter()]`（按需选用），不需要额外注册浏览器入口。
 
 3D 地图的渲染层和游戏规则可以分别复用与定制，见 [Three.js 与游戏地图](./three)。

@@ -76,7 +76,7 @@ export default defineAdvConfig({
 
 由 BreezeBlue 的 Breeze TTS 2 合成，供本文档非商业试听。[模型许可](https://huggingface.co/BreezeBlue/Breeze-TTS-2/blob/main/LICENSE)
 
-项目自带 `authoring/voices/breeze-xiaoyun.json`。预设的合成文本以 `[清嗓子]` 开头，使用 `seed: 45` 和 `cfgScale: 3`。名字后的 0.45 秒是表演指令，也是选定试听经过剪辑后的实测停顿。重新生成时以实际音频为准。[小云预设源码](https://github.com/YunYouJun/advjs/blob/dev/demo/starter/authoring/voices/breeze-xiaoyun.json)
+项目自带 `authoring/voices/breeze-xiaoyun.json`。预设的合成文本以 `[清嗓子]` 开头，使用 `seed: 45` 和 `cfgScale: 3`。名字后的 0.45 秒是表演指令，也是选定试听经过剪辑后的实测停顿。重新生成时以实际音频为准。[小云预设源码](https://github.com/YunYouJun/advjs/blob/main/demo/starter/authoring/voices/breeze-xiaoyun.json)
 
 按上文接入 Breeze 并在本机 Xinference 加载 `breeze-bf16`。在项目的 `adv.config.ts` 中，将 `authoring.voice.presets` 的 `breeze-xiaoyun` 指向 `authoring/voices/breeze-xiaoyun.json`，在 `presetProviders` 中将 `breeze-xiaoyun` 映射到 `breeze-tts`。首次配置时将 `defaultPreset` 设为 `breeze-xiaoyun`。在项目根目录运行以下命令，先核对台词和预设，再生成本地试听。
 
