@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { assert, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { capabilities, SOURCE } from '../../../docs/.vitepress/theme/components/home/data/capabilities'
 import { en, zh } from '../../../docs/.vitepress/theme/components/home/data/copy'
 import { featureStatus } from '../../../docs/.vitepress/theme/data/feature-status'
@@ -39,25 +39,5 @@ describe('home capability index', () => {
         continue
       expect(existsSync(markdownFile(href)), href).toBe(true)
     }
-  })
-
-  it.each([
-    'bgm-download',
-    'timeline-rewind',
-    'checkpoint-history',
-    'save-summaries',
-    'story-map',
-    'speaking-sprites',
-    'localized-settings',
-    'video-export',
-  ])('marks the post-v0.1.6 feature %s as unreleased in its guide', (id) => {
-    const entry = featureStatus[id]
-    expect(entry.status).toBe('unreleased')
-    assert.isDefined(entry.docs)
-    expect(readFileSync(markdownFile(entry.docs), 'utf8'), entry.docs).toContain(`<FeatureStatus id="${id}" />`)
-  })
-
-  it('keeps the video-export badge on the recording guide too', () => {
-    expect(readFileSync(markdownFile('/guide/record'), 'utf8')).toContain('<FeatureStatus id="video-export" />')
   })
 })

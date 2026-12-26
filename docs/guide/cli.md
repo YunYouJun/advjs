@@ -23,8 +23,8 @@ adv [command] [options]
 | `adv` / `adv dev` | 启动本地开发服务器（默认命令）                                 |
 | `adv init`        | 从模板初始化新项目                                             |
 | `adv build`       | 构建可托管的 SPA                                               |
-| `adv export`      | 导出为视频 <FeatureStatus id="video-export" />                 |
-| `adv review`      | 关键帧视觉自审 <FeatureStatus id="ai-frame-review" />          |
+| `adv export`      | 导出为视频                                                     |
+| `adv review`      | 关键帧视觉自审                                                 |
 | `adv assets`      | 资源拉取校验与 AI 图片候选审阅（[资源目录](./assets/catalog)） |
 | `adv config`      | 合并配置到单个 JSON 文件                                       |
 | `adv play`        | 互动叙事播放（含存档 / 回退）                                  |
@@ -166,7 +166,7 @@ adv build --base /my-game/
 
 ## `adv export`
 
-<FeatureStatus id="video-export" /> 把正在本机运行的游戏录成有声 WebM。命令在独立的 Chromium 标签页中运行玩家界面，使用游戏自带的自动播放，按路线处理分支与活动。实时录制需要等待剧情实际播完。
+把正在本机运行的游戏录成有声 WebM。命令在独立的 Chromium 标签页中运行玩家界面，使用游戏自带的自动播放，按路线处理分支与活动。实时录制需要等待剧情实际播完。
 
 ### 录制《仓鼠》
 

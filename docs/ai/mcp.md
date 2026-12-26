@@ -8,7 +8,7 @@ Install the two fixed launch entry packages, then let `adv` merge the Skills and
 MCP settings for the target Agent client:
 
 ```bash
-npm install --global "advjs@0.1.6" "@advjs/mcp-server@0.1.6"
+npm install --global "advjs@0.2.0" "@advjs/mcp-server@0.2.0"
 adv agent install --client codex --skills default --mcp --json
 adv doctor . --client codex --json
 ```

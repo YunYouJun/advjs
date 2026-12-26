@@ -1,6 +1,6 @@
 # 录制与导出视频
 
-使用 [`adv export`](/guide/cli#adv-export) <FeatureStatus id="video-export" /> 可按指定路线自动播放游戏，导出带声音的 WebM 视频及配套后期素材。完整参数、示例路线与限制见 [CLI 文档：adv export](/guide/cli#adv-export)，实测证据见[有声视频导出验收](/reports/video-export)。
+使用 [`adv export`](/guide/cli#adv-export) 可按指定路线自动播放游戏，导出带声音的 WebM 视频及配套后期素材。完整参数、示例路线与限制见 [CLI 文档：adv export](/guide/cli#adv-export)，实测证据见[有声视频导出验收](/reports/video-export)。
 
 ## 导出模式
 
