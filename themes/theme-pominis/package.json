@@ -29,8 +29,8 @@
     "release": "bumpp --no-commit --no-push --no-tag && pnpm -r publish --tag beta --no-git-checks"
   },
   "dependencies": {
-    "@advjs/client": "workspace:0.1.6",
-    "@advjs/types": "workspace:0.1.6"
+    "@advjs/client": "workspace:0.2.0",
+    "@advjs/types": "workspace:0.2.0"
   },
   "devDependencies": {
     "@advjs/core": "workspace:*",

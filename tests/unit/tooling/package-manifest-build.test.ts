@@ -204,17 +204,17 @@ describe('version alignment and bumpp automation', () => {
       },
     }, null, 2))
 
-    const updated = await syncWorkspaceVersions(tempRoot, '0.2.0')
+    const updated = await syncWorkspaceVersions(tempRoot, '9.9.9')
     expect(updated).toEqual(['packages/advjs/package.json', 'themes/theme-starter/package.json'])
 
     const rootPkg = JSON.parse(await readFile(join(tempRoot, 'package.json'), 'utf8'))
     expect(rootPkg.devDependencies.advjs).toBe('workspace:*')
 
     const advPkg = JSON.parse(await readFile(join(tempRoot, 'packages/advjs/package.json'), 'utf8'))
-    expect(advPkg.dependencies['@advjs/core']).toBe('workspace:0.2.0')
+    expect(advPkg.dependencies['@advjs/core']).toBe('workspace:9.9.9')
     expect(advPkg.dependencies.unrelated).toBe('^1.0.0')
 
     const starterPkg = JSON.parse(await readFile(join(tempRoot, 'themes/theme-starter/package.json'), 'utf8'))
-    expect(starterPkg.dependencies['@advjs/client']).toBe('workspace:0.2.0')
+    expect(starterPkg.dependencies['@advjs/client']).toBe('workspace:9.9.9')
   })
 })

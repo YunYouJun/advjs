@@ -32,8 +32,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@advjs/core": "workspace:0.1.6",
-    "@advjs/types": "workspace:0.1.6",
+    "@advjs/core": "workspace:0.2.0",
+    "@advjs/types": "workspace:0.2.0",
     "js-yaml": "catalog:utils"
   },
   "devDependencies": {

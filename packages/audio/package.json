@@ -1,7 +1,7 @@
 {
   "name": "@advjs/audio",
   "type": "module",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "description": "Shared audio runtime and authoring protocols for ADV.JS.",
   "license": "MPL-2.0",
   "repository": {
@@ -38,8 +38,8 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@advjs/assets": "workspace:0.1.6",
-    "@advjs/types": "workspace:0.1.6"
+    "@advjs/assets": "workspace:0.2.0",
+    "@advjs/types": "workspace:0.2.0"
   },
   "devDependencies": {
     "tsdown": "catalog:build"

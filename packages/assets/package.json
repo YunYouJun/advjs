@@ -1,7 +1,7 @@
 {
   "name": "@advjs/assets",
   "type": "module",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "description": "Platform-neutral asset catalog and authoring workflow primitives for ADV.JS.",
   "repository": {
     "type": "git",
@@ -33,7 +33,7 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@advjs/types": "workspace:0.1.6"
+    "@advjs/types": "workspace:0.2.0"
   },
   "devDependencies": {
     "tsdown": "catalog:build"

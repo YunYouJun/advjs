@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@advjs/agent": "workspace:*",
-    "@advjs/audio": "workspace:0.1.6",
+    "@advjs/audio": "workspace:0.2.0",
     "@advjs/client": "workspace:*",
     "@advjs/core": "workspace:*",
     "@advjs/gui": "workspace:*",
