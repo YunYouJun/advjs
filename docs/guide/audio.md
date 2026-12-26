@@ -49,7 +49,7 @@ Profile 和分片规则见[资源目录协议](/guide/assets/catalog)。作者�
 
 ## BGM 与环境音
 
-以下指令写入章节的 YAML 围栏中；`asset` 必须对应目录中相同 kind 的资源。时长单位为毫秒，`gain` 范围为 0–1。
+以下指令写入章节的 YAML 围栏中。播放或切换 BGM 时，使用 `action: set`，将 `asset` 设为资源目录中 `kind: bgm` 的资源 ID。时长单位为毫秒，`gain` 范围为 0–1。
 
 ```yaml
 type: bgm
@@ -62,7 +62,7 @@ fade:
   out: 700
 ```
 
-停止主音乐：
+停止主音乐时使用 `action: clear`，不能指定 `asset`。以下示例让当前曲目在 700 毫秒内淡出。
 
 ```yaml
 type: bgm
@@ -71,7 +71,7 @@ fade:
   out: 700
 ```
 
-环境音按槽位叠加，替换一个槽位不会改变其他槽位。
+环境音使用 `kind: ambience` 的资源，按槽位叠加，替换一个槽位不会改变其他槽位。
 
 ```yaml
 type: ambience
@@ -233,6 +233,8 @@ COS 对象使用禁止覆盖的 PUT，HEAD 后再用 ETag 固定 GET 并核验�
 正式处理必须使用服务端批准的工具链。需要容器时，`createLockedAudioContainerRunner()` 只运行已安装且 ID 与 allowlist 一致的固定 digest 镜像，不联网、不拉取项目指定镜像，项目根只读、处理输出单独可写。容器部署和真实 STS／云端环境仍须按[实现报告](/reports/2026-10-11-audio-runtime-implementation)验收。发布配置示例见[Studio 音频服务](/guide/studio/audio-service)。
 
 ## 旧项目迁移
+
+旧版 BGM 写法如 `name: summer-day`、`src: /audio/summer-day.wav` 和 `stop: true` 会触发编译错误 `ADV_AUDIO_LEGACY_OPERATION`。播放指令需改用 `action: set` 和 `asset`，停止指令改用 `action: clear`。
 
 先把旧 BGM 引用对应的资源登记在原生目录，再创建项目内显式映射文件：
 

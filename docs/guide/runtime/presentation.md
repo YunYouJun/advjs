@@ -174,7 +174,7 @@ fade:
 
 切换曲目时旧音轨按 `out` 淡出，新音轨同时按 `in` 淡入。目标状态保存为 `stage.audio.bgm`；资源必须声明 `type: audio`、`kind: bgm`。
 
-停止当前曲目时不需要提供资产：
+停止当前曲目时使用 `action: clear`，不能指定 `asset`。
 
 ```yaml
 type: bgm
