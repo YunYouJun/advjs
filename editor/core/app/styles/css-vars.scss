@@ -1,3 +1,18 @@
 :root {
   --adv-editor-xxx: #0078e7;
+
+  // Story content icons keep their meaning across playback and source selection.
+  --agui-c-story-structure: #905c20;
+  --agui-c-story-dialogue: #206ab4;
+  --agui-c-story-branch: #7954b1;
+  --agui-c-story-stage: #0e7577;
+  --agui-c-story-ending: #a14a70;
+}
+
+.dark {
+  --agui-c-story-structure: #e3b678;
+  --agui-c-story-dialogue: #83bafa;
+  --agui-c-story-branch: #c1a0ef;
+  --agui-c-story-stage: #6cc8c1;
+  --agui-c-story-ending: #ed9fbf;
 }

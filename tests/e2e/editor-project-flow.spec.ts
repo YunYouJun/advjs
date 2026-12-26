@@ -57,7 +57,8 @@ test.beforeEach(async ({ page }) => {
   await writeFile(join(projectRoot, 'game.config.json'), JSON.stringify({ id: 'project-flow', title: '分支图验收项目', entryChapterId: 'start', chapters: [{ id: 'start', title: '开端', sources: ['chapters/start.adv.md'] }, { id: 'result', title: '回信', sources: ['chapters/result.adv.md'] }] }))
   await writeFile(join(projectRoot, startPath), startContent)
   await writeFile(join(projectRoot, resultPath), resultContent)
-  bridge = await createEditorBridge({ host: '127.0.0.1', port: 0, projectRoot, publicRoot: join(repositoryRoot, 'editor/core/dist') })
+  const publicRoot = process.env.ADVJS_EDITOR_OUTPUT_DIR ? join(process.env.ADVJS_EDITOR_OUTPUT_DIR, 'public') : join(repositoryRoot, 'editor/core/dist')
+  bridge = await createEditorBridge({ host: '127.0.0.1', port: 0, projectRoot, publicRoot })
   editorUrl = (await bridge.start()).url
   await page.addInitScript(() => {
     localStorage.setItem('advjs:editor:locale', 'zh-CN')
@@ -98,12 +99,16 @@ async function editorState(page: Page) {
   })
 }
 
-async function openFlow(page: Page) {
+async function openEditor(page: Page) {
   await page.goto(editorUrl)
   await expect(page).toHaveTitle(/ADV.JS/)
   await expect(page.locator('.advjs-editor-layout')).toBeVisible()
   await expect.poll(async () => (await editorState(page)).chapters).toEqual(['start', 'result'])
-  const main = page.locator('[data-editor-region="main"]')
+  return page.locator('[data-editor-region="main"]')
+}
+
+async function openFlow(page: Page) {
+  const main = await openEditor(page)
   await main.getByRole('tab', { name: '流程图', exact: true }).click()
   const flow = main.locator('.advjs-flow-editor')
   await expect(flow.locator('[data-flow-node-id]').first()).toBeVisible()
@@ -423,6 +428,149 @@ test('reloads the same browser source after an external edit and navigates to th
   await expectSource(page, path, 3)
   expect((await editorState(page)).draft).toBe(updated)
   expect((await editorState(page)).dirty).toBe(false)
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+async function playerRecords(page: Page) {
+  return page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith('advjs:records:'))))
+}
+
+async function openStoryTreeProject(page: Page) {
+  const content = startContent.replace('## 留下 {#stay}', '## 留下 {#stay}\n\n【房间，雨夜，内景】\n\n> 窗外，雨声渐渐停了。')
+  await writeFile(join(projectRoot, startPath), content)
+  return openEditor(page)
+}
+
+async function resizeStoryTree(page: Page, nav: Locator, width: number) {
+  const pane = nav.locator('xpath=ancestor::div[contains(@class, "splitpanes__pane")][1]')
+  const splitter = pane.locator('xpath=following-sibling::div[contains(@class, "splitpanes__splitter")]').first()
+  const boundary = (await splitter.boundingBox())!
+  const current = (await nav.boundingBox())!
+  await page.mouse.move(boundary.x + boundary.width / 2, boundary.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(boundary.x + width - current.width, boundary.y + 20, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(async () => Math.abs((await nav.boundingBox())!.width - width)).toBeLessThan(5)
+  expect(await nav.getByRole('tree').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+}
+
+async function expectStoryTreeIcons(tree: Locator) {
+  const current = tree.locator('[aria-current="step"]')
+  await expect(current).toHaveCSS('box-shadow', 'none')
+  await expect(current).toHaveCSS('border-inline-start-width', '0px')
+  await expect(current.locator('.i-ri-play-fill')).toBeVisible()
+  const icons = await tree.locator('[data-story-icon]').evaluateAll(elements => Object.fromEntries(
+    elements.map(icon => [icon.getAttribute('data-story-icon')!, { x: icon.getBoundingClientRect().x, color: getComputedStyle(icon).color }]),
+  ))
+  expect(icons.anchor.x).toBeGreaterThan(icons.chapter.x)
+  expect(icons.anchor.x).toBe(icons.dialog.x)
+  expect(icons.chapter.color).toBe(icons.anchor.color)
+  expect(icons.choice.color).toBe(icons.choices.color)
+  const kinds = ['anchor', 'dialog', 'choices', 'scene', 'end', 'narration']
+  expect(new Set(kinds.map(kind => icons[kind].color)).size).toBe(kinds.length)
+}
+
+test('story tree opens source separately and playtests a later dialogue across chapters without touching saves', async ({ page }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error')
+      errors.push(message.text())
+  })
+  const target = '第二封信的背面写着一行小字。'
+  const longLine = '穿过图书馆长长的走廊，在尽头找到了那本书。Letters from the far side of the library.'
+  await writeFile(join(projectRoot, resultPath), resultContent.replace('图书馆里有一封新的信。', `${longLine}\n\n@小雨\n${target}`))
+  const main = await openStoryTreeProject(page)
+  const game = main.getByRole('tab', { name: '游戏', exact: true })
+  const player = main.locator('[data-adv-key-controls]')
+  const dialogue = main.locator('.adv-dialog-box:visible')
+  const feedback = main.locator('.quick-save-feedback').first()
+  await game.click()
+  await expect(dialogue).toContainText('原稿')
+  await player.press('s')
+  await expect(feedback).toHaveText('已快速存档')
+  const before = await playerRecords(page)
+  expect(JSON.parse(before['advjs:records:quick']!).cursor.chapterId).toBe('start')
+
+  const nav = page.locator('[data-editor-region="navigation"]')
+  await nav.getByRole('tab', { name: '故事线' }).click()
+  const tree = nav.getByRole('tree')
+  const dialogueIcon = tree.locator('[aria-current="step"] [data-story-icon="dialog"]')
+  const color = await dialogueIcon.evaluate(icon => getComputedStyle(icon).color)
+  await tree.getByText('原稿', { exact: false }).click()
+  await expectSource(page, startPath, 3)
+  await expect(dialogueIcon).toHaveCSS('color', color)
+  await expectStoryTreeIcons(tree)
+  await tree.locator('[data-storyline-id="chapter:result"]').click()
+  await expect(tree.locator('[data-storyline-kind="choice"] button')).toHaveCount(0)
+  const row = tree.locator('[data-storyline-kind="story"]').filter({ hasText: target })
+  const action = row.getByRole('button', { name: `从此处试玩：${target}`, exact: true })
+  await resizeStoryTree(page, nav, 400)
+  await row.press('Tab')
+  await expect(action).toBeFocused()
+  await expect(action).toBeEnabled()
+  await screenshot(page, info, 'story-tree-desktop')
+  await resizeStoryTree(page, nav, 220)
+  await expect(action).toBeInViewport({ ratio: 1 })
+  await expect(tree.getByText(longLine)).toHaveAttribute('title', longLine)
+  await screenshot(page, info, 'story-tree-narrow')
+  await action.press('Enter')
+  await expect(game).toHaveAttribute('data-state', 'active')
+  const banner = main.getByTestId('flow-draft-preview-banner')
+  await expect(banner).toContainText('节点跳测中')
+  await expect(dialogue).toContainText(target)
+  await expect(tree.locator('.is-active-dialog')).toHaveText(target)
+  expect((await editorState(page)).path).toBe(startPath)
+  await resizeStoryTree(page, nav, 320)
+  await expect(dialogue.locator('.print-words > span').last()).toHaveCSS('opacity', '1')
+  await expect(dialogue.locator('.print-words > span').last()).toBeVisible()
+  await screenshot(page, info, 'story-tree-playtest')
+
+  await player.press('F9')
+  await expect(feedback).toHaveText('暂无快速存档')
+  await player.press('s')
+  await expect(feedback).toHaveText('已快速存档')
+  await banner.getByRole('button', { name: '返回流程图' }).click()
+  await expect(main.getByRole('tab', { name: '流程图' })).toHaveAttribute('data-state', 'active')
+  expect(await playerRecords(page)).toEqual(before)
+
+  // Reload the project to discard the preview session, then actually load the original save.
+  await page.reload()
+  await game.click()
+  await expect(dialogue).toContainText('原稿')
+  await expect(banner).toHaveCount(0)
+  await player.press('F9')
+  await expect(feedback).toHaveText('已加载快速存档')
+  await expect(dialogue).toContainText('原稿')
+  expect((await playerRecords(page))['advjs:records:quick']).toBe(before['advjs:records:quick'])
+  await expect(page.locator('vite-error-overlay')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('story tree explains disabled desktop playtest in a narrow light panel', async ({ page }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => localStorage.setItem('nuxt-color-mode', 'light'))
+  const main = await openStoryTreeProject(page)
+  await expect(page.locator('html')).toHaveClass(/editor-light/)
+  const nav = page.locator('[data-editor-region="navigation"]')
+  // Simulate the isolated host only after the browser bridge has opened the project.
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'advDesktop', { value: {}, configurable: true })
+  })
+  await nav.getByRole('tab', { name: '故事线' }).click()
+  const tree = nav.getByRole('tree')
+  await expect(tree.getByRole('status')).toContainText('桌面隔离预览')
+  await expectStoryTreeIcons(tree)
+  await tree.locator('[data-storyline-id="chapter:result"]').click()
+  await resizeStoryTree(page, nav, 320)
+  const action = tree.getByRole('button', { name: /从此处试玩：图书馆/ })
+  await expect(action).toBeDisabled()
+  await expect(action).toHaveAttribute('title', /桌面隔离预览/)
+  await expect(action).toBeInViewport({ ratio: 1 })
+  await screenshot(page, info, 'story-tree-320-light')
+  await expect(main.getByTestId('flow-draft-preview-banner')).toHaveCount(0)
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
   expect(errors).toEqual([])
 })

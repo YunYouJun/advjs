@@ -341,6 +341,8 @@ Web 的创建、打开、最近项目与恢复授权入口继续位于「项目�
 
 工具栏和控件沿用所在组件的图标族，保持统一笔画、尺寸与对齐。编辑器已有 Carbon / Remix Icon，AGUI 也使用 Radix / Element Plus 等图标。
 
+故事树用图标形状和颜色区分内容。章节与锚点、对白、分支与跳转、舞台与动作、结局分别使用 Editor 的 `--agui-c-story-structure`、`--agui-c-story-dialogue`、`--agui-c-story-branch`、`--agui-c-story-stage`、`--agui-c-story-ending`，旁白和未知节点使用次级文本色。分类色只作用于节点图标，选中后仍保留。正在播放的行使用中性底色、加粗文字和实心播放符号，源码选中与键盘焦点沿用树控件的交互状态。
+
 项目文件树、素材目录与素材占位图统一使用 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) 的彩色 SVG。文件类型和目录名的映射集中在 `packages/gui/client/utils/file-icons.ts`，UnoCSS safelist 从同一映射生成，只打包实际使用的图标。图标保留原始配色和内部细节，以背景图显示，不能转为单色遮罩；文件名、展开箭头、选中背景和焦点继续消费 AGUI token。工具栏控件不使用文件类型图标代替操作图标。表情仅作为内容，不作为通用工具栏图标。
 
 ## 面板组织与示例

@@ -3,10 +3,12 @@ import type { AdvDialoguesNode, RuntimeAddress } from '@advjs/types'
 import type { ProjectFlowSource } from '../../../utils/project-flow'
 import { useAdvContext } from '@advjs/client'
 import { Toast } from '@advjs/gui'
+import AGUIIconButton from '@advjs/gui/components/button/AGUIIconButton.vue'
 import { TreeItem, TreeRoot } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useEditorLocale } from '../../../composables/useEditorLocale'
 import { useProjectSourceNavigation } from '../../../composables/useProjectSourceNavigation'
+import { useStoryNodePlaytest } from '../../../composables/useStoryNodePlaytest'
 import { useFlowStore } from '../../../stores/flow'
 import { useProjectStore } from '../../../stores/useProjectStore'
 import { STORY_NODE_META, storyNodeIcon } from '../../../utils/story-node-icons'
@@ -17,6 +19,7 @@ export interface StoryLineTreeNode {
   chapterId: string
   title: string
   icon: string
+  runtimeKind?: string
   address?: RuntimeAddress
   source?: ProjectFlowSource
   children?: StoryLineTreeNode[]
@@ -26,9 +29,11 @@ const { $adv } = useAdvContext()
 const project = useProjectStore()
 const flowStore = useFlowStore()
 const navigation = useProjectSourceNavigation()
+const storyPreview = useStoryNodePlaytest()
 const { locale } = useEditorLocale()
 const zh = computed(() => locale.value === 'zh-CN')
-const busy = computed(() => flowStore.loading || navigation.busy.value)
+const busy = computed(() => flowStore.loading || navigation.busy.value || storyPreview.pending.value)
+const focusedItemId = ref('')
 
 watch(() => [project.workspace, project.project] as const, ([workspace, model]) => {
   void flowStore.ensureProjectLoaded(model, workspace)
@@ -57,6 +62,7 @@ const items = computed<StoryLineTreeNode[]>(() => {
           chapterId: node.chapterId,
           title: node.label,
           icon: storyNodeIcon(node.kind, node.runtimeKind),
+          runtimeKind: node.runtimeKind,
           address: node.address,
           source: node.source,
         })
@@ -84,6 +90,7 @@ const items = computed<StoryLineTreeNode[]>(() => {
         chapterId,
         title: node.id,
         icon: storyNodeIcon('story', String(node.type)),
+        runtimeKind: String(node.type),
         address: { chapterId, nodeId: node.id },
       }
       if (node.type === 'dialogues') {
@@ -171,6 +178,10 @@ function isActiveNode(item: StoryLineTreeNode) {
   return Boolean(activeItemId.value && item.id === activeItemId.value)
 }
 
+function playtestLabel(item: StoryLineTreeNode) {
+  return zh.value ? `从此处试玩：${item.title}` : `Playtest from here: ${item.title}`
+}
+
 async function activateItem(item: StoryLineTreeNode) {
   if (busy.value)
     return
@@ -197,37 +208,54 @@ async function activateItem(item: StoryLineTreeNode) {
     :items="items"
     :get-key="(item) => item.id"
     :multiple="false"
-    :aria-busy="flowStore.loading"
+    :aria-busy="busy"
   >
+    <li v-if="storyPreview.unavailableReason.value" role="presentation" class="ae-storyline-empty">
+      <span role="status">{{ storyPreview.unavailableReason.value }}</span>
+    </li>
     <TreeItem
       v-for="item in flattenItems"
       v-slot="{ isExpanded }"
       v-bind="item.bind"
       :key="item._id"
-      :style="{ 'padding-left': `${item.level * 0.75}rem` }"
-      class="ae-storyline-item flex gap-1.5 cursor-pointer items-center"
+      :style="{ '--story-depth': item.level - 1 }"
+      class="ae-storyline-item flex shrink-0 gap-1 cursor-pointer items-center"
       :class="{
         'is-active-node': isActiveChapter(item.value),
         'is-active-dialog': isActiveNode(item.value),
       }"
       :data-storyline-id="item.value.id"
       :data-storyline-kind="item.value.kind"
+      :aria-current="isActiveNode(item.value) ? 'step' : undefined"
+      @focusin="focusedItemId = item.value.id"
       @select="activateItem(item.value)"
     >
       <div
-        v-if="item.hasChildren"
-        :class="isExpanded ? 'i-ri-arrow-down-s-line' : 'i-ri-arrow-right-s-line'"
-        class="ae-storyline-icon shrink-0 size-3.5"
+        :class="item.hasChildren && (isExpanded ? 'i-ri-arrow-down-s-line' : 'i-ri-arrow-right-s-line')"
+        class="ae-storyline-icon shrink-0 size-3"
         aria-hidden="true"
       />
       <div
         :class="item.value.icon"
+        :data-story-icon="item.value.runtimeKind ?? item.value.kind"
         class="ae-storyline-icon shrink-0 size-3.5"
         aria-hidden="true"
       />
-      <div class="ae-storyline-label truncate">
+      <div class="ae-storyline-label flex-1 min-w-0 truncate" :title="item.value.title">
         {{ item.value.title }}
       </div>
+      <!-- Tab reaches the focused row's action without traversing every expanded node. -->
+      <AGUIIconButton
+        v-if="item.value.address && (item.value.kind === 'story' || item.value.kind === 'dialogue')"
+        :icon="isActiveNode(item.value) ? 'i-ri-play-fill' : 'i-ri-play-line'"
+        :tabindex="focusedItemId === item.value.id ? 0 : -1"
+        :aria-label="playtestLabel(item.value)"
+        :title="storyPreview.reasonFor(item.value) || playtestLabel(item.value)"
+        :disabled="busy || !!storyPreview.reasonFor(item.value)"
+        @click.stop="storyPreview.playtestNode(item.value)"
+        @keydown.enter.stop
+        @keydown.space.stop
+      />
     </TreeItem>
   </TreeRoot>
   <p v-else class="ae-storyline-empty" role="status" :aria-busy="flowStore.loading">
@@ -256,25 +284,24 @@ async function activateItem(item: StoryLineTreeNode) {
 
 .ae-storyline-item {
   min-height: var(--agui-control-height, 24px);
-  padding-block: 2px;
-  padding-right: var(--agui-space-2, 8px);
+  padding-inline-start: calc(var(--story-depth) * var(--agui-space-3));
+  padding-inline-end: var(--agui-space-1, 4px);
   border-radius: var(--agui-radius-sm, 5px);
   color: var(--agui-c-text-1);
   transition: background-color var(--agui-motion-duration, 120ms) var(--agui-motion-ease, ease);
 }
 
-.ae-storyline-item:hover {
-  background: var(--agui-c-item-hover);
-}
-
-.ae-storyline-item.is-active-node {
-  background: var(--agui-c-bg-soft);
+.ae-storyline-item.is-active-node,
+.ae-storyline-item.is-active-dialog {
+  font-weight: 600;
 }
 
 .ae-storyline-item.is-active-dialog {
   background: var(--agui-c-bg-soft);
-  box-shadow: inset 2px 0 0 var(--agui-c-primary);
-  font-weight: 600;
+}
+
+.ae-storyline-item:hover {
+  background: var(--agui-c-item-hover);
 }
 
 .ae-storyline-item[data-selected] {
@@ -287,12 +314,42 @@ async function activateItem(item: StoryLineTreeNode) {
   outline-offset: var(--agui-focus-offset, -2px);
 }
 
-.ae-storyline-icon {
+.ae-storyline-icon,
+.ae-storyline-item .agui-icon-button {
   color: var(--agui-c-text-2);
 }
 
-.ae-storyline-item[data-selected] .ae-storyline-icon {
-  color: inherit;
+[data-story-icon='chapter'],
+[data-story-icon='anchor'] {
+  color: var(--agui-c-story-structure);
+}
+
+[data-story-icon='dialog'],
+[data-story-icon='dialogues'],
+[data-story-icon='dialogue'] {
+  color: var(--agui-c-story-dialogue);
+}
+
+[data-story-icon='choices'],
+[data-story-icon='choice'],
+[data-story-icon='jump'] {
+  color: var(--agui-c-story-branch);
+}
+
+[data-story-icon='scene'],
+[data-story-icon='background'],
+[data-story-icon='tachie'],
+[data-story-icon='effects'],
+[data-story-icon='actions'] {
+  color: var(--agui-c-story-stage);
+}
+
+[data-story-icon='end'] {
+  color: var(--agui-c-story-ending);
+}
+
+.ae-storyline-item.is-active-dialog .agui-icon-button {
+  color: var(--agui-c-link);
 }
 
 @media (prefers-reduced-motion: reduce) {

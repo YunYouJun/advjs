@@ -20,8 +20,7 @@ import { getRectOfNodes, getTransformForBounds, Position, useNodesInitialized, u
 import { MiniMap } from '@vue-flow/minimap'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, shallowRef, useId, watch } from 'vue'
 import { useProjectSourceNavigation } from '../../../composables/useProjectSourceNavigation'
-import { useStoryMapPreview } from '../../../composables/useStoryMapPreview'
-import { useEditorLayoutState } from '../../../extensions/layout-state'
+import { useStoryNodePlaytest } from '../../../composables/useStoryNodePlaytest'
 import { projectFlowNodeSelection } from '../../../utils/project-flow-view'
 import ProjectFlowAudioInspector from './ProjectFlowAudioInspector.vue'
 import ProjectFlowDiagnostics from './ProjectFlowDiagnostics.vue'
@@ -40,8 +39,7 @@ const flowStore = useFlowStore()
 const project = useProjectStore()
 const fileStore = useFileStore()
 const drafts = useProjectDrafts()
-const layout = useEditorLayoutState()
-const storyPreview = useStoryMapPreview()
+const storyPreview = useStoryNodePlaytest()
 const navigation = useProjectSourceNavigation()
 const { locale } = useEditorLocale()
 const zh = computed(() => locale.value === 'zh-CN')
@@ -299,22 +297,6 @@ function locatePlayingNode() {
     const targetId = pendingCenterNodeId
     pendingCenterNodeId = undefined
     void centerNode(targetId)
-  }
-}
-async function playtestNode(node: ProjectFlowViewNode) {
-  if (!node.address)
-    return
-  const ok = await storyPreview.previewAt(node.address, node.source?.path ?? '')
-  if (ok) {
-    layout.select('main', 'advjs.core/game')
-    return
-  }
-  if (storyPreview.error.value) {
-    Toast({
-      title: zh.value ? '无法从该节点试玩' : 'Could not playtest from node',
-      description: storyPreview.error.value,
-      type: 'error',
-    })
   }
 }
 async function copyNodeContext(node: ProjectFlowViewNode) {
@@ -614,7 +596,7 @@ const displayEdges = computed(() => flowStore.visibleEdges.map((edge) => {
         </template>
       </Controls>
       <template #node-project-story="{ data }">
-        <ProjectFlowNode :data="data" :source-position="sourcePosition" :target-position="targetPosition" :zh="zh" :busy="busy" :active="isNodeActive(data)" :diff-status="nodeDiffStatus(data)" :can-playtest="storyPreview.available.value" :playtest-reason="storyPreview.unavailableReason.value" @open="openSource(data.source)" @expand="flowStore.expandNode(data)" @inspect="inspectNode(data)" @audio="selectedQuickEdit = undefined; selectedAudio = data.source" @quick-edit="selectedAudio = undefined; selectedQuickEdit = data" @playtest="playtestNode(data)" @copy-context="copyNodeContext(data)" />
+        <ProjectFlowNode :data="data" :source-position="sourcePosition" :target-position="targetPosition" :zh="zh" :busy="busy" :active="isNodeActive(data)" :diff-status="nodeDiffStatus(data)" :can-playtest="!storyPreview.reasonFor(data)" :playtest-reason="storyPreview.reasonFor(data)" @open="openSource(data.source)" @expand="flowStore.expandNode(data)" @inspect="inspectNode(data)" @audio="selectedQuickEdit = undefined; selectedAudio = data.source" @quick-edit="selectedAudio = undefined; selectedQuickEdit = data" @playtest="storyPreview.playtestNode(data)" @copy-context="copyNodeContext(data)" />
       </template>
     </VueFlow>
     <ProjectFlowAudioInspector :source="selectedAudio" :zh="zh" :busy="busy" @close="selectedAudio = undefined; fitResizedCanvas()" />
