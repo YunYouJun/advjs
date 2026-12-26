@@ -14,6 +14,13 @@ export const NPM_REGISTRY = 'https://registry.npmjs.org'
 export const NPM_WORKFLOW = 'release-npm.yml'
 export const NPM_CLI_VERSION = '11.21.0'
 export const NPM_REPOSITORY = 'YunYouJun/advjs'
+export const RETIRED_STATUS_CONTEXT_PREFIXES = Object.freeze(['Vercel'])
+
+export function isRetiredStatusContext(context) {
+  if (typeof context !== 'string')
+    return false
+  return RETIRED_STATUS_CONTEXT_PREFIXES.some(prefix => context === prefix || context.startsWith(`${prefix} `))
+}
 
 function command(binary, args, capture = false) {
   const result = spawnSync(binary, args, { encoding: 'utf8', stdio: capture ? 'pipe' : 'inherit' })
@@ -54,8 +61,11 @@ export function verifySourceChecks(checks, statuses = []) {
   assert(checks.some(check => check.name === 'launch-required' && check.conclusion === 'success'), 'The exact source must pass launch-required')
   for (const check of checks)
     assert(check.status === 'completed' && ['success', 'neutral', 'skipped'].includes(check.conclusion), `Source check is not passing: ${check.name}`)
-  for (const status of statuses)
+  for (const status of statuses) {
+    if (isRetiredStatusContext(status.context))
+      continue
     assert.equal(status.state, 'success', `Source status is not passing: ${status.context}`)
+  }
 }
 
 export function verifyCandidateRun(run, sourceSha, successful = true) {

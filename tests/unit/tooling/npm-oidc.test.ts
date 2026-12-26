@@ -93,6 +93,13 @@ describe('npm OIDC release', () => {
     expect(() => verifySourceChecks([])).toThrow()
     expect(() => verifySourceChecks([...checks, { name: 'lint', status: 'completed', conclusion: 'failure' }])).toThrow()
     expect(() => verifySourceChecks(checks, [{ context: 'deployment', state: 'pending' }])).toThrow()
+    expect(() => verifySourceChecks(checks, [{ context: 'Cloudflare Pages', state: 'failure' }])).toThrow()
+    expect(() => verifySourceChecks(checks, [
+      { context: 'Vercel', state: 'failure' },
+      { context: 'Vercel – advjs-demo', state: 'failure' },
+      { context: 'Vercel – advjs-parser', state: 'failure' },
+      { context: 'Cloudflare Pages', state: 'success' },
+    ])).not.toThrow()
   })
 
   it('checks all existing versions before uploading anything', async () => {
