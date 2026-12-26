@@ -1,6 +1,6 @@
 # CI 与站点预览
 
-ADV.JS 使用 GitHub Actions 检查合并条件，Cloudflare Pages 提供 PR 预览，Vercel 保留生产部署并支持显式发起预览。托管平台的配额不作为代码合并条件。
+ADV.JS 使用 GitHub Actions 检查合并条件，所有官方站点（Editor、Studio、VRM、Docs、Demo 与 Parser）均统一托管在 Cloudflare Pages（`main` 生产部署 + PR 预览）。原 Vercel 项目（`advjs`、`advjs-demo`、`advjs-parser`）已于 2026-12-26 迁移并断开 Git 关联。
 
 ## 必需合并检查
 
@@ -48,33 +48,23 @@ gh api repos/YunYouJun/advjs/rulesets --method POST --input /tmp/advjs-required-
 
 构建复用不减少测试套件或平台覆盖。五项必需检查名称保持稳定；新增主工作流作业时，同时更新 `scripts/ci/launch-required.mjs` 的权威作业清单。合并作业会串行执行其中的检查，实际耗时以 GitHub Actions 新运行结果为准。
 
-## Cloudflare PR 预览
+## Cloudflare Pages 生产与 PR 预览
 
-Editor、Studio 和 VRM 使用已有 Git 集成项目。Docs、Demo 和 Parser 使用以下独立项目，仅发布预览，不绑定生产域名：
+Editor、Studio 和 VRM 使用已有 Git 集成项目。Docs、Demo 和 Parser 自 2026-12-26 起也统一由以下 Cloudflare Pages 项目同时承担 `main` 生产部署与 PR 预览：
 
-| 站点   | Pages 项目             | 构建命令                 | 输出目录                          |
-| ------ | ---------------------- | ------------------------ | --------------------------------- |
-| Docs   | `advjs-docs-preview`   | `pnpm docs:build`        | `docs/.vitepress/dist`            |
-| Demo   | `advjs-demo-preview`   | `pnpm build:demo`        | `demo/starter/dist`               |
-| Parser | `advjs-parser-preview` | `pnpm parser:play:build` | `packages/parser/playground/dist` |
+| 站点   | Pages 项目             | 生产域名                                       | 构建命令                 | 输出目录                          |
+| ------ | ---------------------- | ---------------------------------------------- | ------------------------ | --------------------------------- |
+| Docs   | `advjs-docs-preview`   | `advjs.org`、`docs.advjs.org`、`www.advjs.org` | `pnpm docs:build`        | `docs/.vitepress/dist`            |
+| Demo   | `advjs-demo-preview`   | `demo.advjs.org`                               | `pnpm build:demo`        | `demo/starter/dist`               |
+| Parser | `advjs-parser-preview` | `parser.advjs.org`                             | `pnpm parser:play:build` | `packages/parser/playground/dist` |
 
-三个项目关联同一 GitHub 仓库，在特性分支推送时发布受影响站点，并在 PR 中提供预览链接。`main` 不触发这些项目；生产发布关闭。Node 与 pnpm 版本取自 `.node-version` 和 `package.json`，预览环境仅设置这两个构建工具版本，不复制生产凭据。
+三个项目关联同一 GitHub 仓库，`main` 分支推送触发生产部署，特性分支推送发布预览并在 PR 中提供预览链接。`production` 与 `preview` 环境均仅设置来自 `.node-version` 和 `package.json` 的 `NODE_VERSION` 与 `PNPM_VERSION`，不复制运行时凭据。
 
 `pagesPreviewProject(key, repository)` 生成 Pages API 配置；它拒绝其他仓库。管理员可通过 Pages API 创建项目或同步设置，Git 集成自动负责构建，不需要把 Cloudflare 发布凭据交给 PR 的 GitHub Actions 工作流。
 
-## Vercel 生产与按需预览
+## Vercel 历史项目（已退役）
 
-Vercel 的 `advjs`、`advjs-demo` 与 `advjs-parser` 统一从 `main` 自动发布生产。项目设置 `previewDeploymentsDisabled: true`，使普通 PR 推送不再自动生成 Vercel 预览。无需修改构建目录、域名或环境变量。
-
-需要验证 Vercel 特有行为时，在项目控制台显式创建对应提交的预览，或使用已登录的 Vercel CLI：
-
-```bash
-vercel --scope yunyoujuns-projects
-```
-
-先确认本地目录关联正确的项目，使用默认预览环境，并记录实际部署提交。不要向按需预览添加生产标志。
-
-使用 Vercel Deployments API 时，Git 来源必须指向明确的仓库和提交；API 的预览目标使用 `staging`，不是 `production`。现有 Git 连接在服务端完成认证，无需在请求中传递 GitHub token。
+原 Vercel 团队 `yunyoujuns-projects` 下的 `advjs`、`advjs-demo` 与 `advjs-parser` 已在 2026-12-26 迁移至 Cloudflare Pages 并断开 `YunYouJun/advjs` Git 关联（避免 Hobby 额度超限导致 402 停服及阻断 `release-npm.yml` 门禁）。`scripts/release/npm-oidc.mjs` 已同步忽略遗留的 `Vercel` commit status。
 
 ## 验证
 

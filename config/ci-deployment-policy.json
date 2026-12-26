@@ -12,18 +12,21 @@
     "projects": {
       "docs": {
         "name": "advjs-docs-preview",
+        "domains": ["advjs.org", "docs.advjs.org", "www.advjs.org"],
         "buildCommand": "pnpm docs:build",
         "outputDirectory": "docs/.vitepress/dist",
         "paths": ["docs/*", "packages/*", "plugins/*", "themes/*", "scripts/prepare-workspace.mjs"]
       },
       "demo": {
         "name": "advjs-demo-preview",
+        "domains": ["demo.advjs.org"],
         "buildCommand": "pnpm build:demo",
         "outputDirectory": "demo/starter/dist",
         "paths": ["demo/starter/*", "packages/*", "plugins/*", "themes/*", "scripts/prepare-workspace.mjs", "tsconfig*.json", "uno.config.ts"]
       },
       "parser": {
         "name": "advjs-parser-preview",
+        "domains": ["parser.advjs.org"],
         "buildCommand": "pnpm parser:play:build",
         "outputDirectory": "packages/parser/playground/dist",
         "paths": ["packages/*", "themes/*", "demo/starter/*", "demo/love/*", "examples/adv-format/*", "scripts/prepare-workspace.mjs", "tsconfig*.json", "uno.config.ts"]
@@ -31,6 +34,7 @@
     }
   },
   "vercel": {
+    "retired": true,
     "team": "yunyoujuns-projects",
     "previewDeploymentsDisabled": true,
     "projects": {

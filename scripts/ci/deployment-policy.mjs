@@ -19,8 +19,8 @@ export function githubRuleset() {
 }
 
 /**
- * Return a Git-integrated Pages project restricted to preview branches.
- * @param key - Preview surface from the deployment policy.
+ * Return a Git-integrated Pages project serving main production and PR previews.
+ * @param key - Site surface from the deployment policy.
  * @param repository - GitHub repository metadata used to verify the Git source.
  * @returns Cloudflare Pages project creation payload.
  */
@@ -31,6 +31,10 @@ export function pagesPreviewProject(key, repository) {
   const [owner, repo] = deploymentPolicy.repository.split('/')
   if (repository.full_name !== deploymentPolicy.repository)
     throw new Error('Preview repository mismatch')
+  const envVars = {
+    NODE_VERSION: { type: 'plain_text', value: readFileSync(new URL('../../.node-version', import.meta.url), 'utf8').trim() },
+    PNPM_VERSION: { type: 'plain_text', value: JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).packageManager.split('@')[1] },
+  }
   return {
     name: project.name,
     production_branch: 'main',
@@ -42,7 +46,7 @@ export function pagesPreviewProject(key, repository) {
       repo_id: String(repository.id),
       production_branch: 'main',
       deployments_enabled: true,
-      production_deployments_enabled: false,
+      production_deployments_enabled: true,
       pr_comments_enabled: true,
       preview_deployment_setting: 'custom',
       preview_branch_includes: ['*'],
@@ -50,9 +54,9 @@ export function pagesPreviewProject(key, repository) {
       path_includes: [...new Set([...watchConfig.sharedIncludes, ...deploymentPolicy.cloudflare.sharedPaths, ...project.paths])],
       path_excludes: [],
     } },
-    deployment_configs: { preview: { env_vars: {
-      NODE_VERSION: { type: 'plain_text', value: readFileSync(new URL('../../.node-version', import.meta.url), 'utf8').trim() },
-      PNPM_VERSION: { type: 'plain_text', value: JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).packageManager.split('@')[1] },
-    } } },
+    deployment_configs: {
+      production: { env_vars: envVars },
+      preview: { env_vars: envVars },
+    },
   }
 }

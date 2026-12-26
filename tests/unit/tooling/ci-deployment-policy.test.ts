@@ -52,10 +52,11 @@ describe('deployment policy', () => {
     ])
     expect(ruleset.rules[0].parameters.required_status_checks.every(check => check.integration_id === 15368)).toBe(true)
   })
-  it.each(['docs', 'demo', 'parser'])('creates a %s preview without publishing production or inheriting runtime secrets', (key) => {
+  it.each(['docs', 'demo', 'parser'])('configures a %s Cloudflare Pages project for production and previews without runtime secrets', (key) => {
     const project = pagesPreviewProject(key, { full_name: 'YunYouJun/advjs', id: 300401568, owner: { id: 25154432 } })
-    expect(project.source.config.production_deployments_enabled).toBe(false)
+    expect(project.source.config.production_deployments_enabled).toBe(true)
     expect(project.source.config.preview_branch_excludes).toEqual(['main'])
+    expect(Object.keys(project.deployment_configs.production.env_vars)).toEqual(['NODE_VERSION', 'PNPM_VERSION'])
     expect(Object.keys(project.deployment_configs.preview.env_vars)).toEqual(['NODE_VERSION', 'PNPM_VERSION'])
     expect(project.source.config.path_includes).toContain('config/ci-deployment-policy.json')
   })
