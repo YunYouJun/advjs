@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { createMusicMetadata, parseMusicMetadata } from '@advjs/audio'
+import { indexProjectBgm } from '@advjs/core'
 import AGUIProperty from '@advjs/gui/client/components/AGUIProperty.vue'
 import AGUIButton from '@advjs/gui/client/components/button/AGUIButton.vue'
 import AGUIForm from '@advjs/gui/client/components/form/AGUIForm.vue'
@@ -7,9 +8,11 @@ import AGUIInput from '@advjs/gui/client/components/input/AGUIInput.vue'
 import AGUISelect from '@advjs/gui/client/components/select/AGUISelect.vue'
 import AGUIToolbar from '@advjs/gui/client/components/toolbar/AGUIToolbar.vue'
 import { computed, shallowRef, useId, watch } from 'vue'
+import { useProjectSourceNavigation } from '../../../composables/useProjectSourceNavigation'
 import { useAudioStore } from '../../../stores/useAudioStore'
 import { useProjectAssets } from '../../../stores/useProjectAssets'
 import { useProjectDrafts } from '../../../stores/useProjectDrafts'
+import AEBgmCueList from './AEBgmCueList.vue'
 import AEMusicCreativeBrief from './AEMusicCreativeBrief.vue'
 import AEMusicGenerationPanel from './AEMusicGenerationPanel.vue'
 import AEProjectAudioItem from './AEProjectAudioItem.vue'
@@ -23,6 +26,12 @@ const drafts = useProjectDrafts()
 const id = useId()
 const search = shallowRef('')
 const kind = shallowRef('all')
+const usage = shallowRef('all')
+const usageOptions = [{ value: 'all', label: '全部曲目' }, { value: 'used', label: '剧情已引用' }, { value: 'unused', label: '剧情未引用' }]
+const { navigate, busy: navigating, error: navigationError } = useProjectSourceNavigation()
+const bgm = computed(() => project.project && indexProjectBgm(project.project.compilation))
+const tracks = computed(() => new Map(bgm.value?.tracks.map(track => [track.id, track])))
+const showMusic = computed(() => kind.value === 'all' || kind.value === 'bgm')
 const importKind = shallowRef('bgm')
 const error = shallowRef('')
 const pending = shallowRef(false)
@@ -60,6 +69,7 @@ watch(() => JSON.stringify(music.value), (content) => {
 }, { flush: 'sync' })
 const writable = computed(() => !project.isRestoringProject && audio.supportedRoot && Boolean(project.workspace?.writeFiles && project.workspace.importAsset))
 const filtered = computed(() => assets.audio.filter(asset => (kind.value === 'all' || asset.kind === kind.value)
+  && (kind.value !== 'bgm' || !bgm.value?.complete || usage.value === 'all' || Boolean(tracks.value.get(asset.id)?.cues.length) === (usage.value === 'used'))
   && `${asset.id} ${asset.title ?? ''} ${asset.alt ?? ''}`.toLowerCase().includes(search.value.trim().toLowerCase())))
 const visibleIds = computed(() => new Set(filtered.value.map(asset => asset.id)))
 const filters = [{ value: 'all', label: '全部用途' }, ...audioKindOptions]
@@ -113,6 +123,9 @@ async function initialize() {
       <AGUIProperty label="用途筛选">
         <AGUISelect v-model="kind" :options="filters" label="音频用途筛选" />
       </AGUIProperty>
+      <AGUIProperty v-if="kind === 'bgm'" label="剧情引用">
+        <AGUISelect v-model="usage" :disabled="!bgm?.complete" :options="usageOptions" label="BGM 剧情引用筛选" />
+      </AGUIProperty>
       <AGUIProperty :for="`${id}-search`" label="搜索">
         <AGUIInput :id="`${id}-search`" v-model="search" placeholder="名称、资源 ID 或描述" />
       </AGUIProperty>
@@ -136,9 +149,18 @@ async function initialize() {
       <p v-if="error" class="ae-resource-error" role="alert">
         {{ error }}
       </p>
+      <p v-if="navigationError" class="ae-resource-error" role="alert">
+        {{ navigationError }}
+      </p>
+      <p v-if="showMusic && bgm && !bgm.complete" class="ae-resource-caption" role="status">
+        剧情未通过编译，暂时无法统计 BGM 引用。
+      </p>
+      <AEBgmCueList v-else-if="showMusic && bgm?.stops.length" title="停止 BGM" :cues="bgm.stops" :busy="navigating" @locate="navigate" />
     </AGUIForm>
     <ul class="ae-resource-list">
-      <AEProjectAudioItem v-for="asset in assets.audio" v-show="visibleIds.has(asset.id)" :key="`${workspaceGeneration}:${asset.id}`" :asset="asset" :visible="visible && visibleIds.has(asset.id)" />
+      <AEProjectAudioItem v-for="asset in assets.audio" v-show="visibleIds.has(asset.id)" :key="`${workspaceGeneration}:${asset.id}`" :asset="asset" :visible="visible && visibleIds.has(asset.id)">
+        <AEBgmCueList v-if="asset.kind === 'bgm' && bgm?.complete" title="剧情引用" :cues="tracks.get(asset.id)?.cues ?? []" :busy="navigating" @locate="navigate" />
+      </AEProjectAudioItem>
     </ul>
     <p v-if="!filtered.length" class="ae-resource-empty" role="status">
       {{ assets.audio.length ? '没有匹配的音频。' : '导入后，音频与元数据会保存到当前项目。' }}

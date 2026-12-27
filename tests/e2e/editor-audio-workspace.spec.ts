@@ -65,7 +65,8 @@ test.beforeEach(async ({ page }) => {
   await mkdir(join(projectRoot, 'adv/assets'), { recursive: true })
   for (const asset of assets)
     await writeFile(join(projectRoot, 'adv/assets', asset.path), wav)
-  bridge = await createEditorBridge({ host: '127.0.0.1', port: 0, projectRoot, publicRoot: join(repositoryRoot, 'editor/core/dist') })
+  const publicRoot = process.env.ADVJS_EDITOR_OUTPUT_DIR ? join(process.env.ADVJS_EDITOR_OUTPUT_DIR, 'public') : join(repositoryRoot, 'editor/core/dist')
+  bridge = await createEditorBridge({ host: '127.0.0.1', port: 0, projectRoot, publicRoot })
   editorUrl = (await bridge.start()).url
   await page.addInitScript(() => {
     localStorage.setItem('advjs:editor:locale', 'zh-CN')
@@ -114,6 +115,51 @@ test('native resources, selected take review and mixer remain usable at normal a
   expect(Object.keys(mixer.buses)).toEqual(['master', 'music', 'ambience', 'voice', 'sfx', 'ui'])
   await expect.poll(() => panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
   await panel.screenshot({ path: join(directory, `mixer-narrow-${info.project.name}.png`), animations: 'disabled' })
+})
+
+test('BGM usage locates the saved cue across chapters and keeps stops separate at mobile panel width', async ({ page }, info) => {
+  const path = 'adv/chapters/rain.adv.md'
+  const source = ['# 雨声', '', '```yaml', '- type: bgm', '  action: set', '  asset: audio-bgm', '```', '', '细雨落下。', '', '```yaml', '- type: bgm', '  action: clear', '```', '', '天晴了。'].join('\n')
+  await writeFile(join(projectRoot, path), source)
+  await openEditor(page)
+  const main = page.locator('[data-editor-region="main"]')
+  await main.getByRole('tab', { name: '音频', exact: true }).click()
+  const panel = main.locator('.ae-audio-workspace')
+  await panel.getByRole('combobox', { name: '音频用途筛选' }).click()
+  await page.getByRole('option', { name: '音乐 · BGM' }).click()
+  const usage = panel.getByRole('combobox', { name: 'BGM 剧情引用筛选' })
+  await usage.click()
+  await page.getByRole('option', { name: '剧情未引用' }).click()
+  await expect(panel.locator('[data-asset-id="audio-bgm"]')).toBeHidden()
+  await usage.click()
+  await page.getByRole('option', { name: '剧情已引用' }).click()
+  await panel.locator('summary').filter({ hasText: '停止 BGM · 1 处' }).click()
+  await expect(panel.getByRole('button', { name: `定位源码 ${path}:11` })).toBeVisible()
+  const row = panel.locator('[data-asset-id="audio-bgm"]')
+  await row.locator('summary').filter({ hasText: '剧情引用 · 1 处' }).click()
+  const locate = row.getByRole('button', { name: `定位源码 ${path}:3` })
+  const directory = process.env.ADVJS_AUDIO_SCREENSHOTS || join(tmpdir(), 'advjs-editor-audio-artifacts')
+  await mkdir(directory, { recursive: true })
+  for (const width of ['normal', 'narrow']) {
+    if (width === 'narrow')
+      await page.addStyleTag({ content: '.ae-audio-workspace { width: 320px !important; max-width: 320px !important; }' })
+    await locate.scrollIntoViewIfNeeded()
+    await expect(locate).toBeInViewport()
+    await expect.poll(() => row.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+    await panel.screenshot({ path: join(directory, `bgm-usage-${width}-${info.project.name}.png`), animations: 'disabled' })
+  }
+  await locate.click()
+  await expect(main.locator('.file-source .monaco-editor')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => {
+    const root = document.getElementById('__nuxt') as HTMLElement & {
+      __vue_app__: { config: { globalProperties: { $pinia: { _s: Map<string, unknown> } } } }
+    }
+    const stores = root.__vue_app__.config.globalProperties.$pinia._s
+    const file = stores.get('file') as { openedFilePath: string, isDirty: boolean }
+    const editor = stores.get('@advjs/editor:monaco') as { positions: Record<string, { lineNumber: number }> }
+    return [file.openedFilePath, editor.positions[file.openedFilePath]?.lineNumber, file.isDirty]
+  })).toEqual([path, 3, false])
+  expect(await readFile(join(projectRoot, path), 'utf8')).toBe(source)
 })
 
 test('story graph audio properties and inline source editing write the same native operations', async ({ page }, info) => {

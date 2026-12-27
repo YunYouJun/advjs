@@ -181,6 +181,7 @@ async function remove() {
         播放试听
       </AGUIButton>
     </div>
+    <slot />
     <AGUIDetails :title="`属性 · ${asset.id}`">
       <AGUIProperty :for="`${id}-title`" label="名称">
         <AGUIInput :id="`${id}-title`" v-model="title" :disabled="!writable" />
