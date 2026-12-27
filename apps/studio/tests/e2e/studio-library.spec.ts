@@ -115,7 +115,7 @@ test('personal library preserves Markdown, detects concurrent updates and isolat
 // Run "prepare", then CharacterLibraryUITests, then "verify" against one local database.
 test('Web and native Studio exchange the same character', async ({ page }, info) => {
   const stage = process.env.ADVJS_STUDIO_HANDOFF
-  test.skip(stage !== 'prepare' && stage !== 'verify', 'Opt in to the native Studio handoff')
+  test.skip(stage !== 'prepare' && stage !== 'verify' && stage !== 'verify-kit', 'Opt in to the native Studio handoff')
   const path = 'adv/characters/web-tide.character.md'
   const source = '---\nid: web-tide\nname: 晚潮\ncustom: { season: spring }\n---\n\n## 随笔\n\n渡口的信。\n'
   const projectId = `studio-handoff-${stage}`
@@ -140,15 +140,16 @@ test('Web and native Studio exchange the same character', async ({ page }, info)
 
   await expect(rows).toHaveCount(1)
   await page.getByPlaceholder('搜索角色名或 ID').fill('tide')
-  await expect(rows.first()).toContainText(/(?:Phone|Tablet) Tide/)
+  const name = stage === 'verify-kit' ? /StudioKit Tide/ : /(?:Phone|Tablet) Tide/
+  await expect(rows.first()).toContainText(name)
   await rows.first().getByText('导入项目').click()
   await expect(rows).toHaveCount(2)
   await expect(page.locator('.library')).toHaveAttribute('aria-busy', 'false')
   await expect(page.getByText(/已将.*导入项目/)).toBeHidden()
-  await screenshot(page, info, 'studio-library-from-ios')
+  await screenshot(page, info, stage === 'verify-kit' ? 'studio-library-from-kit' : 'studio-library-from-ios')
   await project(page, projectId)
   const imported = await page.evaluate(path => (window as any).memoryFsFixture.read(path), path)
-  expect(imported).toMatch(/name: (?:Phone|Tablet) Tide/)
+  expect(imported).toMatch(name)
   expect(imported).toContain('id: web-tide')
   expect(imported).toContain('season: spring')
   expect(imported).toContain('## 随笔')

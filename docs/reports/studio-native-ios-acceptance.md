@@ -5,6 +5,14 @@
 - 范围：[实施计划](../plans/2026-10-21-studio-native-ios)的验收证据；设计与决策见[设计规格](../specs/2026-10-21-studio-native-ios-design)。
 - 边界：本报告只记录实际运行结果。验收以 iOS 模拟器为准（用户 2026-10-21 决定），实机差异列为风险。
 
+## 个人角色库与私有项目文件
+
+2026-12-27。仅在本机 Debug 环境启用云乐坊测试身份。[操作步骤](../guide/studio/personal-library)和[双端回读命令](./2026-12-27-advjs-playtest-and-studio)列出本地服务、Web 及模拟器的启动方式。未连接生产用户或上传到公共存储。
+
+- `build:engine`、`test:engine`（33 项）、`golden`、`build:samples` 和 `build:player` 通过。Web Studio 全量 803 项通过。StudioKit 在开启回环服务时 77 项通过，另单独执行跨端 `webHandoff` 用例通过。
+- StudioKit 验证两个测试身份的角色和项目文件相互隔离，更新使用上次所见的版本，确认后新增的草稿和外部修改会阻止覆盖。角色按 ID 识别，文件改名后沿用原路径，重复 ID 拒绝写入。包含中文、空格和加号的两条相近文件路径可以分别下载和删除。
+- 原生 App 通过 `build-for-testing`。`xcodebuild -exportLocalizations` 导出的简体中文 XLIFF 中，18 个新增键逐条匹配，9 个复用键均有译文。原有 768 个 App 词条未改动。全部导出文件中仍有 155 个含源文但没有译文的单元，涉及原有界面、快捷指令、包名和 StudioKit 资源。全量翻译检查未通过。
+
 ## 跨平台游戏设置第一阶段
 
 2026-12-23，[播放器设置协议](../specs/2026-12-23-player-settings)在 iOS 27.0 的 iPhone 18 Pro 竖屏和 iPad Pro 11-inch（M5）横屏通过 `ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities`。从齿轮打开原生表单，字号从默认改为大，关闭播放器后重新进入仍为大，确认恢复默认后回到正常。继续进入完整游戏设置、切换语言、切章、存读档和两项官方活动均通过。两端测试附件为 `offline-player-native-settings`、`offline-player-restored-settings` 和 `offline-player-edge-to-edge-settings`。

@@ -104,6 +104,39 @@ struct StudioLibraryTests {
         return client
     }
 
+    /// The same fixture as CharacterLibraryUITests. This also runs on macOS
+    /// with the project engine when the iOS UI runner is unavailable.
+    @Test("Edit a Web Studio character through the native project session",
+          .enabled(if: Self.origin != nil && ProcessInfo.processInfo.environment["ADVJS_STUDIO_HANDOFF"] == "kit"))
+    func webHandoff() async throws {
+        let studio = try TemporaryStudio()
+        defer { studio.remove() }
+        let client = try await signIn()
+        let session = try await open(studio)
+        let selected = try #require(try await client.characters().first { $0.id == "web-tide" })
+        try #require(selected.name == "晚潮")
+        let web = try await client.character(selected)
+        let plan = try await session.planCharacterImport(web)
+        try await session.applyCharacterImport(plan)
+        let path = plan.character.path
+        let document = try await session.contentDocument(.character, path: path)
+        #expect(document.savedSource == web.source)
+        _ = try await session.stageContent(.character, path: path, document: document, changes: ["name": .string("StudioKit Tide")])
+        try await session.saveContent(path)
+        await session.close()
+        await session.open()
+        let entry = try #require(try await session.contentEntries(.character).first { $0.contentID == selected.id })
+        let saved = try await session.savedCharacter(entry)
+        #expect(saved.name == "StudioKit Tide")
+        #expect(saved.source.contains("season: spring"))
+        #expect(saved.source.contains("渡口的信。"))
+        let updated = try await client.save(saved, expectedRevision: selected.revision)
+        #expect(updated.revision != selected.revision)
+        #expect(try await client.character(updated).source == saved.source)
+        await session.close()
+        await client.signOut()
+    }
+
     @Test("Two local SDK accounts exchange characters and private files", .enabled(if: Self.origin != nil))
     func localService() async throws {
         let studio = try TemporaryStudio()
