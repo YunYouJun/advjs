@@ -1,4 +1,4 @@
-import type { AudioAssetKind, AudioAssetMetadataPatch, AudioProjectFileChange, AudioProjectMedia } from '@advjs/audio'
+import type { AudioProjectFileChange, AudioProjectMedia } from '@advjs/audio'
 import type { AdvMusicMetadata, AudioMixerConfig } from '@advjs/types'
 import type { Input } from './input'
 import type { EngineErrorCode } from './protocol'
@@ -85,9 +85,12 @@ const authoring: Record<string, (input: Input) => unknown> = {
   },
   'audio.import': async (input) => {
     const { service, plan, verified } = await audioProject(input)
-    const metadata = requireObject(input, 'metadata') as AudioAssetMetadataPatch & { kind: AudioAssetKind }
+    const metadata = requireObject(input, 'metadata')
+    const kind = audioAssetKinds.find(value => value === metadata.kind)
+    if (!kind)
+      throw new EngineFailure('ENGINE_AUDIO_INVALID', 'Unsupported audio asset kind', 'metadata.kind')
     const master = requireObject(input, 'master') as Parameters<typeof prepareAudioAssetImport>[1]
-    const { asset, source } = prepareAudioAssetImport(metadata, master)
+    const { asset, source } = prepareAudioAssetImport({ ...metadata, kind }, master)
     verified.set(source.path, master)
     await service.importAsset({ expectedRevision: requireString(input, 'revision'), asset, source })
     return { ...plan, assetId: asset.id }

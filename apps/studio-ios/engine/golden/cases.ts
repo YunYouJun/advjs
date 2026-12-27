@@ -221,6 +221,8 @@ export async function createGoldenCases(call: EngineCall): Promise<GoldenCase[]>
   book.add('player:round-trip', 'project.playerConfig', { files: roundTrip.files, baseUrl: 'advjs-player://project/' })
   book.add('image:round-trip', 'project.sceneImage', { files: roundTrip.files, id: 'character/xiaoyun/default' })
   book.add('audio:round-trip', 'audio.library', { files: roundTrip.files })
+  book.add('error:audio-kind-missing', 'audio.import', { files: roundTrip.files, metadata: {} })
+  book.add('error:audio-kind-unknown', 'audio.import', { files: roundTrip.files, metadata: { kind: 'background' } })
   book.add('audio:uninitialized', 'audio.library', { files: {} })
   book.add('audio:brief', 'audio.brief', {
     music: {
