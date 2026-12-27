@@ -3,7 +3,7 @@
 ADV.JS 的 AI 接入包括 Agent 辅助创作、工具校验，以及由宿主实现的运行时 NPC 对话。固定剧本以可审阅的 `.adv.md` 为事实源，编译成统一 `RuntimeProgram` 后运行；AI 创作不要求玩家运行时连接模型。
 
 - 已有 Web 游戏的轻量对白接入与实时模型活动：[Web 游戏 AI 接入](./web-game-integration)。
-- 世界观、角色卡、场景与章节文件：[创作格式](./formats)。
+- 新建或修改故事请从 [AI 项目格式与创作文件](./formats) 开始。可以直接复制[双结局示例](./formats#可试玩示例)，用 `adv check --json` 检查，再用 `adv editor .` 试玩。
 - Agent 使用 CLI / MCP：[Skills](./skills/)与 [MCP](./mcp)。
 - Editor 叙事地图与 AI 协作边界：[AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map)。
 
@@ -13,7 +13,7 @@ ADV.JS 的 AI 接入包括 Agent 辅助创作、工具校验，以及由宿主�
 
 ## 历史 JSON 适配格式
 
-以下内容保留旧 JSON / Pominis 适配约定。新项目遵循[项目结构](/guide/project-structure)与当前 Markdown 编译协议，不把旧 `index.adv.json` 格式作为轻量 Runtime 的输入，也不将生成 JSON 视为绕过编译验证的途径。
+以下内容只用于识别旧 JSON / Pominis 数据。迁移时把剧情写入 [Markdown 章节](./formats)，将可移植设置移到 `adv/settings/game.json`，按[资源目录](/guide/assets/catalog)登记素材。原生 [Flow 文件项目](/guide/flow-projects)有独立的 `.chapter.json` 协议。
 
 ::: details 展开旧 JSON / Pominis 适配约定（已弃用）
 
@@ -29,22 +29,13 @@ ADV.JS 的 AI 接入包括 Agent 辅助创作、工具校验，以及由宿主�
 
 可参见 [AdvConfig](/api/@advjs/types/interfaces/AdvConfig)。
 
-### `index.adv.json`
+### 旧版 `index.adv.json`
 
-> 由 AI 生成的主要剧本文件。
-
-游戏入口文件，定义了游戏的起始节点。
-
-可在 Flow 编辑器格式与 AI 剧本格式中互相转换。
-为了节约 token，AI 剧本格式是 Flow 编辑器格式的特殊简化版。
-
-类型参见 [VSNode | Pominis](/api/plugins/plugin-pominis/src/interfaces/VSNode)。
-
-其中主要包括：基础的节点 ID、场景描述、会话内容等。
+旧 Pominis 适配器用这个文件指定起始节点，并保存节点 ID、场景描述和会话内容。当时的 AI 剧本格式是旧编辑器节点数据的简化形式。识别历史数据时可参考 [VSNode | Pominis](/api/plugins/plugin-pominis/src/interfaces/VSNode)。
 
 ### 资源目录结构
 
-为了便于映射 CDN 资源，我们约定游戏中图片、音频等资源默认的目录结构。
+以下目录用于识别旧 CDN 路径。迁移时请将素材登记到当前项目的资源目录中。
 
 - `nodes/`: 节点文件夹
   - `<节点 ID>/`: 节点 ID 文件夹
@@ -68,11 +59,7 @@ ADV.JS 的 AI 接入包括 Agent 辅助创作、工具校验，以及由宿主�
 
 ### 公共背景音乐列表
 
-除了游戏专属的背景音乐外，我们还也计划支持公共背景音乐列表。
-
-不同游戏可以使用公共版权的背景音乐作为曲库，包含音乐类型及其对应音乐名称/简介。
-
-公共背景音乐列表可以 CDN 链接/JSON 形式配置在 `adv.config.json` 中，它的路径不依赖于游戏路径，可在多个游戏中复用曲库。
+早期 Pominis 方案允许多个游戏共用一份曲库，在旧配置中指定 CDN 链接或 JSON。下面保留曲库元数据的例子。当前项目播放和停止 BGM 的写法见[音频指南](/guide/audio)。
 
 ```ts
 export interface PominisBgmLibrary {

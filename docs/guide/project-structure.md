@@ -11,7 +11,6 @@ my-game/
 ├── package.json                 # Web 工程元信息与依赖
 │
 ├── adv/                         # 可移植的游戏内容
-│   ├── index.adv.json           # 章节与入口索引
 │   ├── settings/
 │   │   └── game.json            # Studio 可读取的纯 JSON 设置
 │   ├── assets.json              # 唯一资源目录根：内联 assets 或 includes
@@ -81,6 +80,7 @@ my-game/
 ```json
 {
   "title": "我的文字冒险",
+  "entryChapterId": "start",
   "description": "一段可以在 Studio 中试玩的故事",
   "variables": {
     "chapterCompleted": false
@@ -134,13 +134,15 @@ export default defineAdvConfig({
 
 ## 游戏内容目录
 
-### `adv/index.adv.json`
+### 章节发现与入口
 
-内容入口定义章节、节点或其他可移植索引。Studio 原生项目以它为主要入口；CLI/Vite 项目也可以在 `adv.config.ts` 中显式组装位于 `public/` 的章节，但应避免维护两套章节事实。
+`adv-md` 项目从内容根下的 `chapters/` 读取 `.adv.md`，不需要旧版 `index.adv.json`。如果已有项目使用原生 `format: "flow"`，请按 [Flow 文件项目](./flow-projects) 维护 `.chapter.json`。
 
-### `adv/chapters/`
+- **自动发现**。没有非空章节列表时，编译器按路径排序。`chapters/start.adv.md` 的章节 ID 为 `start`。子目录中的文件按第一层目录名合并为一章，例如 `chapters/trip/01.adv.md` 和 `chapters/trip/02.adv.md` 属于 `trip`。建议使用稳定的英文 ID。
+- **显式声明**。在 `adv/settings/game.json` 中填写非空 `chapters` 数组后，按数组顺序读取各章的 `sources`，未列出的文件不会自动加入。每个来源可用相对内容根的路径，例如 `{ "id": "start", "sources": ["chapters/start.adv.md"] }`。
+- **入口**。优先读取 `adv/settings/game.json` 的 `entryChapterId`，其次读取 `adv.config.json` 的同名字段，省略时从第一章开始。多章项目建议指定入口，新增文件时开场不会随排序变化。
 
-每个 `.adv.md` 文件承担一个章节或场景。可链接节点使用稳定 ID，跨章节跳转不依赖显示标题或文件排序。具体语法参见 [AdvScript](/guide/advscript/)。
+跨章跳转使用章节 ID 和稳定锚点，例如 `arrival#shore`。具体语法参见 [AdvScript](/guide/advscript/)。
 
 ### `adv/world.md`、`outline.md` 与 `glossary.md`
 
@@ -257,18 +259,17 @@ tags:
 
 ## 最小结构
 
-便携的单章节项目至少需要：
+一个可检查的单章节 Markdown 项目可以从两个文件开始。
 
 ```text
 my-game/
 ├── adv.config.json
 └── adv/
-    ├── index.adv.json
     └── chapters/
         └── start.adv.md
 ```
 
-需要构建为定制 Web 游戏时，再增加 `package.json`、`adv.config.ts` 和界面覆盖目录。
+根配置使用上面的 `adv.config.json` 示例，在 `start.adv.md` 中写入 `> 船开了。` 即可运行 `adv check --json`。完整的角色、场景、分支和结局示例见 [AI 项目格式与创作文件](/ai/formats#可试玩示例)。需要构建为定制 Web 游戏时，再增加 `package.json`、`adv.config.ts` 和界面覆盖目录。
 
 ## 参考
 

@@ -1,10 +1,114 @@
-# AI 创作文件格式规范
+# AI 项目格式与创作文件
 
-本文档定义了 ADV.JS AI 创作工作流中新增文件的格式规范。这些文件与现有的 `.adv.md` 和 `.character.md` 互补，构成完整的 Markdown 世界观组织体系。
+让 AI 新建故事时，交付一个可以检查、试玩、逐句修改的 `adv-md` 项目。让 AI 修改已有故事时，先读 `adv.config.json` 和相关章节，沿用原项目的格式、内容根目录、角色 ID、章节 ID、锚点和已有 `lineId`。
 
-> 所有新增文件都是纯 Markdown，AI 和人类均可直接读写。引擎运行时不依赖这些文件（README.md、world.md 等），它们仅用于创作上下文。
+## 文件分工
 
-## 总览
+以下路径以 `root: "./adv"` 为例。交付时列出相对路径和文件内容，修改已有项目时只交付涉及的差异。
+
+| 要改什么 | 写在哪里 | 约定 |
+| --- | --- | --- |
+| 项目识别 | `adv.config.json` | 声明 `format` 和 `root` |
+| 标题、入口、变量初值 | `adv/settings/game.json` | 纯 JSON，多章建议明确 `entryChapterId` |
+| 对白、选项、条件、结局 | `adv/chapters/*.adv.md` | 用 AdvScript 表达可执行剧情，分支用显式目标 |
+| 角色、场景 | `adv/characters/*.character.md`、`adv/scenes/*.md` | 用 frontmatter 保存稳定 ID 与名称，正文补充设定 |
+| 图片和音频 | [资源目录](/guide/assets/catalog) `adv/assets.json` | 用逻辑 ID 关联已有素材，缺少素材时先保留文字描述 |
+| 世界观、故事大纲、术语 | `adv/world.md`、`adv/outline.md`、`adv/glossary.md` | 供创作和检查使用，分支仍写入章节 |
+| 界面、主题和插件 | 可信宿主的 `adv.config.ts`、`pages/`、`components/` | 单独开发界面时再改，剧情修改不需要写 Vue 或 TypeScript |
+
+默认按路径发现 `chapters/` 中的 `.adv.md`。例如 `start.adv.md` 的章节 ID 是 `start`。已有项目若在 `game.json` 中列出了非空 `chapters`，新增章节还要登记其 `id` 和 `sources`。详见[章节发现与入口](/guide/project-structure#章节发现与入口)。
+
+已有 `format: "flow"` 项目沿用[原生 Flow 章节](/guide/flow-projects) `.chapter.json`。旧 Pominis 的 `index.adv.json` 仅供[历史适配](/ai/#历史-json-适配格式)参考。新建 Markdown 项目无需生成这两种 JSON 剧本，也不用手写编译产物 `RuntimeProgram`。
+
+## 可试玩示例
+
+在空目录中按标签上的路径保存以下六个文件。故事《末班渡船》只有一个角色和一个场景，无需图片、音频、插件或在线模型。示例没有配置背景图，试玩时会看到黑底文字。
+
+::: code-group
+
+```json [adv.config.json]
+{
+  "format": "adv-md",
+  "root": "./adv"
+}
+```
+
+```json [adv/settings/game.json]
+{
+  "title": "末班渡船",
+  "entryChapterId": "start"
+}
+```
+
+```md [adv/characters/cheng.character.md]
+---
+id: cheng
+name: 阿澄
+---
+
+阿澄是渡口的售票员。每次劝人登船前，她总会先看一眼对岸。
+```
+
+```md [adv/scenes/pier.md]
+---
+id: pier
+name: 渡口
+---
+
+木栈桥的尽头挂着一盏风灯。
+```
+
+````adv [adv/chapters/start.adv.md]
+【渡口，黄昏，外景】
+
+@阿澄
+这是今天最后一班船。你的票，还要吗？
+
+- [接过船票](arrival#shore)
+- [留在渡口](#stay)
+
+## 留在渡口 {#stay}
+
+> 汽笛远去。阿澄从窗口递出另一杯热茶。
+
+```yaml
+type: end
+text: 灯下的晚茶
+```
+````
+
+````adv [adv/chapters/arrival.adv.md]
+## 抵达对岸 {#shore}
+
+> 船靠岸时，你才发现票背面画着一张回家的地图。
+
+```yaml
+type: end
+text: 回家的路
+```
+````
+
+:::
+
+`#stay` 指向本章标题，`arrival#shore` 指向另一章的标题。修改标题文字时保留花括号中的锚点。每条路线用 `type: end` 明确收尾，避免继续执行后面的内容。更多写法见[稳定节点与精确跳转](/guide/runtime/navigation-and-saves#稳定节点与精确跳转)。
+
+## 验证与修改
+
+按[快速开始](/guide/quick-start)安装 CLI 后，在含 `adv.config.json` 的目录执行以下命令。
+
+```bash
+adv check --json
+adv editor .
+```
+
+1. 检查通过后，从开头试玩，确认第一句是阿澄询问船票。即使 `arrival` 排在 `start` 前面，仍从 `start` 开场。
+2. 选择「接过船票」，应跨章读到「回家的地图」。重新开始选择「留在渡口」，应在本章读到「另一杯热茶」。两条路线继续点击都会显示 `- END -`。`end` 节点的 `text` 记录结局名称，[默认结束画面](/about/design/game-ui#自定义结束画面)使用主题文案。
+
+遇到未知角色或场景时，先核对名称与卡片。遇到未知目标时，检查章节 ID 和 `{#锚点}` 是否存在。不要通过删除分支来消除错误。
+
+## 创作上下文与内容卡
+
+世界观、大纲、术语表和目录摘要可以按需补充。剧本引用场景或角色时，记得提供对应的内容卡。
 
 | 文件             | 位置              | 用途                               | 必需 |
 | ---------------- | ----------------- | ---------------------------------- | ---- |
@@ -12,7 +116,7 @@
 | `outline.md`     | `adv/outline.md`  | 故事大纲（幕/章/分支结构）         | 推荐 |
 | `glossary.md`    | `adv/glossary.md` | 术语表（大型项目保持一致性）       | 可选 |
 | `README.md`      | 各子目录          | AI 上下文摘要                      | 推荐 |
-| `scenes/*.md`    | `adv/scenes/`     | 场景描述文件                       | 推荐 |
+| `scenes/*.md`    | `adv/scenes/`     | 场景描述文件                       | 按引用提供 |
 | `locations/*.md` | `adv/locations/`  | 地点描述文件                       | 可选 |
 
 ---
@@ -348,7 +452,7 @@ AI 在不同工作流中应按需加载文件：
 
 ### 快速扫描（了解全局上下文）
 
-```
+```text
 1. adv/world.md          → 世界观基调
 2. adv/outline.md        → 故事结构
 3. adv/chapters/README.md → 章节进度
@@ -359,22 +463,11 @@ AI 在不同工作流中应按需加载文件：
 
 ### 深入创作（写具体章节）
 
-```
-在快速扫描基础上，额外读取：
-6. 相关的 characters/*.character.md → 涉及角色的详细设定
-7. 相关的 scenes/*.md → 涉及场景的详细描述
-8. 相关的 locations/*.md → 涉及地点的世界观信息
-9. adv/glossary.md → 术语一致性参考
-```
+读取当前章节、分支来源和目标，再按需查阅相关角色卡、场景、地点和术语表。目录摘要过期时以实际文件为准。
 
 ### 一致性检查
 
-```
-adv check 会自动检查：
-- 剧本中 @角色名 是否有对应的 .character.md
-- 剧本中【场景名】是否有对应的 scenes/*.md
-- .adv.md 语法是否正确
-```
+运行 `adv check --json` 检查剧本语法、角色和场景引用以及跳转目标，再按[验证与修改](#验证与修改)逐条试玩。
 
 ---
 

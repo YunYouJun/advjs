@@ -184,10 +184,11 @@ The output is a single Markdown document you can paste into any AI chat.
 
 The MCP server expects the standard ADV.JS project structure:
 
-```
+```text
 my-game/
-├── adv.config.json          # Optional: { "root": "adv" }
+├── adv.config.json          # { "format": "adv-md", "root": "./adv" }
 └── adv/
+    ├── settings/game.json   # Title, entryChapterId and initial variables
     ├── world.md             # World bible
     ├── outline.md           # Story outline
     ├── glossary.md          # Terminology (optional)

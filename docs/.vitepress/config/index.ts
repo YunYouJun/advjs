@@ -325,7 +325,7 @@ function sidebarAI(): DefaultTheme.SidebarItem[] {
       items: [
         { text: '介绍', link: '/ai/' },
         { text: 'AI 优先战略', link: '/ai/ai-first-strategy' },
-        { text: '创作文件格式规范', link: '/ai/formats' },
+        { text: 'AI 项目格式与创作文件', link: '/ai/formats' },
         { text: 'Web 游戏 AI 接入', link: '/ai/web-game-integration' },
         { text: 'MCP', link: '/ai/mcp' },
         { text: '参考', link: '/ai/ref' },

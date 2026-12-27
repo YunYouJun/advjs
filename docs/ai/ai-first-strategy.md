@@ -7,7 +7,7 @@ ADV.JS 从「编辑器优先」转向「AI 优先」的完整战略文档。
 > **目标读者**：ADV.JS 核心开发者、插件作者、希望用 AI 创作视觉小说的创作者。
 
 ::: info 文档状态
-本文记录 ADV.JS 转向 AI 优先的基础战略思考。关于 Editor 的最新架构边界（只读优先叙事分支图、极薄手动编辑、`.chapter.json` 冻结定位），以 [AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map)为准。
+本文记录 ADV.JS 转向 AI 优先的基础战略思考。生成新项目请遵循 [AI 项目格式与创作文件](./formats)。关于 Editor 的最新架构边界（只读优先叙事分支图、极薄手动编辑、`.chapter.json` 冻结定位），以 [AI-First Editor 与叙事地图架构规格](/specs/2026-12-23-ai-first-editor-and-story-map)为准。
 :::
 
 ---
@@ -105,7 +105,7 @@ my-game/
 │   └── favicon.svg
 │
 ├── adv/                          # 游戏内容根目录
-│   ├── index.adv.json            # 游戏入口（章节、剧情索引）
+│   ├── settings/game.json        # 标题、入口章节与初始变量
 │   │
 │   ├── world.md                  # 🆕 世界观圣经
 │   ├── outline.md                # 🆕 故事大纲
@@ -375,7 +375,7 @@ tags: [学校, 户外, 日落]
 | 分层上下文                        | AI 可按需加载，避免 Token 浪费             |
 | 引擎可忽略 README                 | 向后兼容，不影响现有运行时                 |
 | YAML frontmatter                  | 结构化字段（id、tags）+ 自由正文的最佳平衡 |
-| 保留 `index.adv.json`             | 引擎入口文件不变，纯增量扩展               |
+| 保留旧数据的适配说明 | `index.adv.json` 仅用于历史适配，新项目按[章节发现与入口](/guide/project-structure#章节发现与入口)组织 |
 
 ---
 
