@@ -1,6 +1,7 @@
 ---
 id: demo-room
 name: 演示室
+alias: /img/room.svg
 src: /img/room.svg
 ---
 
