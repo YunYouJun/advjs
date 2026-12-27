@@ -59,6 +59,15 @@ test('personal library preserves Markdown, detects concurrent updates and isolat
   await expect(row(page)).toHaveCount(2)
   await expect(page.getByText('已将「梅」存入角色库')).toBeHidden()
   await screenshot(page, info, 'studio-characters-phone')
+  const search = page.getByPlaceholder('搜索角色名或 ID')
+  await search.fill('missing-character')
+  await expect(page.getByText('没有匹配的角色')).toBeVisible()
+  await expect(row(page)).toHaveCount(0)
+  await search.fill(' 梅 ')
+  await expect(row(page)).toHaveCount(2)
+  await search.fill(id.toUpperCase())
+  await expect(page.locator('.library .s-list-item')).toHaveCount(2)
+  await search.fill('')
 
   const other = await browser.newPage({ locale: 'zh-CN' })
   try {
@@ -101,6 +110,49 @@ test('personal library preserves Markdown, detects concurrent updates and isolat
   finally {
     await second.close()
   }
+})
+
+// Run "prepare", then CharacterLibraryUITests, then "verify" against one local database.
+test('Web and native Studio exchange the same character', async ({ page }, info) => {
+  const stage = process.env.ADVJS_STUDIO_HANDOFF
+  test.skip(stage !== 'prepare' && stage !== 'verify', 'Opt in to the native Studio handoff')
+  const path = 'adv/characters/web-tide.character.md'
+  const source = '---\nid: web-tide\nname: 晚潮\ncustom: { season: spring }\n---\n\n## 随笔\n\n渡口的信。\n'
+  const projectId = `studio-handoff-${stage}`
+  const rows = page.locator('.s-list-item').filter({ hasText: 'web-tide' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await project(page, projectId, stage === 'prepare' ? { [path]: source } : {})
+  await signIn(page, '/tabs/workspace/characters')
+  await button(page, '个人角色库').click()
+
+  if (stage === 'prepare') {
+    const action = rows.last().getByRole('button')
+    await expect(action).toBeEnabled()
+    const update = await rows.last().getByRole('button', { name: '更新角色库' }).isVisible()
+    await action.click()
+    if (update)
+      await button(page, '确认').click()
+    await expect(page.getByText('已将「晚潮」存入角色库')).toBeVisible()
+    await expect(rows).toHaveCount(2)
+    await expect(rows.first()).toContainText('晚潮')
+    return
+  }
+
+  await expect(rows).toHaveCount(1)
+  await page.getByPlaceholder('搜索角色名或 ID').fill('tide')
+  await expect(rows.first()).toContainText(/(?:Phone|Tablet) Tide/)
+  await rows.first().getByText('导入项目').click()
+  await expect(rows).toHaveCount(2)
+  await expect(page.locator('.library')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.getByText(/已将.*导入项目/)).toBeHidden()
+  await screenshot(page, info, 'studio-library-from-ios')
+  await project(page, projectId)
+  const imported = await page.evaluate(path => (window as any).memoryFsFixture.read(path), path)
+  expect(imported).toMatch(/name: (?:Phone|Tablet) Tide/)
+  expect(imported).toContain('id: web-tide')
+  expect(imported).toContain('season: spring')
+  expect(imported).toContain('## 随笔')
+  expect(imported).toContain('渡口的信。')
 })
 
 async function sync(page: Page) {

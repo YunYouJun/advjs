@@ -12,7 +12,7 @@ import { isStudioContentConflict } from '../utils/projectContentMutation'
 import { getCurrentProjectId } from '../utils/projectScope'
 import { StudioLibraryError } from '../utils/studioLibrary'
 import { showToast } from '../utils/toast'
-import { SButton, SContent, SHeader, SIcon, SListHeader, SListItem, SModal, SSpinner, SToolbar } from './ui'
+import { SButton, SContent, SHeader, SIcon, SListHeader, SListItem, SModal, SSearchbar, SSpinner, SToolbar } from './ui'
 
 const props = defineProps<{ library: StudioLibrary, characters: AdvCharacter[], hasDraft: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -22,9 +22,17 @@ const auth = useAuthStore()
 const { getFs, reload } = useProjectContent()
 const entries = ref<LibraryCharacterSummary[]>()
 const byId = computed(() => new Map(entries.value?.map(item => [item.id, item])))
+const search = ref('')
+const query = computed(() => search.value.trim().toLowerCase())
+const cloudMatches = computed(() => entries.value?.filter(matches) ?? [])
+const projectMatches = computed(() => props.characters.filter(matches))
 const busy = ref(false)
 const error = ref('')
 let active = true
+
+function matches({ name, id }: Pick<AdvCharacter, 'name' | 'id'>) {
+  return name.toLowerCase().includes(query.value) || id.toLowerCase().includes(query.value)
+}
 
 onBeforeUnmount(() => {
   active = false
@@ -119,6 +127,9 @@ function login() {
           </SButton>
         </template>
       </SToolbar>
+      <SToolbar v-if="auth.isLoggedIn && (entries || search)">
+        <SSearchbar v-model="search" class="search-bar" :placeholder="t('library.search')" />
+      </SToolbar>
     </SHeader>
     <SContent class="library" :aria-busy="busy">
       <p class="note">
@@ -136,22 +147,29 @@ function login() {
         </p>
         <SSpinner v-if="busy && !entries" />
         <template v-if="entries">
-          <SListHeader>{{ t('library.cloud', { name: auth.displayName }) }}</SListHeader>
-          <p v-if="!entries.length" class="note">
+          <p v-if="query && !cloudMatches.length && !projectMatches.length" class="note" role="status">
+            {{ t('characters.emptySearch') }}
+          </p>
+          <SListHeader v-if="!query || cloudMatches.length">
+            {{ t('library.cloud', { name: auth.displayName }) }}
+          </SListHeader>
+          <p v-if="!query && !entries.length" class="note">
             {{ t('library.empty') }}
           </p>
-          <SListItem v-for="item in entries" :key="item.id" :title="item.name" :subtitle="item.id" :interactive="false">
+          <SListItem v-for="item in cloudMatches" :key="item.id" :title="item.name" :subtitle="item.id" :interactive="false">
             <template #trailing>
               <SButton variant="outline" :disabled="busy || hasDraft || !getFs()" @click="run('import', item.id)">
                 {{ t('library.import') }}
               </SButton>
             </template>
           </SListItem>
-          <SListHeader>{{ t('library.local') }}</SListHeader>
-          <p v-if="!getFs() || !characters.length" class="note">
+          <SListHeader v-if="!query || projectMatches.length">
+            {{ t('library.local') }}
+          </SListHeader>
+          <p v-if="!getFs() || (!query && !characters.length)" class="note">
             {{ t(getFs() ? 'workspace.noCharacters' : 'library.open') }}
           </p>
-          <SListItem v-for="item in characters" v-else :key="item.id" :title="item.name" :subtitle="item.id" :interactive="false">
+          <SListItem v-for="item in projectMatches" v-else :key="item.id" :title="item.name" :subtitle="item.id" :interactive="false">
             <template #trailing>
               <SButton variant="secondary" :disabled="busy || hasDraft" @click="run('save', item.id)">
                 {{ t(byId.has(item.id) ? 'library.update' : 'library.save') }}
@@ -165,6 +183,10 @@ function login() {
 </template>
 
 <style scoped>
+.search-bar {
+  width: 100%;
+}
+
 .library {
   overflow-wrap: anywhere;
   padding-bottom: var(--adv-space-md);

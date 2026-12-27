@@ -647,6 +647,7 @@
   "library": {
     "title": "My characters",
     "scope": "Only the character Markdown is transferred. Portraits and audio stay in their projects.",
+    "search": "Search by character name or ID",
     "refresh": "Refresh library",
     "close": "Close",
     "local": "Current project",

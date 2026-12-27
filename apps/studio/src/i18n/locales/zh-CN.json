@@ -647,6 +647,7 @@
   "library": {
     "title": "个人角色库",
     "scope": "保存角色 Markdown 原文。立绘、语音等资源仍留在各自项目中。",
+    "search": "搜索角色名或 ID",
     "refresh": "刷新角色库",
     "close": "关闭",
     "local": "当前项目",
