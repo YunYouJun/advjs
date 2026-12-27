@@ -1,4 +1,10 @@
+import type { ProjectFlowViewNode } from './project-flow-view'
 import { parseRuntimeTarget } from '@advjs/core'
+
+export function canQuickEditStoryNode(node: ProjectFlowViewNode) {
+  return Boolean(node.source?.path.endsWith('.adv.md') && node.address
+    && (node.kind === 'choice' || (node.kind === 'story' && (node.runtimeKind === 'dialog' || node.runtimeKind === 'narration'))))
+}
 
 export type StoryQuickEditLineKind = 'blockquote-narration' | 'paren-narration' | 'plain'
 
@@ -8,6 +14,8 @@ export type StoryQuickEditTarget
     line: number
     label: string
     target: string
+    prefix: string
+    suffix: string
     originalLine: string
     startOffset: number
     endOffset: number
@@ -37,7 +45,8 @@ interface FenceState {
   length: number
 }
 
-const CHOICE_LINE_RE = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([^\]]+)(\]\()([^)]+)(\).*)$/u
+const CHOICE_LINE_RE = /^(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ x]\]\s+)?)(\S.*)$/iu
+const CHOICE_LINK_RE = /^\[([^\]]+)\]\(([^)]+)\)$/u
 const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})/u
 const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u
 const SETEXT_UNDERLINE_RE = /^ {0,3}(?:=+|-+)[ \t]*$/u
@@ -48,7 +57,6 @@ const BLOCKQUOTE_RE = /^(\s*>[ \t]*)([^\t ].*)$/u
 const PAREN_NARRATION_RE = /^(\s*（)(.+)(）)$/u
 const SCENE_RE = /^【.+】$/u
 const LINE_ID_SUFFIX_RE = /[ \t]+\{#(line_[^}\r\n]*)\}[ \t]*$/u
-const LEADING_LIST_CHOICE_PREFIX_RE = /^\s*(?:[-*+]|\d+[.)])\s+\[/u
 
 function splitLineSpans(content: string): LineSpan[] {
   const spans: LineSpan[] = []
@@ -259,11 +267,18 @@ export function readStoryQuickEditTarget(content: string, line: number): StoryQu
 
   const choice = CHOICE_LINE_RE.exec(span.text)
   if (choice) {
+    const body = choice[2]!.trimEnd()
+    const link = CHOICE_LINK_RE.exec(body)
+    // Leave richer Markdown to the source editor instead of flattening it into a plain choice.
+    if (!link && /[[\]]/u.test(body))
+      return undefined
     return {
       kind: 'choice',
       line: span.line,
-      label: choice[2]!,
-      target: choice[4]!,
+      prefix: choice[1]!,
+      suffix: choice[2]!.slice(body.length),
+      label: link?.[1] ?? body,
+      target: link?.[2] ?? '',
       originalLine: span.text,
       startOffset: span.startOffset,
       endOffset: span.endOffset,
@@ -300,15 +315,14 @@ export function patchStoryQuickEditLine(
     assertSingleLine(destination, 'target')
     if (!label.trim() || label.includes(']') || label.includes('[') || label.endsWith('\\'))
       throw new Error('ADV_QUICK_EDIT_INVALID_CHOICE: Choice label must be non-empty, cannot contain brackets, and cannot end with a backslash.')
-    if (!destination || destination.includes(')'))
+    if ((!destination && target.target) || destination.includes(')'))
       throw new Error('ADV_QUICK_EDIT_INVALID_CHOICE: Choice target cannot be empty or contain ")".')
-    const parsedTarget = parseRuntimeTarget(destination, options?.chapterId || 'chapter')
-    if (!parsedTarget.ok)
-      throw new Error(`ADV_QUICK_EDIT_INVALID_CHOICE: ${parsedTarget.message}`)
-    const match = CHOICE_LINE_RE.exec(target.originalLine)
-    if (!match)
-      throw new Error('ADV_QUICK_EDIT_CONFLICT: Source line is no longer a choice item.')
-    replacement = `${match[1]}${label}${match[3]}${destination}${match[5]}`
+    if (destination) {
+      const parsedTarget = parseRuntimeTarget(destination, options?.chapterId || 'chapter')
+      if (!parsedTarget.ok)
+        throw new Error(`ADV_QUICK_EDIT_INVALID_CHOICE: ${parsedTarget.message}`)
+    }
+    replacement = target.prefix + (destination ? `[${label}](${destination})` : label) + target.suffix
   }
   else {
     const text = next.text ?? target.text
@@ -327,7 +341,7 @@ export function patchStoryQuickEditLine(
         || FENCE_OPEN_RE.test(text)
         || BLOCKQUOTE_RE.test(text)
         || THEMATIC_BREAK_RE.test(text)
-        || LEADING_LIST_CHOICE_PREFIX_RE.test(text)
+        || CHOICE_LINE_RE.test(text)
         || SCENE_RE.test(text.trim())
         || PAREN_NARRATION_RE.test(text)
       )

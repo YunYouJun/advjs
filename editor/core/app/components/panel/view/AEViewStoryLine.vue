@@ -1,17 +1,25 @@
 <script setup lang="ts">
+import type { ToolbarDropdown } from '@advjs/gui/components/toolbar/types'
 import type { AdvDialoguesNode, RuntimeAddress } from '@advjs/types'
-import type { ProjectFlowSource } from '../../../utils/project-flow'
+import type { ProjectFlowNode, ProjectFlowSource } from '../../../utils/project-flow'
 import { useAdvContext } from '@advjs/client'
 import { Toast } from '@advjs/gui'
 import AGUIIconButton from '@advjs/gui/components/button/AGUIIconButton.vue'
+import AGUIDialog from '@advjs/gui/components/dialog/AGUIDialog.vue'
+import AGUIDropdownMenu from '@advjs/gui/components/dropdown-menu/AGUIDropdownMenu.vue'
 import { TreeItem, TreeRoot } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useEditorLocale } from '../../../composables/useEditorLocale'
 import { useProjectSourceNavigation } from '../../../composables/useProjectSourceNavigation'
+import { useStoryNodeContext } from '../../../composables/useStoryNodeContext'
 import { useStoryNodePlaytest } from '../../../composables/useStoryNodePlaytest'
 import { useFlowStore } from '../../../stores/flow'
 import { useProjectStore } from '../../../stores/useProjectStore'
 import { STORY_NODE_META, storyNodeIcon } from '../../../utils/story-node-icons'
+import { canQuickEditStoryNode } from '../../../utils/story-quick-edit'
+import ProjectFlowQuickEdit from '../../system/flow/ProjectFlowQuickEdit.vue'
+
+defineOptions({ inheritAttrs: false })
 
 export interface StoryLineTreeNode {
   id: string
@@ -22,6 +30,7 @@ export interface StoryLineTreeNode {
   runtimeKind?: string
   address?: RuntimeAddress
   source?: ProjectFlowSource
+  node?: ProjectFlowNode
   children?: StoryLineTreeNode[]
 }
 
@@ -30,10 +39,17 @@ const project = useProjectStore()
 const flowStore = useFlowStore()
 const navigation = useProjectSourceNavigation()
 const storyPreview = useStoryNodePlaytest()
+const { copyNodeContext } = useStoryNodeContext()
 const { locale } = useEditorLocale()
 const zh = computed(() => locale.value === 'zh-CN')
-const busy = computed(() => flowStore.loading || navigation.busy.value || storyPreview.pending.value)
+const editing = shallowRef<ProjectFlowNode>()
+const saving = ref(false)
+const busy = computed(() => flowStore.loading || navigation.busy.value || storyPreview.pending.value || saving.value)
 const focusedItemId = ref('')
+
+watch(() => project.workspace, () => {
+  editing.value = undefined
+}, { flush: 'sync' })
 
 watch(() => [project.workspace, project.project] as const, ([workspace, model]) => {
   void flowStore.ensureProjectLoaded(model, workspace)
@@ -65,6 +81,7 @@ const items = computed<StoryLineTreeNode[]>(() => {
           runtimeKind: node.runtimeKind,
           address: node.address,
           source: node.source,
+          node,
         })
       }
       return {
@@ -182,6 +199,32 @@ function playtestLabel(item: StoryLineTreeNode) {
   return zh.value ? `从此处试玩：${item.title}` : `Playtest from here: ${item.title}`
 }
 
+function nodeMenu(node: ProjectFlowNode): ToolbarDropdown {
+  const children: ToolbarDropdown['children'] = []
+  if (canQuickEditStoryNode(node)) {
+    children.push({
+      type: 'item',
+      icon: 'i-ri-edit-line',
+      label: zh.value ? '快速编辑' : 'Quick edit',
+      onClick: () => { editing.value = node },
+    })
+  }
+  children.push({
+    type: 'item',
+    icon: 'i-ri-clipboard-line',
+    label: zh.value ? '复制 AI 上下文' : 'Copy AI context',
+    onClick: () => copyNodeContext(node),
+  })
+  return { type: 'dropdown', name: '', children }
+}
+
+function finishEdit(playtest: boolean) {
+  const node = editing.value
+  editing.value = undefined
+  if (playtest && node)
+    void storyPreview.playtestNode(node)
+}
+
 async function activateItem(item: StoryLineTreeNode) {
   if (busy.value)
     return
@@ -203,6 +246,7 @@ async function activateItem(item: StoryLineTreeNode) {
   <TreeRoot
     v-if="items.length"
     v-slot="{ flattenItems }"
+    v-bind="$attrs"
     v-model:expanded="expanded"
     class="ae-storyline-tree list-none flex flex-col select-none"
     :items="items"
@@ -247,6 +291,7 @@ async function activateItem(item: StoryLineTreeNode) {
       <!-- Tab reaches the focused row's action without traversing every expanded node. -->
       <AGUIIconButton
         v-if="item.value.address && (item.value.kind === 'story' || item.value.kind === 'dialogue')"
+        class="story-playtest"
         :icon="isActiveNode(item.value) ? 'i-ri-play-fill' : 'i-ri-play-line'"
         :tabindex="focusedItemId === item.value.id ? 0 : -1"
         :aria-label="playtestLabel(item.value)"
@@ -256,11 +301,41 @@ async function activateItem(item: StoryLineTreeNode) {
         @keydown.enter.stop
         @keydown.space.stop
       />
+      <AGUIDropdownMenu v-if="item.value.node?.address && item.value.source?.path.endsWith('.adv.md')" :data="nodeMenu(item.value.node)">
+        <template #trigger>
+          <AGUIIconButton
+            icon="i-ri-more-2-line"
+            :tabindex="focusedItemId === item.value.id ? 0 : -1"
+            :title="zh ? `更多操作：${item.value.title}` : `More actions: ${item.value.title}`"
+            :disabled="busy"
+            @click.stop
+            @keydown.stop
+          />
+        </template>
+      </AGUIDropdownMenu>
     </TreeItem>
   </TreeRoot>
-  <p v-else class="ae-storyline-empty" role="status" :aria-busy="flowStore.loading">
+  <p v-else v-bind="$attrs" class="ae-storyline-empty" role="status" :aria-busy="flowStore.loading">
     {{ emptyMessage }}
   </p>
+  <AGUIDialog
+    :open="!!editing"
+    :title="zh ? '快速编辑' : 'Quick edit'"
+    content-class="w-md"
+    @update:open="!$event && !saving && finishEdit(false)"
+  >
+    <ProjectFlowQuickEdit
+      v-if="editing"
+      :node="editing"
+      :zh="zh"
+      :write-blocked="flowStore.loading"
+      :playtest-reason="storyPreview.reasonFor(editing)"
+      dialog
+      @saving-change="saving = $event"
+      @close="finishEdit(false)"
+      @saved="finishEdit"
+    />
+  </AGUIDialog>
 </template>
 
 <style scoped>
@@ -348,7 +423,7 @@ async function activateItem(item: StoryLineTreeNode) {
   color: var(--agui-c-story-ending);
 }
 
-.ae-storyline-item.is-active-dialog .agui-icon-button {
+.ae-storyline-item.is-active-dialog .story-playtest {
   color: var(--agui-c-link);
 }
 

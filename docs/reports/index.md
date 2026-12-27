@@ -4,6 +4,7 @@
 
 ## Editor 与桌面客户端
 
+- [AI 示例项目与故事树快速编辑验证](./2026-12-27-story-quick-edit)记录《末班渡船》复验步骤、跨章试玩和存档隔离结果。
 - [编辑器表单布局检查报告](./2026-10-28-editor-form-layout)：对应[表单布局统一计划](/plans/2026-10-28-editor-form-layout)。
 - [Editor 共享微动效验收](./2026-10-27-editor-motion)：对应[微动效计划](/plans/2026-10-27-editor-motion)。
 - [旧 Editor 分支选择性迁移记录](./2026-10-11-legacy-editor-migration)：`codex/three-kingdoms-editor` 逐项审计与迁入记录。

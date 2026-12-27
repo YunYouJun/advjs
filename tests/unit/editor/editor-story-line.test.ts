@@ -291,7 +291,8 @@ describe('story line view', () => {
     expect(active).toHaveLength(1)
     expect(active[0]!.attributes('data-storyline-id')).toBe('story:ch2:q1')
     expect(active[0]!.find('button').exists()).toBe(true)
-    expect(wrapper.findAll('[data-storyline-kind="choice"] button')).toHaveLength(0)
+    expect(wrapper.findAll('[data-storyline-kind="choice"] button[aria-label^="从此处试玩"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-storyline-kind="choice"] button[aria-label^="更多操作"]')).toHaveLength(2)
   })
 
   it('prefers exact expanded dialogue match over base story node', async () => {

@@ -53,6 +53,7 @@ export const useProjectStore = defineStore('@advjs/editor:project', () => {
   const localFilePaths = computed(() => (project.value?.filePaths ?? Object.keys(project.value?.files ?? {})).toSorted())
   let workspaceSubscription: ProjectWorkspaceSubscription | undefined
   let localRefreshTimer: ReturnType<typeof setTimeout> | undefined
+  let writeInFlight = false
   const pendingLocalChanges = new Set<string>()
   const resourceRevision = ref(0)
   const diagnostics = computed(() => project.value?.compilation.diagnostics ?? [])
@@ -181,7 +182,7 @@ export const useProjectStore = defineStore('@advjs/editor:project', () => {
     await loadAdvConfig(JSON.parse(text) as AdvConfig)
   }
 
-  async function activateProject(snapshot: ProjectWorkspaceSnapshot) {
+  async function activateProject(snapshot: ProjectWorkspaceSnapshot, preview: 'entry' | 'node' = 'entry') {
     const nextProject = snapshot.project
     rootDir.value = {
       name: snapshot.name,
@@ -196,7 +197,8 @@ export const useProjectStore = defineStore('@advjs/editor:project', () => {
       await loadAdvConfig({})
 
     const errors = nextProject.compilation.diagnostics.filter(item => item.severity === 'error')
-    if (!window.advDesktop && nextProject.mode === 'standard-markdown' && errors.length === 0) {
+    // A node playtest installs its own session without ever running the entry with player persistence.
+    if (preview === 'entry' && !window.advDesktop && nextProject.mode === 'standard-markdown' && errors.length === 0) {
       void gameStore.loadGameFromConfig(nextProject.previewConfig).catch((error) => {
         consoleStore.error('Preview failed to load', { error: String(error) })
       })
@@ -292,9 +294,21 @@ export const useProjectStore = defineStore('@advjs/editor:project', () => {
     localRefreshTimer = setTimeout(async () => {
       if (workspace.value !== scheduledWorkspace)
         return
+      if (writeInFlight) {
+        scheduleLocalRefresh(path)
+        return
+      }
       try {
         const changedPaths = [...pendingLocalChanges].sort()
         pendingLocalChanges.clear()
+        // Re-loading an identical chapter would revoke its preview media and
+        // reset a just-started playtest. Check disk so real external writes win.
+        const chapter = changedPaths.length === 1 ? changedPaths[0] : undefined
+        if (chapter && chapter.endsWith('.adv.md') && localAdapter) {
+          const content = await localAdapter.readFile(chapter).catch(() => undefined)
+          if (workspace.value !== scheduledWorkspace || (content !== undefined && content === project.value?.files[chapter]))
+            return
+        }
         // macOS may coalesce media changes into a containing-directory event.
         if (!changedPaths.length || changedPaths.some(path => !/\.(?:md|json)$/iu.test(path)))
           resourceRevision.value++
@@ -418,9 +432,7 @@ export const useProjectStore = defineStore('@advjs/editor:project', () => {
     return await activateProject(snapshot)
   }
 
-  let writeInFlight = false
-
-  async function writeProjectFiles(changes: ProjectFileChange[], expectedWorkspace?: ProjectWorkspace) {
+  async function writeProjectFiles(changes: ProjectFileChange[], expectedWorkspace?: ProjectWorkspace, preview: 'entry' | 'node' = 'entry') {
     const source = workspace.value
     if (expectedWorkspace && source !== expectedWorkspace)
       throw new Error('The active workspace changed before writing files.')
@@ -432,7 +444,7 @@ export const useProjectStore = defineStore('@advjs/editor:project', () => {
     try {
       const snapshot = await source.writeFiles(changes)
       if (workspace.value === source)
-        return await activateProject(snapshot)
+        return await activateProject(snapshot, preview)
     }
     finally {
       writeInFlight = false

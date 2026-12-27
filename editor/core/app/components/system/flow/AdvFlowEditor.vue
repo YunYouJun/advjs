@@ -7,7 +7,6 @@ import type { ProjectFlowViewEdge, ProjectFlowViewNode, ProjectFlowViewSelection
 import type { ProjectWorkspace } from '../../../workspaces/project'
 import { useAdvContext } from '@advjs/client'
 import {
-  buildStoryNodeContext,
   computeCanonicalProjectRevision,
   createMarkdownStoryProposalTemplate,
   reviewMarkdownStoryProposal,
@@ -20,6 +19,7 @@ import { getRectOfNodes, getTransformForBounds, Position, useNodesInitialized, u
 import { MiniMap } from '@vue-flow/minimap'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, shallowRef, useId, watch } from 'vue'
 import { useProjectSourceNavigation } from '../../../composables/useProjectSourceNavigation'
+import { useStoryNodeContext } from '../../../composables/useStoryNodeContext'
 import { useStoryNodePlaytest } from '../../../composables/useStoryNodePlaytest'
 import { projectFlowNodeSelection } from '../../../utils/project-flow-view'
 import ProjectFlowAudioInspector from './ProjectFlowAudioInspector.vue'
@@ -40,6 +40,7 @@ const project = useProjectStore()
 const fileStore = useFileStore()
 const drafts = useProjectDrafts()
 const storyPreview = useStoryNodePlaytest()
+const { copyNodeContext } = useStoryNodeContext()
 const navigation = useProjectSourceNavigation()
 const { locale } = useEditorLocale()
 const zh = computed(() => locale.value === 'zh-CN')
@@ -297,39 +298,6 @@ function locatePlayingNode() {
     const targetId = pendingCenterNodeId
     pendingCenterNodeId = undefined
     void centerNode(targetId)
-  }
-}
-async function copyNodeContext(node: ProjectFlowViewNode) {
-  if (!project.project || flowStore.loading)
-    return
-  try {
-    const context = await buildStoryNodeContext({
-      files: project.project.files,
-      compilation: project.project.compilation,
-      chapterId: node.chapterId,
-      nodeId: node.kind === 'chapter' ? undefined : node.address?.nodeId,
-      choiceId: node.choiceId,
-      sourcePath: node.kind === 'chapter' ? undefined : node.source?.path,
-      sourceLine: node.kind === 'chapter' ? undefined : node.source?.line,
-    })
-    if (!navigator.clipboard?.writeText)
-      throw new Error(zh.value ? '当前环境不支持剪贴板写入。' : 'Clipboard write is unavailable.')
-    await navigator.clipboard.writeText(context.markdown)
-    const location = context.sourceWindow
-      ? `${context.sourceWindow.path}:${context.sourceWindow.startLine}-${context.sourceWindow.endLine}`
-      : context.anchor.chapterId
-    Toast({
-      title: zh.value ? '已复制 AI 上下文' : 'AI context copied',
-      description: `${location} · ${context.projectRevision.slice(0, 19)}`,
-      type: 'success',
-    })
-  }
-  catch (cause) {
-    Toast({
-      title: zh.value ? '无法复制 AI 上下文' : 'Could not copy AI context',
-      description: cause instanceof Error ? cause.message : String(cause),
-      type: 'error',
-    })
   }
 }
 

@@ -4,6 +4,20 @@ import { describe, expect, it } from 'vitest'
 import { patchStoryQuickEditLine, readStoryQuickEditTarget } from '../../../editor/core/app/utils/story-quick-edit'
 
 describe('story quick edit helpers', () => {
+  it.each(['- ', '1. ', '- [ ] ', '* [x] '])('keeps the original %s marker when renaming or linking a sequential choice', (marker) => {
+    const source = `${marker}继续  \r\n\n下一句。`
+    const target = readStoryQuickEditTarget(source, 1)!
+    expect(target).toMatchObject({ kind: 'choice', label: '继续', target: '' })
+    expect(patchStoryQuickEditLine(source, target, { label: '前进' })).toBe(`${marker}前进  \r\n\n下一句。`)
+    expect(patchStoryQuickEditLine(source, target, { target: 'result#arrival' })).toBe(`${marker}[继续](result#arrival)  \r\n\n下一句。`)
+  })
+
+  it('keeps complex Markdown in source editing and rejects accidental link removal', () => {
+    expect(readStoryQuickEditTarget('- [正文](#start) 还有说明', 1)).toBeUndefined()
+    const md = '- [出发](#start)'
+    expect(() => patchStoryQuickEditLine(md, readStoryQuickEditTarget(md, 1)!, { target: '' })).toThrow('ADV_QUICK_EDIT_INVALID_CHOICE')
+  })
+
   it('parses and patches dialogue lines (advancing past @speaker) and choice lines while preserving mixed line endings', () => {
     const mixed = '# 标题 {#start}\r\n\r\n@小雨\n原台词。\n\n- [旧选项](ch2#next)\r\n'
     const speakerTarget = readStoryQuickEditTarget(mixed, 3)!

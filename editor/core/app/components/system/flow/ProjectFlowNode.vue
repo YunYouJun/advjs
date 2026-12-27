@@ -10,6 +10,7 @@ import AGUIDropdownMenu from '@advjs/gui/components/dropdown-menu/AGUIDropdownMe
 import { Handle } from '@vue-flow/core'
 import { computed } from 'vue'
 import { STORY_NODE_META, storyNodeIcon } from '../../../utils/story-node-icons'
+import { canQuickEditStoryNode } from '../../../utils/story-quick-edit'
 
 const props = defineProps<{
   data: ProjectFlowViewNode
@@ -69,7 +70,7 @@ const actionMenu = computed<ToolbarDropdown>(() => ({
           onClick: () => emit('playtest'),
         }]
       : []),
-    ...((props.data.kind === 'choice' || (props.data.kind === 'story' && (props.data.runtimeKind === 'dialog' || props.data.runtimeKind === 'narration'))) && props.data.source?.path.endsWith('.adv.md')
+    ...(canQuickEditStoryNode(props.data)
       ? [{
           type: 'item' as const,
           icon: 'i-ri-edit-line',

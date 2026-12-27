@@ -168,11 +168,13 @@ describe('editor project workspace', () => {
     expect(committed.project.files['adv/chapters/intro.adv.md']).toBe('# Revised through bridge\n')
   })
 
-  it('reports bridge changes through the workspace subscription', async () => {
+  it('reports the actual chapter change without the bridge write lock or temporary siblings', async () => {
     const encoder = new TextEncoder()
     const stream = new ReadableStream({
       start(controller) {
         controller.enqueue(encoder.encode(': connected\n\n'))
+        for (const path of ['.advjs', '.advjs/catalog-write.lock', 'adv/chapters/.advjs-write-83b2bd01-904b-400b-8dae-66d0e0fc3dd8'])
+          controller.enqueue(encoder.encode(`event: change\ndata: ${JSON.stringify({ event: 'rename', path })}\n\n`))
         controller.enqueue(encoder.encode('event: change\ndata: {"event":"change","path":"adv/chapters/intro.adv.md"}\n\n'))
         controller.close()
       },

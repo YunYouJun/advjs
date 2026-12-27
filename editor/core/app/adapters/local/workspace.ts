@@ -60,6 +60,14 @@ export function createLocalProjectWorkspace(adapter: LocalBridgeAdapter): Projec
     selectVoiceSample: input => adapter.selectVoiceSample(input),
     readVoiceAudio: (assetId, signal) => adapter.readVoiceAudio(assetId, signal),
     dispose: adapter.dispose,
-    subscribe: listener => adapter.watch(listener),
+    subscribe: listener => adapter.watch((change) => {
+      // The bridge writes a lock under .advjs and a temporary sibling before
+      // renaming the actual chapter. Neither is part of the project snapshot.
+      if (change.path === '.advjs' || change.path.startsWith('.advjs/')
+        || /(?:^|\/)\.advjs-write-[\da-f-]{36}$/iu.test(change.path)) {
+        return
+      }
+      listener(change)
+    }),
   }
 }
