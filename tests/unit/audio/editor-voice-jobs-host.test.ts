@@ -3,11 +3,14 @@ import type { EditorBridge } from '../../../packages/advjs/node/editor'
 import type { EditorVoiceJobsReviewedPlan, EditorVoiceJobsSnapshot } from '../../../packages/advjs/shared/editor-audio'
 import { readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { resolveVoiceTake } from '@advjs/audio'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLocalBridgeAdapter } from '../../../editor/core/app/adapters/local'
 import { createLocalProjectWorkspace } from '../../../editor/core/app/adapters/local/workspace'
 import { runVoiceBindTake, runVoiceGenerateTake, runVoiceLedger } from '../../../packages/advjs/node/audio/voice'
+import { prepareProjectGame } from '../../../packages/advjs/node/commands/build/project'
 import { createEditorBridge } from '../../../packages/advjs/node/editor'
+import { loadProject } from '../../../packages/advjs/node/project'
 import { createEditorVoiceJobsFixture, editorJobLineIds } from '../../fixtures/audio/editor-voice-jobs'
 
 let fixture: Awaited<ReturnType<typeof createEditorVoiceJobsFixture>>
@@ -48,6 +51,38 @@ afterEach(async () => {
 })
 
 describe('authenticated native Editor voice jobs', () => {
+  it('exports only the chosen chapter recording and resolves it without a TTS provider after reopening', async () => {
+    const lineId = editorJobLineIds[0]!
+    const narrationId = editorJobLineIds[1]!
+    const response = await request('/plan', { lineIds: editorJobLineIds, chapterId: 'intro', mode: 'missing', locale: 'zh-CN', providerId: 'fixture-tts', budget })
+    expect(response.status).toBe(200)
+    const review = await response.json() as EditorVoiceJobsReviewedPlan
+    await enqueue(review)
+    expect(fixture.calls).toHaveLength(0)
+    expect((await request('/command', { jobId: review.plan.id, action: 'run' })).status).toBe(200)
+    await vi.waitFor(async () => {
+      expect((await snapshot()).jobs[0]?.tasks.map(task => task.status)).toEqual(['committed', 'committed'])
+    }, { timeout: 10000 })
+    const generated = await runVoiceLedger({ root: fixture.root, config: fixture.config })
+    const take = generated.ledger.lines[lineId]!.locales['zh-CN']!.takes[0]!
+    const build = async () => prepareProjectGame(await loadProject({ root: fixture.root }))
+    expect((await build()).resources.size).toBe(0)
+    await runVoiceBindTake({ root: fixture.root, config: fixture.config, lineId, locale: 'zh-CN', takeId: take.id, expectedRevision: generated.revision })
+
+    // A static game has neither the author's preset nor a synthesis service.
+    await rm(join(fixture.root, 'preset.json'))
+    const { game, resources, remoteOrigins } = await build()
+    const audio = game.audio!
+    const ledger = audio.voiceLedger!
+    expect(resolveVoiceTake(ledger, lineId, 'zh-CN', audio.assets).take?.assetId).toBe(take.assetId)
+    expect(resolveVoiceTake(ledger, narrationId, 'zh-CN', audio.assets).take).toBeUndefined()
+    expect(resolveVoiceTake(ledger, lineId, 'en-US', audio.assets).take).toBeUndefined()
+    expect(Object.keys(audio.assets)).toEqual([take.assetId])
+    expect(resources.get(audio.assets[take.assetId]!.src.replace(/^\.\//u, ''))).toEqual(fixture.bytes)
+    expect(remoteOrigins).toEqual([])
+    expect(fixture.calls).toHaveLength(2)
+  })
+
   it('filters an exact chapter by missing or stale selection using current inspected preset inputs', async () => {
     const original = await runVoiceLedger({ root: fixture.root, config: fixture.config })
     const generated = await runVoiceGenerateTake({ root: fixture.root, config: fixture.config, lineId: editorJobLineIds[0]!, locale: 'zh-CN', speakerId: 'hero', displayText: '你好，世界。', expectedRevision: original.revision })
