@@ -1,3 +1,4 @@
+import type { AdvCharacter } from '@advjs/types'
 import type { Page } from '@playwright/test'
 import type { AdvContext } from '../../packages/client/types/context'
 import { mkdir } from 'node:fs/promises'
@@ -39,14 +40,33 @@ async function play(page: Page, content: string) {
   }
   for (const [name, file] of Object.entries(images))
     await page.route(`**/speaker/${name}`, route => route.fulfill({ path: resolve(root, file) }))
+  // The dev player wraps its initial config in Vue readonly(). Use the actual
+  // HMR data ref to install a new fixture without mutating the dev proxy.
+  let dataModule = ''
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.origin === new URL(gameUrl).origin && url.pathname.endsWith('/client/compiler/data.ts'))
+      dataModule = url.href
+  })
   await page.goto(`${gameUrl}/#/game`)
-  await expect(page.locator('.adv-black, .adv-dialog-box')).toBeVisible()
-  await page.evaluate(async (compiledProgram) => {
+  await expect(page.locator('.adv-black, .adv-dialog-box')).toBeVisible({ timeout: 15000 })
+  await page.evaluate(async ({ compiledProgram, dataModule }) => {
     const adv = (window as unknown as { $adv: AdvContext }).$adv
-    adv.gameConfig.value.characters.splice(0, adv.gameConfig.value.characters.length, { id: 'guide', name: '向导', aliases: ['小云'], tachies: { default: { src: '/speaker/guide.webp' }, missing: { src: '/speaker/missing.webp' } } }, { id: 'post', name: '信使', tachies: { default: { src: '/speaker/post.webp' }, happy: { src: '/speaker/happy.webp' } } }, { id: 'radio', name: '广播' })
+    const characters: AdvCharacter[] = [
+      { id: 'guide', name: '向导', aliases: ['小云'], tachies: { default: { src: '/speaker/guide.webp' }, missing: { src: '/speaker/missing.webp' } } },
+      { id: 'post', name: '信使', tachies: { default: { src: '/speaker/post.webp' }, happy: { src: '/speaker/happy.webp' } } },
+      { id: 'radio', name: '广播' },
+    ]
+    if (dataModule) {
+      const { advDataRef } = await import(dataModule)
+      advDataRef.value = { ...advDataRef.value, gameConfig: { ...adv.gameConfig.value, characters } }
+    }
+    else {
+      adv.gameConfig.value.characters.splice(0, adv.gameConfig.value.characters.length, ...characters)
+    }
     await adv.init({ compiledProgram, persistence: false })
     await adv.runtime.start()
-  }, program!)
+  }, { compiledProgram: program!, dataModule })
   await expect(page.locator('.adv-dialog-box')).toHaveAttribute('data-character-id', 'guide')
 }
 
