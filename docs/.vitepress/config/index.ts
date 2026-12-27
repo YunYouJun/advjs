@@ -1,4 +1,5 @@
 import type { DefaultTheme } from 'vitepress'
+import { fileURLToPath } from 'node:url'
 import { getVitepressConfig } from '@yunyoujun/docs'
 
 import { defineConfig } from 'vitepress'
@@ -12,6 +13,7 @@ import { metaData } from './constants'
 
 import head from './head'
 import { advLanguage, highlightAdvScripts } from './highlight'
+import { skipUntrackedDates } from './last-updated'
 
 const vpConfig = getVitepressConfig({})
 const customElements = new Set(['font'])
@@ -754,6 +756,10 @@ const userConfig = defineConfig({
 
   markdown: {
     ...vpConfig.markdown,
+    config(md) {
+      vpConfig.markdown?.config?.(md)
+      skipUntrackedDates(md, fileURLToPath(new URL('../../', import.meta.url)))
+    },
     // AdvScript embeds Markdown and YAML, which must load in the same batch.
     languages: [...(vpConfig.markdown?.languages ?? []), 'markdown', 'yaml', advLanguage],
     async shikiSetup(highlighter) {
@@ -773,10 +779,7 @@ const userConfig = defineConfig({
   transformPageData({ relativePath, frontmatter }) {
     if (relativePath.startsWith('api/')) {
       frontmatter.pageClass ??= 'adv-api-page'
-      frontmatter.lastUpdated = false
       frontmatter.editLink ??= false
-      // VitePress has already resolved the Git timestamp before this hook.
-      return { lastUpdated: undefined }
     }
     else if (relativePath.startsWith('agui/components/')) {
       frontmatter.pageClass ??= 'adv-agui-page'
