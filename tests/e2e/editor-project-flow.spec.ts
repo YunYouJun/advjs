@@ -451,6 +451,9 @@ async function resizeStoryTree(page: Page, nav: Locator, width: number) {
   await page.mouse.down()
   await page.mouse.move(boundary.x + width - current.width, boundary.y + 20, { steps: 4 })
   await page.mouse.up()
+  // Splitpanes defers listener cleanup after mouseup. Starting another drag
+  // before it clears this class can detach the new drag's listeners.
+  await expect(pane.locator('..')).not.toHaveClass(/\bsplitpanes--dragging\b/)
   await expect.poll(async () => Math.abs((await nav.boundingBox())!.width - width)).toBeLessThan(5)
   expect(await nav.getByRole('tree').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
 }
