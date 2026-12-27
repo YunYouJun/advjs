@@ -73,7 +73,7 @@ flowchart LR
 
 Studio 保持 Local-First：章节、角色卡、设置与资源分片通过统一文件系统适配器读写本地项目。`adv/assets.json` 是唯一资源根，可以内联资源，也可以通过 `includes` 引用 `adv/assets/*.json`；Studio 将两种形式规范化为同一个 catalog。本地 Profile 解析为 Blob URL，正式游戏 Profile 解析为 HTTP URL。
 
-二进制资源的托管发布走 CloudBase `advjsAssets`：账号鉴权 → 单对象短期 PUT → 服务端 HEAD 校验 → 私有内容寻址目录。浏览器不持有永久 COS 密钥。旧的“浏览器永久密钥直连 COS 同步整个项目”只保留代码兼容层，不再作为产品入口或推荐部署方式。
+二进制资源优先保存在本地项目。托管发布计划由服务端鉴权、签发单对象短期上传地址并校验对象，浏览器不持有永久 COS 密钥。项目同步协议已通过本地图片往返测试，场景上传与线上服务仍待接入，见 [Studio 图片托管技术验证](/reports/2026-12-27-studio-image-hosting)。
 
 ## 托管 AI 状态与数据流
 

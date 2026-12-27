@@ -21,6 +21,7 @@
 
 ## Studio 与原生 iOS
 
+- [Studio 图片托管技术验证](./2026-12-27-studio-image-hosting)记录场景上传与项目同步的接口差异、本地图片往返和项目重开结果。
 - [Studio Web 去 Ionic 与清理 Capacitor iOS 壳验收报告](./studio-web-remove-ionic)：对应[去 Ionic 主计划](/plans/2026-12-03-studio-web-remove-ionic)。
 - [Studio iPhone／iPad 原生 App 验收报告](./studio-native-ios-acceptance)：对应[原生 App 实施计划](/plans/2026-10-21-studio-native-ios)。
 - [原生 Studio 本地内容切片验收](./studio-ios-local-content)：#95 本地角色、场景、地点与知识库内容切片验证。

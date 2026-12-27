@@ -4,7 +4,7 @@ ADV.JS 把“创作期托管存储”和“生产游戏公共发布”分成两�
 
 | 链路            | 默认可见性    | 写入者                       | 对象前缀                                       | 用途                           |
 | --------------- | ------------- | ---------------------------- | ---------------------------------------------- | ------------------------------ |
-| Studio 托管资源 | 私有          | `advjsAssets` CloudBase 函数 | `staging/accounts/...`、`private/accounts/...` | 登录用户的创作原件和预览       |
+| Studio 托管资源（设计） | 私有 | 托管服务 | `staging/accounts/...`、`private/accounts/...` | 登录用户的创作原件和预览 |
 | 游戏生产发布    | 公共 GET/HEAD | CI、发布机或受限 STS 会话    | `games/{game-id}/v{major}/...`                 | 玩家运行时使用的不可变派生文件 |
 
 不要把 Studio 私有原件直接当 CDN 成品，也不要把公共游戏目录作为浏览器可写的用户网盘。
@@ -127,7 +127,9 @@ Git 保存可审查、可复现发布所需的文本文件：剧情和配置、`
 
 ## Studio 托管上传链路
 
-Studio 不再要求用户在浏览器填写或持久化 COS SecretId/SecretKey。登录用户发布一个本地资源时：
+当前仓库保留了两套不兼容的上传接口。项目同步协议已通过本地图片往返测试，场景发布入口仍待接入。详见 [Studio 图片托管技术验证](/reports/2026-12-27-studio-image-hosting)。
+
+以下是早期场景发布方案，供迁移时核对。浏览器不应填写或持久化 COS SecretId/SecretKey。
 
 1. 浏览器计算 SHA-256，并调用 CloudBase Event 函数 `advjsAssets.reserveUpload`。
 2. 函数验证账号、项目 ID、资源 ID、MIME 与大小，在 `staging/accounts/{uid}/uploads/{upload-id}/` 建立 15 分钟预约。
@@ -136,7 +138,7 @@ Studio 不再要求用户在浏览器填写或持久化 COS SecretId/SecretKey�
 5. 函数通过 HEAD 校验字节数、类型和元数据，并按范围读取计算实际 SHA-256；验证通过后把对象服务端复制到 `private/accounts/{uid}/projects/{project-id}/assets/{asset-id}/{sha256}.{ext}`，写入私有目录记录并清理 staging。
 6. Studio 预览私有资源时通过 `getPreviewUrl` 获取短期 GET URL。浏览器永远不会获得桶级或目录级写权限。
 
-CloudBase 配置位于 `apps/studio/cloudbase/functions/advjsAssets/`。生产环境优先给函数绑定最小权限运行角色；如平台必须注入密钥，也只允许在函数运行环境中设置 `TENCENTCLOUD_*`，不得使用 `VITE_*` 或下发到浏览器。目标桶与地域用 `ADVJS_ASSET_BUCKET`、`ADVJS_ASSET_REGION` 配置。
+仓库中的 `apps/studio/tests/contracts/advjsAssets/` 用于契约测试。部署托管服务时，应使用最小权限运行角色。仅在服务端配置存储凭据，不得使用 `VITE_*` 或下发到浏览器。
 
 私有桶建议启用：
 
@@ -146,7 +148,7 @@ CloudBase 配置位于 `apps/studio/cloudbase/functions/advjsAssets/`。生产�
 - CORS 只列出实际 Studio 域名和本地开发域名；方法仅 `PUT, GET, HEAD`，允许 `Content-Type` 与 `x-cos-meta-*`，不使用 `Origin: *` 配合敏感操作。
 - 记录预约、完成、失败、对象键和调用 uid 的审计日志，但不记录签名 URL、Secret 或 Token。
 
-`YunLeFun/drive` 若已经绑定 COS，应把它视为服务端存储连接器，而不是让 ADV.JS 复用 Drive 的浏览器凭据或私有实现。可以共用同一腾讯云账号，甚至共用一个私有桶，但必须使用不同服务角色、不同前缀和各自的目录数据库；更推荐独立桶，以便生命周期、CORS、审计和事故隔离。ADV.JS 项目协议只依赖 `advjsAssets` 契约，不依赖 Drive 仓库配置。
+若通过 `YunLeFun/drive` 连接 COS，连接器应在服务端运行。共用私有桶时，给各服务分配独立角色、对象前缀和目录数据库。独立桶更方便分别管理生命周期、CORS 和审计。项目文件只保留资源引用，不依赖 Drive 的浏览器凭据或私有配置。
 
 ## 公共读取与 CORS
 
