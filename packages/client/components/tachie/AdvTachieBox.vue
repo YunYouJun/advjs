@@ -2,6 +2,7 @@
 import type { TachieState } from '@advjs/client'
 import { useAdvContext, useAppStore } from '@advjs/client'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
 
 interface RenderedTachie {
   state: TachieState
@@ -18,6 +19,8 @@ const { $adv } = useAdvContext()
 const rendered = ref(new Map<string, RenderedTachie>())
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 const cue = computed(() => $adv.resources.tachieCueRef.value)
+const motion = useAdvMotionPreference()
+const instant = computed(() => cue.value?.value.instant === true || motion.value === 'none')
 let renderRevision = 0
 
 function motionFor(name: string, kind: 'enter' | 'exit') {
@@ -25,7 +28,6 @@ function motionFor(name: string, kind: 'enter' | 'exit') {
 }
 
 function sync() {
-  const instant = cue.value?.value.instant === true
   const next = new Map(rendered.value)
   for (const [name, state] of props.tachiesMap) {
     const timer = timers.get(name)
@@ -35,16 +37,20 @@ function sync() {
     next.set(name, {
       state: { ...state, ...(motionFor(name, 'enter') ? { motion: motionFor(name, 'enter') } : {}) },
       leaving: false,
-      revision: instant ? ++renderRevision : next.get(name)?.revision ?? ++renderRevision,
+      revision: cue.value?.value.instant ? ++renderRevision : next.get(name)?.revision ?? ++renderRevision,
     })
   }
   for (const [name, item] of next) {
-    if (props.tachiesMap.has(name) || item.leaving)
+    if (props.tachiesMap.has(name))
       continue
-    if (instant) {
+    if (instant.value || item.state.automatic) {
+      clearTimeout(timers.get(name))
+      timers.delete(name)
       next.delete(name)
       continue
     }
+    if (item.leaving)
+      continue
     next.set(name, {
       state: { ...item.state, motion: motionFor(name, 'exit') ?? 'fade' },
       leaving: true,
@@ -60,7 +66,7 @@ function sync() {
   rendered.value = next
 }
 
-watch([() => props.tachiesMap, cue], sync, { immediate: true, deep: false })
+watch([() => props.tachiesMap, cue, instant], sync, { immediate: true, deep: false })
 onBeforeUnmount(() => {
   for (const timer of timers.values())
     clearTimeout(timer)
@@ -78,7 +84,7 @@ onBeforeUnmount(() => {
       :character-id="name"
       :tachie="item.state"
       :leaving="item.leaving"
-      :instant="cue?.value.instant"
+      :instant="instant"
     />
   </div>
 </template>

@@ -6,6 +6,8 @@ import type {
   CameraShakeIntensity,
   JsonObject,
   RuntimeEffect,
+  RuntimeNode,
+  RuntimeProgram,
   RuntimeState,
   SceneTransition,
   StageFxPreset,
@@ -26,6 +28,7 @@ import type {
 } from '../utils'
 import type { RuntimeGalleryController } from './gallery'
 import { getCharacter } from '@advjs/core'
+import { projectDialogueTachies } from './dialogue-speaker'
 
 export interface AdvPresentationResources {
   charactersMap: Map<string, AdvCharacter>
@@ -71,13 +74,10 @@ export function syncRuntimePresentation(
   state: Readonly<RuntimeState>,
   gameConfig: Readonly<AdvGameConfig>,
   resources: AdvPresentationResources,
+  current?: RuntimeNode,
+  program?: RuntimeProgram,
 ): void {
-  const tachies = new Map<string, TachieState>()
-  for (const [name, tachie] of Object.entries(state.stage.tachies)) {
-    const character = getCharacter(gameConfig.characters, name)
-    tachies.set(character?.id ?? name, structuredClone(tachie))
-  }
-  resources.tachiesMapRef.value = tachies
+  resources.tachiesMapRef.value = projectDialogueTachies(state, gameConfig.characters, current, program)
 }
 
 export function applyRuntimePresentationEffects(
@@ -142,6 +142,9 @@ export function applyRuntimePresentationEffects(
     return
   }
 
+  // A restore is an instant cut for that update only.
+  if (resources.tachieCueRef.value?.value.instant)
+    resources.tachieCueRef.value = undefined
   for (const effect of effects) {
     const payload = record(effect.payload)
     if (!payload)

@@ -36,7 +36,6 @@ const {
   characterDefaultAvatar,
   printed,
   animation,
-  transitionFlag,
   fontSizeClass,
   showNextCursor,
   curDialog,
@@ -95,11 +94,7 @@ const curWords = computed(() => {
           <span class="dialog-name">{{ curCharacter.name }}</span>
         </div>
       </template>
-      <template v-else>
-        <Transition name="fade">
-          <span v-if="transitionFlag" class="dialog-name">{{ curCharacter.name }}</span>
-        </Transition>
-      </template>
+      <span v-else class="dialog-name">{{ curCharacter.name }}</span>
     </div>
     <div
       ref="content"

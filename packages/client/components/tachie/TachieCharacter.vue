@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { TachieState } from '@advjs/client'
 import { useAdvContext } from '@advjs/client'
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
+import { dialogueSpeaker } from '../../runtime/dialogue-speaker'
 
 const props = withDefaults(defineProps<{
   tachie: TachieState
@@ -18,23 +19,28 @@ const { $adv } = useAdvContext()
 const advStore = $adv.store
 const motion = useAdvMotionPreference()
 
-const active = computed(() => {
-  const node = advStore.current
-  if (node?.kind !== 'dialog')
-    return false
-  const character = $adv.gameConfig.value.characters.find(item => item.id === props.characterId)
-  if (!character)
-    return false
-  const speaker = typeof node.data?.character === 'string' ? node.data.character : ''
-  return character.id === speaker || character.name === speaker || Boolean(character.aliases?.includes(speaker))
-})
+const active = computed(() => !props.leaving && dialogueSpeaker($adv.gameConfig.value.characters, advStore.current)?.id === props.characterId)
 
+const failed = shallowRef<string[]>([])
+const variants = computed(() => $adv.resources.charactersMap.get(props.characterId)?.tachies)
+watch([variants, () => props.tachie.status], () => {
+  failed.value = []
+})
+const status = computed(() => {
+  const selected = variants.value?.[props.tachie.status]
+  return selected?.src && !failed.value.includes(selected.src) ? props.tachie.status : 'default'
+})
 const curTachie = computed(() => {
-  const tachies = $adv.resources.charactersMap.get(props.characterId)?.tachies
-  return tachies?.[props.tachie.status] ?? tachies?.default
+  const variant = variants.value?.[status.value]
+  return variant?.src && !failed.value.includes(variant.src) ? variant : undefined
 })
+function imageError(event: Event) {
+  const src = (event.target as HTMLImageElement).getAttribute('src')
+  if (src && src === curTachie.value?.src)
+    failed.value = [...failed.value, src]
+}
 
-const speaking = computed(() => active.value && !props.leaving && motion.value === 'full' && $adv.$auto.speaking.value)
+const speaking = computed(() => active.value && motion.value === 'full' && $adv.$auto.speaking.value)
 
 const position = computed(() => {
   const value = props.tachie.position
@@ -85,12 +91,12 @@ const spriteStyle = computed(() => {
   <div
     class="tachie-slot"
     :data-character-id="characterId"
-    :data-tachie-status="tachie.status || 'default'"
+    :data-tachie-status="status"
     :data-position="tachie.position ?? 'center'"
     :class="[motionClass, { 'has-sprite': Boolean(curTachie?.sprite), 'is-leaving': leaving, 'is-instant': instant }]"
     :style="wrapperStyle"
   >
-    <Transition name="adv-tachie-status" mode="out-in">
+    <Transition name="adv-tachie-status" mode="out-in" :css="!instant && motion === 'full'">
       <div
         v-if="curTachie?.sprite"
         :key="curTachie.src"
@@ -109,6 +115,7 @@ const spriteStyle = computed(() => {
         :style="curTachie.style"
         :src="curTachie.src"
         :alt="$adv.resources.charactersMap.get(characterId)?.name || ''"
+        @error="imageError"
       >
     </Transition>
   </div>
