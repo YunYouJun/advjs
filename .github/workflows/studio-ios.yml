@@ -130,28 +130,37 @@ jobs:
         run: |
           rm -f build/DerivedData/Build/Products/*.xctestrun
           rm -rf build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app{,.dSYM}
-      # The test host exports Swift symbols to @testable clients. Keep those
-      # exports, but ship local symbols alongside the app in its dSYM. Xcode
-      # strips before signing. Local development still uses the preview dylib.
+      # A single executable and companion dSYM keep this CI packaging step
+      # independent of the debug preview dylib used in local development.
       - name: Build StudioApp for testing (arm64 simulator)
         working-directory: apps/studio-ios
         run: >-
           xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           ONLY_ACTIVE_ARCH=YES ARCHS=arm64 ENABLE_DEBUG_DYLIB=NO
-          DEBUG_INFORMATION_FORMAT=dwarf-with-dsym DEPLOYMENT_POSTPROCESSING=YES
-          STRIP_INSTALLED_PRODUCT=YES STRIP_STYLE=non-global STRIP_SWIFT_SYMBOLS=NO
+          DEBUG_INFORMATION_FORMAT=dwarf-with-dsym
           -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
       - name: Build StudioKit for testing (arm64 simulator)
         working-directory: apps/studio-ios/Packages/StudioKit
         run: xcodebuild build-for-testing -scheme StudioKit -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath ../../build/DerivedData -clonedSourcePackagesDirPath ../../build/SourcePackages
-      - name: Check iOS app bundle size
+      - name: Strip local symbols and check simulator app bundle size
         working-directory: apps/studio-ios
         run: |
+          set -euo pipefail
           APP_BUNDLE="build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app"
-          test -d "$APP_BUNDLE"
-          test -s "$APP_BUNDLE.dSYM/Contents/Resources/DWARF/StudioApp"
+          BIN="$APP_BUNDLE/StudioApp"
+          DSYM="$APP_BUNDLE.dSYM/Contents/Resources/DWARF/StudioApp"
+          test -s "$DSYM"
+          # build-for-testing skips install-time stripping. Keep every export
+          # needed by @testable and re-sign only this arm64 simulator host.
+          xcrun nm -gjU "$BIN" | LC_ALL=C sort > "$RUNNER_TEMP/host-exports"
+          xcrun strip -x "$BIN"
+          codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$APP_BUNDLE"
           codesign --verify "$APP_BUNDLE"
+          xcrun nm -gjU "$BIN" | LC_ALL=C sort | cmp "$RUNNER_TEMP/host-exports" -
+          UUID=$(xcrun dwarfdump --uuid "$BIN" | awk '{print $2}')
+          test -n "$UUID"
+          test "$UUID" = "$(xcrun dwarfdump --uuid "$DSYM" | awk '{print $2}')"
           du -sk "$APP_BUNDLE"/* | sort -nr
           SIZE_KB=$(du -sk "$APP_BUNDLE" | awk '{print $1}')
           echo "StudioApp.app size: ${SIZE_KB} KB (limit: 51200 KB)"
