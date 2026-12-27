@@ -1,6 +1,8 @@
 import type { Destination, Point } from './map'
 import type { Frame, Quest } from './quest'
 import type { TapFeedback } from './scene'
+import { createExtensionLayer } from './extensions'
+import { guideLights } from './guide-lights'
 import { approach, near, places } from './map'
 import { fresh, readProgress, saveKey } from './save'
 import { actor, createScene } from './scene'
@@ -14,7 +16,9 @@ const canvas = element<HTMLCanvasElement>('world')
 const story = element<HTMLDialogElement>('story')
 const mail = element<HTMLDialogElement>('mail')
 const menu = element<HTMLDialogElement>('menu')
-const scene = createScene(canvas)
+const extensions = [guideLights(import.meta.env.VITE_HARBOR_GUIDE === '1')]
+const layer = createExtensionLayer(extensions)
+const scene = createScene(canvas, layer)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const controller = new AbortController()
 const events = { signal: controller.signal }
@@ -24,6 +28,23 @@ let frame: Frame | undefined
 let busy = false
 let redraw = true
 let noticeTimer: number
+
+// Local authors can compare the same saved quest with and without a visual extension.
+if (import.meta.env.DEV) {
+  for (const extension of extensions) {
+    const label = document.createElement('label')
+    const checkbox = document.createElement('input')
+    checkbox.type = 'checkbox'
+    checkbox.checked = layer.isEnabled(extension.id)
+    checkbox.addEventListener('change', () => {
+      layer.setEnabled(extension.id, checkbox.checked)
+      redraw = true
+    }, events)
+    label.append(checkbox, ` 作者扩展 · ${extension.name}`)
+    element('instructions').append(label)
+    import.meta.hot?.dispose(() => label.remove())
+  }
+}
 
 function notify(text: string) {
   const notice = element('notice')

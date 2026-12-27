@@ -1,3 +1,4 @@
+import type { createExtensionLayer } from './extensions'
 import type { Point, Signal } from './map'
 import type { createWalker } from './walker'
 import { places } from './map'
@@ -56,7 +57,7 @@ export function actor(ctx: CanvasRenderingContext2D, keeper: boolean, stride = 0
   ctx.restore()
 }
 
-export function createScene(canvas: HTMLCanvasElement) {
+export function createScene(canvas: HTMLCanvasElement, layer: ReturnType<typeof createExtensionLayer>) {
   const ctx = canvas.getContext('2d')!
   const backdrop = document.createElement('canvas')
   const { box, oval, glow } = brushes(ctx)
@@ -193,6 +194,7 @@ export function createScene(canvas: HTMLCanvasElement) {
     for (let i = 0; i < 12; i++)
       box(i < 8 ? '#e85850' : '#ffc36a', 376 + i, 36 + Math.sin(time * 3 - i * 0.36), 1, 5 - i / 4)
 
+    layer.draw(ctx, walker.position, task, time)
     drawTrail(trail, tap)
     ctx.save()
     ctx.translate(places.keeper.x, places.keeper.y)
