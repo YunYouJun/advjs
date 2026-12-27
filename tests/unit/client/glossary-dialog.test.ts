@@ -14,11 +14,11 @@ const app = reactive<{ showGlossary: boolean, glossaryTerm?: { identifier: strin
 const current = shallowRef<RuntimeNode>()
 const next = vi.fn()
 const adv = {
-  store: { get current() { return current.value } },
+  store: { get current() { return current.value }, state: { status: 'playing' } },
   runtime: { next },
   config: shallowRef({ showCharacterAvatar: false, cdn: { enable: false } }),
   gameConfig: shallowRef({ characters: [] }),
-  $auto: { notifyPrintDone: vi.fn() },
+  $auto: { notifyPrintDone: vi.fn(), enabled: shallowRef(false), skipEnabled: shallowRef(false) },
 }
 const settings = { storage: { speech: false, text: { curSpeed: 'normal', curFontSize: 'normal', curDisplayMode: 'type' } } }
 vi.mock('@advjs/client', () => ({ speak: vi.fn(), useAdvContext: () => ({ $adv: adv }), useSettingsStore: () => settings, useAppStore: () => app }))

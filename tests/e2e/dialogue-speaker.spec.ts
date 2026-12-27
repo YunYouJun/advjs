@@ -59,6 +59,44 @@ async function capture(page: Page, name: string) {
 }
 
 test.use({ locale: 'zh-CN' })
+test('continue chevron waits for print, respects motion and stays outside scrolling text and choices', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const paragraph = '风从车站吹来，远处的汽笛响了两声。'.repeat(18)
+  await play(page, [background, `@小云\n${paragraph}`, '- [读信](#letter)\n- [收好](#keep)', '## 来信 {#letter}', '寄给明天。', '## 收好 {#keep}', '下次再看。'].join('\n\n'))
+  const body = page.locator('.dialog-content')
+  const cue = page.locator('.typed-cursor')
+  await expect(body.locator('.invisible').first()).toBeAttached()
+  await expect(cue).toHaveCount(0)
+  await body.click()
+  await expect(cue).toBeVisible()
+  await expect(cue).toHaveAttribute('aria-hidden', 'true')
+  await expect(cue).toHaveCSS('animation-name', 'adv-dialog-continue')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(cue).toHaveCSS('animation-name', 'none')
+  await body.click()
+  await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  for (const [width, height] of [[320, 568], [844, 390], [1366, 768]]) {
+    await page.setViewportSize({ width, height })
+    await expect.poll(() => cue.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      const controls = document.querySelector('.dialog-controls')!.getBoundingClientRect()
+      const text = document.querySelector('.dialog-content')!
+      const line = Number.parseFloat(getComputedStyle(text).lineHeight)
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      return rect.right <= innerWidth && rect.top > 0 && rect.bottom < controls.top
+        && Math.abs(text.scrollTop - Math.round(text.scrollTop / line) * line) <= 1
+        && !Array.from(range.getClientRects()).some(item => item.right > rect.left && item.top < rect.bottom && item.bottom > rect.top)
+    })).toBe(true)
+    await capture(page, `dialogue-continue-${width}`)
+  }
+  await page.evaluate(async () => {
+    await (window as unknown as { $adv: AdvContext }).$adv.runtime.next()
+  })
+  await expect(page.locator('.adv-option').first()).toBeVisible()
+  await expect(cue).toHaveCount(0)
+})
+
 test('a missing expression falls back once and a missing default never shows a broken image', async ({ page }) => {
   await page.route('**/speaker/missing.webp', route => route.fulfill({ status: 404 }))
   await play(page, '@小云（missing）\n有人吗？')

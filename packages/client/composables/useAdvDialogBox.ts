@@ -66,10 +66,9 @@ export function useAdvDialogBox() {
   })
 
   const fontSizeClass = computed(() => `text-${settings.storage.text.curFontSize}`)
-  const showNextCursor = computed(() => {
-    const kind = $adv.store.current?.kind
-    return kind !== 'choices' && kind !== 'end'
-  })
+  const showNextCursor = computed(() => printed.value && !!curDialog.value
+    && $adv.store.state.status === 'playing'
+    && !$adv.$auto.enabled.value && !$adv.$auto.skipEnabled.value)
 
   return {
     animation,
