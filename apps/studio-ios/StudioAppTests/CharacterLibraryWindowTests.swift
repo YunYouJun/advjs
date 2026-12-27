@@ -28,6 +28,11 @@ nonisolated final class CharacterLibraryWindowTests: XCTestCase {
         try await account.signIn()
         let cloud = try await library.characters()
         XCTAssertTrue(cloud.contains { $0.id == "web-tide" })
+        // The loading spinner and retry action each occupy one row. Both the
+        // standalone fixture and the Web handoff suite supply at least two.
+        guard cloud.count >= 2 else {
+            return XCTFail("Prepare the library with both the Web test character and web-tide")
+        }
 
         let view = CharacterLibraryView(session: session, library: library, entries: entries, account: account)
             .environment(\.locale, Locale(identifier: "zh-Hans"))
@@ -47,19 +52,15 @@ nonisolated final class CharacterLibraryWindowTests: XCTestCase {
         defer { window.isHidden = true }
         window.layoutIfNeeded()
 
-        // Wait for the SwiftUI List to display both the remote and project sections.
+        // Wait for actual cells on screen. The collection can have the final
+        // data-source count while it is still displaying the previous layout.
         let deadline = ContinuousClock.now.advanced(by: .seconds(15))
-        while ContinuousClock.now < deadline {
-            if let list = collection(in: host.view), list.numberOfSections >= 2,
-               list.numberOfItems(inSection: 0) == cloud.count, !list.visibleCells.isEmpty { break }
+        while !libraryVisible(in: host.view, expected: cloud.count) {
+            guard ContinuousClock.now < deadline else {
+                return XCTFail("Timed out waiting for the first two library rows")
+            }
             try await Task.sleep(for: .milliseconds(100))
         }
-        let list = try XCTUnwrap(collection(in: host.view))
-        guard list.numberOfSections >= 2 else {
-            return XCTFail("The personal and project character sections did not load")
-        }
-        XCTAssertEqual(list.numberOfItems(inSection: 0), cloud.count)
-        XCTAssertFalse(list.visibleCells.isEmpty)
         XCTAssertEqual(host.view.bounds.width, 390, accuracy: 1)
         let image = UIGraphicsImageRenderer(bounds: host.view.bounds).image { _ in
             host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true)
@@ -73,11 +74,13 @@ nonisolated final class CharacterLibraryWindowTests: XCTestCase {
     }
 
     @MainActor
-    private func collection(in view: UIView) -> UICollectionView? {
-        if let list = view as? UICollectionView { return list }
-        for child in view.subviews {
-            if let list = collection(in: child) { return list }
+    private func libraryVisible(in view: UIView, expected: Int) -> Bool {
+        if let list = view as? UICollectionView, list.numberOfSections >= 2,
+           list.numberOfItems(inSection: 0) == expected, !list.hasUncommittedUpdates {
+            let visible = list.indexPathsForVisibleItems
+            return visible.contains(IndexPath(item: 0, section: 0)) &&
+                visible.contains(IndexPath(item: 1, section: 0))
         }
-        return nil
+        return view.subviews.contains { libraryVisible(in: $0, expected: expected) }
     }
 }

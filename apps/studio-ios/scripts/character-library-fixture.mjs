@@ -25,6 +25,9 @@ function save(id, name, source) {
   return file
 }
 save('web-tide', '晚潮', '---\nid: web-tide\nname: 晚潮\ncustom: { season: spring }\n---\n\n## 随笔\n\n渡口的信。\n')
+// Match the Web tests: the library already contains a second character
+// in this account before the handoff. Loading and retry each show just one cell.
+save('mei', '梅子', '---\nid: mei\nname: 梅子\n---\n')
 
 async function handle(request, response, origin) {
   const { pathname, searchParams } = new URL(request.url, origin)
@@ -69,7 +72,7 @@ async function handle(request, response, origin) {
     const characters = Array.from(files.values(), ({ id, name, revision, updatedAt }) => ({ id, name, revision, updatedAt }))
     return reply(200, { characters })
   }
-  const id = pathname.match(/^\/v1\/advjs\/characters\/(web-tide|ye-qing)$/u)?.[1]
+  const id = pathname.match(/^\/v1\/advjs\/characters\/(web-tide|ye-qing|mei)$/u)?.[1]
   if (!id)
     return reply(404)
   const existing = files.get(id)
