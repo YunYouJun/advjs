@@ -156,6 +156,29 @@ function findTopLevelJsonProperty(text: string, target: string) {
   throw new Error('Unterminated JSON object')
 }
 
+/** Locate an authored audio operations array without reserializing sibling Flow nodes. */
+export function flowAudioRange(text: string, nodeId: string) {
+  const nodes = findTopLevelJsonProperty(text, 'nodes')
+  if (nodes.valueStart !== undefined && text[nodes.valueStart] === '[') {
+    let start = skipWhitespace(text, nodes.valueStart + 1)
+    while (text[start] === '{') {
+      const end = readJsonValue(text, start)
+      const source = text.slice(start, end)
+      if (JSON.parse(source).id === nodeId) {
+        const property = findTopLevelJsonProperty(source, 'operations')
+        if (property.valueStart !== undefined && property.valueEnd !== undefined)
+          return { start: start + property.valueStart, end: start + property.valueEnd }
+        break
+      }
+      const comma = skipWhitespace(text, end)
+      if (text[comma] !== ',')
+        break
+      start = skipWhitespace(text, comma + 1)
+    }
+  }
+  throw new Error('ADV_AUDIO_SOURCE_TARGET_CHANGED')
+}
+
 function patchJson(text: string, key: string, value: JsonValue) {
   JSON.parse(text)
   const serialized = JSON.stringify(value)

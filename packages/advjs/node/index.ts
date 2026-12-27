@@ -25,5 +25,6 @@ export * from './markdown'
 export * from './options'
 
 export * from './project'
+export { applyProjectBgmEdit } from './project/bgm'
 export * from './review'
 export * from './utils'

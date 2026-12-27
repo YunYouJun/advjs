@@ -119,6 +119,18 @@ Renders the title screen, a dialogue line, the first choice menu, the backlog, t
 | `adv_flow_read`           | Reads one existing native `.chapter.json` Flow chapter with stable node/line IDs, `expectedRevision`, `projectRevision`, and compiler diagnostics.                                                                                                                                                                  |
 | `adv_flow_plan`           | Plans a reviewable edit to one `.chapter.json` Flow chapter without writing files (reuses both revisions from `adv_flow_read` and stable `lineId`).                                                                                                                                                                 |
 
+### Review and change background music
+
+Use a server built from this checkout until these tools are published. Run `pnpm build:advjs` and `pnpm -C packages/mcp-server build` in the repository. Configure an MCP stdio client to run `node` with the absolute path to `packages/mcp-server/bin/mcp-server.mjs` as its argument. Set the working directory to the game project.
+
+Try asking the assistant to list unused music, show where a track starts, then preview switching to it before a specific line. Review the source change before approving a write.
+
+1. `adv_bgm_list({})` returns native music IDs, approval status and usage counts. Use `view: "cues"` for starts and stops, or `view: "targets"` for editable nodes. Filter with `chapterId`, `asset` or `query`. Pagination uses `offset` and `limit`. Counts are unavailable when `complete` is false.
+2. Copy `projectRevision`, `chapterId` and `nodeId` from the latest targets result into `adv_bgm_plan`. Supply `change` such as `{ "action": "set", "asset": "rain", "gain": 0.5, "fade": { "in": 400 } }` or `{ "action": "clear", "fade": { "out": 800 } }`. Fade durations are milliseconds. Inspect `path`, `line`, `before` and `after`. Planning compiles the proposed project without changing it.
+3. Only after the author approves that diff, call `adv_bgm_apply` with the returned `planId` and `confirmed: true`. Clients supporting MCP form elicitation also display a confirmation form. Other clients must enforce author approval before the write call. Plans are local to a server session, one use, valid for ten minutes. A changed project needs a new plan.
+
+Markdown edits insert a cue before an unconditional story node or replace one BGM instruction in an audio block. Editing a YAML block converts its contents to `advnode` JSON, including removal of YAML comments. Flow edits target an existing audio node. Blocks with multiple BGM instructions require manual editing. These tools cannot approve recordings, upload files or generate music. See the [audio guide](/guide/audio) for import, audition and licensing.
+
 ### AI Image Generation & Candidate Review
 
 Provider-neutral tools keep generated images inside an ignored candidate workspace until a human explicitly approves registration:

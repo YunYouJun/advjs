@@ -3,7 +3,7 @@ import { inspectMusicReview } from '@advjs/audio'
 import { parseAst } from '@advjs/parser'
 import { validateAudioOperation } from '../runtime/audio-validation'
 import { parseProjectFlowChapter } from './flow'
-import { applyProjectPatches } from './serialize'
+import { flowAudioRange } from './serialize'
 
 export type ProjectAudioOperation = AdvAst.Bgm | AdvAst.Ambience | AdvAst.Sfx
 
@@ -19,6 +19,11 @@ export interface MarkdownAudioTarget {
 
 function isAudio(value: unknown): value is ProjectAudioOperation {
   return Boolean(value && typeof value === 'object' && ['bgm', 'ambience', 'sfx'].includes(String((value as { type?: unknown }).type)))
+}
+
+/** Select the audio operations of a compiled effects node in authored order. */
+export function projectAudioOperations(values: unknown): ProjectAudioOperation[] {
+  return Array.isArray(values) ? values.filter(isAudio) : []
 }
 
 async function targetNode(content: string, line: number) {
@@ -124,15 +129,15 @@ export function readFlowAudioTarget(content: string, nodeId: string): FlowAudioT
   return { nodeId, block: JSON.stringify(node), operations: JSON.parse(JSON.stringify(node.operations)) }
 }
 
-/** Preserve opaque author fields and all source bytes outside the declared nodes value. */
+/** Preserve opaque author fields and every byte outside this node's operations. */
 export function patchFlowAudioOperations(content: string, target: Pick<FlowAudioTarget, 'nodeId' | 'block'>, operations: readonly ProjectAudioOperation[], catalog?: AdvAssetManifest) {
   validateProjectAudioOperations(operations, catalog)
   const current = readFlowAudioTarget(content, target.nodeId)
   if (current.block !== target.block)
     throw new Error('ADV_AUDIO_SOURCE_CONFLICT: The selected Flow audio node changed')
-  const chapter = JSON.parse(content)
-  const node = chapter.nodes.find((node: { id: string }) => node.id === target.nodeId)
-  node.operations = JSON.parse(JSON.stringify(operations))
-  const path = 'chapter.chapter.json'
-  return applyProjectPatches({ [path]: content }, [{ kind: 'json-set', path, key: 'nodes', value: chapter.nodes }]).files[path]!
+  const range = flowAudioRange(content, target.nodeId)
+  const patched = `${content.slice(0, range.start)}${JSON.stringify(operations)}${content.slice(range.end)}`
+  if (JSON.stringify(readFlowAudioTarget(patched, target.nodeId).operations) !== JSON.stringify(operations))
+    throw new Error('ADV_AUDIO_SOURCE_CONFLICT: Ambiguous Flow operations')
+  return patched
 }

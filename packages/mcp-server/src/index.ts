@@ -19,6 +19,7 @@ import {
   scanFiles,
 } from 'advjs'
 import { z } from 'zod'
+import { registerBgmTools } from './bgm-tools'
 import { registerFlowProposalTools } from './flow-tools'
 import { registerStoryContextTools } from './story-context-tools'
 import { registerAdvWorkspaceApp } from './workspace-app'
@@ -276,6 +277,7 @@ export function createAdvMcpServer(options: CreateAdvMcpServerOptions = {}) {
     version,
   })
 
+  registerBgmTools(server, { cwd, projectLoader })
   registerFlowProposalTools(server, { cwd, projectLoader })
   registerStoryContextTools(server, { cwd, projectLoader })
 

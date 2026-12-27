@@ -12,6 +12,10 @@ The app supports Chinese and English, host or browser language, a remembered man
 
 The new `validation` field separates loading diagnostics from the last check. Existing `project.workspace`, `command.status`, and `task` fields remain available with their original status enums and step/log shape. `command.status: awaiting_approval` is retained for compatibility; it does not mean the host has granted or denied authorization. The command display points to the installed CLI rather than assuming a project package script.
 
+## BGM tools
+
+The server also provides `adv_bgm_list` for tracks, cues and editable targets, `adv_bgm_plan` for a compiled source diff, and `adv_bgm_apply` for one author-approved edit. Configure the host to require approval before applying each plan. Form-capable clients receive an additional confirmation prompt. See [the MCP music workflow](../../docs/ai/mcp.md#review-and-change-background-music).
+
 ## Data and filesystem boundaries
 
 App visibility is presentation metadata, not authorization. The read tool enforces the same project membership and limits even if invoked directly. It does not accept arbitrary roots or paths, follow remote URLs, fetch assets, run asset-pull commands, or expand persistent access.

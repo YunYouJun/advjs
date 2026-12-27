@@ -3,6 +3,7 @@ export type { BranchEdge, BranchGraph, BranchNode, BranchNodeKind } from '../eng
 export * from './audio-operations'
 export * from './authoring'
 export * from './bgm'
+export * from './bgm-edit'
 export { compileProject } from './compile'
 export * from './content-authoring'
 export * from './content-index'

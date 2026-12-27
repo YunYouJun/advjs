@@ -1,5 +1,6 @@
 import type { AdvAst, AdvProjectCompileResult, RuntimeAddress } from '@advjs/types'
 import { inspectMusicReview } from '@advjs/audio'
+import { projectAudioOperations } from './audio-operations'
 
 export interface ProjectBgmCue extends RuntimeAddress {
   chapterTitle: string
@@ -28,14 +29,12 @@ export function indexProjectBgm(compilation: AdvProjectCompileResult) {
   for (const chapter of Object.values(project.program?.chapters ?? {})) {
     for (const nodeId of chapter.order) {
       const node = chapter.nodes[nodeId]!
-      const operations = node.data?.operations
-      if (node.kind !== 'effects' || !Array.isArray(operations))
+      if (node.kind !== 'effects')
         continue
-      for (const value of operations) {
-        if (!value || typeof value !== 'object' || Array.isArray(value) || value.type !== 'bgm')
+      for (const operation of projectAudioOperations(node.data?.operations)) {
+        if (operation.type !== 'bgm')
           continue
         const location = sourceMap.nodes?.[`${chapter.id}#${nodeId}`]
-        const operation = value as unknown as AdvAst.Bgm
         const cue: ProjectBgmCue = {
           chapterId: chapter.id,
           chapterTitle: chapter.title || chapter.id,
