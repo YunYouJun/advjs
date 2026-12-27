@@ -152,6 +152,8 @@ SwiftUI 界面（全部作者界面）
 
 ### P5：账号、托管 AI 与云端能力
 
+2026-12-27 增补[个人角色库本地联调](../guide/studio/personal-library)。用同一测试身份在 Web、iPhone、iPad 间保存、更新和导入角色，检查自定义内容、版本冲突和跨账号隔离。证据记入[原生验收报告](../reports/studio-native-ios-acceptance)。下列生产登录与发布门槛保持原状态。
+
 - [ ] 登录、退出、会话恢复和失效处理；令牌只存 Keychain，不写日志。若 P0 确认登录方式触发 App Review 4.8，按规定补充登录选项。（代码架构、`ASWebAuthenticationSession`、`Ed25519` JWKS `IdentityAssertion` 验证、Keychain 存储与线上部署／Registry／JWKS 可达性已完成；尚待用户在模拟器交互登录完成真实生产会话闭环。）
 - [ ] 托管 AI：P0 清单中开放的创作入口、全局任务轨、点数显示、取消与失败恢复；SSE 在切后台、锁屏、断网恢复后续接或明确失败。评估用实时活动（Live Activity）展示长任务进度。（5 项能力入口、`@advjs/agent` v1/v2 传输与 SSE 断网／前后台恢复、合约与 UI 模拟测试已完成，Live Activity 评估记录见验收报告；尚待真实登录账号下发起实扣点数任务闭环。）
 - [x] 提案审阅：原生 diff 视图，逐项或整体应用，经 ProjectStore 事务写入并可撤销；未确认的候选不写入项目。
