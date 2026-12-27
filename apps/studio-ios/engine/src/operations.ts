@@ -61,7 +61,7 @@ import {
   requireString,
 } from './input'
 import { officialPluginVersions, officialRuntimePlugins } from './plugins'
-import { projectImageOperations } from './project-images'
+import { localSceneImages, projectImageOperations } from './project-images'
 import { ENGINE_API_VERSION, EngineFailure } from './protocol'
 
 type Operation = (input: Input) => unknown
@@ -164,6 +164,7 @@ function projectIndex(input: Input) {
  * JavaScriptCore has no `URL`, so paths are joined as normalized strings.
  */
 function resolvePlayerUrls(gameConfig: AdvGameConfig, manifest: AdvAssetManifest | undefined, baseUrl: string): AdvGameConfig {
+  const images = localSceneImages(manifest)
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
   const toUrl = (path: string) => ABSOLUTE_URL.test(path) || !path ? path : `${base}${path.replace(/^\.?\//u, '')}`
   const profile = manifest?.profiles[manifest.defaultProfile ?? '']
@@ -176,7 +177,9 @@ function resolvePlayerUrls(gameConfig: AdvGameConfig, manifest: AdvAssetManifest
       ...(character.avatar ? { avatar: toUrl(character.avatar) } : {}),
       tachies: Object.fromEntries(Object.entries(character.tachies ?? {}).map(([status, tachie]) => [status, { ...tachie, src: toUrl(tachie.src) }])),
     })),
-    scenes: gameConfig.scenes.map(scene => scene.type === 'image' ? { ...scene, src: toUrl(scene.src) } : scene),
+    scenes: gameConfig.scenes.map(scene => scene.type === 'image'
+      ? { ...scene, src: toUrl((scene.assetId && images.get(scene.assetId)) || scene.src) }
+      : scene),
     audio: gameConfig.audio && {
       ...gameConfig.audio,
       assets: Object.fromEntries(Object.entries(gameConfig.audio.assets).map(([id, asset]) => [id, {

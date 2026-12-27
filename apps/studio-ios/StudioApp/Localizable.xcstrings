@@ -653,6 +653,16 @@
         }
       }
     },
+    "Asset ID": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资源 ID"
+          }
+        }
+      }
+    },
     "Attack (ms)": {
       "localizations": {
         "zh-Hans": {

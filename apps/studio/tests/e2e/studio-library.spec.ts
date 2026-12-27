@@ -178,7 +178,7 @@ test('scene upload and full project sync use the same private image across devic
   })
   await project(page, id, {
     'adv.config.json': '{"root":"adv","format":"adv-md"}',
-    'adv/chapters/start.adv.md': '【渡口，黄昏，外景】\n\n> 船开了。',
+    'adv/chapters/start.adv.md': '【渡口，黄昏，外景】\n\n```yaml\ntype: background\nname: pier\n```\n\n> 船开了。',
   })
   await signIn(page, target)
   await button(page, '创建场景').first().click()

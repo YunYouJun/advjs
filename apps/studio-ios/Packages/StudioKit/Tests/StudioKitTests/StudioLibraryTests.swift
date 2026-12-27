@@ -180,4 +180,41 @@ struct StudioLibraryTests {
         await #expect(throws: IdentityError.sessionExpired) { try await first.characters() }
         await session.close()
     }
+
+    @Test("Open the private scene project synced by Web Studio",
+          .enabled(if: Self.origin != nil && ProcessInfo.processInfo.environment["ADVJS_STUDIO_HANDOFF"] == "scene"))
+    func webScene() async throws {
+        let studio = try TemporaryStudio()
+        defer { studio.remove() }
+        let client = try await signIn()
+        let other = try await signIn(second: true)
+        let sync = CloudSyncEngine(assets: client, directories: studio.directories)
+        let project = try #require(try await sync.listCloudProjects().first {
+            $0.slug.hasPrefix("ferry-") && $0.slug.count > 6 && $0.slug.dropFirst(6).allSatisfy(\.isNumber)
+        })
+        let prefix = "adv-projects/\(project.slug)/"
+        #expect(try await other.listFiles(prefix: prefix).isEmpty)
+        let library = ProjectLibrary(directories: studio.directories)
+        let record = try await sync.downloadWorkingCopy(remoteSlug: project.slug, into: library)
+        let session = ProjectSession(id: record.id, name: record.name, store: library.store, directories: studio.directories)
+        await session.open()
+        try #require(session.state == .ready)
+        let scene = try await session.contentDocument(.scene, path: "adv/scenes/pier.md")
+        let assetID = try #require(scene.data["assetId"]?.string)
+        let image = try #require(try await session.sceneImagePath(assetID: assetID))
+        #expect(session.snapshot?.paths.contains(image) == true)
+        let url = try #require(session.localImageURL(image))
+        let data = try Data(contentsOf: url)
+        let digest = DraftStore.sha256(data)
+        #expect(image == "adv/assets/scenes/pier/background.\(digest).webp")
+        #expect(scene.data["assetId"] == .string("background/pier-\(digest.prefix(16))"))
+        #expect(try NormalizedProjectImage.read(data).data == data)
+        #expect(scene.data["src"] == nil)
+        let player = try await session.buildPlayer(try session.sourceInput(.saved), baseURL: URL(string: "advjs-player://project/")!)
+        #expect(player.diagnostics.filter { $0.severity == .error }.isEmpty)
+        let config = try JSONDecoder().decode(ContentData.self, from: try #require(player.gameConfigJSON))
+        let pier = try #require(config["scenes"]?.array?.first { $0.object?["id"]?.string == "pier" })
+        #expect(pier.object?["src"]?.string == "advjs-player://project/\(image)")
+        await session.close()
+    }
 }

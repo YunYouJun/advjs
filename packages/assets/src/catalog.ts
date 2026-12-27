@@ -251,9 +251,12 @@ export function normalizeAdvAssetManifest(input: unknown, options: { allowEmpty?
   }
 }
 
-function joinProjectPath(root: string | undefined, path: string): string {
-  const normalizedRoot = root?.replace(/^\.\/?|\/$/gu, '') ?? ''
-  const normalizedPath = path.replace(/^\.\/?|^\//gu, '')
+/** Project file coordinates, without requiring an HTTP adapter or a URL global. */
+export function resolveProjectAssetPath(profile: AdvAssetProfile, location: AdvAssetVariant): string | undefined {
+  if (profile.provider !== 'project' || !location.path)
+    return
+  const normalizedRoot = profile.root?.replace(/^\.\/?|\/$/gu, '') ?? ''
+  const normalizedPath = location.path.replace(/^\.\/?|^\//gu, '')
   return normalizedRoot ? `${normalizedRoot}/${normalizedPath}` : normalizedPath
 }
 
@@ -295,7 +298,7 @@ export function createAdvAssetCatalog(
     if (!location)
       throw fail(`asset "${asset.id}" has no variant "${variant}"`)
     if (profile.provider === 'project')
-      return location.path ? joinProjectPath(profile.root, location.path) : undefined
+      return resolveProjectAssetPath(profile, location)
     return location.url ?? location.objectKey
   }
 

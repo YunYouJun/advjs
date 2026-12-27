@@ -54,6 +54,7 @@ const EXPECTED_OPERATIONS = [
   'project.playerConfig',
   'project.readCover',
   'project.reviewStoryProposal',
+  'project.sceneImage',
   'project.setCover',
   'project.slug',
   'project.storyNodeContext',
@@ -186,6 +187,13 @@ describe('engine bundle', () => {
 })
 
 describe('engine contract', () => {
+  it('resolves an image through a split project catalog without a URL global', () => {
+    expect(JSON.parse(expected['image:round-trip'])).toMatchObject({
+      ok: true,
+      result: { path: 'adv/assets/characters/xiaoyun.webp' },
+    })
+  })
+
   it('publishes a stable, versioned operation list', () => {
     const info = JSON.parse(expected.info)
     expect(info).toEqual({
