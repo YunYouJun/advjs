@@ -13,6 +13,7 @@ import AEAudioMixerPanel from '../../../editor/core/app/components/panel/audio/A
 import AEAudioOperationEditor from '../../../editor/core/app/components/panel/audio/AEAudioOperationEditor.vue'
 import AEProjectAudioPanel from '../../../editor/core/app/components/panel/audio/AEProjectAudioPanel.vue'
 import AEVoiceLedgerPanel from '../../../editor/core/app/components/panel/audio/AEVoiceLedgerPanel.vue'
+import { createEditorLayoutState, editorLayoutStateKey } from '../../../editor/core/app/extensions/layout-state'
 import { useAudioStore } from '../../../editor/core/app/stores/useAudioStore'
 import { useProjectAssets } from '../../../editor/core/app/stores/useProjectAssets'
 import { createEditorAudioService } from '../../../editor/core/app/workspaces/audio'
@@ -40,7 +41,7 @@ const field = {
   emits: ['update:modelValue'],
   template: '<select :value="modelValue" :disabled="disabled" :aria-label="label" @change="$emit(\'update:modelValue\', $event.target.value)"><option v-for="option in options" :value="typeof option === \'string\' ? option : option.value">{{ typeof option === \'string\' ? option : option.label }}</option></select>',
 }
-const global = { stubs: { AGUISelect: field } }
+const global = { stubs: { AGUISelect: field }, provide: { [editorLayoutStateKey]: createEditorLayoutState() } }
 const mounted: Array<{ unmount: () => void }> = []
 let workspace: ProjectWorkspace
 let write: ReturnType<typeof vi.fn>
@@ -113,6 +114,9 @@ async function setupProject(options: { empty?: boolean, catalog?: boolean } = {}
 beforeEach(async () => {
   mockResizeObserver()
   setActivePinia(createPinia())
+  vi.stubGlobal('useFileStore', () => ({ isDirty: false }))
+  vi.stubGlobal('useMonacoStore', () => ({}))
+  vi.stubGlobal('useEditorLocale', () => ({ locale: { value: 'zh-CN' } }))
   vi.stubGlobal('crypto', webcrypto)
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:editor-audio'), revokeObjectURL: vi.fn() }))
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
