@@ -4,6 +4,7 @@ import type { ContentType } from '../utils/contentFormMarkdown'
 import type { IFileSystem } from '../utils/fs'
 import type { StudioContentSource } from '../utils/projectContentMutation'
 import type { ContentSaveContext, SaveResult } from './useContentSave'
+import { PROJECT_SLUG_RE } from '@advjs/core/project'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { parseContentFormMarkdown, stringifyContentFormMarkdown } from '../utils/contentFormMarkdown'
 import { readStudioContentSource } from '../utils/projectContentMutation'
@@ -245,7 +246,7 @@ export function useContentEditor<T extends AdvCharacter | SceneFormData | Chapte
         errors.push('ID is required')
       if (!char.name?.trim())
         errors.push('Name is required')
-      if (char.id && !ID_RE.test(char.id))
+      if (char.id && !PROJECT_SLUG_RE.test(char.id))
         errors.push('ID must contain only letters, numbers, hyphens, and underscores')
     }
     else if (contentType === 'scene') {

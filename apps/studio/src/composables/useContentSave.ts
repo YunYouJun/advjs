@@ -4,7 +4,7 @@ import type { IFileSystem } from '../utils/fs'
 import type { StudioNativeMedia } from '../utils/nativeProjectMutation'
 import type { StudioContentSource } from '../utils/projectContentMutation'
 import type { ContentType, EditorMode } from './useContentEditor'
-import { projectMarkdownChapterPath } from '@advjs/core/project'
+import { projectCharacterPath, projectMarkdownChapterPath } from '@advjs/core/project'
 import { ref } from 'vue'
 import { parseContentFormMarkdown, stringifyContentFormMarkdown } from '../utils/contentFormMarkdown'
 import { commitStudioProjectFiles } from '../utils/nativeProjectMutation'
@@ -36,11 +36,12 @@ const ID_RE = /^[\w-]+$/
 function targetPath(type: ContentType, id: string) {
   if (type === 'chapter')
     return projectMarkdownChapterPath(id)
+  if (type === 'character')
+    return projectCharacterPath(id)
   const name = id
   if (!ID_RE.test(name))
     throw new Error('ADV_STUDIO_CONTENT_PATH_INVALID')
   switch (type) {
-    case 'character': return `adv/characters/${name}.character.md`
     case 'scene': return `adv/scenes/${name}.md`
     case 'location': return `adv/locations/${name}.md`
     default: throw new Error('ADV_STUDIO_CONTENT_TYPE_INVALID')

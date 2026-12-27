@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { AdvCharacter } from '@advjs/types'
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import CharacterCard from '../../components/CharacterCard.vue'
 import CharacterCardActions from '../../components/CharacterCardActions.vue'
 import CharacterEditorForm from '../../components/CharacterEditorForm.vue'
+import CharacterLibrary from '../../components/CharacterLibrary.vue'
 import DraftRestoreBanner from '../../components/common/DraftRestoreBanner.vue'
 import LayoutPage from '../../components/common/LayoutPage.vue'
 import ContentEditorModal from '../../components/ContentEditorModal.vue'
@@ -27,12 +28,15 @@ import { useCharacterStateStore } from '../../stores/useCharacterStateStore'
 import { exportCharactersToCSV, exportRelationshipsToCSV } from '../../utils/csvExport'
 import { downloadAsFile } from '../../utils/fs'
 import { copyCharacterInfo, shareCharacterAsImage, shareCharacterAsMd } from '../../utils/shareUtils'
+import { studioLibraryKey } from '../../utils/studioLibrary'
 import { showToast } from '../../utils/toast'
 import { voiceWorkflowLocation } from '../../utils/voiceWorkflow'
 
 const { t } = useI18n()
 const router = useRouter()
 const characterStateStore = useCharacterStateStore()
+const library = inject(studioLibraryKey, null)
+const libraryOpen = ref(false)
 
 const { characters, reload, getFs } = useProjectContent()
 const { isSaving, saveContent } = useContentSave()
@@ -220,6 +224,12 @@ async function handleExportCSV() {
           :placeholder="t('common.search')"
           :debounce="300"
         />
+        <template v-if="library" #end>
+          <SButton variant="ghost" @click="libraryOpen = true">
+            <SIcon icon="library" />
+            {{ t('library.title') }}
+          </SButton>
+        </template>
       </SToolbar>
     </template>
 
@@ -279,6 +289,14 @@ async function handleExportCSV() {
         </SButton>
       </div>
     </SPullRefresh>
+
+    <CharacterLibrary
+      v-if="library && libraryOpen"
+      :library="library"
+      :characters="characters"
+      :has-draft="characterEditor.hasDraft.value"
+      @close="libraryOpen = false"
+    />
 
     <!-- Character Editor Modal -->
     <ContentEditorModal

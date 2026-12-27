@@ -644,6 +644,27 @@
     "confirmDelete": "确定删除章节「{name}」？此操作不可撤销。",
     "emptySearch": "没有匹配的章节"
   },
+  "library": {
+    "title": "个人角色库",
+    "scope": "保存角色 Markdown 原文。立绘、语音等资源仍留在各自项目中。",
+    "refresh": "刷新角色库",
+    "close": "关闭",
+    "local": "当前项目",
+    "cloud": "{name}的角色库",
+    "save": "存入角色库",
+    "import": "导入项目",
+    "update": "更新角色库",
+    "empty": "还没有角色。可以从下方的项目列表中选一个保存。",
+    "open": "请先打开一个可编辑的项目。",
+    "draft": "请先保存或处理角色草稿，再传输角色。",
+    "replaceCloud": "用当前项目的版本替换角色库中的「{name}」（{id}）？",
+    "replaceLocal": "用角色库的版本替换项目中的「{name}」（{id}）？",
+    "saved": "已将「{name}」存入角色库",
+    "imported": "已将「{name}」导入项目",
+    "conflict": "角色已在其他窗口或设备上变更。请刷新角色库后核对。",
+    "failed": "无法完成操作，请检查网络连接、登录状态和角色文件。",
+    "limit": "文件过大或账号空间已满。"
+  },
   "characters": {
     "title": "角色",
     "confirmDelete": "确定删除角色「{name}」？此操作不可撤销。",

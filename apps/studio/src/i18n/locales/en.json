@@ -644,6 +644,27 @@
     "confirmDelete": "Delete chapter \"{name}\"? This cannot be undone.",
     "emptySearch": "No chapters match your search"
   },
+  "library": {
+    "title": "My characters",
+    "scope": "Only the character Markdown is transferred. Portraits and audio stay in their projects.",
+    "refresh": "Refresh library",
+    "close": "Close",
+    "local": "Current project",
+    "cloud": "Library for {name}",
+    "save": "Save to library",
+    "import": "Import",
+    "update": "Update library",
+    "empty": "Pick a character from your project below to start your library.",
+    "open": "Open an editable project to transfer characters.",
+    "draft": "Resolve the pending character draft before transferring characters.",
+    "replaceCloud": "Replace “{name}” ({id}) in your library with the project version?",
+    "replaceLocal": "Replace “{name}” ({id}) in this project with the library version?",
+    "saved": "Saved “{name}” to your library",
+    "imported": "Imported “{name}” into your project",
+    "conflict": "The character changed on another device or tab. Refresh the library and check the latest version.",
+    "failed": "Check your connection, sign-in status and character file, then try again.",
+    "limit": "This file is too large or your account storage is full."
+  },
   "characters": {
     "title": "Characters",
     "confirmDelete": "Delete character \"{name}\"? This cannot be undone.",
