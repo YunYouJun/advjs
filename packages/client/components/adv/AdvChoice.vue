@@ -69,6 +69,9 @@ function choose(choice: RuntimeChoice) {
 <style lang="scss" scoped>
 .adv-choice {
   box-sizing: border-box;
+  // The default choice surface stays dark even in a light host. Buttons
+  // inherit this foreground unless the game supplies --adv-choice-color.
+  color: white;
   font-size: max(2.25rem, 14px / var(--adv-screen-scale, 1));
   line-height: max(2.5rem, 16px / var(--adv-screen-scale, 1));
   padding-bottom: calc(
