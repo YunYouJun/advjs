@@ -125,12 +125,23 @@ jobs:
           key: studio-ios-xcode-${{ inputs.native-runner || 'macos-26' }}-${{ hashFiles('apps/studio-ios/StudioApp.xcodeproj/**', 'apps/studio-ios/Packages/**/Package.swift', 'apps/studio-ios/**/*.swift', 'apps/studio-ios/engine/dist/engine.report.json') }}
           restore-keys: |
             studio-ios-xcode-${{ inputs.native-runner || 'macos-26' }}-
-      - name: Clean stale xctestrun bundles
+      - name: Clean stale test bundles from the restored build cache
         working-directory: apps/studio-ios
-        run: rm -f build/DerivedData/Build/Products/*.xctestrun
+        run: |
+          rm -f build/DerivedData/Build/Products/*.xctestrun
+          rm -rf build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app{,.dSYM}
+      # The test host exports Swift symbols to @testable clients. Keep those
+      # exports, but ship local symbols alongside the app in its dSYM. Xcode
+      # strips before signing. Local development still uses the preview dylib.
       - name: Build StudioApp for testing (arm64 simulator)
         working-directory: apps/studio-ios
-        run: xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
+        run: >-
+          xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          ONLY_ACTIVE_ARCH=YES ARCHS=arm64 ENABLE_DEBUG_DYLIB=NO
+          DEBUG_INFORMATION_FORMAT=dwarf-with-dsym DEPLOYMENT_POSTPROCESSING=YES
+          STRIP_INSTALLED_PRODUCT=YES STRIP_STYLE=non-global STRIP_SWIFT_SYMBOLS=NO
+          -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
       - name: Build StudioKit for testing (arm64 simulator)
         working-directory: apps/studio-ios/Packages/StudioKit
         run: xcodebuild build-for-testing -scheme StudioKit -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath ../../build/DerivedData -clonedSourcePackagesDirPath ../../build/SourcePackages
@@ -139,6 +150,9 @@ jobs:
         run: |
           APP_BUNDLE="build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app"
           test -d "$APP_BUNDLE"
+          test -s "$APP_BUNDLE.dSYM/Contents/Resources/DWARF/StudioApp"
+          codesign --verify "$APP_BUNDLE"
+          du -sk "$APP_BUNDLE"/* | sort -nr
           SIZE_KB=$(du -sk "$APP_BUNDLE" | awk '{print $1}')
           echo "StudioApp.app size: ${SIZE_KB} KB (limit: 51200 KB)"
           test "$SIZE_KB" -le 51200
