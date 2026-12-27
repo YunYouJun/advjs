@@ -28,6 +28,10 @@ on:
         description: Include iPad when running UI tests
         type: boolean
         default: false
+      run-library-tests:
+        description: Run personal character library tests against a disposable local fixture
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       native-runner:
@@ -244,6 +248,53 @@ jobs:
             apps/studio-ios/build/*.xcresult
           if-no-files-found: warn
           retention-days: 14
+
+  # Independent opt-in for the account UI. No private API checkout, secrets,
+  # or persistent data. Each simulator gets its own process and fixture.
+  studio-ios-library:
+    needs: studio-ios-build
+    if: inputs.run-library-tests
+    runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        family: ${{ fromJSON(inputs.run-ipad && '["iphone","ipad"]' || '["iphone"]') }}
+    env:
+      DEVELOPER_DIR: ${{ inputs.native-runner == 'xcode-27' && '/Applications/Xcode_27.1.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
+      FAMILY: ${{ matrix.family }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+      - uses: actions/download-artifact@v8
+        with:
+          name: studio-ios-products
+          path: apps/studio-ios/build
+      - name: Test character import, editing and replacement
+        working-directory: apps/studio-ios
+        run: |
+          set -euo pipefail
+          mkdir -p build/DerivedData/Build
+          tar -xf build/studio-ios-products.tar -C build/DerivedData/Build
+          products=(build/DerivedData/Build/Products/StudioApp_*.xctestrun)
+          node scripts/simulator-destinations.mjs --only "$FAMILY" --boot
+          read -r -a destination <<< "$(node scripts/simulator-destinations.mjs --only "$FAMILY")"
+          cases=(-only-testing:StudioAppUITests/CharacterLibraryUITests)
+          if [[ "$FAMILY" == ipad ]]; then
+            cases+=(-only-testing:StudioAppTests/CharacterLibraryWindowTests)
+          fi
+          node scripts/character-library-fixture.mjs xcodebuild test-without-building \
+            -xctestrun "${products[0]}" -parallel-testing-enabled NO "${destination[@]}" \
+            "${cases[@]}" -resultBundlePath build/CharacterLibrary.xcresult
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: studio-ios-library-${{ matrix.family }}
+          path: apps/studio-ios/build/CharacterLibrary.xcresult
+          if-no-files-found: error
+          retention-days: 7
 
   studio-ios-ui:
     name: studio-ios-ui (${{ matrix.shard }})
