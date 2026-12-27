@@ -15,6 +15,7 @@ function workspace() {
   const files = new Map([[path, source]])
   const fs = {
     exists: async (name: string) => files.has(name),
+    listFiles: async () => [...files.keys()],
     readFile: async (name: string) => files.get(name),
     writeFile: vi.fn(async (name: string, content: string) => { files.set(name, content) }),
     flush: vi.fn(async () => {}),
@@ -27,6 +28,20 @@ function workspace() {
 }
 
 describe('personal character library', () => {
+  it('matches by frontmatter ID, respects author filenames and refuses ambiguous duplicates', async () => {
+    const w = workspace()
+    const renamed = 'adv/characters/first.character.md'
+    w.files.delete(path)
+    w.files.set(renamed, source)
+    await saveLibraryCharacter(w, '梅')
+    expect(w.library.saveCharacter).toHaveBeenCalledWith('梅', '梅', source, null)
+    await importLibraryCharacter(w, entry)
+    expect(w.files.has(path)).toBe(false)
+    expect(w.files.get(renamed)).toBe(`${source}Revised`)
+    w.files.set(path, source)
+    await expect(importLibraryCharacter(w, entry)).rejects.toThrow('ADV_STUDIO_SOURCE_CONFLICT')
+  })
+
   it('creates with an explicit null revision and updates only the confirmed version', async () => {
     const w = workspace()
     await saveLibraryCharacter(w, '梅')
@@ -56,6 +71,17 @@ describe('personal character library', () => {
     const w = workspace()
     w.confirm.mockImplementation(async () => {
       w.files.set(path, 'changed elsewhere')
+      return true
+    })
+    await expect(operation === 'save' ? saveLibraryCharacter(w, '梅', entry) : importLibraryCharacter(w, entry)).rejects.toThrow('ADV_STUDIO_SOURCE_CONFLICT')
+    expect(w.library.saveCharacter).not.toHaveBeenCalled()
+    expect(w.fs.writeFile).not.toHaveBeenCalled()
+  })
+
+  it.each(['save', 'import'])('stops %s if a duplicate ID appears while confirming', async (operation) => {
+    const w = workspace()
+    w.confirm.mockImplementation(async () => {
+      w.files.set('adv/characters/second.character.md', source)
       return true
     })
     await expect(operation === 'save' ? saveLibraryCharacter(w, '梅', entry) : importLibraryCharacter(w, entry)).rejects.toThrow('ADV_STUDIO_SOURCE_CONFLICT')
