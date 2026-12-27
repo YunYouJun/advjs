@@ -11,14 +11,14 @@
 
 ## 验证结果
 
-| 范围 | 结果 |
-| --- | --- |
-| 文档示例、节点上下文、提案、工作区与故事树 | Vitest 12 个文件共 83 项通过。`tests/unit/core/documented-ai-project.test.ts` 从实际文档取出文件，检查编译、分支和错误引用 |
-| 游戏界面、主题与共享控件 | Vitest 6 个文件共 54 项通过，`pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit` 通过 |
-| Editor | `pnpm -C editor/core typecheck` 与 Nuxt 构建通过，改动的 TypeScript、Vue 文件通过 ESLint |
-| 浏览器 | `tests/e2e/editor-project-flow.spec.ts` 12 项通过。使用本机 Playwright 缓存的 `chromium_headless_shell-1255` 和独立的 Editor 服务，覆盖键盘、源码定位、单项编辑、跨章跳转、存档隔离、浅色界面与自定义选项颜色 |
-| 示例包 | 解压 `ferry.adv.zip` 后用构建产物打开，在浅色和深色界面分别改写对白、试玩两条路线。玩家记录未变，页面无未捕获异常 |
-| 独立游戏 | 通过本地 HTTP 服务打开 `adv build` 输出，分别从「开始游戏」走完两条路线。旁白分别包含「回家的地图」「另一杯热茶」，继续后均显示默认主题的 `- END -` |
+| 范围                                       | 结果                                                                                                                                                                                                          |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 文档示例、节点上下文、提案、工作区与故事树 | Vitest 12 个文件共 83 项通过。`tests/unit/core/documented-ai-project.test.ts` 从实际文档取出文件，检查编译、分支和错误引用                                                                                    |
+| 游戏界面、主题与共享控件                   | Vitest 6 个文件共 54 项通过，`pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit` 通过                                                                                                                  |
+| Editor                                     | `pnpm -C editor/core typecheck` 与 Nuxt 构建通过，改动的 TypeScript、Vue 文件通过 ESLint                                                                                                                      |
+| 浏览器                                     | `tests/e2e/editor-project-flow.spec.ts` 12 项通过。使用本机 Playwright 缓存的 `chromium_headless_shell-1255` 和独立的 Editor 服务，覆盖键盘、源码定位、单项编辑、跨章跳转、存档隔离、浅色界面与自定义选项颜色 |
+| 示例包                                     | 解压 `ferry.adv.zip` 后用构建产物打开，在浅色和深色界面分别改写对白、试玩两条路线。玩家记录未变，页面无未捕获异常                                                                                             |
+| 独立游戏                                   | 通过本地 HTTP 服务打开 `adv build` 输出，分别从「开始游戏」走完两条路线。旁白分别包含「回家的地图」「另一杯热茶」，继续后均显示默认主题的 `- END -`                                                           |
 
 ## 截图附件
 

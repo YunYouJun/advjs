@@ -6,12 +6,12 @@
 
 在 Web Studio 中，`useManagedAssetStorage` 需要登录状态和注入的托管服务。当前 `apps/studio/src/main.ts` 没有提供该实例，也没有初始化 `configureManagedCloudSync`。即使注入同一个服务，两条调用路径仍有以下差异。
 
-| 环节 | 场景发布 `assetUpload.ts` | 项目同步 `cloudSync.ts` 与保留的服务测试 |
-| --- | --- | --- |
-| 申请上传 | `projectId`、`assetId`、`fileName`、`mimeType`、`sha256` 等 | `key`、`bytes`、`contentType`，键形如 `adv-projects/ferry/adv/assets/backgrounds/pier.png` |
-| 接收上传地址 | 顶层 `putUrl`、`uploadId` | `upload.url`、`upload.uploadId` |
-| 确认写入 | `completeUpload`，期望资源目录条目 | `finalizeUpload`，返回项目文件元数据 |
-| 读取预览 | 原场景上传方法只负责发布 | `createPreview`，按逻辑键换取短期读取地址 |
+| 环节         | 场景发布 `assetUpload.ts`                                   | 项目同步 `cloudSync.ts` 与保留的服务测试                                                   |
+| ------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 申请上传     | `projectId`、`assetId`、`fileName`、`mimeType`、`sha256` 等 | `key`、`bytes`、`contentType`，键形如 `adv-projects/ferry/adv/assets/backgrounds/pier.png` |
+| 接收上传地址 | 顶层 `putUrl`、`uploadId`                                   | `upload.url`、`upload.uploadId`                                                            |
+| 确认写入     | `completeUpload`，期望资源目录条目                          | `finalizeUpload`，返回项目文件元数据                                                       |
+| 读取预览     | 原场景上传方法只负责发布                                    | `createPreview`，按逻辑键换取短期读取地址                                                  |
 
 把场景上传器的真实参数传给 `apps/studio/tests/contracts/advjsAssets/service.js`，预约时返回 `INVALID_INPUT`，没有发送 PUT。该文件是仓库保留的测试实现，无法证明线上已有可用服务。
 

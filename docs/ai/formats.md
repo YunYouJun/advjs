@@ -6,15 +6,15 @@
 
 以下路径以 `root: "./adv"` 为例。交付时列出相对路径和文件内容，修改已有项目时只交付涉及的差异。
 
-| 要改什么 | 写在哪里 | 约定 |
-| --- | --- | --- |
-| 项目识别 | `adv.config.json` | 声明 `format` 和 `root` |
-| 标题、入口、变量初值 | `adv/settings/game.json` | 纯 JSON，多章建议明确 `entryChapterId` |
-| 对白、选项、条件、结局 | `adv/chapters/*.adv.md` | 用 AdvScript 表达可执行剧情，分支用显式目标 |
-| 角色、场景 | `adv/characters/*.character.md`、`adv/scenes/*.md` | 用 frontmatter 保存稳定 ID 与名称，正文补充设定 |
-| 图片和音频 | [资源目录](/guide/assets/catalog) `adv/assets.json` | 用逻辑 ID 关联已有素材，缺少素材时先保留文字描述 |
-| 世界观、故事大纲、术语 | `adv/world.md`、`adv/outline.md`、`adv/glossary.md` | 供创作和检查使用，分支仍写入章节 |
-| 界面、主题和插件 | 可信宿主的 `adv.config.ts`、`pages/`、`components/` | 单独开发界面时再改，剧情修改不需要写 Vue 或 TypeScript |
+| 要改什么               | 写在哪里                                            | 约定                                                   |
+| ---------------------- | --------------------------------------------------- | ------------------------------------------------------ |
+| 项目识别               | `adv.config.json`                                   | 声明 `format` 和 `root`                                |
+| 标题、入口、变量初值   | `adv/settings/game.json`                            | 纯 JSON，多章建议明确 `entryChapterId`                 |
+| 对白、选项、条件、结局 | `adv/chapters/*.adv.md`                             | 用 AdvScript 表达可执行剧情，分支用显式目标            |
+| 角色、场景             | `adv/characters/*.character.md`、`adv/scenes/*.md`  | 用 frontmatter 保存稳定 ID 与名称，正文补充设定        |
+| 图片和音频             | [资源目录](/guide/assets/catalog) `adv/assets.json` | 用逻辑 ID 关联已有素材，缺少素材时先保留文字描述       |
+| 世界观、故事大纲、术语 | `adv/world.md`、`adv/outline.md`、`adv/glossary.md` | 供创作和检查使用，分支仍写入章节                       |
+| 界面、主题和插件       | 可信宿主的 `adv.config.ts`、`pages/`、`components/` | 单独开发界面时再改，剧情修改不需要写 Vue 或 TypeScript |
 
 默认按路径发现 `chapters/` 中的 `.adv.md`。例如 `start.adv.md` 的章节 ID 是 `start`。已有项目若在 `game.json` 中列出了非空 `chapters`，新增章节还要登记其 `id` 和 `sources`。详见[章节发现与入口](/guide/project-structure#章节发现与入口)。
 
@@ -113,14 +113,14 @@ adv editor .
 
 世界观、大纲、术语表和目录摘要可以按需补充。剧本引用场景或角色时，记得提供对应的内容卡。
 
-| 文件             | 位置              | 用途                               | 必需 |
-| ---------------- | ----------------- | ---------------------------------- | ---- |
-| `world.md`       | `adv/world.md`    | 世界观设定（基调、规则、美术风格） | 推荐 |
-| `outline.md`     | `adv/outline.md`  | 故事大纲（幕/章/分支结构）         | 推荐 |
-| `glossary.md`    | `adv/glossary.md` | 术语表（大型项目保持一致性）       | 可选 |
-| `README.md`      | 各子目录          | AI 上下文摘要                      | 推荐 |
+| 文件             | 位置              | 用途                               | 必需       |
+| ---------------- | ----------------- | ---------------------------------- | ---------- |
+| `world.md`       | `adv/world.md`    | 世界观设定（基调、规则、美术风格） | 推荐       |
+| `outline.md`     | `adv/outline.md`  | 故事大纲（幕/章/分支结构）         | 推荐       |
+| `glossary.md`    | `adv/glossary.md` | 术语表（大型项目保持一致性）       | 可选       |
+| `README.md`      | 各子目录          | AI 上下文摘要                      | 推荐       |
 | `scenes/*.md`    | `adv/scenes/`     | 场景描述文件                       | 按引用提供 |
-| `locations/*.md` | `adv/locations/`  | 地点描述文件                       | 可选 |
+| `locations/*.md` | `adv/locations/`  | 地点描述文件                       | 可选       |
 
 ---
 
