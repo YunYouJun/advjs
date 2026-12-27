@@ -33,9 +33,16 @@ nonisolated final class CharacterLibraryWindowTests: XCTestCase {
             .environment(\.locale, Locale(identifier: "zh-Hans"))
             .tint(StudioTheme.brand)
         let host = UIHostingController(rootView: view)
+        // A scene can restore its full window bounds during layout. Constrain
+        // the child instead, so the measured width is independent of Stage Manager.
+        let container = UIViewController()
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = host
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 760)
+        window.rootViewController = container
+        container.addChild(host)
+        host.traitOverrides.horizontalSizeClass = .compact
+        host.view.frame = CGRect(x: 0, y: 0, width: 390, height: 760)
+        container.view.addSubview(host.view)
+        host.didMove(toParent: container)
         window.isHidden = false
         defer { window.isHidden = true }
         window.layoutIfNeeded()
@@ -48,11 +55,14 @@ nonisolated final class CharacterLibraryWindowTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(100))
         }
         let list = try XCTUnwrap(collection(in: host.view))
-        XCTAssertGreaterThanOrEqual(list.numberOfSections, 2)
+        guard list.numberOfSections >= 2 else {
+            return XCTFail("The personal and project character sections did not load")
+        }
         XCTAssertEqual(list.numberOfItems(inSection: 0), cloud.count)
+        XCTAssertFalse(list.visibleCells.isEmpty)
         XCTAssertEqual(host.view.bounds.width, 390, accuracy: 1)
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        let image = UIGraphicsImageRenderer(bounds: host.view.bounds).image { _ in
+            host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true)
         }
         let attachment = XCTAttachment(image: image)
         attachment.name = "library-ipad-compact"

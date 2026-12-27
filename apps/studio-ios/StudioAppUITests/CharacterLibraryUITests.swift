@@ -4,6 +4,12 @@ import XCTest
 @MainActor
 final class CharacterLibraryUITests: XCTestCase {
     private let tablet = UIDevice.current.userInterfaceIdiom == .pad
+    private let origin = ProcessInfo.processInfo.environment["ADVJS_STUDIO_API_ORIGIN"]
+
+    override func setUp() async throws {
+        try XCTSkipUnless(origin != nil, "Requires a loopback Studio Library test server")
+        continueAfterFailure = false
+    }
 
     private func button(_ id: String, _ app: XCUIApplication) -> XCUIElement {
         let element = app.buttons[id].firstMatch
@@ -28,10 +34,6 @@ final class CharacterLibraryUITests: XCTestCase {
     }
 
     private func openLibrary(chinese: Bool) throws -> XCUIApplication {
-        guard let origin = ProcessInfo.processInfo.environment["ADVJS_STUDIO_API_ORIGIN"] else {
-            throw XCTSkip("Requires a loopback Studio Library test server")
-        }
-        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment["ADVJS_STUDIO_API_ORIGIN"] = origin
         app.launchArguments = [
@@ -40,7 +42,10 @@ final class CharacterLibraryUITests: XCTestCase {
         ]
         app.launch()
         if app.tabBars.buttons.firstMatch.exists { app.tabBars.buttons.firstMatch.tap() }
-        button("new-project", app).tap()
+        if tablet, !app.buttons["new-project"].firstMatch.waitForExistence(timeout: 5) {
+            app.typeKey("n", modifierFlags: .command)
+        }
+        openNewProjectSheet(in: app)
         createProjectInSheet(in: app, name: "Tide", template: "school-romance")
         let content = app.descendants(matching: .any)["story-content-section"].firstMatch
         XCTAssertTrue(content.waitForExistence(timeout: 25), app.debugDescription)
@@ -84,6 +89,7 @@ final class CharacterLibraryUITests: XCTestCase {
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: save)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 10), .completed)
         save.tap()
+        XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: false, timeout: 10))
         XCTAssertTrue(app.navigationBars[next].firstMatch.waitForExistence(timeout: 10))
         app.navigationBars[next].buttons.firstMatch.tap()
         button("character-library", app).tap()
