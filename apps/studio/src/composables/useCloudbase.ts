@@ -6,14 +6,14 @@ export const cloudbaseAppInjectionKey: InjectionKey<RemoteApp> = Symbol('cloudba
 export const cloudbaseAuthInjectionKey: InjectionKey<RemoteAuth> = Symbol('cloudbase:auth')
 
 export function useCloudbaseApp() {
-  const $cloudbase = inject(cloudbaseAppInjectionKey)
+  const $cloudbase = inject(cloudbaseAppInjectionKey, undefined)
   if (!$cloudbase)
     throw new Error('cloudbase is not provided')
   return $cloudbase
 }
 
 export function useCloudbaseAuth() {
-  const $cloudbaseAuth = inject(cloudbaseAuthInjectionKey)
+  const $cloudbaseAuth = inject(cloudbaseAuthInjectionKey, undefined)
   if (!$cloudbaseAuth)
     throw new Error('cloudbaseAuth is not provided')
   return $cloudbaseAuth

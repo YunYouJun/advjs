@@ -29,7 +29,7 @@ export function useManagedVoiceSession() {
     if (!active.value || !endpoint || !sdk || !auth.isLoggedIn || !auth.userId)
       return undefined
     const epoch = generation
-    const sessionAuth = identity?.sessionAuth() ?? sdk
+    const sessionAuth = identity?.sessionAuth?.() ?? sdk
     const accountId = auth.userId
     const projectId = studio.currentProjectId
     const isCurrent = () => active.value && epoch === generation && auth.isLoggedIn && auth.userId === accountId && studio.currentProjectId === projectId

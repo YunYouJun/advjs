@@ -78,7 +78,7 @@ export function useManagedAgentSession(): void {
     managedStore.disconnect()
     if (!loggedIn || !accountId || !auth || !baseUrl || !protocol || (protocol === 'v2' && !applicationId))
       return
-    const sessionAuth = identity?.sessionAuth() ?? auth
+    const sessionAuth = identity?.sessionAuth?.() ?? auth
 
     const isCurrent = () => epoch === generation && authStore.isLoggedIn && authStore.userId === accountId
     const verifyActor = (value: unknown) => {
