@@ -228,6 +228,35 @@ for (const t of locales) {
   })
 }
 
+test('advances from the second generated choice only after the next stop has compiled', async ({ page, replay }) => {
+  const t = locales[0]
+  await page.goto(t.home)
+  await expect(page.locator('.adv-home.is-ready')).toBeVisible()
+  await depart(page, t, replay.baseURL, await openSettings(page, t))
+
+  const [first, second] = t.stops
+  const initial = script(first, t.memory)
+  const followUp = script(second)
+  const partial = pauseStream(followUp.title, followUp.body)
+  replay.enqueue({ first: initial.title + initial.body }, partial.reply)
+  await choose(page, t, t.firstChoice)
+  await expect(narration(page)).toHaveText(first.line)
+  await choose(page, t, first.alternate)
+  await expect(stopSource(page, 2)).toContainText(second.name)
+  await expect(choice(page, second.choice)).toHaveCount(0)
+  const requests = replay.requests.filter(request => request.stream)
+  expect(requests).toHaveLength(2)
+  expect(requests[1]!.messages[1]!.content).toContain(`<player-action>${first.alternate}</player-action>`)
+  partial.release()
+  await expect(narration(page)).toHaveText(second.line)
+  await expect(choice(page, second.alternate)).toBeVisible({ timeout: 12_000 })
+  await demo(page).getByRole('button', { name: t.getOff, exact: true }).click()
+  const ticket = demo(page).getByRole('article', { name: t.ticket })
+  await expect(ticket.locator('ol li')).toHaveText([first.name, second.name])
+  await expect(ticket.getByText(t.memory, { exact: true })).toHaveCount(0)
+  expect(replay.problems).toEqual([])
+})
+
 test('retries a dropped connection and aborts a pending stop on skin change', async ({ page, replay }) => {
   const t = locales[0]
   await page.goto(t.home)
