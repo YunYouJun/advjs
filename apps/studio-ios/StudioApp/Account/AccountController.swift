@@ -13,6 +13,7 @@ final class AccountController: AgentAccountContext {
     let account: YunleAccount
     let agentTransport: any AgentTransport
     let cloudAssets: any CloudAssetsService
+    let studioLibrary: StudioLibraryClient?
     let cloudSync: CloudSyncEngine
     let community: any CommunityService
     let isUITestMode: Bool
@@ -34,6 +35,15 @@ final class AccountController: AgentAccountContext {
         let isUITesting = arguments.contains("-studioUITesting")
         let useMocks = isUITesting && arguments.contains("-studioMockAccount")
         self.isUITestMode = useMocks
+        #if DEBUG
+        let library = useMocks ? nil : StudioLibraryClient(
+            localOrigin: ProcessInfo.processInfo.environment["ADVJS_STUDIO_API_ORIGIN"],
+            ephemeral: isUITesting
+        )
+        #else
+        let library: StudioLibraryClient? = nil
+        #endif
+        self.studioLibrary = library
 
         if useMocks {
             let mockSession = IdentitySession(
@@ -63,7 +73,8 @@ final class AccountController: AgentAccountContext {
             self.community = UITestMockCommunityService(isSignedIn: true)
         }
         else {
-            let vault: any SessionVault = isUITesting ? InMemorySessionVault() : KeychainVault(configuration: config)
+            // Keep the local issuer separate from the production account and agent.
+            let vault: any SessionVault = isUITesting || library != nil ? InMemorySessionVault() : KeychainVault(configuration: config)
             let realAccount = YunleAccount(configuration: config, vault: vault)
             let client = ManagedAgentClient(
                 baseURL: config.aiBaseURL,
@@ -72,7 +83,9 @@ final class AccountController: AgentAccountContext {
                     try await realAccount.validAccessToken()
                 }
             )
-            let assets = ManagedCloudAssetsClient(account: realAccount)
+            let assets: any CloudAssetsService
+            if let library { assets = library }
+            else { assets = ManagedCloudAssetsClient(account: realAccount) }
             self.account = realAccount
             self.agentTransport = client
             self.cloudAssets = assets
@@ -104,10 +117,13 @@ final class AccountController: AgentAccountContext {
     }
 
     func restore() async {
+        let startGeneration = accountGeneration
         let previousUID = profile?.uid
         let wasSignedIn = isSignedIn
         do {
-            state = try await account.restoreSession()
+            let restored = try await restoreAccount()
+            guard startGeneration == accountGeneration else { return }
+            state = restored
             if previousUID != profile?.uid || wasSignedIn != isSignedIn {
                 accountGeneration += 1
                 points = nil
@@ -118,6 +134,7 @@ final class AccountController: AgentAccountContext {
             }
         }
         catch {
+            guard startGeneration == accountGeneration else { return }
             let changed = wasSignedIn || previousUID != nil
             state = .signedOut
             points = nil
@@ -128,15 +145,27 @@ final class AccountController: AgentAccountContext {
         }
     }
 
+    private func restoreAccount() async throws -> AccountState {
+        if let studioLibrary { return try await studioLibrary.restoreSession() }
+        return try await account.restoreSession()
+    }
+
+    private func authenticate() async throws -> AccountProfile {
+        if let studioLibrary { return try await studioLibrary.signIn() }
+        let transaction = try await account.beginSignIn()
+        let callbackURL = try await webAuth.authenticate(transaction)
+        accountAuthLog.info("sso.web_auth.callback")
+        return try await account.completeSignIn(callbackURL: callbackURL, transaction: transaction)
+    }
+
     func signIn() async throws {
+        guard state != .signingIn else { return }
         let previousUID = profile?.uid
+        accountGeneration += 1
         let startGeneration = accountGeneration
         state = .signingIn
         do {
-            let transaction = try await account.beginSignIn()
-            let callbackURL = try await webAuth.authenticate(transaction)
-            accountAuthLog.info("sso.web_auth.callback")
-            let profile = try await account.completeSignIn(callbackURL: callbackURL, transaction: transaction)
+            let profile = try await authenticate()
             guard startGeneration == accountGeneration else { return }
             state = .signedIn(profile)
             if previousUID != profile.uid {
@@ -149,7 +178,9 @@ final class AccountController: AgentAccountContext {
         catch IdentityError.cancelled {
             accountAuthLog.info("sso.cancelled")
             guard startGeneration == accountGeneration else { return }
-            state = (try? await account.restoreSession()) ?? .signedOut
+            let restored = (try? await restoreAccount()) ?? .signedOut
+            guard startGeneration == accountGeneration else { return }
+            state = restored
             if previousUID != profile?.uid {
                 accountGeneration += 1
                 points = nil
@@ -158,7 +189,7 @@ final class AccountController: AgentAccountContext {
         }
         catch {
             accountAuthLog.error("sso.failed stage=controller type=\(String(describing: type(of: error)), privacy: .public)")
-            await account.cancelSignIn()
+            if studioLibrary == nil { await account.cancelSignIn() }
             guard startGeneration == accountGeneration else { throw error }
             state = .expired(error.localizedDescription)
             points = nil
@@ -172,7 +203,9 @@ final class AccountController: AgentAccountContext {
         let startGeneration = accountGeneration
         let expectedUID = profile?.uid
         do {
-            let profile = try await account.refreshProfile()
+            let profile: AccountProfile
+            if let studioLibrary { profile = try await studioLibrary.refreshProfile() }
+            else { profile = try await account.refreshProfile() }
             guard startGeneration == accountGeneration else { return }
             state = .signedIn(profile)
             if expectedUID != profile.uid {
@@ -193,7 +226,7 @@ final class AccountController: AgentAccountContext {
 
     @discardableResult
     func refreshPoints() async -> ManagedAgentPointsAccount? {
-        guard isSignedIn else {
+        guard isSignedIn, studioLibrary == nil else {
             points = nil
             return nil
         }
@@ -242,7 +275,8 @@ final class AccountController: AgentAccountContext {
         state = .signedOut
         points = nil
         onAccountChanged?()
-        _ = try await account.signOut()
+        if let studioLibrary { await studioLibrary.signOut() }
+        else { _ = try await account.signOut() }
     }
 
     private func startPathMonitor() {

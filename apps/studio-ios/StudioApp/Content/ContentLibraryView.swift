@@ -64,6 +64,7 @@ struct ContentListView: View {
     @State private var loaded = false
     @State private var showingCreate = false
     @State private var showingImport = false
+    @State private var showingLibrary = false
     @State private var createdPath: String?
     @State private var share: ContentShare?
     @State private var entryToDelete: ContentEntry?
@@ -159,6 +160,11 @@ struct ContentListView: View {
         .sheet(isPresented: $showingImport) {
             ContentImportView(session: session, kind: kind)
         }
+        .sheet(isPresented: $showingLibrary) {
+            if let library = model.account.studioLibrary {
+                CharacterLibraryView(session: session, library: library, entries: entries, account: model.account)
+            }
+        }
         .sheet(item: $share) { item in
             ShareSheet(items: item.items).onDisappear { item.cleanUp() }
         }
@@ -179,6 +185,14 @@ struct ContentListView: View {
 
     @ToolbarContentBuilder
     private var actions: some ToolbarContent {
+        if kind == .character, model.account.studioLibrary != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showingLibrary = true } label: {
+                    Label("My Characters", systemImage: "person.2")
+                }
+                .accessibilityIdentifier("character-library")
+            }
+        }
         ToolbarItem(placement: .primaryAction) {
             Button { showingCreate = true } label: { Label("New Entry", systemImage: "plus") }
                 .accessibilityIdentifier("new-content")
