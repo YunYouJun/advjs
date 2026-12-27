@@ -189,6 +189,7 @@ struct StudioLibraryTests {
         let client = try await signIn()
         let other = try await signIn(second: true)
         let sync = CloudSyncEngine(assets: client, directories: studio.directories)
+        #expect(try await sync.testConnection() == CloudAssetsHealth())
         let project = try #require(try await sync.listCloudProjects().first {
             $0.slug.hasPrefix("ferry-") && $0.slug.count > 6 && $0.slug.dropFirst(6).allSatisfy(\.isNumber)
         })
@@ -215,6 +216,15 @@ struct StudioLibraryTests {
         let config = try JSONDecoder().decode(ContentData.self, from: try #require(player.gameConfigJSON))
         let pier = try #require(config["scenes"]?.array?.first { $0.object?["id"]?.string == "pier" })
         #expect(pier.object?["src"]?.string == "advjs-player://project/\(image)")
+
+        // Exercise the form's upload action on a disposable copy of the Web project.
+        let slug = "native-\(UUID().uuidString.lowercased())"
+        let uploaded = try await sync.publishSceneAsset(session: session, remoteSlug: slug, relativePath: image)
+        #expect(uploaded.key == "adv-projects/\(slug)/\(image)")
+        #expect(uploaded.contentType == "image/webp" && uploaded.bytes == data.count)
+        #expect(try await client.download(key: uploaded.key) == data)
+        await #expect(throws: StudioLibraryError.unavailable) { try await other.download(key: uploaded.key) }
+        try await client.deleteAsset(key: uploaded.key)
         await session.close()
     }
 }

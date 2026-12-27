@@ -3473,6 +3473,16 @@
         }
       }
     },
+    "Local Studio Server": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地 Studio 服务"
+          }
+        }
+      }
+    },
     "Local: %@": {
       "localizations": {
         "zh-Hans": {
@@ -6657,6 +6667,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "摘要"
+          }
+        }
+      }
+    },
+    "Sync a project from Web Studio to see it here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Web Studio 同步项目后，就可以在这里下载工作副本。"
           }
         }
       }
