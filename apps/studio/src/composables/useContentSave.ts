@@ -4,14 +4,16 @@ import type { IFileSystem } from '../utils/fs'
 import type { StudioNativeMedia } from '../utils/nativeProjectMutation'
 import type { StudioContentSource } from '../utils/projectContentMutation'
 import type { ContentType, EditorMode } from './useContentEditor'
-import { projectCharacterPath, projectMarkdownChapterPath } from '@advjs/core/project'
+import { isProjectImagePath, projectCharacterPath, projectMarkdownChapterPath } from '@advjs/core/project'
 import { ref } from 'vue'
 import { parseContentFormMarkdown, stringifyContentFormMarkdown } from '../utils/contentFormMarkdown'
 import { commitStudioProjectFiles } from '../utils/nativeProjectMutation'
 import { isStudioContentConflict } from '../utils/projectContentMutation'
 import { whenStudioProjectWritesSettle } from '../utils/projectWriteQueue'
+import { planSceneImage } from '../utils/sceneImage'
 
 export interface ContentSaveContext {
+  sceneImage?: { blob: Blob, catalogId: string }
   source?: StudioContentSource
   /** Authored private text, never the baseline used to authorize replacing a saved file. */
   markdown?: string
@@ -138,17 +140,28 @@ export function useContentSave() {
         throw new Error('ADV_STUDIO_SOURCE_CONFLICT')
       const draftSource = submittedMarkdown ?? source?.content ?? undefined
       let media: StudioNativeMedia[] = []
+      let writes: Record<string, string> = {}
       let preparedInput = input
       if (contentType === 'character') {
         const prepared = await characterImages(input as AdvCharacter)
         media = prepared.media
         preparedInput = prepared.character
       }
+      if (context.sceneImage) {
+        if (contentType !== 'scene' || (input as SceneFormData).type === 'model')
+          throw new Error('STUDIO_IMAGE_UNEXPECTED')
+        const plan = await planSceneImage(before, context.sceneImage.catalogId, id, context.sceneImage.blob)
+        media = [plan.media]
+        writes = plan.writes
+        preparedInput = { ...input as SceneFormData, assetId: plan.id, src: undefined }
+      }
       const content = stringifyContentFormMarkdown(contentType, preparedInput, draftSource)
-      const after = { ...before, [filePath]: content }
-      await commitStudioProjectFiles(fs, [{ path: filePath, expected, content }], {
+      const after = { ...before, ...writes, [filePath]: content }
+      const manifestChanges = Object.entries(writes).map(([path, content]) => ({ path, content, expected: before[path] ?? null }))
+      await commitStudioProjectFiles(fs, [...manifestChanges, { path: filePath, expected, content }], {
         assertCurrent,
-        acceptsPath: path => path === filePath,
+        acceptsPath: path => path === filePath || (Object.hasOwn(writes, path) && /^adv\/assets(?:\/[\w./-]+)?\.json$/u.test(path)),
+        acceptsMediaPath: isProjectImagePath,
         media,
         validateCurrent: scope => assertFiles(scope, before),
         validateAfter: scope => assertFiles(scope, after),

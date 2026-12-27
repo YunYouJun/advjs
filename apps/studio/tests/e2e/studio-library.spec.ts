@@ -1,5 +1,8 @@
 import type { Page, TestInfo } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import process from 'node:process'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 
 // Requires the loopback YunLeFun/api fixture. Never point this at a live account.
@@ -97,5 +100,96 @@ test('personal library preserves Markdown, detects concurrent updates and isolat
   }
   finally {
     await second.close()
+  }
+})
+
+async function sync(page: Page) {
+  await page.goto('/tabs/workspace')
+  await button(page, '云同步').click()
+  await button(page, '确认').click()
+  await expect(page.getByText(/同步完成/)).toBeVisible()
+}
+
+test('scene upload and full project sync use the same private image across devices', async ({ page, browser }, info) => {
+  const id = `ferry-${Date.now()}`
+  const target = '/tabs/workspace/scenes'
+  const file = fileURLToPath(new URL('../../../../examples/2d-rpg/src/assets/dawn.webp', import.meta.url))
+  const digest = createHash('sha256').update(await readFile(file)).digest('hex')
+  const media = `adv/assets/scenes/pier/background.${digest}.webp`
+  const key = `adv-projects/${id}/${media}`
+  const uploads: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === '/v1/advjs/files/content' && request.method() === 'PUT')
+      uploads.push(url.searchParams.get('key')!)
+  })
+  await project(page, id, {
+    'adv.config.json': '{"root":"adv","format":"adv-md"}',
+    'adv/chapters/start.adv.md': '【渡口，黄昏，外景】\n\n> 船开了。',
+  })
+  await signIn(page, target)
+  await button(page, '创建场景').first().click()
+  await page.getByPlaceholder('例如: classroom').fill('pier')
+  await page.getByPlaceholder('例如: 教室').fill('渡口')
+  await page.locator('input[type=file]').setInputFiles(file)
+  await page.locator('.cem-save-btn').click()
+  await expect(button(page, '上传图片')).toBeVisible()
+  expect(uploads).toEqual([])
+  await button(page, '云端预览').click()
+  await expect(page.getByText(/云端还没有这张图片/)).toBeVisible()
+  await button(page, '上传图片').click()
+  await expect(page.getByText(/图片已保存到你的私人项目空间/)).toBeVisible()
+  expect(uploads).toEqual([key])
+  await page.reload()
+  await expect(page.locator('.scene-card__img')).toHaveJSProperty('complete', true)
+  await screenshot(page, info, 'studio-scene-desktop')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button(page, '云端预览').click()
+  const preview = page.getByRole('img', { name: '渡口' })
+  await expect(preview).toHaveAttribute('src', /^blob:/)
+  await preview.evaluate(async image => (image as HTMLImageElement).decode())
+  await screenshot(page, info, 'studio-cloud-image-phone')
+  await button(page, '关闭').click()
+  await sync(page)
+  expect(uploads.filter(item => item === key)).toHaveLength(1)
+  expect(uploads).toContain(`adv-projects/${id}/adv/scenes/pier.md`)
+  expect(uploads).toContain(`adv-projects/${id}/adv/assets.json`)
+
+  for (const second of [false, true]) {
+    const device = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 } })
+    try {
+      await project(device, id)
+      await signIn(device, target, second)
+      await sync(device)
+      await device.goto(target)
+      if (second) {
+        await expect(device.getByText('暂无场景文件')).toBeVisible()
+        await project(device, id)
+        expect(await device.evaluate(path => (window as any).memoryFsFixture.exists(path), media)).toBe(false)
+        continue
+      }
+      await expect(device.getByText('渡口')).toBeVisible()
+      await device.locator('.scene-card__img').evaluate(async image => (image as HTMLImageElement).decode())
+      await screenshot(device, info, 'studio-scene-reopened-phone')
+      await project(device, id)
+      const saved = await device.evaluate(async (path) => {
+        const fixture = (window as any).memoryFsFixture
+        const { bytes, mimeType } = await fixture.readMedia(path)
+        const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))
+        return {
+          digest: Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join(''),
+          mimeType,
+          scene: await fixture.read('adv/scenes/pier.md'),
+          catalog: await fixture.read('adv/assets/backgrounds.json'),
+        }
+      }, media)
+      expect(saved).toMatchObject({ digest, mimeType: 'image/webp' })
+      expect(saved.scene).toContain('assetId: background/pier-')
+      expect(saved.catalog).toContain(digest)
+      expect(saved.scene + saved.catalog).not.toMatch(/blob:|127\.0\.0\.1|adv-projects\//)
+    }
+    finally {
+      await device.close()
+    }
   }
 })

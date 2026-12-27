@@ -13,14 +13,12 @@ import { testConnection } from '../../utils/cloudSync'
 const { t } = useI18n()
 const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
-const { lastSyncTime } = useCloudSync()
+const { lastSyncTime, privateFiles, canSyncProject } = useCloudSync()
 
 const isTesting = ref(false)
 const testResult = ref<'idle' | 'success' | 'failed'>('idle')
 const testError = ref('')
-const isManagedStorageReady = computed(() => authStore.isLoggedIn
-  && !!settingsStore.cos.bucket
-  && !!settingsStore.cos.region)
+const isManagedStorageReady = computed(() => authStore.isLoggedIn && canSyncProject())
 
 async function handleTestConnection() {
   const { bucket, region } = settingsStore.cos
@@ -86,7 +84,10 @@ const syncIntervalOptions = [5, 10, 15, 30]
           </div>
         </div>
 
-        <div class="form-group">
+        <p v-if="privateFiles" class="managed-security-note">
+          {{ t('assetStorage.manualSync') }}
+        </p>
+        <div v-else class="form-group">
           <div class="input-field">
             <label class="input-field__label">
               <SIcon :icon="studioIcons.server" class="input-field__label-icon" />
@@ -167,7 +168,7 @@ const syncIntervalOptions = [5, 10, 15, 30]
       </div>
 
       <!-- Sync Options Card -->
-      <div class="section-card">
+      <div v-if="!privateFiles" class="section-card">
         <div class="section-card__header">
           <div class="section-card__icon section-card__icon--sync">
             <SIcon :icon="studioIcons.refresh" />

@@ -11,11 +11,13 @@ import SIcon from './ui/SIcon.vue'
 const props = defineProps<{
   scene: SceneInfo
   isPublishing?: boolean
+  privateFiles?: boolean
 }>()
 
 defineEmits<{
   click: [scene: SceneInfo]
   publish: [scene: SceneInfo]
+  preview: [scene: SceneInfo]
 }>()
 
 const thumbnailUrl = ref<string | null>(null)
@@ -93,7 +95,7 @@ onUnmounted(() => {
     </div>
 
     <SButton
-      v-if="scene.assetId"
+      v-if="scene.assetId && !privateFiles"
       class="scene-card__publish"
       variant="primary"
       size="sm"
@@ -115,6 +117,16 @@ onUnmounted(() => {
       <p v-else class="scene-card__file">
         {{ scene.file }}
       </p>
+      <div v-if="privateFiles && scene.assetId && scene.type !== 'model'" class="scene-card__actions">
+        <SButton variant="secondary" :disabled="isPublishing" @click.stop="$emit('publish', scene)">
+          <SIcon :icon="studioIcons.cloudUpload" />
+          {{ $t('assetStorage.upload') }}
+        </SButton>
+        <SButton variant="ghost" :disabled="isPublishing" @click.stop="$emit('preview', scene)">
+          <SIcon :icon="studioIcons.eye" />
+          {{ $t('assetStorage.preview') }}
+        </SButton>
+      </div>
       <div v-if="scene.tags?.length" class="scene-card__tags">
         <span v-for="tag in scene.tags.slice(0, 3)" :key="tag" class="scene-card__tag">
           {{ tag }}
@@ -164,6 +176,17 @@ onUnmounted(() => {
 
 .scene-card__body {
   padding: var(--adv-space-md);
+}
+
+.scene-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--adv-space-xs);
+  margin-top: var(--adv-space-sm);
+}
+
+.scene-card__actions .s-button {
+  min-height: 44px;
 }
 
 .scene-card__title {

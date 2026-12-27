@@ -20,6 +20,7 @@ export interface SyncResult {
 }
 
 export interface CloudFileInfo {
+  sha256?: string
   contentType?: string
   key: string
   lastModified: string

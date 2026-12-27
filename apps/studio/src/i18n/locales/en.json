@@ -1703,6 +1703,16 @@
     "daysAgo": "{n}d ago"
   },
   "assetStorage": {
+    "choose": "Select background",
+    "formats": "PNG, JPEG or WebP up to 16 MB",
+    "upload": "Upload image",
+    "preview": "Cloud preview",
+    "uploaded": "Saved the image to your private project files",
+    "missing": "Upload this image before opening the cloud preview.",
+    "imageError": "Check the image format, asset catalog and available space before saving.",
+    "failed": "Image transfer failed. Check your session, connection and image data.",
+    "syncConfirm": "Sync project files in “{project}” with this account? You’ll review files that differ at the same path.",
+    "manualSync": "Sync from the project overview or upload individual images from scene cards. Only your account can access these files.",
     "publish": "Publish asset",
     "publishSuccess": "Asset published",
     "publishFailed": "Could not publish: {error}"

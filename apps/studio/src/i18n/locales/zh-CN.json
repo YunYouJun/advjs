@@ -1703,6 +1703,16 @@
     "daysAgo": "{n} 天前"
   },
   "assetStorage": {
+    "choose": "选择背景图",
+    "formats": "PNG、JPEG 或 WebP，最大 16 MB",
+    "upload": "上传图片",
+    "preview": "云端预览",
+    "uploaded": "图片已保存到你的私人项目空间",
+    "missing": "云端还没有这张图片，请先上传。",
+    "imageError": "请检查图片格式、项目资源目录和可用空间后再保存。",
+    "failed": "图片传输失败，请检查登录状态、网络和图片内容。",
+    "syncConfirm": "将「{project}」的项目文件与当前账号双向同步？同路径的不同内容需要手动选择。",
+    "manualSync": "在项目概览中点云同步，或在场景卡片上单独上传图片。你的项目文件仅限当前账号访问。",
     "publish": "发布素材",
     "publishSuccess": "素材已发布",
     "publishFailed": "发布失败：{error}"

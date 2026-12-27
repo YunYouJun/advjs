@@ -1,5 +1,4 @@
 import type { ManagedAgentProtocol } from '@advjs/agent'
-import type { RemoteAuth } from '@/types/remote'
 import { ManagedAgentPointsClient, ManagedAgentRuntime } from '@advjs/agent'
 import { storeToRefs } from 'pinia'
 import { inject, onBeforeUnmount, onMounted, watch } from 'vue'
@@ -52,7 +51,7 @@ export function resolveManagedAgentCapabilities(value: unknown): readonly string
 
 /** Keeps the authenticated managed runtime attached to the tab shell. */
 export function useManagedAgentSession(): void {
-  const auth = inject(cloudbaseAuthInjectionKey) as RemoteAuth | undefined
+  const auth = inject(cloudbaseAuthInjectionKey, undefined)
   const authStore = useAuthStore()
   const managedStore = useManagedAgentStore()
   const router = useRouter()
