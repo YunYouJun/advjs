@@ -10,6 +10,20 @@ async function result(operation: string, input: object) {
 }
 
 describe('native authoring and shared readers', () => {
+  it('validates a library source with the shared project rules and preserves its text', async () => {
+    const source = '---\nid: 梅\nname: 小梅\nfuture: true\n---\n\n## 笔记\n\n手写正文。\n'
+    expect(await result('authoring.libraryCharacter', { id: '梅', source })).toEqual({
+      name: '小梅',
+      id: '梅',
+      path: 'adv/characters/梅.character.md',
+      source,
+    })
+    for (const id of ['lin', '../梅']) {
+      const invalid = JSON.parse(await call('authoring.libraryCharacter', JSON.stringify({ id, source })))
+      expect(invalid).toMatchObject({ ok: false, error: { code: 'ENGINE_AUTHORING_INVALID' } })
+    }
+  })
+
   it('updates a display name over the existing source and leaves stable references intact', async () => {
     const source = '---\nid: lin\nname: 林\nfuture: { flags: [2, 3] }\n---\n\n## 外貌\n\n蓝衣。\n\n## 其他笔记\n\n手写正文 🌙\n'
     const path = 'adv/characters/import-origin.character.md'

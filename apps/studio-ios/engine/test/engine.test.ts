@@ -27,6 +27,7 @@ const EXPECTED_OPERATIONS = [
   'authoring.characterSummary',
   'authoring.create',
   'authoring.import',
+  'authoring.libraryCharacter',
   'authoring.list',
   'authoring.read',
   'authoring.update',
