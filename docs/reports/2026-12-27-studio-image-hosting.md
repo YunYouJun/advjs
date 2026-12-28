@@ -1,6 +1,6 @@
 # Studio 图片托管技术验证
 
-2026-12-27 · 本文记录最初的协议验证。后续已使用自建 API 通过本地联调，Web Studio 可单独上传场景图、查看私有预览和同步完整项目。参见[本地使用指南](/guide/studio/personal-library)和[联调记录](./2026-12-27-advjs-playtest-and-studio)。下文中的缺口和接入建议保留作历史记录。
+2026-12-27 · 本文记录最初的协议验证。后续使用自建 API 完成了[本地联调](./2026-12-27-advjs-playtest-and-studio)和 [Web 与 iOS 线上联调](./2026-12-28-studio-production)。上传、私有预览和项目同步的操作见[使用指南](/guide/studio/personal-library)。下文中的缺口和接入建议保留作历史记录。
 
 ## 为什么不能直接接通场景发布
 

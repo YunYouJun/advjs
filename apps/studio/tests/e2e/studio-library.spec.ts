@@ -112,6 +112,33 @@ test('personal library preserves Markdown, detects concurrent updates and isolat
   }
 })
 
+test('viewing a character keeps library transfers available while unsaved edits block them', async ({ page }) => {
+  const path = 'adv/characters/draft-check.character.md'
+  await project(page, 'draft-check', { [path]: '---\nid: draft-check\nname: 林舟\n---\n' })
+  await signIn(page, '/tabs/workspace/characters')
+  const edit = page.getByTitle('编辑角色', { exact: true })
+  const dialog = page.getByRole('dialog')
+  const name = dialog.getByRole('textbox', { name: '角色名', exact: true })
+  await edit.click()
+  await expect(name).toHaveValue('林舟')
+  await button(page, 'Markdown').click()
+  await button(page, '取消').click()
+  await button(page, '个人角色库').click()
+  await expect(button(page, '存入角色库')).toBeEnabled()
+  await button(page, '关闭').click()
+
+  await edit.click()
+  await name.fill('未保存的林舟')
+  await button(page, '取消').click()
+  await page.reload()
+  await expect(page.getByText('有一份未保存的角色草稿')).toBeVisible()
+  await button(page, '个人角色库').click()
+  await expect(button(page, '存入角色库')).toBeDisabled()
+  await button(page, '关闭').click()
+  await button(page, '恢复').click()
+  await expect(name).toHaveValue('未保存的林舟')
+})
+
 // Run "prepare", then CharacterLibraryUITests, then "verify" against one local database.
 test('Web and native Studio exchange the same character', async ({ page }, info) => {
   const stage = process.env.ADVJS_STUDIO_HANDOFF

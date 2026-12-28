@@ -56,6 +56,49 @@ function fixture() {
 }
 
 describe('structured form source and draft boundaries', () => {
+  it('keeps the library available after inspecting a character or cancelling an empty form', async () => {
+    const { editor, path } = fixture()
+    for (const mode of ['edit', 'create']) {
+      if (mode === 'edit')
+        await editor.openFile(path)
+      else
+        editor.openCreate()
+      await nextTick()
+      expect(editor.hasDraft.value).toBe(false)
+      editor.syncToMarkdown()
+      editor.activeTab.value = 'markdown'
+      await nextTick()
+      editor.close()
+      expect(editor.hasDraft.value).toBe(false)
+      expect(localStorage.getItem('advjs-studio-draft-original-character')).toBeNull()
+    }
+  })
+
+  it('does not replace a real draft when another character is only viewed', async () => {
+    const { editor, path } = fixture()
+    editor.openCreate()
+    editor.formData.value.name = 'Unfinished'
+    editor.close()
+    const saved = localStorage.getItem('advjs-studio-draft-original-character')
+    expect(saved).toContain('Unfinished')
+    await editor.openFile(path)
+    await nextTick()
+    editor.close()
+    expect(localStorage.getItem('advjs-studio-draft-original-character')).toBe(saved)
+    expect(editor.restoreDraft()).toBe(true)
+    expect(editor.formData.value.name).toBe('Unfinished')
+  })
+
+  it('protects raw-only edits even when the visible fields are unchanged', async () => {
+    const { editor, path, original } = fixture()
+    await editor.openFile(path)
+    const raw = original.replace('keep-me', 'private-draft')
+    editor.updateMarkdown(raw)
+    editor.close()
+    expect(editor.restoreDraft()).toBe(true)
+    expect(editor.markdown.value).toBe(raw)
+  })
+
   it('refuses stale form fields while keeping the author draft and exact newer source', async () => {
     const f = fixture()
     await f.editor.openFile(f.path)

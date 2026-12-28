@@ -32,6 +32,7 @@ export function useContentEditor<T extends AdvCharacter | SceneFormData | Chapte
   const activeTab = shallowRef<'form' | 'markdown' | 'ai'>('form')
   let markdownReady = false
   let projectedForm = ''
+  let untouchedForm: string | undefined
   const draftKey = computed(() => `${DRAFT_PREFIX}${getCurrentProjectId()}-${contentType}`)
   let epoch = 0
   let active: { fs: IFileSystem | null, projectId: string, token: object, epoch: number } | undefined
@@ -46,6 +47,7 @@ export function useContentEditor<T extends AdvCharacter | SceneFormData | Chapte
     markdown.value = raw ?? ''
     markdownError.value = ''
     projectedForm = JSON.stringify(formData.value)
+    untouchedForm = projectedForm
     activeTab.value = 'form'
   }
   function syncToMarkdown() {
@@ -75,7 +77,8 @@ export function useContentEditor<T extends AdvCharacter | SceneFormData | Chapte
     catch (error) {
       markdownError.value = error instanceof Error ? error.message : String(error)
     }
-    saveDraft()
+    // Raw edits may only affect unmanaged frontmatter or incomplete YAML.
+    saveDraft(true)
   }
 
   function begin() {
@@ -98,10 +101,15 @@ export function useContentEditor<T extends AdvCharacter | SceneFormData | Chapte
     catch {}
     refreshDraftFlag()
   }
-  function saveDraft() {
+  function saveDraft(force = false) {
     if (!active)
       return
     try {
+      // Opening a form and switching tabs both trigger the watcher. A read-only
+      // visit must neither block the library nor overwrite an earlier draft.
+      if (!force && untouchedForm !== undefined && untouchedForm === JSON.stringify(formData.value))
+        return
+      untouchedForm = undefined
       localStorage.setItem(activeDraftKey, JSON.stringify({
         schemaVersion: 1,
         projectId: active.projectId,
@@ -226,7 +234,7 @@ export function useContentEditor<T extends AdvCharacter | SceneFormData | Chapte
     mode.value = 'edit'
     originalId.value = result.savedId
     if (JSON.stringify(formData.value) !== result.submittedData || (result.submittedMarkdown !== undefined && markdown.value !== result.submittedMarkdown)) {
-      saveDraft()
+      saveDraft(true)
       return false
     }
     isOpen.value = false
