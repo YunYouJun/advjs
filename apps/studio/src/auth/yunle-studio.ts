@@ -45,16 +45,26 @@ export function resolveStudioService(appOrigin: string, localOverride?: string) 
   catch {}
 }
 
-export function createStudioSession(service: typeof production, mirror: ReturnType<typeof useAuthStore>, sdk: BrowserAuthClient = createBrowserAuthClient({
-  clientId: 'advjs-studio-web',
-  resource: service.resource,
-  issuer: service.issuer,
-  redirectUri: service.redirectUri,
-  scope: ['openid', 'profile', 'offline_access'],
-  storage: sessionStorage,
-  storageKey: `advjs:studio:session:${service.origin}`,
-  allowLocalhostHttp: service.allowLocalhostHttp,
-})) {
+export function createStudioBrowserClient(service: typeof production) {
+  return createBrowserAuthClient({
+    clientId: 'advjs-studio-web',
+    resource: service.resource,
+    issuer: service.issuer,
+    redirectUri: service.redirectUri,
+    scope: ['openid', 'profile', 'offline_access'],
+    storage: sessionStorage,
+    storageKey: `advjs:studio:session:${service.origin}`,
+    allowLocalhostHttp: service.allowLocalhostHttp,
+  })
+}
+
+export async function completeStudioLogin(sdk: Pick<BrowserAuthClient, 'completeCallback'>) {
+  const result = await sdk.completeCallback({ requireIss: true, scrubUrl: true })
+  if (result?.ok)
+    return result.returnTo
+}
+
+export function createStudioSession(service: typeof production, mirror: ReturnType<typeof useAuthStore>, sdk: BrowserAuthClient = createStudioBrowserClient(service)) {
   let generation = 0
   const library = createStudioLibrary(service.origin, async () => {
     const epoch = generation
@@ -113,9 +123,9 @@ export function createStudioSession(service: typeof production, mirror: ReturnTy
       return
     }
     try {
-      const callback = await sdk.completeCallback({ requireIss: true, scrubUrl: true })
-      if (callback?.ok && await refresh())
-        return callback.returnTo
+      const destination = await completeStudioLogin(sdk)
+      if (destination && await refresh())
+        return destination
     }
     catch {}
     clear()
