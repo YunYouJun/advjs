@@ -45,6 +45,7 @@ struct StudioLibraryTests {
                 #expect(field("client_id") == "advjs-studio-ios")
                 #expect(field("redirect_uri") == "org.advjs.studio:/oauth/callback")
                 #expect(field("resource") == "https://advjs-api.yunle.fun")
+                #expect(field("prompt") == "login consent")
                 #expect(field("code_challenge_method") == "S256")
                 #expect(Set((field("scope") ?? "").split(separator: " ")) == ["openid", "profile", "offline_access"])
                 inspected = true

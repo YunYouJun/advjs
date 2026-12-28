@@ -56,6 +56,11 @@ public final class StudioLibraryClient: CloudAssetsService, Sendable {
             resource: local ? "https://api.yunle.fun" : "https://advjs-api.yunle.fun",
             scopes: ["openid", "profile", "offline_access"],
             storageNamespace: "studio-library-\(origin.absoluteString)",
+            // The production first-party client accepts explicit consent together with login.
+            promptPolicy: local ? nil : AuthPromptPolicy(
+                standard: [.login, .consent],
+                switchAccount: [.login, .consent, .selectAccount]
+            ),
             allowLocalhostHttp: local
         )
         auth = YunleAuthClient(
