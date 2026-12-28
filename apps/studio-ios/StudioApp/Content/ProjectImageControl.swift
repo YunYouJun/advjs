@@ -11,7 +11,10 @@ struct ProjectImageControl: View {
     let ownerID: String
     let fileLabel: String
     let path: String?
+    var assetID: String?
     let update: (String?) async throws -> Void
+
+    private var hasReference: Bool { assetID != nil || path?.isEmpty == false }
 
     @Environment(AppModel.self) private var model
     @State private var photo: PhotosPickerItem?
@@ -30,7 +33,7 @@ struct ProjectImageControl: View {
                     .frame(maxHeight: 180)
                     .accessibilityLabel(Text(title))
             }
-            else if path?.isEmpty == false {
+            else if hasReference {
                 Label("Image Unavailable", systemImage: "exclamationmark.circle")
                     .foregroundStyle(.secondary)
             }
@@ -47,11 +50,11 @@ struct ProjectImageControl: View {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button { camera = true } label: { Label("Take Photo…", systemImage: "camera") }
                     }
-                    if path?.isEmpty == false {
+                    if hasReference {
                         Button("Remove Image", role: .destructive) { run { try await update(nil) } }
                     }
                 } label: {
-                    Label(path?.isEmpty == false ? "Replace Image…" : "Add Image…", systemImage: "photo.badge.plus")
+                    Label(hasReference ? "Replace Image…" : "Add Image…", systemImage: "photo.badge.plus")
                 }
                 .hoverEffect(.automatic)
                 .accessibilityIdentifier("image-\(kind.rawValue)-\(fileLabel)")

@@ -63,6 +63,21 @@ function checkedName(value: unknown): string {
   return value.trim()
 }
 
+/** The account library transfers author files verbatim, including custom fields. */
+export function projectCharacterPath(id: string) {
+  if (typeof id !== 'string' || !PROJECT_SLUG_RE.test(id))
+    throw new Error('Invalid character ID')
+  return entryPath('character', id)
+}
+
+export function readLibraryCharacter(source: string, expectedId: string) {
+  const path = projectCharacterPath(expectedId)
+  const { id, name } = parseCharacterMd(source)
+  if (id !== expectedId)
+    throw new Error('Character ID does not match the selected entry')
+  return { id, name: checkedName(name), source, path }
+}
+
 export function createProjectEntry(kind: ProjectContentKind, data: ProjectEntryData) {
   const name = checkedName(data.name)
   if (kind === 'knowledge') {

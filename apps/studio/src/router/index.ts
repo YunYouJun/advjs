@@ -159,6 +159,7 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: '/login',
+    alias: '/auth/callback',
     component: () => import('@/views/LoginPage.vue'),
   },
   {

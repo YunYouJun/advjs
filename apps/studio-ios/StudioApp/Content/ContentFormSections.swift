@@ -63,7 +63,13 @@ struct ContentFormSections: View {
     @Environment(AppModel.self) private var model
     @State private var isPublishingSceneAsset = false
     @State private var publishedSceneMessage: String?
+    @State private var sceneImage: (id: String, path: String)?
     private var fields: ContentFields { ContentFields(data: $data) }
+
+    private struct SceneImageKey: Equatable {
+        let id: String?
+        let files: [String: String]?
+    }
 
     var body: some View {
         switch kind {
@@ -89,6 +95,9 @@ struct ContentFormSections: View {
         let locations = entries[.location] ?? []
         let selection = fields.text("linkedLocation")
         let linked = locations.first { $0.contentID == selection.wrappedValue }
+        let assetID = data["type"]?.string == "image" ? data["assetId"]?.string : nil
+        let catalogPath = assetID == sceneImage?.id ? sceneImage?.path : nil
+        let source = catalogPath ?? data["src"]?.string
         return Group {
             Section("Scene Details") {
                 linkedPicker("Linked Location", selection: Binding(get: { selection.wrappedValue }, set: { id in
@@ -109,15 +118,30 @@ struct ContentFormSections: View {
                     Text("Model").tag("model")
                     if let type = data["type"]?.string, type != "image", type != "model" { Text(type).tag(type) }
                 }
-                TextField("Source Path", text: fields.text("src"))
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
+                if let assetID {
+                    LabeledContent("Asset ID", value: assetID)
+                        .accessibilityIdentifier("scene-image-asset")
+                }
+                else {
+                    TextField("Source Path", text: fields.text("src"))
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                }
                 if fields.text("type").wrappedValue == "image", let id = data["id"]?.string {
                     ProjectImageControl(session: session, title: "Scene Background", kind: .scene, ownerID: id, fileLabel: "background",
-                                        path: data["src"]?.string) { reference in
+                                        path: source, assetID: assetID) { reference in
+                        // Keep a catalog reference intact until the author removes or replaces the image.
+                        fields.assign(nil, at: "assetId")
                         fields.assign(reference.map(ContentValue.string), at: "src")
                     }
-                    if let src = data["src"]?.string, !src.isEmpty,
+                    .task(id: SceneImageKey(id: assetID, files: session.snapshot?.files)) {
+                        sceneImage = nil
+                        guard let assetID, let path = try? await session.sceneImagePath(assetID: assetID),
+                              !Task.isCancelled else { return }
+                        sceneImage = (assetID, path)
+                    }
+                    .onChange(of: source) { publishedSceneMessage = nil }
+                    if let src = source, !src.isEmpty,
                        !src.hasPrefix("http://"), !src.hasPrefix("https://"),
                        model.account.isSignedIn {
                         Button {

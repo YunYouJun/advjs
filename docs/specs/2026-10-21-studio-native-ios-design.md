@@ -282,6 +282,8 @@
 
 ### 3. 账号与登录
 
+2026-12-27 增补本地联调模式。仅 Debug 配置显式指定回环地址时，个人角色库和私有项目文件共用 `YunleAuth` Swift SDK 及其独立会话。浏览器授权使用临时会话，测试时令牌仅驻留内存。转移角色时由共享项目引擎解析 Markdown 和 ID，保存到角色库时核对云端版本，导入到本地时核对项目、草稿和原文件内容。详见[用户流程](../guide/studio/personal-library)。默认配置和 Release 保留下列登录路径。
+
 沿用云生（Life）iOS 已在生产验证的原生路径（`YunYouJun/life` 的 `YunleIdentity` 包，见其 `docs/guide/yunlefun-sso.md`），不改动 `sso-ticket`。
 
 - **客户端**：新增 Registry 客户端 `advjs-studio-ios`：appId `advjs-studio`，`web-sso` adapter，显式授权（`consent: explicit`），scope `identity:bootstrap`，Origin `https://studio.advjs.org`，精确回调 `https://studio.advjs.org/auth/callback`，图标 `https://studio.advjs.org/favicon.png`。不复用 `advjs-studio-web`，便于按平台撤销与审计。

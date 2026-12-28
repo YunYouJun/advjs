@@ -28,6 +28,10 @@ on:
         description: Include iPad when running UI tests
         type: boolean
         default: false
+      run-library-tests:
+        description: Run personal character library tests against a disposable local fixture
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       native-runner:
@@ -125,20 +129,43 @@ jobs:
           key: studio-ios-xcode-${{ inputs.native-runner || 'macos-26' }}-${{ hashFiles('apps/studio-ios/StudioApp.xcodeproj/**', 'apps/studio-ios/Packages/**/Package.swift', 'apps/studio-ios/**/*.swift', 'apps/studio-ios/engine/dist/engine.report.json') }}
           restore-keys: |
             studio-ios-xcode-${{ inputs.native-runner || 'macos-26' }}-
-      - name: Clean stale xctestrun bundles
+      - name: Clean stale test bundles from the restored build cache
         working-directory: apps/studio-ios
-        run: rm -f build/DerivedData/Build/Products/*.xctestrun
+        run: |
+          rm -f build/DerivedData/Build/Products/*.xctestrun
+          rm -rf build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app{,.dSYM}
+      # A single executable and companion dSYM keep this CI packaging step
+      # independent of the debug preview dylib used in local development.
       - name: Build StudioApp for testing (arm64 simulator)
         working-directory: apps/studio-ios
-        run: xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
+        run: >-
+          xcodebuild build-for-testing -project StudioApp.xcodeproj -scheme StudioApp
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          ONLY_ACTIVE_ARCH=YES ARCHS=arm64 ENABLE_DEBUG_DYLIB=NO
+          DEBUG_INFORMATION_FORMAT=dwarf-with-dsym
+          -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
       - name: Build StudioKit for testing (arm64 simulator)
         working-directory: apps/studio-ios/Packages/StudioKit
         run: xcodebuild build-for-testing -scheme StudioKit -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -derivedDataPath ../../build/DerivedData -clonedSourcePackagesDirPath ../../build/SourcePackages
-      - name: Check iOS app bundle size
+      - name: Strip local symbols and check simulator app bundle size
         working-directory: apps/studio-ios
         run: |
+          set -euo pipefail
           APP_BUNDLE="build/DerivedData/Build/Products/Debug-iphonesimulator/StudioApp.app"
-          test -d "$APP_BUNDLE"
+          BIN="$APP_BUNDLE/StudioApp"
+          DSYM="$APP_BUNDLE.dSYM/Contents/Resources/DWARF/StudioApp"
+          test -s "$DSYM"
+          # build-for-testing skips install-time stripping. Keep every export
+          # needed by @testable and re-sign only this arm64 simulator host.
+          xcrun nm -gjU "$BIN" | LC_ALL=C sort > "$RUNNER_TEMP/host-exports"
+          xcrun strip -x "$BIN"
+          codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$APP_BUNDLE"
+          codesign --verify "$APP_BUNDLE"
+          xcrun nm -gjU "$BIN" | LC_ALL=C sort | cmp "$RUNNER_TEMP/host-exports" -
+          UUID=$(xcrun dwarfdump --uuid "$BIN" | awk '{print $2}')
+          test -n "$UUID"
+          test "$UUID" = "$(xcrun dwarfdump --uuid "$DSYM" | awk '{print $2}')"
+          du -sk "$APP_BUNDLE"/* | sort -nr
           SIZE_KB=$(du -sk "$APP_BUNDLE" | awk '{print $1}')
           echo "StudioApp.app size: ${SIZE_KB} KB (limit: 51200 KB)"
           test "$SIZE_KB" -le 51200
@@ -221,6 +248,53 @@ jobs:
             apps/studio-ios/build/*.xcresult
           if-no-files-found: warn
           retention-days: 14
+
+  # Independent opt-in for the account UI. No private API checkout, secrets,
+  # or persistent data. Each simulator gets its own process and fixture.
+  studio-ios-library:
+    needs: studio-ios-build
+    if: inputs.run-library-tests
+    runs-on: ${{ inputs.native-runner == 'xcode-27' && 'xcode-27' || 'macos-26' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        family: ${{ fromJSON(inputs.run-ipad && '["iphone","ipad"]' || '["iphone"]') }}
+    env:
+      DEVELOPER_DIR: ${{ inputs.native-runner == 'xcode-27' && '/Applications/Xcode_27.1.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
+      FAMILY: ${{ matrix.family }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 'lts/*'
+      - uses: actions/download-artifact@v8
+        with:
+          name: studio-ios-products
+          path: apps/studio-ios/build
+      - name: Test character import, editing and replacement
+        working-directory: apps/studio-ios
+        run: |
+          set -euo pipefail
+          mkdir -p build/DerivedData/Build
+          tar -xf build/studio-ios-products.tar -C build/DerivedData/Build
+          products=(build/DerivedData/Build/Products/StudioApp_*.xctestrun)
+          node scripts/simulator-destinations.mjs --only "$FAMILY" --boot
+          read -r -a destination <<< "$(node scripts/simulator-destinations.mjs --only "$FAMILY")"
+          cases=(-only-testing:StudioAppUITests/CharacterLibraryUITests)
+          if [[ "$FAMILY" == ipad ]]; then
+            cases+=(-only-testing:StudioAppTests/CharacterLibraryWindowTests)
+          fi
+          node scripts/character-library-fixture.mjs xcodebuild test-without-building \
+            -xctestrun "${products[0]}" -parallel-testing-enabled NO "${destination[@]}" \
+            "${cases[@]}" -resultBundlePath build/CharacterLibrary.xcresult
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: studio-ios-library-${{ matrix.family }}
+          path: apps/studio-ios/build/CharacterLibrary.xcresult
+          if-no-files-found: error
+          retention-days: 7
 
   studio-ios-ui:
     name: studio-ios-ui (${{ matrix.shard }})

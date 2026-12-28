@@ -92,7 +92,7 @@ function createProjectAssetAdapter(fs: IFileSystem): AdvAssetLocationAdapter {
  * `adv/assets/index.json` path remains read-only compatibility input. The
  * reading rules are shared with native hosts through `@advjs/assets`.
  */
-export async function loadStudioAssetCatalog(fs: IFileSystem) {
+export async function loadStudioAssetCatalog(fs: IFileSystem, adapter?: AdvAssetLocationAdapter) {
   const files: Record<string, string> = {}
   const hasRoot = await fs.exists(ROOT_PATH)
   const hasLegacyIndex = !hasRoot && await fs.exists(LEGACY_INDEX_PATH)
@@ -115,7 +115,7 @@ export async function loadStudioAssetCatalog(fs: IFileSystem) {
     return null
 
   return createAdvAssetCatalog(manifest, {
-    adapter: createProjectAssetAdapter(fs),
+    adapter: adapter ?? createProjectAssetAdapter(fs),
     profile: profiles?.local ? 'local' : undefined,
   })
 }

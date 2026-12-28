@@ -5,6 +5,25 @@
 - 范围：[实施计划](../plans/2026-10-21-studio-native-ios)的验收证据；设计与决策见[设计规格](../specs/2026-10-21-studio-native-ios-design)。
 - 边界：本报告只记录实际运行结果。验收以 iOS 模拟器为准（用户 2026-10-21 决定），实机差异列为风险。
 
+## 个人角色库与私有项目文件
+
+2026-12-27。仅在本机 Debug 环境启用云乐坊测试身份。[操作步骤](../guide/studio/personal-library)和[双端回读命令](./2026-12-27-advjs-playtest-and-studio)列出本地服务、Web 及模拟器的启动方式。未连接生产用户或上传到公共存储。
+
+- `build:engine`、`test:engine`（35 项）、`golden`、`build:samples` 和 `build:player` 通过。396 组 Node 与 JavaScriptCore 的返回逐字节一致。Web Studio 全量 803 项通过。StudioKit 开启回环服务后执行 79 项中的 77 项，全部通过。另两项跨端测试 `webHandoff`、`webScene` 需要不同的 Web 项目，分别运行通过。
+- StudioKit 验证两个测试身份的角色和项目文件相互隔离，更新使用上次所见的版本，确认后新增的草稿和外部修改会阻止覆盖。角色按 ID 识别，文件改名后沿用原路径，重复 ID 拒绝写入。包含中文、空格和加号的两条相近文件路径可以分别下载和删除。
+- 原生 App 通过 `build-for-testing`。`xcodebuild -exportLocalizations` 导出的简体中文 XLIFF 中，21 个新增键逐条匹配，9 个复用键均有译文。原有 768 个 App 词条未改动。全部导出文件中仍有 155 个含源文但没有译文的单元，涉及原有界面、快捷指令、包名和 StudioKit 资源。全量翻译检查未通过。
+- [Xcode 26.6 的模拟器测试包构建](https://github.com/YunYouJun/advjs/actions/runs/52062662338/job/160979471062)在生成 dSYM 后移除主程序的本地符号，再对测试包进行临时签名。逐项比较导出符号、比对 dSYM 的 UUID 和校验签名均通过。包含 XCTest 框架和测试插件的 `StudioApp.app` 为 43,432 KB，原上限为 51,200 KB。该打包步骤仅用于 CI 模拟器，不改变本地调试或发布配置。
+- [复用该测试包的 CI iPhone 单测](https://github.com/YunYouJun/advjs/actions/runs/52062662338/job/160982735239)通过。StudioKit 共 78 项，依赖本机服务的两项跳过并在本机单独验证。App 的 11 项 Swift Testing 用例通过，限 iPad 的窄窗口用例在 iPhone 上跳过。该次 CI 未运行界面测试。
+- [Xcode 27.1 的模拟器测试包](https://github.com/YunYouJun/advjs/actions/runs/52131213611/job/161198771797)通过相同的导出符号、签名、UUID 和体积检查，应用为 21,652 KB。不同版本的 Xcode 打包的测试依赖不同，两次数字不能用于比较发布体积。
+
+2026-12-28 补充界面验收。用独立的回环测试服务运行 App 的登录窗口、角色列表和项目编辑器。界面用例与双仓联调共用客户端代码，服务端各自独立。
+
+- [iPhone 17，iOS 27.2](https://github.com/YunYouJun/advjs/actions/runs/52131213611/job/161200004058) 的两项 XCUITest 均通过。中文深色界面导入「晚潮」。英文浅色界面将「叶晴」存入角色库，在项目中将「晚潮」改名为 `Phone Tide`，确认覆盖后刷新，核对源文件仍含 `custom` 和「渡口的信。」。附件为 `library-iphone-zh-dark`、`library-iphone-en-light`、`library-iphone-confirm`。
+- [iPad（A16），iOS 26.5](https://github.com/YunYouJun/advjs/actions/runs/52072019522/job/161010056921) 的两项 XCUITest 通过，分别验证竖屏中文深色导入与横屏英文浅色编辑、确认覆盖、刷新。附件为 `library-ipad-zh-dark`、`library-ipad-en-light`、`library-ipad-confirm`。另一个 390 点窄窗口用例首次运行时把单行加载动画误判为已经加载的单个角色，这张图片未计入验收。后续改为预置两个角色，确认列表前两行同时可见再截图。
+- [iPad（A16），iOS 27.2](https://github.com/YunYouJun/advjs/actions/runs/52131213611/job/161215608468) 复跑 3 项全部通过。`library-ipad-compact` 截图中可见「晚潮」「梅子」两行、各自的导入按钮和当前项目的四个角色。深色导入、浅色编辑和确认更新再次通过。与该批界面测试同次调度的独立单测任务取消，未计入上述结果。
+
+本机双仓联调的 iPhone 模拟器实际走到了授权、导入和存入角色，后续编辑与确认更新由上述独立测试服务覆盖。完整的 Web 往返使用 Mac 上的 StudioKit。场景图从同一账号下载后，由 `project.sceneImage` 和 `project.playerConfig` 解析到同一项目内的 WebP 文件。验证了原生图片解码、地址、上传、回读和账号隔离，播放器画面另用 Chromium 检查。未在实体设备验证，也没有把浏览器截图计作 iOS 界面测试。
+
 ## 跨平台游戏设置第一阶段
 
 2026-12-23，[播放器设置协议](../specs/2026-12-23-player-settings)在 iOS 27.0 的 iPhone 18 Pro 竖屏和 iPad Pro 11-inch（M5）横屏通过 `ChapterPlaytestUITests/testSavedFixtureShowsBothOfficialActivities`。从齿轮打开原生表单，字号从默认改为大，关闭播放器后重新进入仍为大，确认恢复默认后回到正常。继续进入完整游戏设置、切换语言、切章、存读档和两项官方活动均通过。两端测试附件为 `offline-player-native-settings`、`offline-player-restored-settings` 和 `offline-player-edge-to-edge-settings`。

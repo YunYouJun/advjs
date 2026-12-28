@@ -431,8 +431,9 @@ struct AgentCoordinatorTests {
             func set(_ value: T) { lock.withLock { storage = value } }
             func update<R>(_ body: (inout T) -> R) -> R { lock.withLock { body(&storage) } }
         }
-        let releaseA = LockedBox<CheckedContinuation<Void, Never>?>(nil)
-        let enteredAStream = AsyncStream<Void>.makeStream()
+        // The continuation itself is the signal. Separate notifications can wake
+        // the test before the suspended request has a continuation to resume.
+        let enteredAStream = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
         transportA.createHandler = { _, _ in
             CreateTaskResponse(
                 taskId: "task_a_live",
@@ -442,9 +443,8 @@ struct AgentCoordinatorTests {
             )
         }
         transportA.getTaskHandler = { id in
-            enteredAStream.continuation.yield()
             await withCheckedContinuation { continuation in
-                releaseA.set(continuation)
+                enteredAStream.continuation.yield(continuation)
             }
             return makeSnapshot(taskId: id, projectId: "project_unavailable", status: .running, billingStatus: .reserved, streamText: "late A", streamRevision: 1)
         }
@@ -470,14 +470,14 @@ struct AgentCoordinatorTests {
         // Deterministically enter suspended getTask() before switching A -> B (#16).
         let inFlightFetch = Task { try? await coord.fetchTask(taskId: "task_a_live") }
         var enteredIterator = enteredAStream.stream.makeAsyncIterator()
-        _ = await enteredIterator.next()
+        let releaseA = try #require(await enteredIterator.next())
 
         // Switch account A -> B while A is live: state & history must clear immediately.
         let transportB = ScriptedAgentTransport()
         account.switchAccount(to: "acct-b", transport: transportB)
         #expect(coord.activeTask == nil)
         #expect(coord.taskHistory.isEmpty)
-        releaseA.get()?.resume()
+        releaseA.resume()
         _ = await inFlightFetch.value
         #expect(coord.activeTask == nil)
         #expect(coord.taskHistory.isEmpty)
@@ -586,16 +586,14 @@ struct AgentCoordinatorTests {
         }
         let storeRace = FileAgentPendingRequestStore(fileURL: studio.directories.support.appending(path: "pending-race.json"))
         let transportRace = ScriptedAgentTransport()
-        let firstEntered = AsyncStream<Void>.makeStream()
-        let releaseFirst = Gate<CheckedContinuation<CreateTaskResponse, Error>?>(nil)
+        let firstEntered = AsyncStream<CheckedContinuation<CreateTaskResponse, Error>>.makeStream()
         let callCount = Gate(0)
         transportRace.createHandler = { _, _ in
             let n = callCount.get() + 1
             callCount.set(n)
             if n == 1 {
-                firstEntered.continuation.yield()
                 return try await withCheckedThrowingContinuation { cont in
-                    releaseFirst.set(cont)
+                    firstEntered.continuation.yield(cont)
                 }
             }
             return CreateTaskResponse(
@@ -612,14 +610,14 @@ struct AgentCoordinatorTests {
             try? await coordRace.startTask(projectID: projectID, files: ["adv/world.md": "# R"], capability: .generateOutline, goal: "Race", chapterPath: nil)
         }
         var iter = firstEntered.stream.makeAsyncIterator()
-        _ = await iter.next()
+        let releaseFirst = try #require(await iter.next())
 
         accountRace.switchAccount(to: "acct-b", transport: transportRace)
         accountRace.switchAccount(to: "acct-a", transport: transportRace)
         try await coordRace.retryPendingRequest()
         #expect(try storeRace.load(accountID: "acct-a", applicationID: "advjs-studio-ios")?.taskId == "task_default")
 
-        releaseFirst.get()?.resume(throwing: AgentError(code: .upstreamError, message: "late timeout", retryable: true, origin: .clientTransport))
+        releaseFirst.resume(throwing: AgentError(code: .upstreamError, message: "late timeout", retryable: true, origin: .clientTransport))
         await firstTask.value
         #expect(try storeRace.load(accountID: "acct-a", applicationID: "advjs-studio-ios")?.taskId == "task_default")
         #expect(coordRace.pendingRequest?.taskId == "task_default")
@@ -823,23 +821,14 @@ struct AgentCoordinatorTests {
         #expect(coord14.activeTask?.billingStatus == .released)
 
         // #7 Cancel invalidates overlapping recovery and blocks reattaching stream on rejected snapshot.
-        final class CancelGate<T>: @unchecked Sendable {
-            private let lock = NSLock()
-            private var value: T
-            init(_ value: T) { self.value = value }
-            func get() -> T { lock.withLock { value } }
-            func set(_ next: T) { lock.withLock { value = next } }
-        }
         let transport7 = ScriptedAgentTransport()
-        let cancelEntered = AsyncStream<Void>.makeStream()
-        let releaseCancel = CancelGate<CheckedContinuation<AgentTaskSnapshot, Error>?>(nil)
+        let cancelEntered = AsyncStream<CheckedContinuation<AgentTaskSnapshot, Error>>.makeStream()
         transport7.createHandler = { _, _ in
             CreateTaskResponse(taskId: "task_7", status: .queued, reservedMicroPoints: 100, eventsUrl: "/v2/ai/apps/advjs-studio-ios/tasks/task_7/events")
         }
-        transport7.cancelHandler = { id in
-            cancelEntered.continuation.yield()
-            return try await withCheckedThrowingContinuation { cont in
-                releaseCancel.set(cont)
+        transport7.cancelHandler = { _ in
+            try await withCheckedThrowingContinuation { cont in
+                cancelEntered.continuation.yield(cont)
             }
         }
         transport7.getTaskHandler = { id in
@@ -853,10 +842,10 @@ struct AgentCoordinatorTests {
         try await Task.sleep(for: .milliseconds(20))
         let cancelOp = Task { await coord7.cancelActiveTask() }
         var cancelIter = cancelEntered.stream.makeAsyncIterator()
-        _ = await cancelIter.next()
+        let releaseCancel = try #require(await cancelIter.next())
         // Attempt overlapping reconciliation while cancel RPC is suspended.
         await coord7.reconcileActiveTask()
-        releaseCancel.get()?.resume(returning: makeSnapshot(taskId: "task_7", projectId: projectP.uuidString, status: .cancelled, billingStatus: .released, streamText: "", streamRevision: 2))
+        releaseCancel.resume(returning: makeSnapshot(taskId: "task_7", projectId: projectP.uuidString, status: .cancelled, billingStatus: .released, streamText: "", streamRevision: 2))
         await cancelOp.value
         #expect(coord7.activeTask?.status == .cancelled)
         #expect(coord7.activeTask?.isStreaming == false)

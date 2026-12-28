@@ -75,7 +75,12 @@ private struct CoverInput: Encodable, Sendable {
     var path: String?
 }
 
-private struct CoverRead: Decodable, Sendable {
+private struct SceneImageInput: Encodable, Sendable {
+    let id: String
+    let files: [String: String]
+}
+
+private struct ImagePathResult: Decodable, Sendable {
     let path: String?
 }
 
@@ -101,9 +106,15 @@ extension ProjectSession {
         return path
     }
 
+    public func sceneImagePath(assetID: String) async throws -> String? {
+        guard let snapshot else { throw ProjectLibraryError.unavailable }
+        let input = SceneImageInput(id: assetID, files: snapshot.files)
+        return try await engine.call("project.sceneImage", input: input, as: ImagePathResult.self).path
+    }
+
     public func coverPath() async throws -> String? {
         let source = snapshot?.files[Self.gameSettingsPath]
-        return try await engine.call("project.readCover", input: CoverInput(source: source), as: CoverRead.self).path
+        return try await engine.call("project.readCover", input: CoverInput(source: source), as: ImagePathResult.self).path
     }
 
     public func setCover(_ path: String?) async throws {

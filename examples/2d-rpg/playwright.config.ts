@@ -11,9 +11,13 @@ export default defineConfig({
     { name: 'chromium', use: { browserName: 'chromium' } },
     { name: 'webkit', use: { browserName: 'webkit' } },
   ],
-  webServer: {
+  webServer: [{
     command: 'pnpm build && pnpm exec vite preview --host 127.0.0.1 --port 4358 --strictPort',
     url: baseURL,
     timeout: 120_000,
-  },
+  }, {
+    command: 'pnpm exec vite --host 127.0.0.1 --port 3358 --strictPort',
+    url: 'http://127.0.0.1:3358',
+    timeout: 120_000,
+  }],
 })

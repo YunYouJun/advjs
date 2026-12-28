@@ -14,6 +14,8 @@ import { consola } from 'consola'
 import { ref } from 'vue'
 
 export interface TachieState extends RuntimeTachieState {
+  /** A single speaker projected by the player, outside saved stage state. */
+  automatic?: boolean
   /**
    * 立绘状态
    * @description

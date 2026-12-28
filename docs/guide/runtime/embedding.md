@@ -2,6 +2,23 @@
 
 已有 Web 游戏可以只用 ADV.JS 执行对白、选择、条件和宿主活动，继续使用自己的场景、UI、输入和存档。以下示例覆盖构建时编译 `.adv.md`、SDK 按需打包、多剧本编排与加载，以及可复制的任务对白适配器。
 
+## 在普通网页插入试玩窗口
+
+直接嵌入完整游戏时，可以复用 Starter 的两个项目页面。先在仓库根目录运行 `pnpm demo`，在终端给出的地址打开 `/#/embed`。选择「手机」检查窄屏，或用「独立试玩」在新标签页从头开始。点击游戏后可用空格推进，焦点回到宿主网页后，键盘输入由宿主处理。
+
+「复制嵌入代码」会使用当前站点地址，保留部署子目录，去除查询参数。将以下示例中的路径替换为自己构建的 Starter 地址。宿主页面需要允许加载这个框架，游戏站点也要允许该宿主嵌入。
+
+```html
+<iframe
+  src="/starter/#/preview"
+  title="窗边的来信 · ADV.JS 试玩"
+  style="width: 100%; height: clamp(400px, 75dvh, 760px); border: 0"
+  allowfullscreen
+></iframe>
+```
+
+`demo/starter/pages/preview.vue` 使用 `persistence: false` 和 `isolated: true` 启动同一份三章剧情。快存和快读使用内存，刷新或关闭窗口后清空。可通过「直接开始」→「打开窗边的来信」检查跨章跳转。项目外壳位于 `demo/starter/pages/embed.vue`，独立入口和嵌入外壳均由示例项目提供。
+
 ## 可运行的 2D RPG 示例
 
 [《雾灯港》示例源码](https://github.com/YunYouJun/advjs/tree/main/examples/2d-rpg)演示了一次完整的异步宿主活动。在已安装依赖的 ADV.JS 仓库根目录运行以下命令。

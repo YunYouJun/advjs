@@ -1,6 +1,7 @@
 import { speak, useAdvContext, useSettingsStore } from '@advjs/client'
 import { resolveCharacterAvatar } from '@advjs/core'
 import { computed, shallowRef, unref, watch } from 'vue'
+import { dialogueSpeaker } from '../runtime/dialogue-speaker'
 
 export function useAdvDialogBox() {
   const { $adv } = useAdvContext()
@@ -41,9 +42,10 @@ export function useAdvDialogBox() {
 
   const curCharacter = computed(() => {
     const name = curDialog.value?.character ?? ''
-    return $adv.gameConfig.value.characters.find(character => (
-      character.id === name || character.name === name || character.aliases?.includes(name)
-    )) ?? (name ? { id: name, name } : undefined)
+    const node = $adv.store.current
+    if (node?.kind !== 'dialog' || node.data?.speakerId === 'narrator')
+      return
+    return dialogueSpeaker($adv.gameConfig.value.characters, node) ?? (name ? { id: name, name } : undefined)
   })
 
   const portrait = computed(() => resolveCharacterAvatar(
@@ -63,19 +65,10 @@ export function useAdvDialogBox() {
     return avatarUrl(legacyAvatar || resolveCharacterAvatar(curCharacter.value).src)
   })
 
-  const transitionFlag = shallowRef(true)
-  watch(() => curCharacter.value?.name, () => {
-    transitionFlag.value = false
-    setTimeout(() => {
-      transitionFlag.value = true
-    }, 1)
-  })
-
   const fontSizeClass = computed(() => `text-${settings.storage.text.curFontSize}`)
-  const showNextCursor = computed(() => {
-    const kind = $adv.store.current?.kind
-    return kind !== 'choices' && kind !== 'end'
-  })
+  const showNextCursor = computed(() => printed.value && !!curDialog.value
+    && $adv.store.state.status === 'playing'
+    && !$adv.$auto.enabled.value && !$adv.$auto.skipEnabled.value)
 
   return {
     animation,
@@ -88,6 +81,5 @@ export function useAdvDialogBox() {
     next,
     printed,
     showNextCursor,
-    transitionFlag,
   }
 }

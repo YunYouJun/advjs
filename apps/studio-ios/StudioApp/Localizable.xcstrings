@@ -653,6 +653,16 @@
         }
       }
     },
+    "Asset ID": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资源 ID"
+          }
+        }
+      }
+    },
     "Attack (ms)": {
       "localizations": {
         "zh-Hans": {
@@ -1193,6 +1203,26 @@
         }
       }
     },
+    "Character imported into this project.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角色已导入当前项目。"
+          }
+        }
+      }
+    },
+    "Character saved to your library.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角色已存入个人角色库。"
+          }
+        }
+      }
+    },
     "Characters": {
       "localizations": {
         "zh-Hans": {
@@ -1259,6 +1289,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法检查：读取不到游戏设置。"
+          }
+        }
+      }
+    },
+    "Check your connection and the character file, then try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查网络连接和角色文件后重试。"
           }
         }
       }
@@ -1835,6 +1875,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "跨越时空的对谈"
+          }
+        }
+      }
+    },
+    "Current Project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前项目"
           }
         }
       }
@@ -3263,6 +3313,16 @@
         }
       }
     },
+    "Library for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@的角色库"
+          }
+        }
+      }
+    },
     "License": {
       "localizations": {
         "zh-Hans": {
@@ -3409,6 +3469,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "本机数据已清除"
+          }
+        }
+      }
+    },
+    "Local Studio Server": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地 Studio 服务"
           }
         }
       }
@@ -3805,6 +3875,16 @@
         }
       }
     },
+    "My Characters": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "个人角色库"
+          }
+        }
+      }
+    },
     "My Visual Novel": {
       "localizations": {
         "zh-Hans": {
@@ -4151,6 +4231,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在线"
+          }
+        }
+      }
+    },
+    "Only the character Markdown is transferred. Portraits and audio stay in their projects.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存角色 Markdown 原文。立绘、语音等资源仍留在各自项目中。"
           }
         }
       }
@@ -4835,6 +4925,46 @@
         }
       }
     },
+    "Replace “%@” (%@) in this project?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用角色库的版本替换项目中的「%1$@」（%2$@）？"
+          }
+        }
+      }
+    },
+    "Replace “%@” (%@) in your library?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用当前项目的版本替换角色库中的「%1$@」（%2$@）？"
+          }
+        }
+      }
+    },
+    "Replace Character": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换角色"
+          }
+        }
+      }
+    },
+    "Resolve drafts or external changes before transferring this character.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先处理角色草稿或外部修改，再传输角色。"
+          }
+        }
+      }
+    },
     "RPG": {
       "localizations": {
         "zh-Hans": {
@@ -5503,6 +5633,16 @@
         }
       }
     },
+    "Save a project character to start your library.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存一个项目角色，就能在这里看到它。"
+          }
+        }
+      }
+    },
     "Save Game": {
       "localizations": {
         "zh-Hans": {
@@ -5611,6 +5751,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "请先保存章节，再绑定音乐。"
+          }
+        }
+      }
+    },
+    "Save to Library": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存入角色库"
           }
         }
       }
@@ -5925,12 +6075,32 @@
         }
       }
     },
+    "Sign in again to access your character library.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新登录后访问个人角色库。"
+          }
+        }
+      }
+    },
     "Sign In Required": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "需要登录"
+          }
+        }
+      }
+    },
+    "Sign in to use your personal character library across projects.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后可在不同项目中使用个人角色库。"
           }
         }
       }
@@ -6501,6 +6671,16 @@
         }
       }
     },
+    "Sync a project from Web Studio to see it here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Web Studio 同步项目后，就可以在这里下载工作副本。"
+          }
+        }
+      }
+    },
     "Sync Now": {
       "localizations": {
         "zh-Hans": {
@@ -7007,6 +7187,16 @@
         }
       }
     },
+    "This character changed elsewhere. Refresh the library and check the latest version.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角色已在其他设备或窗口上变更。请刷新角色库后核对。"
+          }
+        }
+      }
+    },
     "This file changed in another app while you were editing.": {
       "localizations": {
         "zh-Hans": {
@@ -7033,6 +7223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "此文件不是 ADV.JS 项目包（.advpkg.zip）。"
+          }
+        }
+      }
+    },
+    "This file is too large or your account storage is full.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件过大或账号空间已满。"
           }
         }
       }
@@ -7339,6 +7539,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "未指定"
+          }
+        }
+      }
+    },
+    "Update Library": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新角色库"
           }
         }
       }

@@ -8,6 +8,7 @@ import {
   planProjectContentImport,
   prepareCharacterVoiceBinding,
   PROJECT_CONTENT_LOCATIONS,
+  readLibraryCharacter,
   readProjectEntry,
   updateProjectEntry,
 } from '@advjs/core/project'
@@ -51,6 +52,7 @@ const authoring: Record<string, (input: Input) => unknown> = {
   },
   'authoring.voiceBinding': input => prepareCharacterVoiceBinding(requireString(input, 'locale'), requireString(input, 'provider'), requireObject(input, 'data')),
   'authoring.characterSummary': input => exportCharacterForAI(parseCharacterMd(requireString(input, 'source'))),
+  'authoring.libraryCharacter': input => readLibraryCharacter(requireString(input, 'source'), requireString(input, 'id')),
 }
 
 export const contentAuthoringOperations = Object.fromEntries(Object.entries(authoring).map(([operation, run]) => [

@@ -2,6 +2,8 @@ import { clearLegacyStudioAiCredentials } from '@advjs/agent'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
+import { createStudioSession, localStudioOrigin } from './auth/yunle-studio'
+import { studioIdentityInjectionKey } from './composables/useStudioIdentity'
 import i18n from './i18n'
 
 import router from './router'
@@ -10,9 +12,11 @@ import { useAuthStore } from './stores/useAuthStore'
 
 /* Capacitor native plugin initialization (Android shell) */
 import { initCapacitorPlugins } from './utils/capacitor'
+import { configureStudioCloudFiles } from './utils/cloudSync'
 
 /* Ensure IndexedDB is open (with auto-recovery) before mounting */
 import { dbReady } from './utils/db'
+import { studioLibraryKey } from './utils/studioLibrary'
 
 /* Telemetry (opt-in, default OFF) */
 
@@ -50,9 +54,32 @@ window.addEventListener('unhandledrejection', (event) => {
 
 async function bootstrap(): Promise<void> {
   await Promise.all([router.isReady(), dbReady])
-  useAuthStore(pinia).clearSession()
+  const auth = useAuthStore(pinia)
+  const origin = localStudioOrigin(import.meta.env.VITE_ADVJS_STUDIO_API_ORIGIN, location.hostname)
+  if (origin && canPersistSignIn()) {
+    const identity = createStudioSession(origin, auth)
+    app.provide(studioIdentityInjectionKey, identity)
+    app.provide(studioLibraryKey, identity.library)
+    configureStudioCloudFiles(identity.library)
+    const redirect = await identity.initialize()
+    if (redirect)
+      await router.replace(redirect)
+  }
+  else {
+    auth.clearSession()
+  }
   app.mount('#app')
   initCapacitorPlugins()
+}
+
+function canPersistSignIn() {
+  try {
+    return Boolean(window.sessionStorage)
+  }
+  catch {
+    // Sandboxed browsers may deny session storage. Local projects still work.
+    return false
+  }
 }
 
 void bootstrap()

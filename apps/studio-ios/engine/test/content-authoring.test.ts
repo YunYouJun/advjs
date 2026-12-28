@@ -10,6 +10,68 @@ async function result(operation: string, input: object) {
 }
 
 describe('native authoring and shared readers', () => {
+  it('opens Web Studio scene images from split catalogs in the form and native player', async () => {
+    const path = 'adv/scenes/pier.md'
+    const id = 'background/pier'
+    const files = {
+      'adv.config.json': '{"format":"adv-md","root":"adv"}',
+      'adv/chapters/start.adv.md': '> 船开了。',
+      [path]: '---\nid: pier\nname: 渡口\ntype: image\nassetId: background/pier\n---\n',
+      'adv/assets.json': JSON.stringify({
+        schemaVersion: 2,
+        id: 'ferry',
+        defaultProfile: 'remote',
+        profiles: {
+          remote: { provider: 'http', baseUrl: 'https://example.invalid/' },
+          local: { provider: 'project', root: 'adv/assets', fallback: 'remote' },
+        },
+        includes: ['assets/backgrounds.json'],
+      }),
+      'adv/assets/backgrounds.json': JSON.stringify({
+        schemaVersion: 2,
+        assets: [{ id, type: 'image', kind: 'background', path: 'pier.webp' }],
+      }),
+    }
+    const input = { kind: 'scene', path, source: files[path] }
+    const baseUrl = 'advjs-player://project/'
+    const player = await result('project.playerConfig', { files, baseUrl, native: true })
+    expect(player.diagnostics.filter((item: { severity: string }) => item.severity === 'error')).toEqual([])
+    expect(player.gameConfig.scenes).toContainEqual(expect.objectContaining({ id: 'pier', src: `${baseUrl}adv/assets/pier.webp` }))
+    expect(await result('project.sceneImage', { files, id })).toEqual({ path: 'adv/assets/pier.webp' })
+    expect(await result('project.sceneImage', { files, id: 'missing' })).toEqual({})
+    const renamed = await result('authoring.update', { ...input, data: { name: '小渡口' } })
+    expect(parseSceneMd(renamed.text)).toMatchObject({ name: '小渡口', assetId: id })
+    expect(renamed.text).not.toContain('src:')
+    const replaced = await result('authoring.update', { ...input, data: { src: 'adv/new.webp', assetId: null } })
+    expect(parseSceneMd(replaced.text).src).toBe('adv/new.webp')
+    expect(replaced.text).not.toContain('assetId:')
+    for (const asset of [{ state: 'rejected', path: 'pier.webp' }, { url: 'https://example.invalid/pier.webp' }, { path: '../pier.webp' }]) {
+      files['adv/assets/backgrounds.json'] = JSON.stringify({ schemaVersion: 2, assets: [{ id, type: 'image', kind: 'background', ...asset }] })
+      expect(await result('project.sceneImage', { files, id })).toEqual({})
+    }
+    expect(await result('project.sceneImage', { files: {}, id })).toEqual({})
+    const direct = await result('project.playerConfig', {
+      files: { ...files, [path]: replaced.text },
+      baseUrl,
+      native: true,
+    })
+    expect(direct.gameConfig.scenes).toContainEqual(expect.objectContaining({ id: 'pier', src: `${baseUrl}adv/new.webp` }))
+  })
+
+  it('validates a library source with the shared project rules and preserves its text', async () => {
+    const source = '---\nid: 梅\nname: 小梅\nfuture: true\n---\n\n## 笔记\n\n手写正文。\n'
+    expect(await result('authoring.libraryCharacter', { id: '梅', source })).toEqual({
+      name: '小梅',
+      id: '梅',
+      path: 'adv/characters/梅.character.md',
+      source,
+    })
+    for (const id of ['lin', '../梅']) {
+      const invalid = JSON.parse(await call('authoring.libraryCharacter', JSON.stringify({ id, source })))
+      expect(invalid).toMatchObject({ ok: false, error: { code: 'ENGINE_AUTHORING_INVALID' } })
+    }
+  })
+
   it('updates a display name over the existing source and leaves stable references intact', async () => {
     const source = '---\nid: lin\nname: 林\nfuture: { flags: [2, 3] }\n---\n\n## 外貌\n\n蓝衣。\n\n## 其他笔记\n\n手写正文 🌙\n'
     const path = 'adv/characters/import-origin.character.md'

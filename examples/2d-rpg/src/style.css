@@ -309,9 +309,22 @@ h2 {
 #instructions p + p {
   margin-top: 10px;
 }
-#instructions p:last-child {
+#instructions p:last-of-type {
   color: #ddcdb9;
   font-size: 15px;
+}
+#instructions label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 9px;
+  cursor: pointer;
+  color: var(--cream);
+}
+#instructions input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--cream);
 }
 #notice {
   pointer-events: none;

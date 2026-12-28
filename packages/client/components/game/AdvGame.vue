@@ -24,7 +24,9 @@ const props = withDefaults(defineProps<{
   frontmatter?: AdvConfig
   /** Restrict shortcuts to the game's focus when embedded in an authoring surface. */
   keyControls?: 'page' | 'focus' | false
-}>(), { keyControls: 'page' })
+  /** In-memory embeds must allow the host page to close without a game prompt. */
+  warnBeforeUnload?: boolean
+}>(), { keyControls: 'page', warnBeforeUnload: true })
 
 defineSlots<{
   default?: () => VNodeChild
@@ -41,7 +43,7 @@ const showsDialog = computed(() => (
 ))
 
 // 添加提示，防止意外退出
-if (!import.meta.env.DEV && typeof __DEV__ !== 'undefined' && !__DEV__)
+if (props.warnBeforeUnload && !import.meta.env.DEV && typeof __DEV__ !== 'undefined' && !__DEV__)
   useBeforeUnload()
 
 const app = useAppStore()

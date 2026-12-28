@@ -139,7 +139,7 @@ export function setupAdvContext(ctx: {
       // Update the read flag before publishing the node to synchronous skip watchers.
       advContext?.readLog?.capture(state, { restored })
       store.$syncRuntime(state, current, program)
-      syncRuntimePresentation(state, ctx.gameConfig.value, ADV_RUNTIME)
+      syncRuntimePresentation(state, ctx.gameConfig.value, ADV_RUNTIME, current, program)
       const historical = restored || effects.some(effect => effect.type === 'runtime.forward')
       if (recording && !historical && advContext?.progression) {
         try {

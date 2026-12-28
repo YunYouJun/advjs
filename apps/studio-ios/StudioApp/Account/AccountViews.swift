@@ -92,9 +92,14 @@ struct CloudSyncSettingsView: View {
                 Button("Test Cloud Connection") {
                     run {
                         let health = try await model.account.cloudSync.testConnection()
-                        let bucket = health.bucket ?? "advjs"
-                        let region = health.region ?? "ap-shanghai"
-                        healthStatus = "\(bucket) (\(region))"
+                        if model.account.studioLibrary != nil {
+                            healthStatus = String(localized: "Local Studio Server")
+                        }
+                        else {
+                            let bucket = health.bucket ?? "advjs"
+                            let region = health.region ?? "ap-shanghai"
+                            healthStatus = "\(bucket) (\(region))"
+                        }
                     }
                 }
                 .disabled(!model.account.isSignedIn || isWorking)
@@ -118,7 +123,9 @@ struct CloudSyncSettingsView: View {
                     ContentUnavailableView(
                         "No Cloud Projects",
                         systemImage: "icloud",
-                        description: Text("Sync a local project to back it up to CloudBase storage.")
+                        description: model.account.studioLibrary != nil
+                            ? Text("Sync a project from Web Studio to see it here.")
+                            : Text("Sync a local project to back it up to CloudBase storage.")
                     )
                 }
                 else {

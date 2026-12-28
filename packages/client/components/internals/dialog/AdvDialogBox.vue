@@ -6,6 +6,7 @@ import { useElementSize } from '@vueuse/core'
 import { computed, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue'
 import { useAdvDialogBox } from '../../../composables/useAdvDialogBox'
 import { useAdvAdvanceHandler } from '../../../composables/useAdvKeys'
+import { useAdvMotionPreference } from '../../../composables/useAdvMotionPreference'
 import { nextReadingPage } from '../../../utils/reading-page'
 import AdvAvatarImage from '../../adv/AdvAvatarImage.vue'
 
@@ -18,6 +19,7 @@ const emit = defineEmits<{ resize: [height: number] }>()
 const { $adv } = useAdvContext()
 
 const settings = useSettingsStore()
+const motion = useAdvMotionPreference()
 const app = useAppStore()
 function openGlossary(reference: GlossaryReference) {
   app.glossaryTerm = reference
@@ -36,7 +38,6 @@ const {
   characterDefaultAvatar,
   printed,
   animation,
-  transitionFlag,
   fontSizeClass,
   showNextCursor,
   curDialog,
@@ -45,6 +46,16 @@ const box = useTemplateRef<HTMLElement>('box')
 const content = useTemplateRef<HTMLElement>('content')
 const { height } = useElementSize(box, undefined, { box: 'border-box' })
 watch(height, value => emit('resize', value))
+const readingArea = useElementSize(content)
+watch([readingArea.width, readingArea.height], () => {
+  // After rotation the old pixel offset may cut the first and last lines in half.
+  const el = content.value
+  if (!el?.scrollTop)
+    return
+  const line = Number.parseFloat(getComputedStyle(el).lineHeight)
+  if (line > 0)
+    el.scrollTop = Math.floor((el.scrollTop + 1) / line) * line
+}, { flush: 'post' })
 
 function nextPage() {
   return nextReadingPage(content.value)
@@ -95,11 +106,7 @@ const curWords = computed(() => {
           <span class="dialog-name">{{ curCharacter.name }}</span>
         </div>
       </template>
-      <template v-else>
-        <Transition name="fade">
-          <span v-if="transitionFlag" class="dialog-name">{{ curCharacter.name }}</span>
-        </Transition>
-      </template>
+      <span v-else class="dialog-name">{{ curCharacter.name }}</span>
     </div>
     <div
       ref="content"
@@ -117,13 +124,16 @@ const curWords = computed(() => {
         @glossary="openGlossary"
         @end="$adv.$auto.notifyPrintDone(nextPage)"
       />
-      <span
-        v-if="showNextCursor"
-        class="typed-cursor"
-      >
-        ▼
-      </span>
     </div>
+    <svg
+      v-if="showNextCursor"
+      class="typed-cursor"
+      :data-motion="motion"
+      aria-hidden="true" focusable="false"
+      viewBox="0 0 18 12"
+    >
+      <path d="M2 2.5 9 9.5 16 2.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+    </svg>
   </div>
 </template>
 
@@ -208,7 +218,30 @@ const curWords = computed(() => {
   }
 
   .typed-cursor {
-    bottom: var(--adv-dialog-footer-space);
+    position: absolute;
+    right: max(5px, calc((var(--adv-dialog-padding-inline) - 1em) / 2));
+    bottom: calc(var(--adv-dialog-footer-space) + 0.3em);
+    width: 1em;
+    height: 0.67em;
+    font-size: clamp(14px, 0.85em, 21px);
+    color: var(--adv-dialog-color, white);
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
+    pointer-events: none;
+
+    &[data-motion='full'] {
+      animation: adv-dialog-continue 1.5s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes adv-dialog-continue {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(0.15em);
   }
 }
 
@@ -298,7 +331,7 @@ const curWords = computed(() => {
   }
 
   .typed-cursor {
-    right: 14px;
+    right: 8px;
     font-size: 14px;
   }
 }

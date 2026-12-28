@@ -43,6 +43,24 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+it('shows a single noninteractive advance hint only after printing and while waiting for a player', async () => {
+  wrapper = mount(AdvDialogBox, { props: { node: current.value! }, global: { components: { PrintWords } } })
+  const visible = () => wrapper.find('.typed-cursor').exists()
+  expect(visible()).toBe(false)
+  await vi.advanceTimersByTimeAsync(100)
+  expect(wrapper.get('svg.typed-cursor').attributes('aria-hidden')).toBe('true')
+  expect(wrapper.find('.dialog-content .typed-cursor').exists()).toBe(false)
+  adv.$auto.toggle()
+  await nextTick()
+  expect(visible()).toBe(false)
+  adv.$auto.stop()
+  await nextTick()
+  expect(visible()).toBe(true)
+  current.value = { id: 'question', kind: 'choices', data: { options: [] } }
+  await nextTick()
+  expect(visible()).toBe(false)
+})
+
 it.each(['line', 'another-line'])('restarts identical text after restoring node %s and completes playback again', async (id) => {
   wrapper = mount(AdvDialogBox, { props: { node: current.value! }, global: { components: { PrintWords } } })
   const original = wrapper.getComponent(PrintWords)

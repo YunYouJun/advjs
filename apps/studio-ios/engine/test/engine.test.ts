@@ -27,6 +27,7 @@ const EXPECTED_OPERATIONS = [
   'authoring.characterSummary',
   'authoring.create',
   'authoring.import',
+  'authoring.libraryCharacter',
   'authoring.list',
   'authoring.read',
   'authoring.update',
@@ -53,6 +54,7 @@ const EXPECTED_OPERATIONS = [
   'project.playerConfig',
   'project.readCover',
   'project.reviewStoryProposal',
+  'project.sceneImage',
   'project.setCover',
   'project.slug',
   'project.storyNodeContext',
@@ -185,6 +187,13 @@ describe('engine bundle', () => {
 })
 
 describe('engine contract', () => {
+  it('resolves an image through a split project catalog without a URL global', () => {
+    expect(JSON.parse(expected['image:round-trip'])).toMatchObject({
+      ok: true,
+      result: { path: 'adv/assets/characters/xiaoyun.webp' },
+    })
+  })
+
   it('publishes a stable, versioned operation list', () => {
     const info = JSON.parse(expected.info)
     expect(info).toEqual({
@@ -202,10 +211,14 @@ describe('engine contract', () => {
   })
 
   it('reports errors with stable codes only', () => {
+    for (const name of ['error:audio-kind-missing', 'error:audio-kind-unknown'])
+      expect(JSON.parse(expected[name]).error.field).toBe('metadata.kind')
     const codes = Object.fromEntries(cases
       .filter(item => item.name.startsWith('error:'))
       .map(item => [item.name, JSON.parse(expected[item.name]).error.code]))
     expect(codes).toEqual({
+      'error:audio-kind-missing': 'ENGINE_AUDIO_INVALID',
+      'error:audio-kind-unknown': 'ENGINE_AUDIO_INVALID',
       'error:unknown-operation': 'ENGINE_UNKNOWN_OPERATION',
       'error:prototype-operation': 'ENGINE_UNKNOWN_OPERATION',
       'error:invalid-json': 'ENGINE_INVALID_JSON',

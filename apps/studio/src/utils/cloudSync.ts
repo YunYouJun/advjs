@@ -1,4 +1,5 @@
 import type { IFileSystem } from './fs'
+import type { StudioLibrary } from './studioLibrary'
 import type { RemoteApp } from '@/types/remote'
 
 /** Cloud sync utilities backed by the authenticated AdvJS asset authority. */
@@ -19,6 +20,7 @@ export interface SyncResult {
 }
 
 export interface CloudFileInfo {
+  sha256?: string
   contentType?: string
   key: string
   lastModified: string
@@ -217,7 +219,13 @@ function inferContentType(key: string, content: Blob | string): string {
     : 'application/octet-stream')
 }
 
-/** Installs the single CloudBase app used by all managed asset calls. */
+let studioFiles: StudioLibrary | undefined
+
+export function configureStudioCloudFiles(library: StudioLibrary | undefined) {
+  studioFiles = library
+}
+
+/** Legacy adapter for existing hosts. */
 export function configureManagedCloudSync(app: RemoteApp): void {
   managedCloudApp = app
 }
@@ -239,6 +247,8 @@ async function callAssets(data: Record<string, unknown>): Promise<AssetFunctionE
 
 /** Checks the authenticated managed-storage authority. */
 export async function testConnection(_config: CosConfig): Promise<boolean> {
+  if (studioFiles)
+    return Boolean((await studioFiles.health()).uid)
   await callAssets({ action: 'health' })
   return true
 }
@@ -251,6 +261,10 @@ export async function uploadToCloud(
 ): Promise<void> {
   const contentType = inferContentType(key, content)
   const body = content instanceof Blob ? content : new Blob([content], { type: contentType })
+  if (studioFiles) {
+    await studioFiles.upload(key, body, contentType)
+    return
+  }
   const reservation = await callAssets({
     action: 'reserveUpload',
     bytes: body.size,
@@ -274,6 +288,8 @@ export async function downloadBlobFromCloud(
   _config: CosConfig,
   key: string,
 ): Promise<Blob> {
+  if (studioFiles)
+    return studioFiles.download(key)
   const result = await callAssets({ action: 'createPreview', key })
   if (!result.preview)
     throw new Error('AdvJS asset service did not return a download capability.')
@@ -296,6 +312,8 @@ export async function deleteFromCloud(
   _config: CosConfig,
   key: string,
 ): Promise<void> {
+  if (studioFiles)
+    return studioFiles.deleteFile(key)
   await callAssets({ action: 'deleteAsset', key })
 }
 
@@ -312,6 +330,8 @@ export async function listCloudFilesDetailed(
   _config: CosConfig,
   prefix: string,
 ): Promise<CloudFileInfo[]> {
+  if (studioFiles)
+    return studioFiles.listFiles(prefix)
   return (await callAssets({ action: 'listFiles', prefix })).files ?? []
 }
 

@@ -530,6 +530,7 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
       collapsed: true,
       items: [
         { text: '介绍', link: '/guide/studio/' },
+        { text: '个人角色库与场景图片', link: '/guide/studio/personal-library' },
         { text: '技术架构', link: '/guide/studio/architecture' },
         { text: '开发路线', link: '/guide/studio/roadmap' },
         { text: 'Studio 托管 AI', link: '/guide/studio/ai-service' },

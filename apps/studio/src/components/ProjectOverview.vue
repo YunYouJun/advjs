@@ -13,7 +13,7 @@ import { useProjectContent } from '../composables/useProjectContent'
 import { useProjectDescription } from '../composables/useProjectDescription'
 import { downloadBlob, exportProject } from '../composables/useProjectExport'
 import { buildStandaloneBundle } from '../composables/useStandaloneBuild'
-import { showToast } from '../composables/useStudioOverlay'
+import { showAlert, showToast } from '../composables/useStudioOverlay'
 import { useManagedAgentStore } from '../stores/useManagedAgentStore'
 import { useStudioStore } from '../stores/useStudioStore'
 import { useWorldEventStore } from '../stores/useWorldEventStore'
@@ -65,7 +65,8 @@ const {
   syncStatus,
   isSyncing,
   lastSyncTime,
-  isCosConfigured,
+  canSyncProject,
+  privateFiles,
   performSync,
   pendingConflicts,
   resolveConflicts,
@@ -86,13 +87,23 @@ const syncIcon = computed<StudioIconKey>(() => {
 })
 
 async function handleSync() {
-  if (!isCosConfigured()) {
+  if (!canSyncProject()) {
     showToast({
-      message: t('projectSettings.noSyncConfig'),
+      message: t(privateFiles ? 'settings.managedStorageLogin' : 'projectSettings.noSyncConfig'),
       duration: 2000,
       position: 'top',
     })
     return
+  }
+  if (privateFiles) {
+    const project = studioStore.currentProject
+    const { role } = await showAlert({
+      header: t('me.cloudSync'),
+      message: t('assetStorage.syncConfirm', { project: project?.name }),
+      buttons: [{ text: t('common.cancel'), role: 'cancel' }, { text: t('common.confirm'), role: 'confirm' }],
+    })
+    if (role !== 'confirm' || project !== studioStore.currentProject)
+      return
   }
   const { uploaded, downloaded, conflicts } = await performSync()
   // Conflicts → open the SyncConflictModal so the user picks per-file. The

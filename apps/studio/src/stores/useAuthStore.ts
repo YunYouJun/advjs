@@ -6,20 +6,21 @@ import { getCloudbaseResponseError, readAuthenticatedCloudbaseSession } from '..
 const LEGACY_LOGIN_STATE_KEY = 'advjs-studio:loginState'
 
 /**
- * CloudBase session view for ADV.JS Studio.
+ * Verified session view for ADV.JS Studio.
  *
  * The SDK's persistent session is the storage source; this store only mirrors
  * a verified, non-anonymous getSession() result for reactive UI consumers.
  */
 export const useAuthStore = defineStore('auth', () => {
   const session = ref<AuthenticatedCloudbaseSession>()
+  const platformAccount = ref(false)
   const userInfo = ref<CloudbaseV3User>()
   const isRestoring = ref(true)
   const authError = ref<string>()
   let generation = 0
 
   const userId = computed(() => userInfo.value?.id)
-  const isLoggedIn = computed(() => Boolean(session.value && userId.value))
+  const isLoggedIn = computed(() => Boolean((session.value || platformAccount.value) && userId.value))
 
   const displayName = computed(() => {
     return userInfo.value?.user_metadata?.nickName
@@ -46,8 +47,19 @@ export const useAuthStore = defineStore('auth', () => {
   })
 
   function resetSession(): void {
+    platformAccount.value = false
     session.value = undefined
     userInfo.value = undefined
+  }
+
+  /** Keep platform tokens in the SDK. Only the verified display profile is reactive. */
+  function setPlatformUser(profile: CloudbaseV3User) {
+    generation++
+    session.value = undefined
+    isRestoring.value = false
+    authError.value = undefined
+    platformAccount.value = true
+    userInfo.value = profile
   }
 
   function clearSession(): void {
@@ -131,6 +143,7 @@ export const useAuthStore = defineStore('auth', () => {
     avatarUrl,
     maskedPhone,
     clearSession,
+    setPlatformUser,
     setAuthError,
     restoreSession,
     logout,

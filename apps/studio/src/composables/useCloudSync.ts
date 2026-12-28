@@ -1,6 +1,6 @@
 import type { ConflictFile, CosConfig } from '../utils/cloudSync'
 import type { CloudSyncSnapshot } from '../utils/cloudSyncWorkspace'
-import { onUnmounted, ref, watch } from 'vue'
+import { inject, onUnmounted, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/useAuthStore'
 import { useSettingsStore } from '../stores/useSettingsStore'
 import { useStudioStore } from '../stores/useStudioStore'
@@ -12,6 +12,7 @@ import {
 } from '../utils/cloudSync'
 import { createCloudSyncWorkspace, isCloudSyncPath } from '../utils/cloudSyncWorkspace'
 import { isTextFile } from '../utils/fs'
+import { projectFilePrefix, studioLibraryKey } from '../utils/studioLibrary'
 import { useProjectContent } from './useProjectContent'
 
 export type SyncStatus = 'idle' | 'syncing' | 'success' | 'failed'
@@ -24,6 +25,7 @@ export function useCloudSync() {
   const studioStore = useStudioStore()
   const authStore = useAuthStore()
   const projectContent = useProjectContent()
+  const library = inject(studioLibraryKey, null)
   let scopeEpoch = 0
   let disposed = false
   let saveSequence = 0
@@ -55,7 +57,12 @@ export function useCloudSync() {
    */
   function isCosConfigured(): boolean {
     const { bucket, region } = settingsStore.cos
-    return !!(bucket && region)
+    // An account sign-in must not enable legacy automatic uploads.
+    return !library && !!(bucket && region)
+  }
+
+  function canSyncProject(): boolean {
+    return library ? authStore.isLoggedIn : isCosConfigured()
   }
 
   /**
@@ -170,14 +177,13 @@ export function useCloudSync() {
     if (isSyncing.value || result.conflicts)
       return result
     const project = studioStore.currentProject
-    if (!project || !isCosConfigured())
+    if (!project || !canSyncProject())
       return result
 
     const epoch = scopeEpoch
     const projectId = project.projectId
     const startedAt = Date.now()
     const config = getCosConfig()
-    const prefix = project.cosPrefix || `${project.name}/`
     const assertScope = () => {
       if (disposed || epoch !== scopeEpoch)
         throw new Error('ADV_STUDIO_SYNC_SCOPE_CHANGED')
@@ -185,6 +191,7 @@ export function useCloudSync() {
     isSyncing.value = true
     syncStatus.value = 'syncing'
     try {
+      const prefix = library ? projectFilePrefix(project) : project.cosPrefix || `${project.name}/`
       await projectContent.whenReady()
       assertScope()
       const fs = projectContent.getFs()
@@ -198,6 +205,7 @@ export function useCloudSync() {
       const workspace = createCloudSyncWorkspace(fs, assertCurrent)
       const expected = await workspace.capture()
       const cloudPaths = new Map<string, number>()
+      const hashes = new Map<string, string>()
       const context: ConflictContext = { config, prefix, projectId, startedAt, cloudMtimes: cloudPaths, workspace, expected, assertCurrent, hadFailures: false }
       const cloudFiles = await listCloudFilesDetailed(config, prefix)
       assertCurrent()
@@ -211,6 +219,8 @@ export function useCloudSync() {
           continue
         }
         cloudPaths.set(path, mtime)
+        if (file.sha256)
+          hashes.set(path, file.sha256)
       }
       const localPaths = new Map([...expected].map(([path, file]) => [path, file.lastModified.getTime()]))
       const candidates = classifySyncCandidates({ localPaths, cloudPaths, baselineMs: project.syncedAt })
@@ -218,6 +228,10 @@ export function useCloudSync() {
       const conflicts = new Map<string, Blob>()
       for (const candidate of candidates) {
         assertCurrent()
+        // Local timestamps can belong to another device or account. Without a
+        // shared ancestor, identical bytes are safe and differences need review.
+        if (library && expected.has(candidate.path) && cloudPaths.has(candidate.path))
+          candidate.decision = expected.get(candidate.path)!.digest === hashes.get(candidate.path) ? 'noop' : 'conflict'
         try {
           if (candidate.decision === 'upload') {
             await workspace.check(expected)
@@ -452,6 +466,8 @@ export function useCloudSync() {
     dismissConflicts,
 
     // Utils
+    canSyncProject,
+    privateFiles: Boolean(library),
     isCosConfigured,
   }
 }

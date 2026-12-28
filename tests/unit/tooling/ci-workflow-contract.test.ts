@@ -219,12 +219,17 @@ describe('github Actions launch baseline', () => {
       path: 'apps/studio-ios',
     })
     const buildCommands = runCommands(build)
-    expect(buildCommands).toContain('rm -f build/DerivedData/Build/Products/*.xctestrun')
+    const clean = buildCommands.find(command => command.includes('rm -f build/DerivedData/Build/Products/*.xctestrun'))!
+    expect(clean).toContain('Debug-iphonesimulator/StudioApp.app{,.dSYM}')
     const phoneBuild = buildCommands.find(command => command.includes('xcodebuild build-for-testing') && command.includes('-scheme StudioApp') && command.includes('generic/platform=iOS Simulator'))!
     const kitBuild = buildCommands.find(command => command.includes('xcodebuild build-for-testing') && command.includes('-scheme StudioKit') && command.includes('generic/platform=iOS Simulator'))!
     const bundleSize = buildCommands.find(command => command.includes('StudioApp.app') && command.includes('du -sk') && command.includes('51200'))!
-    expectCommandBefore(build, 'rm -f build/DerivedData/Build/Products/*.xctestrun', phoneBuild)
+    expectCommandBefore(build, clean, phoneBuild)
     expectCommandBefore(build, phoneBuild, bundleSize)
+    expect(phoneBuild).toContain('DEBUG_INFORMATION_FORMAT=dwarf-with-dsym')
+    expect(bundleSize).toContain('codesign --verify "$APP_BUNDLE"')
+    expect(bundleSize).toContain('cmp "$RUNNER_TEMP/host-exports" -')
+    expect(bundleSize).toContain('xcrun dwarfdump --uuid "$DSYM"')
     expect(kitBuild).toBeDefined()
     expect(build.steps.find(step => step.uses === 'actions/upload-artifact@v7')?.with?.name).toBe('studio-ios-products')
 
@@ -246,6 +251,16 @@ describe('github Actions launch baseline', () => {
     const unitUpload = unit.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'))!
     expect(unitUpload.with?.name).toBe('studio-ios-unit')
     expect(unitUpload.with?.overwrite).toBe(true)
+
+    expect(ios.on.workflow_dispatch?.inputs?.['run-library-tests']).toMatchObject({ type: 'boolean', default: false })
+    const library = ios.jobs['studio-ios-library']
+    expect(library.if).toBe('inputs.run-library-tests')
+    expect(library.needs).toBe('studio-ios-build')
+    expect(library.strategy?.matrix?.family).toContain('inputs.run-ipad')
+    const libraryTests = runCommands(library).find(command => command.includes('scripts/character-library-fixture.mjs xcodebuild'))!
+    expect(libraryTests).toContain('-only-testing:StudioAppUITests/CharacterLibraryUITests')
+    expect(libraryTests).toContain('-only-testing:StudioAppTests/CharacterLibraryWindowTests')
+    expect(libraryTests).toContain('-parallel-testing-enabled NO')
 
     const shards = ios.jobs['studio-ios-ui']
     expect(shards.needs).toEqual(['studio-ios-inputs', 'studio-ios-build'])
