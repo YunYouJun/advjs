@@ -35,14 +35,23 @@ final class AccountController: AgentAccountContext {
         let isUITesting = arguments.contains("-studioUITesting")
         let useMocks = isUITesting && arguments.contains("-studioMockAccount")
         self.isUITestMode = useMocks
-        #if DEBUG
-        let library = useMocks ? nil : StudioLibraryClient(
-            localOrigin: ProcessInfo.processInfo.environment["ADVJS_STUDIO_API_ORIGIN"],
-            ephemeral: isUITesting
-        )
-        #else
-        let library: StudioLibraryClient? = nil
-        #endif
+        let library: StudioLibraryClient?
+        if useMocks {
+            library = nil
+        }
+        else {
+            #if DEBUG
+            if let override = ProcessInfo.processInfo.environment["ADVJS_STUDIO_API_ORIGIN"] {
+                // A malformed local setting must never send test data to production.
+                library = StudioLibraryClient(localOrigin: override, ephemeral: isUITesting)
+            }
+            else {
+                library = .production(ephemeral: isUITesting)
+            }
+            #else
+            library = .production()
+            #endif
+        }
         self.studioLibrary = library
 
         if useMocks {
@@ -73,7 +82,7 @@ final class AccountController: AgentAccountContext {
             self.community = UITestMockCommunityService(isSignedIn: true)
         }
         else {
-            // Keep the local issuer separate from the production account and agent.
+            // The private Studio library grant cannot be used for AI or community requests.
             let vault: any SessionVault = isUITesting || library != nil ? InMemorySessionVault() : KeychainVault(configuration: config)
             let realAccount = YunleAccount(configuration: config, vault: vault)
             let client = ManagedAgentClient(

@@ -23,28 +23,40 @@ public struct LibraryCharacterFile: Decodable, Sendable {
     public let source: String
 }
 
-/// The local API and the browser client use the same account-scoped endpoints.
+/// Native and Web Studio use the same account-scoped endpoints.
 /// The SDK owns all tokens, including rotation and restoration from the Keychain.
 public final class StudioLibraryClient: CloudAssetsService, Sendable {
     private let origin: URL
     private let auth: YunleAuthClient
 
-    public init?(localOrigin: String?, ephemeral: Bool = false) {
+    public var isLocal: Bool { origin != Self.apiOrigin }
+    private static let apiOrigin = URL(string: "https://api.yunle.fun")!
+
+    public static func production(ephemeral: Bool = false) -> StudioLibraryClient {
+        StudioLibraryClient(origin: apiOrigin, ephemeral: ephemeral)
+    }
+
+    public convenience init?(localOrigin: String?, ephemeral: Bool = false) {
         guard let raw = localOrigin,
               let url = URL(string: raw),
               let host = url.host, ["127.0.0.1", "localhost"].contains(host),
               let scheme = url.scheme, ["http", "https"].contains(scheme),
               raw == "\(scheme)://\(host)" + (url.port.map { ":\($0)" } ?? "")
         else { return nil }
-        origin = url
+        self.init(origin: url, ephemeral: ephemeral)
+    }
+
+    private init(origin: URL, ephemeral: Bool) {
+        self.origin = origin
+        let local = origin != Self.apiOrigin
         let config = YunleAuthConfig(
-            issuerURL: "\(raw)/api/auth",
+            issuerURL: local ? "\(origin.absoluteString)/api/auth" : "https://auth.yunle.fun/api/auth",
             clientID: "advjs-studio-ios",
             redirect: .customScheme(scheme: "org.advjs.studio", path: "/oauth/callback"),
-            resource: "https://api.yunle.fun",
+            resource: local ? "https://api.yunle.fun" : "https://advjs-api.yunle.fun",
             scopes: ["openid", "profile", "offline_access"],
-            storageNamespace: "studio-library-\(raw)",
-            allowLocalhostHttp: true
+            storageNamespace: "studio-library-\(origin.absoluteString)",
+            allowLocalhostHttp: local
         )
         auth = YunleAuthClient(
             config: config,

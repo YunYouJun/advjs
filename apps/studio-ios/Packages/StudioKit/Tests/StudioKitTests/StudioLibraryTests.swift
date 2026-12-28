@@ -28,6 +28,36 @@ struct StudioLibraryTests {
         }
     }
 
+    @Test("Production uses the registered callback and a Studio-only resource")
+    func productionAuthorization() async throws {
+        let client = StudioLibraryClient.production(ephemeral: true)
+        #expect(!client.isLocal)
+        #expect(try await client.restoreSession() == .signedOut)
+        var inspected = false
+        do {
+            _ = try await client.signIn { request in
+                let url = request.authorizationURL
+                #expect(url.scheme == "https")
+                #expect(url.host == "auth.yunle.fun")
+                #expect(url.path == "/api/auth/oauth2/authorize")
+                let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+                func field(_ name: String) -> String? { items.first { $0.name == name }?.value }
+                #expect(field("client_id") == "advjs-studio-ios")
+                #expect(field("redirect_uri") == "org.advjs.studio:/oauth/callback")
+                #expect(field("resource") == "https://advjs-api.yunle.fun")
+                #expect(field("code_challenge_method") == "S256")
+                #expect(Set((field("scope") ?? "").split(separator: " ")) == ["openid", "profile", "offline_access"])
+                inspected = true
+                throw IdentityError.cancelled
+            }
+            Issue.record("Unexpected sign-in without a callback")
+        }
+        catch {
+            #expect(inspected)
+        }
+        #expect(try await client.restoreSession() == .signedOut)
+    }
+
     @Test("Import keeps author bytes, rejects invalid identity and respects unsaved work")
     func importAndEdit() async throws {
         let studio = try TemporaryStudio()
