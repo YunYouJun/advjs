@@ -92,8 +92,10 @@ struct CloudSyncSettingsView: View {
                 Button("Test Cloud Connection") {
                     run {
                         let health = try await model.account.cloudSync.testConnection()
-                        if model.account.studioLibrary != nil {
-                            healthStatus = String(localized: "Local Studio Server")
+                        if let library = model.account.studioLibrary {
+                            healthStatus = library.isLocal
+                                ? String(localized: "Local Studio Server")
+                                : String(localized: "YunleFun Private Storage")
                         }
                         else {
                             let bucket = health.bucket ?? "advjs"

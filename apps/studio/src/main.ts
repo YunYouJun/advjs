@@ -2,7 +2,7 @@ import { clearLegacyStudioAiCredentials } from '@advjs/agent'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
-import { createStudioSession, localStudioOrigin } from './auth/yunle-studio'
+import { createStudioSession, resolveStudioService } from './auth/yunle-studio'
 import { studioIdentityInjectionKey } from './composables/useStudioIdentity'
 import i18n from './i18n'
 
@@ -55,9 +55,9 @@ window.addEventListener('unhandledrejection', (event) => {
 async function bootstrap(): Promise<void> {
   await Promise.all([router.isReady(), dbReady])
   const auth = useAuthStore(pinia)
-  const origin = localStudioOrigin(import.meta.env.VITE_ADVJS_STUDIO_API_ORIGIN, location.hostname)
-  if (origin && canPersistSignIn()) {
-    const identity = createStudioSession(origin, auth)
+  const service = resolveStudioService(location.origin, import.meta.env.VITE_ADVJS_STUDIO_API_ORIGIN)
+  if (service && canPersistSignIn()) {
+    const identity = createStudioSession(service, auth)
     app.provide(studioIdentityInjectionKey, identity)
     app.provide(studioLibraryKey, identity.library)
     configureStudioCloudFiles(identity.library)

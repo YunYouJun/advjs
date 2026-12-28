@@ -3473,6 +3473,16 @@
         }
       }
     },
+    "YunleFun Private Storage": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云乐坊私有存储"
+          }
+        }
+      }
+    },
     "Local Studio Server": {
       "localizations": {
         "zh-Hans": {
