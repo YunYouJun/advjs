@@ -668,6 +668,7 @@
   },
   "characters": {
     "title": "角色",
+    "draftFound": "有一份未保存的角色草稿",
     "confirmDelete": "确定删除角色「{name}」？此操作不可撤销。",
     "emptySearch": "没有匹配的角色",
     "chatWithCharacter": "与{name}对话",

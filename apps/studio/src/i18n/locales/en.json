@@ -668,6 +668,7 @@
   },
   "characters": {
     "title": "Characters",
+    "draftFound": "You have an unsaved character draft.",
     "confirmDelete": "Delete character \"{name}\"? This cannot be undone.",
     "emptySearch": "No characters match your search",
     "chatWithCharacter": "Chat with {name}",

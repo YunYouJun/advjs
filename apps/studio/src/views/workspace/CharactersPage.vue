@@ -237,7 +237,7 @@ async function handleExportCSV() {
       <!-- Draft restore banner -->
       <DraftRestoreBanner
         v-if="characterEditor.hasDraft.value"
-        :message="t('contentEditor.draftFound', { type: t('contentEditor.createCharacter') })"
+        :message="t('characters.draftFound')"
         @restore="characterEditor.restoreDraft()"
         @discard="characterEditor.clearDraft()"
       />
