@@ -92,6 +92,7 @@ export default async function createViteConfig({ command }: { command: 'serve' |
     path.join(import.meta.dirname, '../../themes/theme-default/components'),
   ]
 
+  const callbackOutputs = new Set<string>()
   return {
     // Define replacement text must be a literal: inserting import.meta.env.DEV
     // here happens after Vite's env pass and leaves an undefined env at runtime.
@@ -131,6 +132,28 @@ export default async function createViteConfig({ command }: { command: 'serve' |
       vue(),
       ...(process.env.VITE_LEGACY_BUILD === 'false' ? [] : [legacy()]),
       managedAiProductionGuard(),
+      // Build separately. Legacy entry probes use inline/data: scripts and the
+      // editor's chunk graph would make a 4 MB download block OAuth completion.
+      {
+        name: 'advjs-studio:callback',
+        apply: 'build' as const,
+        async writeBundle(output: { dir?: string, format?: string }) {
+          if (output.format !== 'es' || !output.dir || callbackOutputs.has(output.dir))
+            return
+          callbackOutputs.add(output.dir)
+          const { build } = await import('vite')
+          await build({
+            configFile: false,
+            root: import.meta.dirname,
+            publicDir: false,
+            build: {
+              outDir: output.dir,
+              emptyOutDir: false,
+              rollupOptions: { input: path.resolve(import.meta.dirname, 'auth/callback.html') },
+            },
+          })
+        },
+      },
       VitePWA({
         registerType: 'prompt',
         includeAssets: ['favicon.ico'],
@@ -161,7 +184,8 @@ export default async function createViteConfig({ command }: { command: 'serve' |
           // Monaco editor ts.worker.js ~7MB, editor.api2 ~4MB
           maximumFileSizeToCacheInBytes: 10 * 1000 * 1000,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          // Native sign-in callback and Apple association are static files, never the SPA shell.
+          // The OAuth entry handles its own response. Never precache it or serve the SPA instead.
+          globIgnores: ['auth/callback.html'],
           navigateFallbackDenylist: [/^\/auth\/callback/, /^\/\.well-known\//],
           runtimeCaching: [
             {

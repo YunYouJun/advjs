@@ -20,8 +20,13 @@ const returnPath = computed(() => {
 })
 
 onMounted(() => {
-  if (authStore.isLoggedIn)
+  if (route.query.callback === 'rejected') {
+    authStore.setAuthError('login.callbackRejected')
+    void router.replace({ path: '/login' })
+  }
+  else if (authStore.isLoggedIn) {
     void router.replace(returnPath.value)
+  }
 })
 
 function showError(message: string): void {

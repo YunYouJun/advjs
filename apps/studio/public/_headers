@@ -1,4 +1,4 @@
-# Cloudflare Pages response headers for native sign-in (apps/studio-ios).
+# Cloudflare Pages response headers for Web sign-in and native app association.
 /.well-known/apple-app-site-association
   Content-Type: application/json
   Cache-Control: public, max-age=300
@@ -10,4 +10,4 @@
   X-Robots-Tag: noindex, nofollow
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://auth.yunle.fun; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'

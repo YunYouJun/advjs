@@ -56,6 +56,12 @@ VITE_ADVJS_STUDIO_API_ORIGIN=http://127.0.0.1:4380 pnpm -C apps/studio dev --hos
 
 用浏览器打开 `http://127.0.0.1:3455`。请保持该地址与服务端登记的登录回调来源一致，并允许浏览器使用会话存储。
 
+若要回归 Web 正式构建的登录回调，请保留本地账号服务，先停掉上述 3455 端口的开发服务器。从仓库根目录运行以下命令。测试会启动独立的预览构建，按正式站点的内容安全策略检查登录回跳、异常回调和旧版原生链接。仅将账号服务地址替换为本机测试服务。
+
+```sh
+ADVJS_STUDIO_LIBRARY_E2E=1 pnpm -C apps/studio exec playwright test -c tests/e2e/studio-callback.playwright.config.ts
+```
+
 要在同一台 Mac 的模拟器上联调原生 Studio，先准备离线资源。
 
 ```sh
