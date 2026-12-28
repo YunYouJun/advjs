@@ -2,7 +2,7 @@ import type { BrowserAuthClient } from '@yunlefun/auth/session'
 import type { IFileSystem } from '../utils/fs'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
-import { createStudioSession, localStudioOrigin } from '../auth/yunle-studio'
+import { createStudioSession, localStudioOrigin, resolveStudioService } from '../auth/yunle-studio'
 import { useAuthStore } from '../stores/useAuthStore'
 import { importLibraryCharacter, saveLibraryCharacter } from '../utils/characterLibrary'
 import { StudioLibraryError } from '../utils/studioLibrary'
@@ -105,7 +105,26 @@ describe('personal character library', () => {
   })
 })
 
-describe('loopback Studio identity', () => {
+describe('studio identity', () => {
+  it('pins production login and API endpoints to the registered HTTPS app', () => {
+    const local = 'http://localhost:4380'
+    const web = 'https://studio.advjs.org'
+    expect(resolveStudioService(web, local)).toEqual({
+      issuer: 'https://auth.yunle.fun/api/auth',
+      origin: 'https://api.yunle.fun',
+      resource: 'https://advjs-api.yunle.fun',
+      redirectUri: 'https://studio.advjs.org/auth/callback',
+      allowLocalhostHttp: false,
+    })
+    for (const host of ['http://studio.advjs.org', 'https://studio.advjs.org.example', 'https://studio.advjs.org:8443', 'https://preview.pages.dev', 'null', 'http://localhost:3455/path'])
+      expect(resolveStudioService(host, local)).toBeUndefined()
+    expect(resolveStudioService('http://localhost:3455', local)).toMatchObject({
+      origin: local,
+      issuer: `${local}/api/auth`,
+      allowLocalhostHttp: true,
+    })
+  })
+
   it('requires a local app and an exact loopback origin', () => {
     const origin = 'http://127.0.0.1:4380'
     expect(localStudioOrigin(origin, 'localhost')).toBe(origin)
@@ -119,7 +138,7 @@ describe('loopback Studio identity', () => {
     const mirror = useAuthStore()
     const token = Promise.withResolvers<string>()
     const sdk = { getAccessToken: () => token.promise, fetchUserInfo: async () => ({ userId: 'a', name: 'Author' }), clearSession: vi.fn() }
-    const auth = createStudioSession('http://127.0.0.1:4380', mirror, sdk as unknown as BrowserAuthClient)
+    const auth = createStudioSession(resolveStudioService('http://127.0.0.1:3455', 'http://127.0.0.1:4380')!, mirror, sdk as unknown as BrowserAuthClient)
     await auth.refresh()
     expect(mirror.userId).toBe('a')
     expect(mirror.session).toBeUndefined()

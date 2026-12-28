@@ -15,18 +15,48 @@ export function localStudioOrigin(config: string | undefined, host: string) {
   catch {}
 }
 
-export function createStudioSession(origin: string, mirror: ReturnType<typeof useAuthStore>, sdk: BrowserAuthClient = createBrowserAuthClient({
+const production = {
+  origin: 'https://api.yunle.fun',
+  issuer: 'https://auth.yunle.fun/api/auth',
+  resource: 'https://advjs-api.yunle.fun',
+  redirectUri: 'https://studio.advjs.org/auth/callback',
+  allowLocalhostHttp: false,
+}
+
+/** Preview hosts cannot receive a production callback or choose an issuer. */
+export function resolveStudioService(appOrigin: string, localOverride?: string) {
+  if (appOrigin === 'https://studio.advjs.org')
+    return production
+  try {
+    const app = new URL(appOrigin)
+    if (app.origin !== appOrigin || !['http:', 'https:'].includes(app.protocol))
+      return
+    const origin = localStudioOrigin(localOverride, app.hostname)
+    if (origin) {
+      return {
+        origin,
+        issuer: `${origin}/api/auth`,
+        resource: 'https://api.yunle.fun',
+        redirectUri: `${appOrigin}/auth/callback`,
+        allowLocalhostHttp: true,
+      }
+    }
+  }
+  catch {}
+}
+
+export function createStudioSession(service: typeof production, mirror: ReturnType<typeof useAuthStore>, sdk: BrowserAuthClient = createBrowserAuthClient({
   clientId: 'advjs-studio-web',
-  resource: 'https://api.yunle.fun',
-  issuer: `${origin}/api/auth`,
-  redirectUri: `${location.origin}/auth/callback`,
+  resource: service.resource,
+  issuer: service.issuer,
+  redirectUri: service.redirectUri,
   scope: ['openid', 'profile', 'offline_access'],
   storage: sessionStorage,
-  storageKey: `advjs:studio:session:${origin}`,
-  allowLocalhostHttp: true,
+  storageKey: `advjs:studio:session:${service.origin}`,
+  allowLocalhostHttp: service.allowLocalhostHttp,
 })) {
   let generation = 0
-  const library = createStudioLibrary(origin, async () => {
+  const library = createStudioLibrary(service.origin, async () => {
     const epoch = generation
     const user = mirror.userId
     function assertCurrent() {
