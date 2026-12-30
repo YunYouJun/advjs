@@ -1,10 +1,11 @@
 import type { AdvAst } from '@advjs/types'
 import type * as Mdast from 'mdast'
+import type { InlineContext } from './inline'
 
-import { AdvLineIdSyntaxError, parseDialogueLineIdentity } from './line-id'
-import { parseStableAnchor, parseText } from './syntax'
+import { inlineLines, inlineText, readDialogue, readInline, takeLineId } from './inline'
+import { AdvLineIdSyntaxError } from './line-id'
+import { parsePlainText, parseStableAnchor, parseText } from './syntax'
 import { advNodeMap, parseAdvCode, scriptSuffix } from './syntax/code'
-import { toDialog } from './utils'
 
 export class AdvScriptSyntaxError extends Error {
   readonly line: number
@@ -23,22 +24,10 @@ export class AdvScriptSyntaxError extends Error {
  * 序列化类
  */
 export class Serialize {
-  constructor(private readonly glossary: ReadonlyMap<string, AdvAst.GlossaryDefinition> = new Map()) {}
+  private readonly context: InlineContext
 
-  private inline(child: Mdast.PhrasingContent): AdvAst.PhrasingContent[] {
-    if (child.type === 'footnoteReference') {
-      return [{
-        type: 'glossaryReference',
-        identifier: child.identifier,
-        value: `[${child.label ?? child.identifier}]`,
-        definition: this.glossary.get(child.identifier)?.text,
-        definitionContent: this.glossary.get(child.identifier)?.content,
-        position: child.position,
-      }]
-    }
-    if ('children' in child)
-      return child.children.flatMap(item => this.inline(item as Mdast.PhrasingContent))
-    return [{ type: 'text', value: phrasingText([child]) }]
+  constructor(glossary?: ReadonlyMap<string, AdvAst.GlossaryDefinition>, source?: string) {
+    this.context = { glossary, source }
   }
 
   /**
@@ -87,7 +76,7 @@ export class Serialize {
    * 处理标题
    */
   heading(node: Mdast.Heading): AdvAst.Heading {
-    const anchor = parseStableAnchor(phrasingText(node.children))
+    const anchor = parseStableAnchor(inlineText(readInline(node.children)))
     const info: AdvAst.Heading = {
       type: 'heading',
       depth: node.depth,
@@ -101,15 +90,28 @@ export class Serialize {
    * 处理引用块
    */
   blockquote(node: Mdast.Blockquote): AdvAst.Narration {
-    const identity = parseDialogueLineIdentity(node.children.map(item => (
-      item.type === 'paragraph' ? phrasingText(item.children) : ''
-    )).join('\n'))
-    const info: AdvAst.Narration = {
-      type: 'narration',
-      children: identity.text.split('\n'),
-      ...(identity.lineId ? { lineId: identity.lineId } : {}),
+    const parts: AdvAst.PhrasingContent[] = []
+    let lastLine: number | undefined
+    for (const child of node.children) {
+      if (child.type !== 'paragraph') {
+        lastLine = undefined
+        continue
+      }
+      if (parts.length) {
+        // Empty quote lines separate paragraphs but have no mdast node.
+        const count = lastLine && child.position ? Math.max(1, child.position.start.line - lastLine) : 1
+        for (let i = 0; i < count; i++)
+          parts.push({ type: 'break', value: '\n' })
+      }
+      readInline(child.children, this.context, parts)
+      lastLine = child.position?.end.line
     }
-    return info
+    const lineId = takeLineId(parts)
+    return {
+      type: 'narration',
+      children: inlineLines(parts),
+      ...(lineId ? { lineId } : {}),
+    }
   }
 
   /**
@@ -159,62 +161,14 @@ export class Serialize {
   /**
    * 处理段落
    */
-  paragraph(node: Mdast.Paragraph) {
-    const inlineChildren = node.children.flatMap(child => this.inline(child))
-    const inlineText = inlineChildren.map(child => 'value' in child ? child.value : '').join('')
-    const dialogue = toDialog(inlineText)
-    if (dialogue) {
-      if (inlineChildren.some(child => child.type === 'glossaryReference')) {
-        const start = inlineText.indexOf('\n') + 1
-        const identity = parseDialogueLineIdentity(inlineText.slice(start))
-        const end = start + identity.text.length
-        let offset = 0
-        dialogue.children = inlineChildren.flatMap((child) => {
-          if (!('value' in child))
-            return []
-          const value = String(child.value)
-          const from = Math.max(0, start - offset)
-          const to = Math.min(value.length, end - offset)
-          offset += value.length
-          return to > from ? [{ ...child, value: value.slice(from, to) }] : []
-        })
-      }
+  paragraph(node: Mdast.Paragraph): AdvAst.Item {
+    const parts = readInline(node.children, this.context)
+    const dialogue = readDialogue(parts)
+    if (dialogue)
       return dialogue
-    }
-    if (node.children.length === 1 && node.children[0].type === 'text') {
-      const text = node.children[0]
-      const anchor = parseStableAnchor(text.value)
-      if (anchor.id) {
-        const anchored = this.text({ ...text, value: anchor.value })
-        if (anchored.type === 'scene') {
-          anchored.id = anchor.id
-          return anchored
-        }
-      }
-      return this.text(text)
-    }
-
-    // parse 'character: some words'
-    let astNode: AdvAst.Child = { type: 'unknown' }
-    if (node.children[0].type === 'text')
-      astNode = this.text(node.children[0])
-
-    if (astNode.type === 'dialog') {
-      const dialogChildren = astNode.children
-      if (node.children.length > 1) {
-        node.children.slice(1).forEach((child) => {
-          // Inline emphasis, links and images need not have an ADV node type.
-          // Keep their text instead of inserting undefined into the dialogue AST.
-          dialogChildren.push(...this.inline(child))
-        })
-      }
-    }
-    if (astNode.type !== 'dialog') {
-      const children = node.children.flatMap(child => this.inline(child))
-      if (children.some(child => child.type === 'glossaryReference'))
-        return { type: 'paragraph', children } as AdvAst.Paragraph
-    }
-    return astNode
+    if (parts.some(part => part.type === 'glossaryReference'))
+      return { type: 'paragraph', children: parts }
+    return parsePlainText(inlineText(parts))
   }
 
   /**
@@ -247,7 +201,7 @@ export class Serialize {
         if (item.children[0].type === 'paragraph') {
           const paragraph = item.children[0]
           const first = paragraph.children[0]
-          choice.text = phrasingText(paragraph.children)
+          choice.text = inlineText(readInline(paragraph.children))
           if (paragraph.children.length === 1 && first?.type === 'link')
             choice.target = first.url
         }
@@ -263,16 +217,4 @@ export class Serialize {
 
     return advNode
   }
-}
-
-function phrasingText(nodes: Mdast.PhrasingContent[]): string {
-  return nodes.map((node) => {
-    if ('value' in node)
-      return String(node.value)
-    if (node.type === 'image')
-      return node.alt ?? ''
-    if ('children' in node)
-      return phrasingText(node.children as Mdast.PhrasingContent[])
-    return ''
-  }).join('')
 }

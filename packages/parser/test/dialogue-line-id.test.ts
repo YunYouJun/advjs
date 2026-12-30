@@ -9,9 +9,10 @@ describe('stable dialogue line identity', () => {
     const ast = await parseAst(['@mitsuha(smile)', '你好，**又见面了**。', `明天见。 {#${id}}`].join(separator))
     const node = ast.children[0] as AdvAst.Dialog
     expect(node.lineId).toBe(id)
-    expect(node.children).toEqual([{ type: 'text', value: '你好，又见面了。' }, { type: 'text', value: '明天见。' }])
+    const expected = [{ type: 'text', value: '你好，又见面了。' }, { type: 'break', value: '\n' }, { type: 'text', value: '明天见。' }]
+    expect(node.children).toMatchObject(expected)
     const repeated = await parseAst(stringifyDialogue(node))
-    expect(repeated.children[0]).toMatchObject({ type: 'dialog', lineId: id, children: node.children })
+    expect(repeated.children[0]).toMatchObject({ type: 'dialog', lineId: id, children: expected })
   })
 
   it('retains glossary references and multiline text beside a stable voice identity', async () => {

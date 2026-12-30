@@ -13,8 +13,8 @@ const serialize = new Serialize()
 /**
  * 将 Markdown 语法树转译为 AdvScript
  */
-export function convertMdToAdv(mdAst: MdAst.Root, glossary?: ReadonlyMap<string, AdvAst.GlossaryDefinition>): AdvAst.Root {
-  const serializer = new Serialize(glossary)
+export function convertMdToAdv(mdAst: MdAst.Root, glossary?: ReadonlyMap<string, AdvAst.GlossaryDefinition>, source?: string): AdvAst.Root {
+  const serializer = new Serialize(glossary, source)
   const ast: AdvAst.Root = {
     type: 'adv-root',
     functions: {},
@@ -66,7 +66,7 @@ export function parseChild(child: MdAst.Content) {
  */
 export async function parseAst(content: string, glossaryContent = '', parser?: MarkdownParser) {
   const prepared = prepareGlossary(content, glossaryContent, parser)
-  const advAst = convertMdToAdv(prepared.ast, prepared.definitions)
+  const advAst = convertMdToAdv(prepared.ast, prepared.definitions, content)
   if (prepared.diagnostics.length)
     advAst.glossaryDiagnostics = prepared.diagnostics
   return advAst
