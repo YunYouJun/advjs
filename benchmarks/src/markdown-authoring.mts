@@ -35,6 +35,9 @@ async function benchmarkModes(previous?: string, candidate?: string) {
   if (previous) {
     const url = pathToFileURL(resolve(previous, 'packages/core/dist/project.mjs'))
     const prior: typeof import('@advjs/core/project') = await import(url.href)
+    const compiler: typeof import('@advjs/core/compiler') = await import(new URL('compiler.mjs', url).href)
+    if (compiler.createMarkdownCompiler)
+      modes.unshift({ name: 'previous session', compile: prior.compileAuthoringProgram, session: compiler.createMarkdownCompiler() })
     modes.unshift({ name: 'previous', compile: prior.compileAuthoringProgram })
   }
   if (candidate) {
@@ -48,13 +51,23 @@ async function benchmarkModes(previous?: string, candidate?: string) {
 }
 
 async function main() {
-  const chapters = game.chapters.map(chapter => ({
-    file: `adv/chapters/${chapter.id}.adv.md`,
-    name: chapter.title,
-    content: chapter.nodes.map(node => read(`public${node.src}`)).join('\n\n'),
-  }))
+  const long = process.argv.includes('--long')
+  const [previous, candidate] = process.argv.slice(2).filter(arg => arg !== '--long')
+  // Stress editing the middle of one long chapter separately from the real demo.
+  const chapters = long
+    ? [{
+        file: 'adv/chapters/long.adv.md',
+        name: '长章',
+        content: Array.from({ length: 512 }, (_, i) => `@向导\n第 ${i + 1} 句，今晚能看见流星吗？`).join('\n\n'),
+      }]
+    : game.chapters.map(chapter => ({
+        file: `adv/chapters/${chapter.id}.adv.md`,
+        name: chapter.title,
+        content: chapter.nodes.map(node => read(`public${node.src}`)).join('\n\n'),
+      }))
   const options = { chapters, plugins: [starMap(), civilization()], requiredPlugins: game.requiredPlugins }
-  const modes = await benchmarkModes(process.argv[2], process.argv[3])
+  const modes = await benchmarkModes(previous, candidate)
+  const passage = long ? /^(@向导\n第 257 句[^\n]+)/m : /^(@[^\n]+\n[^\n]+)/m
   const samples: number[][] = modes.map(() => [])
   const warmup = 5
   const rounds = 13
@@ -66,7 +79,7 @@ async function main() {
       const revision = round * edits + edit
       const index = revision % chapters.length
       const { file, content } = chapters[index]
-      const override = { file, content: content.replace(/^(@[^\n]+\n[^\n]+)/m, `$1（${String(revision).padStart(3, '0')}）`) }
+      const override = { file, content: content.replace(passage, `$1（${String(revision).padStart(3, '0')}）`) }
       assert.notEqual(override.content, content)
       const results: AuthoringProgramResult[] = []
       for (let step = 0; step < modes.length; step++) {
