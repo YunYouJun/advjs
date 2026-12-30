@@ -7,13 +7,7 @@ export interface RenderableNodeInfo {
 }
 
 function phrasingToText(children: AdvAst.PhrasingContent[]): string {
-  return children.map((c) => {
-    if (c.type === 'text')
-      return (c as AdvAst.Text).value
-    if (c.type === 'link')
-      return `[${phrasingToText((c as unknown as AdvAst.Link).children)}]`
-    return ''
-  }).join('')
+  return children.map(child => child.value).join('').replaceAll('\n', ' ')
 }
 
 function previewFor(node: AdvAst.Item): string {
@@ -36,10 +30,8 @@ function previewFor(node: AdvAst.Item): string {
         const d = c as AdvAst.Dialog
         return `${d.character.name}: ${phrasingToText(d.children)}`
       }
-      if (c.type === 'text')
-        return (c as AdvAst.Text).value
-      return ''
-    }).join(' ')
+      return c.value
+    }).join('').replaceAll('\n', ' ')
     return text.slice(0, 30) + (text.length > 30 ? '...' : '')
   }
   if (node.type === 'text')

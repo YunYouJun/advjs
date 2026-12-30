@@ -121,4 +121,32 @@ describe('story quick edit helpers', () => {
     expect(() => patchStoryQuickEditLine(choiceMd, choiceTarget, { target: 'result#arrival bad' })).toThrow('ADV_QUICK_EDIT_INVALID_CHOICE')
     expect(() => patchStoryQuickEditLine(choiceMd, choiceTarget, { target: '#a)' })).toThrow('ADV_QUICK_EDIT_INVALID_CHOICE')
   })
+
+  it('patches just the selected text across CR, CRLF and LF without removing hard breaks or a BOM', () => {
+    const source = '\uFEFF@向导\r第一句  \r\n第二句\\\n最后一句。'
+    const first = readStoryQuickEditTarget(source, 1)!
+    expect(first).toMatchObject({ line: 2, text: '第一句', suffix: '  ' })
+    const next = patchStoryQuickEditLine(source, first, { text: '改写' })
+    expect(next).toBe(source.replace('第一句', '改写'))
+    const second = readStoryQuickEditTarget(next, 3)!
+    expect(second).toMatchObject({ line: 3, text: '第二句', suffix: '\\' })
+    expect(patchStoryQuickEditLine(next, second, { text: '再改' })).toBe(next.replace('第二句', '再改'))
+  })
+
+  it('keeps signatures outside the editable range and recognizes first-line Markdown syntax', () => {
+    const signature = '\uFEFF\uFEFF'
+    expect(readStoryQuickEditTarget(`${signature}# 标题\r\n`, 1)).toBeUndefined()
+    expect(readStoryQuickEditTarget(`${signature}~~~adv\r@甲\n示例\r~~~`, 3)).toBeUndefined()
+    const source = `${signature}> 开场\r尾声`
+    const target = readStoryQuickEditTarget(source, 1)!
+    expect(target).toMatchObject({ startOffset: 2, originalLine: '> 开场', text: '开场' })
+    expect(patchStoryQuickEditLine(source, target, { text: '新开场' })).toBe(`${signature}> 新开场\r尾声`)
+  })
+
+  it.each(['', '\n', '\r\n\r\n下一段', '\n# 章节', '\r> 旁白'])('keeps a literal backslash editable at paragraph end %j', (suffix) => {
+    const source = `@甲\n路径\\${suffix}`
+    const target = readStoryQuickEditTarget(source, 1)!
+    expect(target).toMatchObject({ text: '路径\\', suffix: '' })
+    expect(patchStoryQuickEditLine(source, target, { text: '新路径' })).toBe(`@甲\n新路径${suffix}`)
+  })
 })

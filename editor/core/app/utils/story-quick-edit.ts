@@ -1,5 +1,6 @@
 import type { ProjectFlowViewNode } from './project-flow-view'
 import { parseRuntimeTarget } from '@advjs/core'
+import { markdownContentStart, mdParseSync } from '@advjs/parser'
 
 export function canQuickEditStoryNode(node: ProjectFlowViewNode) {
   return Boolean(node.source?.path.endsWith('.adv.md') && node.address
@@ -60,19 +61,14 @@ const LINE_ID_SUFFIX_RE = /[ \t]+\{#(line_[^}\r\n]*)\}[ \t]*$/u
 
 function splitLineSpans(content: string): LineSpan[] {
   const spans: LineSpan[] = []
-  let offset = 0
+  let offset = markdownContentStart(content)
   let line = 1
-  while (offset <= content.length) {
-    const lf = content.indexOf('\n', offset)
-    if (lf === -1) {
-      spans.push({ line, text: content.slice(offset), startOffset: offset, endOffset: content.length })
-      break
-    }
-    const endOffset = lf > offset && content[lf - 1] === '\r' ? lf - 1 : lf
-    spans.push({ line, text: content.slice(offset, endOffset), startOffset: offset, endOffset })
-    offset = lf + 1
-    line += 1
+  for (const match of content.matchAll(/\r\n?|\n/gu)) {
+    spans.push({ line, text: content.slice(offset, match.index), startOffset: offset, endOffset: match.index })
+    offset = match.index + match[0].length
+    line++
   }
+  spans.push({ line, text: content.slice(offset), startOffset: offset, endOffset: content.length })
   return spans
 }
 
@@ -80,7 +76,7 @@ function buildExcludedLines(spans: LineSpan[]): Set<number> {
   const excluded = new Set<number>()
   let idx = 0
   // Exclude leading YAML frontmatter block strictly between line-1 `---` (allowing UTF-8 BOM) and closing `---`.
-  const firstLine = spans[0]?.text.replace(/^\uFEFF/u, '')
+  const firstLine = spans[0]?.text
   if (firstLine !== undefined && /^---[ \t]*$/u.test(firstLine)) {
     excluded.add(spans[0]!.line)
     idx = 1
@@ -158,7 +154,11 @@ function buildExcludedLines(spans: LineSpan[]): Set<number> {
   return excluded
 }
 
-function parseEditableLine(span: LineSpan): StoryQuickEditTarget | undefined {
+function hasHardBreak(node: ReturnType<typeof mdParseSync>['children'][number]): boolean {
+  return node.type === 'break' || ('children' in node && node.children.some(hasHardBreak))
+}
+
+function parseEditableLine(span: LineSpan, next?: LineSpan): StoryQuickEditTarget | undefined {
   let body = span.text
   let trailingSuffix = ''
   let lineId: string | undefined
@@ -168,6 +168,17 @@ function parseEditableLine(span: LineSpan): StoryQuickEditTarget | undefined {
     trailingSuffix = body.slice(lineIdMatch.index)
     body = body.slice(0, lineIdMatch.index)
     lineId = lineIdMatch[1]
+  }
+  else {
+    // A backslash at a paragraph boundary is literal. Ask Markdown about the
+    // two adjacent lines only when the line actually ends in a backslash.
+    let end = body.length
+    while (end && (body[end - 1] === ' ' || body[end - 1] === '\t'))
+      end--
+    if (body.endsWith('\\') && next?.text.trim() && mdParseSync(`${body}\n${next.text}`).children.some(hasHardBreak))
+      end--
+    trailingSuffix = body.slice(end)
+    body = body.slice(0, end)
   }
 
   const blockquote = BLOCKQUOTE_RE.exec(body)
@@ -284,7 +295,7 @@ export function readStoryQuickEditTarget(content: string, line: number): StoryQu
       endOffset: span.endOffset,
     }
   }
-  return parseEditableLine(span)
+  return parseEditableLine(span, spans[span.line])
 }
 
 function assertSingleLine(value: string, field: string): void {

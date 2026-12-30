@@ -2,12 +2,29 @@ import { createAudioId } from '@advjs/audio'
 import { parseAst } from '@advjs/parser'
 
 /** Compare authored semantics without source offsets or the identity being added. */
-function semantics(value: unknown): unknown {
-  if (Array.isArray(value))
-    return value.map(semantics)
-  if (value && typeof value === 'object')
-    return Object.fromEntries(Object.entries(value).filter(([key]) => !['position', 'lineId'].includes(key)).map(([key, child]) => [key, semantics(child)]))
-  return value
+function semantics(value: unknown) {
+  return JSON.stringify(value, (key, child) => key === 'position' || key === 'lineId' ? undefined : child)
+}
+
+/** The block range may include trailing spaces and empty quote markers. */
+function markerOffset(content: string, end: number, narration: boolean) {
+  while (end > 0) {
+    if (content[end - 1] === ' ' || content[end - 1] === '\t') {
+      end--
+      continue
+    }
+    if (!narration || content[end - 1] !== '>')
+      break
+    let start = end - 1
+    while (start && content[start - 1] === ' ')
+      start--
+    if (content[start - 1] !== '\n' && content[start - 1] !== '\r')
+      break
+    end = start - 1
+    if (content[end] === '\n' && content[end - 1] === '\r')
+      end--
+  }
+  return end
 }
 
 /** Prepare candidate text only. Callers must review and persist it through their workspace. */
@@ -43,15 +60,22 @@ export async function prepareMarkdownVoiceIdentities(sources: Readonly<Record<st
         lineId = createAudioId('line')
       } while (used.has(lineId))
       used.add(lineId)
-      edits.push({ index, offset, lineId })
+      edits.push({ index, offset: markerOffset(content, offset, node.type === 'narration'), lineId })
       assigned.push({ path, line: position.start.line, endLine: position.end.line, lineId })
     }
     let prepared = content
-    for (const edit of edits.sort((a, b) => b.offset - a.offset))
-      prepared = `${prepared.slice(0, edit.offset)} {#${edit.lineId}}${prepared.slice(edit.offset)}`
     if (edits.length) {
+      // AST children are already in document order. Copy every source span once.
+      let from = 0
+      const parts: string[] = []
+      for (const edit of edits) {
+        parts.push(content.slice(from, edit.offset), ` {#${edit.lineId}}`)
+        from = edit.offset
+      }
+      parts.push(content.slice(from))
+      prepared = parts.join('')
       const after = await parseAst(prepared)
-      if (JSON.stringify(semantics(after)) !== JSON.stringify(semantics(ast)) || edits.some((edit) => {
+      if (semantics(after) !== semantics(ast) || edits.some((edit) => {
         const node = after.children[edit.index]
         return !node || (node.type !== 'dialog' && node.type !== 'narration') || node.lineId !== edit.lineId
       })) {
