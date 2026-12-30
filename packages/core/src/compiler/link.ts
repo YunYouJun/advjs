@@ -40,6 +40,16 @@ function isAddress(value: unknown): value is RuntimeAddress {
   )
 }
 
+// Dialogue, narration, text and anchor payloads are usually shallow. Copy
+// string-only records directly. Nested plugin data still needs a deep copy.
+function copyNodeData(data: JsonObject): JsonObject {
+  for (const key of Object.keys(data)) {
+    if (typeof data[key] !== 'string')
+      return cloneJsonData(data)
+  }
+  return { ...data }
+}
+
 function choicesFromData(data: JsonObject | undefined): RuntimeChoiceInput[] | undefined {
   if (!Array.isArray(data?.options))
     return undefined
@@ -63,13 +73,18 @@ function choicesFromData(data: JsonObject | undefined): RuntimeChoiceInput[] | u
   })
 }
 
-export async function linkRuntimeProgram(input: RuntimeProgramInput): Promise<CompileResult<RuntimeProgram>> {
+export function linkRuntimeProgram(input: RuntimeProgramInput): Promise<CompileResult<RuntimeProgram>> {
+  return linkChapters(input)
+}
+
+export async function linkChapters(input: RuntimeProgramInput, hashProgram = hashRuntimeProgram): Promise<CompileResult<RuntimeProgram>> {
   const diagnostics: CompileDiagnostic[] = input.staticAnalysis ? analyzeRuntimeProgram(input) : []
   let dynamicTarget = false
   const chapters = Object.create(null) as Record<string, RuntimeChapter>
   const chapterInputs = new Map<string, RuntimeProgramInput['chapters'][number]>()
   const nodeInputs = new Map<string, Map<string, RuntimeNodeInput>>()
   const lineIds = new Set<string>()
+  const sourceMap: Record<string, CompileSourceLocation> = {}
 
   const compileCondition = (
     condition: string | RuntimeExpression | undefined,
@@ -138,7 +153,7 @@ export async function linkRuntimeProgram(input: RuntimeProgramInput): Promise<Co
       nodes[node.id] = {
         id: node.id,
         kind: node.kind,
-        data: node.data ? cloneJsonData(node.data) : undefined,
+        data: node.data ? copyNodeData(node.data) : undefined,
         when: compileCondition(
           node.when,
           `${chapterInput.id}#${node.id}`,
@@ -241,6 +256,10 @@ export async function linkRuntimeProgram(input: RuntimeProgramInput): Promise<Co
 
     for (const [nodeId, nodeInput] of nodeInputs.get(chapterId) ?? []) {
       const node = chapter.nodes[nodeId]
+      // Locations contain only strings and numbers. Snapshot them now, while
+      // visiting each node, before control returns to the editor.
+      if (nodeInput.source)
+        sourceMap[`${chapterId}#${nodeId}`] = { ...nodeInput.source }
       if (nodeInput.next) {
         node.next = resolveTarget(
           nodeInput.next,
@@ -300,7 +319,7 @@ export async function linkRuntimeProgram(input: RuntimeProgramInput): Promise<Co
             ...(choice.actions ? { actions: cloneJsonData(choice.actions) } : {}),
           }
         })
-        const data = cloneJsonData(node.data ?? {})
+        const data = node.data ?? {}
         data.options = options as unknown as JsonValue
         node.data = data
       }
@@ -317,11 +336,11 @@ export async function linkRuntimeProgram(input: RuntimeProgramInput): Promise<Co
     chapters,
     requiredPlugins: cloneJsonData(input.requiredPlugins ?? {}),
   }
-  const hash = await hashRuntimeProgram(withoutHash)
+  const hash = await hashProgram(withoutHash)
 
   return {
     program: { ...withoutHash, hash },
     diagnostics,
-    sourceMap: Object.fromEntries([...nodeInputs].flatMap(([chapterId, nodes]) => [...nodes].flatMap(([nodeId, node]) => node.source ? [[`${chapterId}#${nodeId}`, structuredClone(node.source)]] : []))),
+    sourceMap,
   }
 }

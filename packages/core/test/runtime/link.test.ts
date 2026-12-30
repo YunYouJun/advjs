@@ -142,4 +142,17 @@ describe('linkRuntimeProgram', () => {
       { id: 'exact', label: 'Exact', target: { chapterId: 'chapter-2', nodeId: 'result' } },
     ])
   })
+
+  it('takes an independent snapshot of reactive editor locations before async linking', async () => {
+    const source = reactive({ file: 'intro.adv.md', line: 2, column: 3, endLine: 4, endColumn: 5 })
+    const result = linkRuntimeProgram({
+      id: 'editor',
+      entry: { chapterId: 'intro', nodeId: 'start' },
+      chapters: [{ id: 'intro', entry: 'start', nodes: [{ id: 'start', kind: 'text', source }] }],
+    })
+    source.line = 7
+    const linked = await result
+    expect(linked.sourceMap?.['intro#start']).toEqual({ file: 'intro.adv.md', line: 2, column: 3, endLine: 4, endColumn: 5 })
+    expect(() => structuredClone(linked.sourceMap)).not.toThrow()
+  })
 })
