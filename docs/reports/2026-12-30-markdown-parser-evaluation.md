@@ -29,6 +29,22 @@
 
 单句提速来自用 Remark 单独重解析可隔离的对白段落、复用未变化章节的链接输入、减少位置复制和 JSON 转换。每轮仍重新链接，只有链接后整章 JSON 一致时才复用规范化编码，最终仍对完整程序计算 SHA-256。跨段变更、引用语法和自定义解析器会走整章解析，不能套用上面的单句加速比。详见[编译会话](../guide/runtime/embedding#markdown-compiler)。
 
+### P1 的 SatoriGear 对照 {#p1-adapters}
+
+在 SatoriGear 0.3.0 的六项扩展上增加 `breaks: true`，对照 P1 的默认 Remark。111 份剧本 × 4 种源码格式，共 444 组 AdvAST（含源码位置）和编译结果全部一致，三章模板也通过。用 SatoriGear 重新解析 Remark 写回的 989 段对白和旁白，内容和分组一致。P0 开启 `breaks` 后出现的 38 份编译差异，在这批样本中已消失。两种解析器在其他语法上的差异仍需分别验证。
+
+下表来自独立的一轮五组对照，采用相同设备、样本和预热方法。每个场景 5 个进程，每个进程轮换五组，每组 54 次编辑。逐次核对程序、哈希、结构行和诊断。每次完整编译前在计时区间外清空会话，进程和解析器已预热。改动章对照用相同的适配器接口，让两种解析器都重新解析一整章。最后一行保留生产默认的局部优化。
+
+| P1 配置                  | 《仓鼠》16 章 | 合成单章 512 句 |
+| ------------------------ | ------------: | --------------: |
+| Remark，清空会话         |     12.373 ms |        9.768 ms |
+| SatoriGear，清空会话     |      2.479 ms |        1.517 ms |
+| Remark，重解析改动章     |      1.650 ms |        9.979 ms |
+| SatoriGear，重解析改动章 |      0.910 ms |        1.575 ms |
+| Remark，默认局部重解析   |      0.891 ms |        1.395 ms |
+
+**SatoriGear 在完整编译上值得继续评估。** 清空会话后，两组耗时分别减少 80.0% 和 84.5%。《仓鼠》常见的单句编辑中，SatoriGear 整章重解析与默认 Remark 局部重解析的中位数只差 0.019 ms，五个进程的耗时范围重叠。暂时保留默认解析器。下一步优先在移动端和大型项目上测量打开项目到首次可交互预览的耗时、峰值内存和插件行为，确认完整编译的收益能否改善实际体验。
+
 ### 复测
 
 先在两个目录分别构建 P0 与本版本。将 `P0_ROOT` 指向 P0 检出目录，在当前目录执行下列命令。`--diff` 单独列出两版在 AdvAST 和编译结果上有差异的剧本文件。省略参数时，检查本版本的源码写回、编译和读档。
@@ -41,6 +57,17 @@ for i in 1 2 3 4 5
 do
   node benchmarks/src/markdown-authoring.mts "$P0_ROOT"
   node benchmarks/src/markdown-authoring.mts "$P0_ROOT" --long
+done
+```
+
+复测 P1 的解析器对照时，将 `SG` 指向单独安装的 `satorigear@0.3.0` 的 `dist/index.mjs` 绝对路径。此选项只在基准进程中加载该模块，不改变项目依赖。
+
+```bash
+pnpm --filter @advjs/benchmarks check:markdown --satorigear "$SG"
+for i in 1 2 3 4 5
+do
+  node benchmarks/src/markdown-authoring.mts --satorigear "$SG"
+  node benchmarks/src/markdown-authoring.mts --satorigear "$SG" --long
 done
 ```
 
