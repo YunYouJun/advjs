@@ -1,8 +1,31 @@
 import type { AdvChapter } from '@advjs/types'
+import { createMarkdownCompiler } from '@advjs/core'
 import { describe, expect, it } from 'vitest'
 import { compileClientRuntimeProgram } from '../../../packages/client/runtime/program'
 
 describe('client runtime program compiler', () => {
+  it('normalizes each fetched file before joining and maps cached dialogue back to its current file', async () => {
+    const markdownCompiler = createMarkdownCompiler()
+    const compile = (file: string, intro: string, second: string) => compileClientRuntimeProgram({
+      id: 'browser',
+      chapters: [{
+        id: 'one',
+        title: 'One',
+        nodes: [{ id: 'a', type: 'fountain', src: 'a.md' }, { id: 'b', type: 'fountain', src: file }],
+      }],
+      fetcher: async url => ({ ok: true, status: 200, text: async () => url === 'a.md' ? intro : second }),
+      markdownCompiler,
+      glossary: '\uFEFF[^term]: 说明\r\n',
+    })
+    const clean = await compile('b.md', '前言\n', '@云\n你好[^term]\n世界')
+    const mixed = await compile('new.md', '\uFEFF前言\r', '\uFEFF@云\r\n你好[^term]\r世界')
+    expect(mixed.diagnostics).toEqual([])
+    expect(mixed.program).toEqual(clean.program)
+    expect(mixed.program?.chapters.one.nodes['node-1'].data).toMatchObject({ text: '你好[term]\n世界', glossary: [{ definition: '说明' }] })
+    expect(mixed.sourceMap?.['one#node-1']).toMatchObject({ file: 'new.md', line: 1, endLine: 3 })
+    expect(markdownCompiler.stats()).toEqual({ parsed: 0, reused: 1, cached: 1 })
+  })
+
   it('fetches every Fountain chapter and links one browser program', async () => {
     const sources: Record<string, string> = {
       '/one.adv.md': ['## Start {#start}', '', '- [Go](chapter-2#result)'].join('\n'),

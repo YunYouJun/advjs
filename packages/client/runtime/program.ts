@@ -1,4 +1,4 @@
-import type { CompileResult, MarkdownResourceCatalog } from '@advjs/core'
+import type { CompileResult, MarkdownCompiler, MarkdownResourceCatalog } from '@advjs/core'
 import type { AdvChapter, RuntimeProgram } from '@advjs/types'
 import { compileFlowProgram, compileMarkdownProgram } from '@advjs/core'
 
@@ -14,6 +14,9 @@ export interface CompileClientRuntimeProgramOptions {
   entryChapterId?: string
   requiredPlugins?: Record<string, string>
   resources?: MarkdownResourceCatalog
+  markdownCompiler?: MarkdownCompiler
+  glossary?: string
+  glossarySourcePath?: string
   fetcher?: (url: string) => Promise<RuntimeChapterFetchResponse>
 }
 
@@ -63,7 +66,7 @@ export async function compileClientRuntimeProgram(
       return undefined
     }
 
-    const contents: string[] = []
+    const sourceFiles: Array<{ path: string, content: string }> = []
     for (const node of nodes) {
       try {
         const response = await fetcher(node.src)
@@ -76,7 +79,7 @@ export async function compileClientRuntimeProgram(
           })
           continue
         }
-        contents.push(await response.text())
+        sourceFiles.push({ path: node.src, content: await response.text() })
       }
       catch (error) {
         diagnostics.push({
@@ -90,7 +93,8 @@ export async function compileClientRuntimeProgram(
     return {
       id: chapter.id,
       title: chapter.title,
-      content: contents.join('\n\n'),
+      content: sourceFiles.map(file => file.content).join('\n\n'),
+      sourceFiles: sourceFiles.length > 1 ? sourceFiles : undefined,
       sourcePath: nodes.length === 1 ? nodes[0].src : `${chapter.id}:fountain`,
     }
   }))
@@ -103,5 +107,7 @@ export async function compileClientRuntimeProgram(
     chapters: sources.filter(source => source !== undefined),
     requiredPlugins: options.requiredPlugins,
     resources: options.resources,
-  })
+    glossary: options.glossary,
+    glossarySourcePath: options.glossarySourcePath,
+  }, options.markdownCompiler)
 }
