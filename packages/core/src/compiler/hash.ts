@@ -1,4 +1,4 @@
-import type { JsonValue, RuntimeProgram } from '@advjs/types'
+import type { JsonValue, RuntimeProgram } from '@advjs/runtime'
 
 function compareKeys(left: string, right: string): number {
   if (left < right)

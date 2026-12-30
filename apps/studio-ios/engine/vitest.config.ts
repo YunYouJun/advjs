@@ -11,6 +11,8 @@ export default defineConfig({
       { find: /^@advjs\/core\/(project|compiler)$/u, replacement: `${repoRoot}/packages/core/src/$1/index.ts` },
       { find: /^@advjs\/core\/runtime$/u, replacement: `${repoRoot}/packages/core/src/runtime/headless.ts` },
       { find: /^@advjs\/plugin-interactions$/u, replacement: `${repoRoot}/plugins/plugin-interactions/src/index.ts` },
+      { find: /^@advjs\/runtime\/internal$/u, replacement: `${repoRoot}/packages/runtime/src/internal.ts` },
+      { find: /^@advjs\/runtime$/u, replacement: `${repoRoot}/packages/runtime/src/index.ts` },
       { find: /^@advjs\/([\w-]+)$/u, replacement: `${repoRoot}/packages/$1/src/index.ts` },
     ],
   },

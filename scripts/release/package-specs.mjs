@@ -3,12 +3,13 @@ export const PACKAGE_REPOSITORY = 'https://github.com/YunYouJun/advjs'
 export const ENTRY_PACKAGES = Object.freeze(['advjs', '@advjs/editor', '@advjs/mcp-server'])
 
 export const PACKAGE_SPECS = Object.freeze([
+  { name: '@advjs/runtime', path: 'packages/runtime', build: true, requiredFiles: ['dist/index.mjs', 'dist/index.d.mts', 'dist/internal.mjs', 'dist/internal.d.mts'] },
   { name: '@advjs/types', path: 'packages/types', build: true, requiredFiles: ['dist/index.mjs', 'client.d.ts'] },
   { name: '@advjs/assets', path: 'packages/assets', build: true, requiredFiles: ['dist/index.mjs'] },
   { name: '@advjs/audio', path: 'packages/audio', build: true, requiredFiles: ['dist/index.mjs'] },
   { name: '@advjs/unocss', path: 'packages/unocss', build: true, requiredFiles: ['dist/index.mjs'] },
   { name: '@advjs/parser', path: 'packages/parser', build: true, requiredFiles: ['dist/index.mjs'] },
-  { name: '@advjs/core', path: 'packages/core', build: true, requiredFiles: ['dist/index.mjs'] },
+  { name: '@advjs/core', path: 'packages/core', build: true, requiredFiles: ['dist/index.mjs', 'dist/vite.mjs', 'dist/vite.d.mts', 'adv-md.d.ts'] },
   { name: '@advjs/devtools', path: 'packages/devtools', build: true, requiredFiles: ['dist/vite.mjs'] },
   { name: '@advjs/client', path: 'packages/client', requiredFiles: ['index.ts'] },
   { name: '@advjs/gui', path: 'packages/gui', build: true, requiredFiles: ['dist/agui.js', 'nuxt.mjs'] },

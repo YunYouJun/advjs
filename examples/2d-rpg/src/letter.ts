@@ -1,7 +1,6 @@
-import type { AdvRuntime } from '@advjs/core/runtime'
-import type { RuntimeProgram, RuntimeSnapshot } from '@advjs/types'
+import type { AdvRuntime, RuntimeProgram, RuntimeSnapshot } from '@advjs/runtime'
 import type { Signal } from './map.ts'
-import { createAdvRuntime } from '@advjs/core/runtime'
+import { createAdvRuntime } from '@advjs/runtime'
 import starter from '../../../demo/starter/game.config.json' with { type: 'json' }
 
 // Xiaoyun greets the visitor at the end of the delivery, in place of the tutorial.

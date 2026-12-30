@@ -966,6 +966,9 @@ importers:
       '@advjs/plugin-babylon':
         specifier: workspace:*
         version: link:plugins/plugin-babylon
+      '@advjs/runtime':
+        specifier: workspace:*
+        version: link:packages/runtime
       '@advjs/theme-default':
         specifier: workspace:*
         version: link:themes/theme-default
@@ -1769,13 +1772,13 @@ importers:
 
   examples/2d-rpg:
     dependencies:
+      '@advjs/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+    devDependencies:
       '@advjs/core':
         specifier: workspace:*
         version: link:../../packages/core
-    devDependencies:
-      '@advjs/types':
-        specifier: workspace:*
-        version: link:../../packages/types
       vite:
         specifier: 8.3.4
         version: 8.3.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.105.1)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0)
@@ -2185,6 +2188,9 @@ importers:
       '@advjs/parser':
         specifier: workspace:0.2.0
         version: link:../parser
+      '@advjs/runtime':
+        specifier: workspace:0.2.0
+        version: link:../runtime
       '@advjs/types':
         specifier: workspace:0.2.0
         version: link:../types
@@ -2204,6 +2210,9 @@ importers:
       tsdown:
         specifier: catalog:build
         version: 0.23.8(@volar/typescript@2.4.28(typescript@5.9.3))(@vue/language-core@3.3.13)(tsx@4.23.15)(typescript@5.9.3)(vue-tsc@3.3.13(typescript@5.9.3))
+      vite:
+        specifier: 8.3.4
+        version: 8.3.4(@types/node@24.19.2)(esbuild@0.28.1)(jiti@2.7.0)(sass@1.105.1)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0)
       vue:
         specifier: ^3.5.43
         version: 3.5.43(typescript@5.9.3)
@@ -2511,8 +2520,17 @@ importers:
         specifier: catalog:build
         version: 3.3.0(supports-color@10.2.2)(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.1)(jiti@2.7.0)(sass@1.105.1)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0))(vue-router@5.4.0(@vue/compiler-sfc@3.5.43)(esbuild@0.28.1)(pinia@4.0.3(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.43(typescript@5.9.3)))(rolldown@1.2.13)(rollup@4.63.5)(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.1)(jiti@2.7.0)(sass@1.105.1)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0))(vue@3.5.43(typescript@5.9.3))(webpack@5.109.2(clean-css@5.3.3)(cssnano@9.6.0(postcss@8.5.25))(csso@5.0.5)(esbuild@0.28.1)(html-minifier-terser@7.2.0)(lightningcss@1.33.0)(postcss@8.5.25)(uglify-js@3.19.3)))(vue@3.5.43(typescript@5.9.3))
 
+  packages/runtime:
+    devDependencies:
+      tsdown:
+        specifier: catalog:build
+        version: 0.23.8(@volar/typescript@2.4.28(typescript@5.9.3))(@vue/language-core@3.3.13)(tsx@4.23.15)(typescript@5.9.3)(vue-tsc@3.3.13(typescript@5.9.3))
+
   packages/types:
     dependencies:
+      '@advjs/runtime':
+        specifier: workspace:0.2.0
+        version: link:../runtime
       '@antfu/utils':
         specifier: catalog:utils
         version: 9.3.0

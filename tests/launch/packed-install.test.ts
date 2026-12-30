@@ -103,6 +103,7 @@ describe('launch package manifest', () => {
     // Pin the public members; actual package dependencies determine their order.
     expect(PACKAGE_SPECS.map(spec => spec.name).sort()).toEqual([
       '@advjs/types',
+      '@advjs/runtime',
       '@advjs/audio',
       '@advjs/assets',
       '@advjs/unocss',

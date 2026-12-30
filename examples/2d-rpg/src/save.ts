@@ -1,4 +1,4 @@
-import type { RuntimeSnapshot } from '@advjs/types'
+import type { RuntimeSnapshot } from '@advjs/runtime'
 import type { Point, Signal } from './map'
 import { spawn, tile } from './map'
 

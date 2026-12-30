@@ -6,7 +6,7 @@ import type {
   RuntimeChoice,
   RuntimeExpression,
   RuntimeProgram,
-} from '@advjs/types'
+} from '@advjs/runtime'
 import type {
   CompileDiagnostic,
   CompileResult,
@@ -17,7 +17,7 @@ import type {
   RuntimeTargetInput,
 } from './types'
 import { isDialogueLineId } from '@advjs/parser'
-import { RUNTIME_SCHEMA_VERSION } from '@advjs/types'
+import { RUNTIME_SCHEMA_VERSION } from '@advjs/runtime'
 import { validateAudioOperation } from '../runtime/audio-validation'
 import { parseRuntimeExpression, RuntimeExpressionError } from '../runtime/expression'
 import { validateStageOperation } from '../runtime/stage-validation'

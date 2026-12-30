@@ -1,4 +1,7 @@
+import type { StageFxPreset, TachiePosition } from '@advjs/runtime'
 import type * as MdAst from 'mdast'
+
+export type { StageFxPreset, TachiePosition }
 
 type SourcePosition = NonNullable<MdAst.Root['position']>
 
@@ -77,19 +80,6 @@ export type SceneTransition = SceneTransitionPreset | SceneTransitionOptions
 export interface Transition extends Node, SceneTransitionOptions {
   type: 'transition'
 }
-
-export type StageFxPreset
-  = | 'none'
-    | 'grayscale'
-    | 'sepia'
-    | 'noir'
-    | 'sunset'
-    | 'night'
-    | 'dreamy'
-    | 'cold'
-    | 'warm'
-    | 'retro'
-    | 'blur'
 
 export interface StageFx extends Node {
   type: 'fx'
@@ -289,7 +279,6 @@ export interface Tachie extends Node {
   exit: (TachieExit | string)[]
 }
 
-export type TachiePosition = 'left' | 'center' | 'right' | number
 export type TachieMotion = 'fade' | 'slide-left' | 'slide-right' | 'emphasis' | 'shake' | 'hop'
 
 export interface TachieEnter {

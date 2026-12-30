@@ -1,6 +1,6 @@
-import type { RuntimeProgram, RuntimeSnapshot } from '@advjs/types'
+import type { RuntimeProgram, RuntimeSnapshot } from '@advjs/runtime'
 import type { Point, Signal } from './map'
-import { createAdvRuntime, defineAdvPlugin, visibleRuntimeChoices } from '@advjs/core/runtime'
+import { createAdvRuntime, defineAdvPlugin, visibleRuntimeChoices } from '@advjs/runtime'
 import { near } from './map'
 
 const harbor = defineAdvPlugin({

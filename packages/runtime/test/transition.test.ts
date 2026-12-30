@@ -1,6 +1,6 @@
-import type { RuntimeProgram } from '@advjs/types'
+import type { RuntimeProgram } from '../src'
 import { describe, expect, it } from 'vitest'
-import { createInitialRuntimeState, transitionRuntime } from '../../src/runtime/transition'
+import { createInitialRuntimeState, transitionRuntime } from '../src/transition'
 
 const program: RuntimeProgram = {
   schemaVersion: 2,

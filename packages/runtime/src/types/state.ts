@@ -1,7 +1,7 @@
-import type { StageFxPreset, TachiePosition } from '../ast'
-import type { RuntimeAudioState } from '../audio/runtime'
+import type { RuntimeAudioState } from './audio'
 import type { JsonObject } from './json'
 import type { RuntimeAddress, RuntimeEffect } from './program'
+import type { StageFxPreset, TachiePosition } from './stage-types'
 
 export const RUNTIME_SNAPSHOT_SCHEMA_VERSION = 4 as const
 

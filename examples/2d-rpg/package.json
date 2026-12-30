@@ -9,10 +9,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@advjs/core": "workspace:*"
+    "@advjs/runtime": "workspace:*"
   },
   "devDependencies": {
-    "@advjs/types": "workspace:*",
+    "@advjs/core": "workspace:*",
     "vite": "catalog:build"
   }
 }

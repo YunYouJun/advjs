@@ -1,13 +1,13 @@
+import type { AdvRuntime, AdvRuntimeOptions } from '@advjs/runtime'
 import type {
   CompileDiagnostic,
   MarkdownProgramSource,
 } from '../compiler'
-import type { AdvRuntime, AdvRuntimeOptions } from './create'
 import type {
   RuntimePluginDiagnostic,
 } from './registry'
+import { createAdvRuntime } from '@advjs/runtime'
 import { compileMarkdownProgram } from '../compiler'
-import { createAdvRuntime } from './create'
 import { validateRuntimeProgramPlugins } from './registry'
 
 export type AdvMarkdownRuntimeDiagnostic = CompileDiagnostic | RuntimePluginDiagnostic

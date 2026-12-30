@@ -1,15 +1,15 @@
+import type { Frame } from './checkpoints'
 import type {
   RuntimeCheckpoint,
   RuntimeProgram,
   RuntimeSnapshot,
   RuntimeState,
-} from '@advjs/types'
-import type { Frame } from './checkpoints'
-import { RUNTIME_SNAPSHOT_SCHEMA_VERSION } from '@advjs/types'
+} from './types'
 import { encodeFrames, frameFor } from './checkpoints'
 import { isHistoryValue, isRouteList, TIMELINE_INTERVAL } from './history'
 import { STAGE_FX_PRESETS } from './stage-validation'
 import { getRuntimeNode } from './state'
+import { RUNTIME_SNAPSHOT_SCHEMA_VERSION } from './types'
 
 export class RuntimeSnapshotError extends Error {
   constructor(

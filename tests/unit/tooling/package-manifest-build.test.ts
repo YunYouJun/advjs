@@ -49,6 +49,7 @@ describe('launch package build order', () => {
     await buildLaunchPackages(root, { runner })
 
     expect(builtPaths).toEqual([
+      'packages/runtime',
       'packages/types',
       'packages/assets',
       'packages/audio',

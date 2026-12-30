@@ -63,4 +63,11 @@ describe('release workflow contracts', () => {
     expect(workflow).toContain('--dry-run')
     expect(workflow).toContain(`release-candidate-$${'{'}{ inputs.version }}`)
   })
+
+  it('keeps release-core.yml verification-only and delegates npm publication to release-npm.yml', async () => {
+    const source = await readFile(resolve(root, '.github/workflows/release-core.yml'), 'utf8')
+    const workflow = parse(source)
+    expect(workflow.permissions?.['id-token']).toBeUndefined()
+    expect(source).not.toContain('npm publish')
+  })
 })

@@ -1,5 +1,5 @@
-import type { JsonObject, RuntimeAddress, RuntimeNode, RuntimeProgram, RuntimeState } from '@advjs/types'
-import { cloneJsonData } from '../utils/json'
+import type { JsonObject, RuntimeAddress, RuntimeNode, RuntimeProgram, RuntimeState } from './types'
+import { cloneJsonData } from './json'
 
 export function runtimeAddressKey(address: RuntimeAddress): string {
   return `${address.chapterId}#${address.nodeId}`

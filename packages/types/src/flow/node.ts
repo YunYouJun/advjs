@@ -4,8 +4,8 @@
  * 结构参考 React/Vue Flow 的节点结构
  */
 
+import type { RuntimeAddress } from '@advjs/runtime'
 import type { AdvAst } from '..'
-import type { RuntimeAddress } from '../runtime/program'
 
 export interface AdvBaseNode {
   id: string

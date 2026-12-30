@@ -14,7 +14,10 @@
     "type": "git",
     "url": "https://github.com/YunYouJun/advjs"
   },
-  "bugs": "https://github.com/YunYouJun/advjs/issues",
+  "bugs": {
+    "url": "https://github.com/YunYouJun/advjs/issues"
+  },
+  "sideEffects": false,
   "publishConfig": {
     "access": "public"
   },
@@ -52,6 +55,7 @@
     "vite": "catalog:build"
   },
   "dependencies": {
+    "@advjs/runtime": "workspace:0.2.0",
     "@antfu/utils": "catalog:utils",
     "@types/mdast": "catalog:types",
     "@types/unist": "catalog:types",

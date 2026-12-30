@@ -1,5 +1,5 @@
-import type { RuntimeProgram, RuntimeSnapshot, RuntimeState, RuntimeTimelineEntry } from '@advjs/types'
 import type { Frame } from './checkpoints'
+import type { RuntimeProgram, RuntimeSnapshot, RuntimeState, RuntimeTimelineEntry } from './types'
 import { decodeFrames, expandFrame, frameFor, rebaseFrames } from './checkpoints'
 import { runtimeStatesEqual, snapshotFromFrames } from './snapshot'
 

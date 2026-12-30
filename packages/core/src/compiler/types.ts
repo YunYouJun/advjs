@@ -3,7 +3,7 @@ import type {
   RuntimeActionCall,
   RuntimeAddress,
   RuntimeExpression,
-} from '@advjs/types'
+} from '@advjs/runtime'
 
 export interface CompileSourceLocation {
   file?: string

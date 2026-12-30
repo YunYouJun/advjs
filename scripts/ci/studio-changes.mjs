@@ -17,6 +17,7 @@ const nativePrefixes = [
   'packages/audio/',
   'packages/core/',
   'packages/parser/',
+  'packages/runtime/',
   'packages/types/',
   'plugins/plugin-interactions/',
   // Runtime, theme components and styles ship in OfflinePlayer.bundle.

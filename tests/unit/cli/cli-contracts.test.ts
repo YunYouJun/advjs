@@ -113,6 +113,7 @@ describe('launch CLI contracts', () => {
           '@advjs/devtools',
           '@advjs/gui',
           '@advjs/parser',
+          '@advjs/runtime',
           '@advjs/theme-default',
           '@advjs/types',
           '@advjs/unocss',

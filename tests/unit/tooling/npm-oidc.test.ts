@@ -8,8 +8,9 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
-import { npmTrustConfiguration } from '../../../scripts/release/configure-npm-oidc.mjs'
+import { createBootstrapPackage, npmTrustConfiguration } from '../../../scripts/release/configure-npm-oidc.mjs'
 import { assertOidcEnvironment, reusePublishedNpmArchives, uploadNpmPackages, verifyCandidateRun, verifyNpmArtifact, verifyPublicPackages, verifySourceChecks } from '../../../scripts/release/npm-oidc.mjs'
+import { readTarEntries, validatePackageRepository } from '../../../scripts/release/package-archive.mjs'
 import { LAUNCH_VERSION, PACKAGE_SPECS } from '../../../scripts/release/package-specs.mjs'
 
 const directories: string[] = []
@@ -160,6 +161,32 @@ describe('npm OIDC release', () => {
       claims: { repository: 'YunYouJun/advjs', workflow_ref: { file: 'release-npm.yml' } },
       permissions: ['createPackage', 'manageDistTags'],
     })
+  })
+
+  it('creates a prerelease bootstrap package so the real version is uploaded via OIDC', () => {
+    const bootstrap = createBootstrapPackage({
+      name: '@advjs/runtime',
+      version: LAUNCH_VERSION,
+      description: 'Zero-dependency headless JSON story runtime for ADV.JS',
+      license: 'MPL-2.0',
+      repository: {
+        type: 'git',
+        url: 'git+https://github.com/YunYouJun/advjs.git',
+        directory: 'packages/runtime',
+      },
+    }, '# @advjs/runtime\n')
+
+    expect(bootstrap.bootstrapVersion).toBe(`${LAUNCH_VERSION}-bootstrap.0`)
+    expect(bootstrap.manifest.version).toBe(`${LAUNCH_VERSION}-bootstrap.0`)
+    expect(bootstrap.manifest.readme).toBe('# @advjs/runtime\n')
+    expect(() => validatePackageRepository(bootstrap.manifest)).not.toThrow()
+
+    const entries = readTarEntries(bootstrap.archive)
+    const packedPkg = JSON.parse(entries.get('package/package.json')!.toString('utf8'))
+    expect(packedPkg.name).toBe('@advjs/runtime')
+    expect(packedPkg.version).toBe(`${LAUNCH_VERSION}-bootstrap.0`)
+    expect(packedPkg.readme).toBeUndefined()
+    expect(entries.get('package/README.md')!.toString('utf8')).toBe('# @advjs/runtime\n')
   })
 
   it('grants OIDC only to writes and verifies public installs before promotion', async () => {

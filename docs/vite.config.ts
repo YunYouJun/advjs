@@ -27,6 +27,8 @@ export default defineConfig({
       { find: '@advjs/gui/', replacement: `${path.resolve(__dirname, '../packages/gui')}/` },
       { find: '@advjs/gui', replacement: `${path.resolve(__dirname, '../packages/gui/client/index.ts')}` },
       // The home page plays its stories on the headless runtime from source; docs builds don't build packages first.
+      { find: /^@advjs\/runtime\/internal$/, replacement: `${path.resolve(__dirname, '../packages/runtime/src/internal.ts')}` },
+      { find: /^@advjs\/runtime$/, replacement: `${path.resolve(__dirname, '../packages/runtime/src/index.ts')}` },
       { find: /^@advjs\/types$/, replacement: `${path.resolve(__dirname, '../packages/types/src/index.ts')}` },
       // AI mode compiles stories in the browser, from source like the runtime above.
       { find: /^@advjs\/parser$/, replacement: `${path.resolve(__dirname, '../packages/parser/src/index.ts')}` },

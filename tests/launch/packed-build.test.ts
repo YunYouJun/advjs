@@ -13,6 +13,7 @@ import { writeLaunchWorkspaceConfig } from './helpers/registry'
 const repositoryRoot = resolve(import.meta.dirname, '../..')
 
 const packedBuildPackages = new Set([
+  '@advjs/runtime',
   '@advjs/types',
   '@advjs/audio',
   '@advjs/assets',
@@ -36,6 +37,7 @@ const launchPackageManifests = [
   'packages/gui/package.json',
   'packages/mcp-server/package.json',
   'packages/parser/package.json',
+  'packages/runtime/package.json',
   'packages/types/package.json',
   'packages/unocss/package.json',
   'themes/theme-default/package.json',
