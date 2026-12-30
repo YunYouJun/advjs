@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AdvContext } from '@advjs/client/types'
-import type { AdvConfig, AdvFountainNode, AdvGameConfig, JsonObject, JsonValue, RuntimeAddress, RuntimeChoice, RuntimeNode, RuntimeSnapshot, RuntimeStatus } from '@advjs/types'
+import type { AdvGameConfig, JsonObject, JsonValue, RuntimeAddress, RuntimeChoice, RuntimeNode, RuntimeSnapshot, RuntimeStatus } from '@advjs/types'
 import AdvGame from '@advjs/client/components/game/AdvGame.vue'
 import { injectionAdvContext } from '@advjs/client/constants'
 import { setupAdvContext } from '@advjs/client/setup/context'
@@ -47,6 +47,7 @@ const galleryStorage = createSessionStorage()
 const {
   gameConfigRef,
   configRef,
+  markdown,
   refresh,
   fetchChapter,
   chapterIdForFile,
@@ -54,15 +55,15 @@ const {
   dispose,
 } = useStudioAdvConfig()
 
-const config = computed<AdvConfig>(() => configRef.value as AdvConfig)
 const gameConfig = computed<AdvGameConfig>(() => gameConfigRef.value as AdvGameConfig)
-const themeConfig = computed(() => configRef.value?.themeConfig ?? {})
+const themeConfig = computed(() => configRef.value.themeConfig ?? {})
 const runtimePlugins = createStudioRuntimePlugins()
 const $adv: AdvContext = setupAdvContext({
-  config,
+  config: configRef,
   gameConfig,
   themeConfig,
   fetcher: fetchChapter,
+  markdown,
   runtimePlugins,
   progressionStorage: false,
   readLogStorage: false,
@@ -116,11 +117,9 @@ const currentIndex = computed(() => {
   return currentChapter.value?.order.indexOf($adv.store.state.cursor.nodeId) ?? -1
 })
 const totalNodes = computed(() => currentChapter.value?.order.length ?? 0)
-const currentChapterAst = computed(() => {
-  const chapter = gameConfigRef.value.chapters?.find(item => item.id === currentChapterId.value)
-  const fountain = chapter?.nodes.find(node => node.type === 'fountain') as AdvFountainNode | undefined
-  return fountain?.ast
-})
+const currentChapterAst = computed(() => ready.value
+  ? markdown.markdownCompiler.readChapter(currentChapterId.value)?.ast
+  : undefined)
 const visitedOrders = computed(() => {
   const chapter = currentChapter.value
   if (!chapter)

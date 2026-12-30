@@ -93,6 +93,7 @@ export function setupAdvContext(ctx: {
   themeConfig: AdvContext['themeConfig']
   pinia?: Pinia
   fetcher?: CompileClientRuntimeProgramOptions['fetcher']
+  markdown?: Pick<CompileClientRuntimeProgramOptions, 'markdownCompiler' | 'glossary' | 'glossarySourcePath'>
   runtimePlugins?: unknown
   gameSettingsStorage?: Storage | false
   progressionStorage?: Storage | false
@@ -181,6 +182,7 @@ export function setupAdvContext(ctx: {
 
   function compileProgram(gameConfig: AdvGameConfig) {
     return compileClientRuntimeProgram({
+      ...ctx.markdown,
       id: `adv-browser:${gameConfig.title || 'game'}`,
       chapters: gameConfig.chapters,
       entryChapterId: gameConfig.entryChapterId,

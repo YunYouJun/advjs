@@ -1,7 +1,7 @@
 import type { ProjectSourcePatch } from '@advjs/core'
 import type { ProjectFileChange, ProjectWorkspace, ProjectWorkspaceSnapshot } from '../../workspaces/project'
 import type { BrowserProjectDirectory, BrowserProjectFile } from './project'
-import { applyProjectPatches, compileProject } from '@advjs/core'
+import { applyProjectPatches, compileProject, createMarkdownCompiler } from '@advjs/core'
 import { resolveBrowserPreviewConfig } from './preview'
 import { compileEditorProject, readBrowserProjectFiles } from './project'
 
@@ -31,7 +31,7 @@ async function getFileHandle(root: WritableBrowserProjectDirectory, path: string
   return await directory.getFileHandle(fileName, { create })
 }
 
-export function createBrowserProjectWorkspace(root: BrowserProjectDirectory): ProjectWorkspace {
+export function createBrowserProjectWorkspace(root: BrowserProjectDirectory, markdownCompiler = createMarkdownCompiler()): ProjectWorkspace {
   const writableRoot = root as WritableBrowserProjectDirectory
   const assetUrls = new Set<string>()
   let previewUrls = new Set<string>()
@@ -53,7 +53,9 @@ export function createBrowserProjectWorkspace(root: BrowserProjectDirectory): Pr
   async function snapshot(): Promise<ProjectWorkspaceSnapshot> {
     const sequence = ++snapshotSequence
     const files = await readBrowserProjectFiles(root)
-    const project = await compileEditorProject({ files, id: root.name })
+    if (disposed || sequence !== snapshotSequence)
+      throw new Error('Project preview load was cancelled')
+    const project = await compileEditorProject({ files, id: root.name }, markdownCompiler)
     const urls = new Set<string>()
     let active = true
     try {
@@ -198,7 +200,9 @@ export function createBrowserProjectWorkspace(root: BrowserProjectDirectory): Pr
       if (disposed)
         throw new Error('Project workspace has been disposed')
       const files = await readBrowserProjectFiles(root)
-      const compilation = await compileProject({ files }, { allowEmptyAssetManifest: true })
+      if (disposed)
+        throw new Error('Project workspace has been disposed')
+      const compilation = await compileProject({ files, id: root.name }, { allowEmptyAssetManifest: true, markdownCompiler })
       return { files, catalog: compilation.project.assets }
     },
     writeFiles,
@@ -238,6 +242,7 @@ export function createBrowserProjectWorkspace(root: BrowserProjectDirectory): Pr
     dispose() {
       disposed = true
       snapshotSequence++
+      markdownCompiler.clear()
       revoke(previewUrls)
       revoke(assetUrls)
     },

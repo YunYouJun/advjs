@@ -5,47 +5,20 @@ import type {
   RuntimeProgram,
 } from '@advjs/runtime'
 import type { AdvAst } from '@advjs/types'
+import type { MarkdownCompiler } from './markdown-session'
 import type {
   CompileDiagnostic,
   CompileResult,
   CompileSourceLocation,
+  MarkdownProgramSource,
+  MarkdownResourceCatalog,
   RuntimeChapterInput,
   RuntimeNodeInput,
 } from './types'
-import { AdvLineIdSyntaxError, AdvScriptSyntaxError, parseAst } from '@advjs/parser'
+import { AdvLineIdSyntaxError, AdvScriptSyntaxError, normalizeMarkdownSource, parseAst } from '@advjs/parser'
 import { linkRuntimeProgram } from './link'
 
-export interface MarkdownChapterSource {
-  id: string
-  title?: string
-  content: string
-  sourcePath?: string
-  /** Original files concatenated with two newlines, for precise diagnostics. */
-  sourceFiles?: Array<{ path: string, content: string }>
-}
-
-export interface MarkdownProgramSource {
-  id: string
-  chapters: MarkdownChapterSource[]
-  /** Only explicit footnote definitions are projected into referenced dialogue. */
-  glossary?: string
-  glossarySourcePath?: string
-  requiredPlugins?: Record<string, string>
-  resources?: MarkdownResourceCatalog
-  staticAnalysis?: { variables?: JsonObject }
-}
-
-export interface MarkdownResourceCatalog {
-  backgrounds?: string[]
-  bgms?: string[]
-  /** Native audio asset ID to purpose. No library aliases or provider URLs. */
-  audio?: Record<string, string>
-  cgs?: string[]
-  /** Character id/name/alias to available tachie statuses. */
-  tachies?: Record<string, string[]>
-  /** Character names and explicit aliases to stable character IDs. */
-  speakers?: Record<string, string>
-}
+export type { MarkdownChapterSource, MarkdownProgramSource, MarkdownResourceCatalog } from './types'
 
 function phrasingText(children: Array<AdvAst.PhrasingContent | AdvAst.Dialog>): string {
   return children.map((child) => {
@@ -476,18 +449,43 @@ function compileNode(
   }
 }
 
-export async function compileMarkdownProgram(source: MarkdownProgramSource): Promise<CompileResult<RuntimeProgram>> {
+/** Without a session a one-shot compilation retains no chapters. */
+export function compileMarkdownProgram(source: MarkdownProgramSource, compiler?: MarkdownCompiler): Promise<CompileResult<RuntimeProgram>> {
+  return compiler
+    ? compiler.compile(source)
+    : compileMarkdownChapters(source, (_id, content) => parseAst(content, source.glossary))
+}
+
+/** Only the parse step can be reused. Resolution, diagnostics and linking are per revision. */
+export async function compileMarkdownChapters(
+  source: MarkdownProgramSource,
+  parseChapter: (id: string, content: string) => Promise<AdvAst.Root>,
+): Promise<CompileResult<RuntimeProgram>> {
   const diagnostics: CompileDiagnostic[] = []
   const chapters: RuntimeChapterInput[] = []
 
   for (const chapterSource of source.chapters) {
+    // Each file may have its own BOM and line endings. Normalize before joining
+    // so a final bare CR cannot consume one of the separator's newlines.
+    // Ignore stale file metadata when a caller supplies a newer editor buffer.
+    const originals = chapterSource.sourceFiles
+    const matchingFiles = originals?.length && originals.map(file => file.content).join('\n\n') === chapterSource.content
+      ? originals
+      : undefined
+    const files = matchingFiles?.map((file) => {
+      const text = normalizeMarkdownSource(file.content)
+      return { path: file.path, text, lineCount: text.split('\n').length }
+    })
+    const content = files?.length
+      ? files.map(file => file.text).join('\n\n')
+      : normalizeMarkdownSource(chapterSource.content)
     const remap = (location: CompileSourceLocation | undefined) => {
-      if (!location || !chapterSource.sourceFiles?.length)
+      if (!location || !files?.length)
         return location
       let line = location.line ?? 1
-      for (const [index, file] of chapterSource.sourceFiles.entries()) {
-        const lineCount = file.content.split('\n').length
-        if (line <= lineCount || index === chapterSource.sourceFiles.length - 1) {
+      for (const [index, file] of files.entries()) {
+        const { lineCount } = file
+        if (line <= lineCount || index === files.length - 1) {
           const endLine = location.endLine === undefined ? undefined : location.endLine - ((location.line ?? 1) - line)
           const contained = endLine !== undefined && endLine <= lineCount
           return { ...location, file: file.path, line, ...(location.endLine === undefined ? {} : { endLine: contained ? endLine : undefined, endColumn: contained ? location.endColumn : undefined }) }
@@ -498,7 +496,7 @@ export async function compileMarkdownProgram(source: MarkdownProgramSource): Pro
     }
     let ast: AdvAst.Root
     try {
-      ast = await parseAst(chapterSource.content, source.glossary)
+      ast = await parseChapter(chapterSource.id, content)
     }
     catch (error) {
       diagnostics.push({
@@ -559,8 +557,8 @@ export async function compileMarkdownProgram(source: MarkdownProgramSource): Pro
     }
 
     let lineCount = 1
-    for (let i = 0; i < chapterSource.content.length; i++) {
-      if (chapterSource.content.charCodeAt(i) === 10)
+    for (let i = 0; i < content.length; i++) {
+      if (content.charCodeAt(i) === 10)
         lineCount++
     }
     nodes.push({ id: 'end', kind: 'end', source: { file: chapterSource.sourcePath, line: lineCount, column: 1 } })

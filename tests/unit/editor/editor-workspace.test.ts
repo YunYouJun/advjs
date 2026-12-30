@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import type { BrowserProjectDirectory, BrowserProjectFile } from '../../../editor/core/app/adapters/browser/project'
+import { createMarkdownCompiler, projectChapterPreview } from '@advjs/core'
 import { describe, expect, it, vi } from 'vitest'
 import { compileEditorProject } from '../../../editor/core/app/adapters/browser/project'
 import { createBrowserProjectWorkspace } from '../../../editor/core/app/adapters/browser/workspace'
@@ -85,6 +86,24 @@ function createMemoryDirectory(name: string, files: Record<string, string>): Wri
 }
 
 describe('editor project workspace', () => {
+  it('owns a compiler until disposal and reuses unchanged chapters on a browser project refresh', async () => {
+    const files = {
+      'adv.config.json': '{"id":"example","root":"adv"}',
+      'adv/chapters/one.adv.md': '\uFEFF# Title\r\rIntro',
+      'adv/chapters/two.adv.md': 'Second',
+    }
+    const compiler = createMarkdownCompiler()
+    const workspace = createBrowserProjectWorkspace(createMemoryDirectory('example', files), compiler)
+    await workspace.snapshot()
+    expect(compiler.stats().parsed).toBe(2)
+    expect(projectChapterPreview('one.adv.md', files['adv/chapters/one.adv.md'])).toBe('Intro')
+    files['adv/chapters/two.adv.md'] = 'Revised'
+    await workspace.snapshot()
+    expect(compiler.stats()).toEqual({ parsed: 1, reused: 1, cached: 2 })
+    workspace.dispose?.()
+    expect(compiler.stats().cached).toBe(0)
+  })
+
   it('loads and commits a browser project through one workspace interface', async () => {
     const root = createMemoryDirectory('rain-letter', {
       'adv.config.json': '{"id":"rain-letter","root":"adv"}\n',

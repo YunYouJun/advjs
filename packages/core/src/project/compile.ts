@@ -12,7 +12,7 @@ import type {
   AdvProjectSourceMap,
   JsonObject,
 } from '@advjs/types'
-import type { MarkdownResourceCatalog } from '../compiler'
+import type { MarkdownCompiler, MarkdownResourceCatalog } from '../compiler'
 import {
   CharacterAvatarsSchema,
   CharacterVisualSchema,
@@ -912,7 +912,7 @@ function sortDiagnostics(diagnostics: AdvProjectDiagnostic[]) {
 
 export async function compileProject(
   source: AdvProjectSource,
-  options: AdvProjectCompileOptions = {},
+  options: AdvProjectCompileOptions & { markdownCompiler?: MarkdownCompiler } = {},
 ): Promise<AdvProjectCompileResult> {
   const normalized = normalizeFiles(source.files)
   const { files } = normalized
@@ -1054,7 +1054,7 @@ export async function compileProject(
         ? [parseJsonObject(files, 'game.config.json', diagnostics)]
         : [])], characterResult.characters, sceneResult.scenes),
       staticAnalysis: options.staticAnalysis ? { variables: isRecord(gameConfig.variables) ? gameConfig.variables as JsonObject : undefined } : undefined,
-    })
+    }, options.markdownCompiler)
     program = compiled.program
     sourceMap.nodes = Object.fromEntries(Object.entries(compiled.sourceMap ?? {}).flatMap(([address, location]) => location.file ? [[address, { path: location.file, line: location.line, column: location.column, ...(location.endLine === undefined ? {} : { endLine: location.endLine, endColumn: location.endColumn }) }]] : []))
     diagnostics.push(...compiled.diagnostics.map((diagnostic): AdvProjectDiagnostic => ({

@@ -40,6 +40,30 @@ function deleteSource(page: Page) {
   })
 }
 
+test('inserts toolbar text at the visible selection in a BOM and CRLF file', async ({ page }) => {
+  const original = '\uFEFF原文🌙\r\n第二行\r\n第三行'
+  await page.evaluate(value => (window as any).textEditingFixture.authorEdit('adv/world.md', value), original)
+  await page.reload()
+  await expect(editor(page)).toHaveValue(original.replaceAll('\r\n', '\n'))
+  expect(await saved(page)).toBe(original)
+
+  const heading = page.getByRole('button', { name: 'H2', exact: true })
+  await expect(editor(page)).toBeFocused()
+  expect(await editor(page).evaluate((element: HTMLTextAreaElement) => element.selectionStart)).toBe(1)
+  await editor(page).evaluate((element: HTMLTextAreaElement) => {
+    const index = element.value.indexOf('第三')
+    element.setSelectionRange(index, index)
+  })
+  await heading.click()
+  await expect(editor(page)).toHaveValue('\uFEFF原文🌙\n第二行\n## 第三行')
+  // A second selection must survive any pending caret update from the first edit.
+  await editor(page).evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(1, 1))
+  await heading.click()
+  await expect(editor(page)).toHaveValue('\uFEFF## 原文🌙\n第二行\n## 第三行')
+  await expect(editor(page)).toBeFocused()
+  expect(await editor(page).evaluate((element: HTMLTextAreaElement) => [element.selectionStart, element.selectionEnd])).toEqual([4, 4])
+})
+
 test('an old open editor cannot overwrite a later saved author world', async ({ page }, info) => {
   await editor(page).fill('# Local draft still belongs to the author')
   await page.evaluate(() => (window as any).textEditingFixture.authorEdit('adv/world.md', '# Later saved author world'))

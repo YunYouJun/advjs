@@ -4,66 +4,16 @@
  * Renders parsed AST as character dialogue bubbles + scene annotations.
  */
 import type { AdvAst } from '@advjs/types'
-import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { studioIcons } from './ui/icons'
 import SIcon from './ui/SIcon.vue'
 
-const props = defineProps<{
-  content: string
+defineProps<{
+  nodes?: AdvAst.Item[]
+  parseError?: string
 }>()
 
 const { t } = useI18n()
-const ast = ref<AdvAst.Item[]>([])
-const parseError = ref('')
-
-// Dynamically import parser to avoid bundling in main chunk
-const parseAst = (() => {
-  let _fn: ((content: string) => Promise<AdvAst.Root>) | null = null
-  return async (content: string): Promise<AdvAst.Root> => {
-    if (!_fn) {
-      const mod = await import('@advjs/parser')
-      _fn = mod.parseAst
-    }
-    return _fn(content)
-  }
-})()
-
-// Debounced parsing
-let _parseTimer: ReturnType<typeof setTimeout> | undefined
-
-watch(() => props.content, (newContent) => {
-  clearTimeout(_parseTimer)
-  _parseTimer = setTimeout(async () => {
-    if (!newContent.trim()) {
-      ast.value = []
-      parseError.value = ''
-      return
-    }
-    try {
-      const result = await parseAst(newContent)
-      ast.value = result.children
-      parseError.value = ''
-    }
-    catch (e) {
-      parseError.value = e instanceof Error ? e.message : String(e)
-    }
-  }, 400)
-}, { immediate: true })
-
-function getNodeType(node: AdvAst.Item): string {
-  if ('type' in node) {
-    return node.type
-  }
-  return 'unknown'
-}
-
-const items = computed(() => {
-  return ast.value.map((node) => {
-    const type = getNodeType(node)
-    return { type, node }
-  })
-})
 
 function codeOperations(node: AdvAst.Item): AdvAst.CodeOperation[] {
   if (node.type !== 'code' || !Array.isArray(node.value))
@@ -110,65 +60,65 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
       {{ parseError }}
     </div>
 
-    <div v-else-if="items.length === 0" class="adv-preview__empty">
+    <div v-else-if="!nodes?.length" class="adv-preview__empty">
       {{ t('editor.editPlaceholder', { file: '.adv.md' }) }}
     </div>
 
     <div v-else class="adv-preview__content">
-      <template v-for="(item, idx) in items" :key="idx">
+      <template v-for="(node, idx) in nodes" :key="idx">
         <!-- Scene marker -->
-        <div v-if="item.type === 'scene'" class="preview-scene">
+        <div v-if="node.type === 'scene'" class="preview-scene">
           <SIcon :icon="studioIcons.film" class="preview-scene__icon" />
           <span class="preview-scene__text">
-            {{ (item.node as any).place }}
-            <template v-if="(item.node as any).time">
-              · {{ (item.node as any).time }}
+            {{ node.place }}
+            <template v-if="node.time">
+              · {{ node.time }}
             </template>
-            <template v-if="(item.node as any).inOrOut">
-              · {{ (item.node as any).inOrOut }}
+            <template v-if="node.inOrOut">
+              · {{ node.inOrOut }}
             </template>
           </span>
         </div>
 
         <!-- Dialog -->
-        <div v-else-if="item.type === 'dialog'" class="preview-dialog">
+        <div v-else-if="node.type === 'dialog'" class="preview-dialog">
           <div class="preview-dialog__name">
-            {{ (item.node as any).character?.name || '???' }}
+            {{ node.character.name || '???' }}
           </div>
           <div class="preview-dialog__bubble">
-            <template v-for="(child, ci) in ((item.node as any).children || [])" :key="ci">
-              {{ typeof child === 'string' ? child : (child.value || child.text || '') }}
+            <template v-for="(child, ci) in node.children" :key="ci">
+              {{ child.value }}
             </template>
           </div>
         </div>
 
         <!-- Narration -->
-        <div v-else-if="item.type === 'narration'" class="preview-narration">
-          <template v-for="(line, li) in ((item.node as any).children || [])" :key="li">
+        <div v-else-if="node.type === 'narration'" class="preview-narration">
+          <template v-for="(line, li) in node.children" :key="li">
             {{ line }}
           </template>
         </div>
 
         <!-- Choices -->
-        <div v-else-if="item.type === 'choices'" class="preview-choices">
+        <div v-else-if="node.type === 'choices'" class="preview-choices">
           <div
-            v-for="(choice, ci) in ((item.node as any).children || [])"
+            v-for="(choice, ci) in node.choices"
             :key="ci"
             class="preview-choice"
           >
-            ▸ {{ (choice as any).text || (choice as any).value || '' }}
+            ▸ {{ choice.text }}
           </div>
         </div>
 
         <!-- Heading / text -->
-        <div v-else-if="item.type === 'heading'" class="preview-heading">
-          {{ (item.node as any).value || '' }}
+        <div v-else-if="node.type === 'heading'" class="preview-heading">
+          {{ node.value || '' }}
         </div>
 
         <!-- Presentation command cards -->
-        <div v-else-if="item.type === 'code' && codeOperations(item.node).length" class="preview-operations">
+        <div v-else-if="node.type === 'code' && codeOperations(node).length" class="preview-operations">
           <div
-            v-for="(operation, operationIndex) in codeOperations(item.node)"
+            v-for="(operation, operationIndex) in codeOperations(node)"
             :key="operationIndex"
             class="preview-operation"
             :data-operation="operation.type"
@@ -180,7 +130,17 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
 
         <!-- Fallback: raw text -->
         <div v-else class="preview-text">
-          {{ (item.node as any).value || (item.node as any).text || '' }}
+          <template v-if="node.type === 'paragraph'">
+            <template v-for="(child, ci) in node.children" :key="ci">
+              {{ child.type === 'dialog' ? child.children.map(part => part.value).join('') : child.value }}
+            </template>
+          </template>
+          <template v-else-if="node.type === 'words'">
+            {{ node.text }}
+          </template>
+          <template v-else-if="'value' in node">
+            {{ node.value }}
+          </template>
         </div>
       </template>
     </div>

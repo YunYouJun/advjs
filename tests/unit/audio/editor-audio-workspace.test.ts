@@ -15,6 +15,7 @@ import AEProjectAudioPanel from '../../../editor/core/app/components/panel/audio
 import AEVoiceLedgerPanel from '../../../editor/core/app/components/panel/audio/AEVoiceLedgerPanel.vue'
 import { createEditorLayoutState, editorLayoutStateKey } from '../../../editor/core/app/extensions/layout-state'
 import { useAudioStore } from '../../../editor/core/app/stores/useAudioStore'
+import { useMonacoStore } from '../../../editor/core/app/stores/useMonacoStore'
 import { useProjectAssets } from '../../../editor/core/app/stores/useProjectAssets'
 import { createEditorAudioService } from '../../../editor/core/app/workspaces/audio'
 import { compileProject } from '../../../packages/core/src/project'
@@ -141,6 +142,26 @@ function savedLedger() {
 }
 
 describe('editor native audio workspace', () => {
+  it('locates an authored BGM cue at its original line in a BOM-prefixed mixed-EOL chapter', async ({ onTestFinished }) => {
+    const path = 'adv/chapters/intro.adv.md'
+    const expected = testState.project.project.files[path]
+    const content = [`\uFEFF${expected.replace('\n', '\r\n')}\r`, '```yaml', 'type: bgm', 'action: set', 'asset: audio-bgm', '```'].join('\n')
+    await write([{ path, expected, content }])
+    const navigate = vi.fn(async () => true)
+    Object.assign(testState.project, { getLocalFileHandle: async () => ({ name: 'intro.adv.md' }) })
+    vi.stubGlobal('useFileStore', () => ({ isDirty: false, openedFilePath: path, setOpenedFileHandle: vi.fn() }))
+    vi.stubGlobal('useMonacoStore', useMonacoStore)
+    onTestFinished(() => global.provide[editorLayoutStateKey].reset())
+    const monaco = useMonacoStore()
+    monaco.fileContent = content
+    monaco.registerSourceEditor({ canNavigate: file => file === path, navigate })
+    const wrapper = mount(AEProjectAudioPanel, { global })
+    mounted.push(wrapper)
+    await wrapper.get(`[aria-label="定位源码 ${path}:3"]`).trigger('click')
+    await flushPromises()
+    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ path, line: 3, column: 1 }), expect.any(Function))
+  })
+
   it('finishes alignment when a project refresh replaces equivalent dialogue objects', async () => {
     const align = vi.fn(async (_input, signal?: AbortSignal) => {
       const files = testState.project.project.files

@@ -8,6 +8,16 @@ const catalog: AdvAssetManifest = { schemaVersion: 2, id: 'fixture', defaultProf
 const prose = `# 夜色\n\n@Hero\n故事继续。 {#${lineId}}\n\n- [ ] 继续\n- [ ] 回家\n`
 
 describe('canonical scene audio authoring', () => {
+  it('keeps a leading file signature ahead of inserted audio and returns the exact authored block', async () => {
+    const content = '\uFEFF@Hero\r\n星空🌙\r\n\r\n> 第二段\r> 仍是第二段'
+    const target = await readMarkdownAudioAtCursor(content, 2)
+    expect(target).toMatchObject({ start: 1, line: 1, block: '@Hero\r\n星空🌙' })
+    const inserted = await patchMarkdownAudioOperations(content, target, [{ type: 'sfx', action: 'play', asset: 'audio-sfx' }], catalog)
+    expect(inserted.startsWith('\uFEFF')).toBe(true)
+    expect(inserted.endsWith(content.slice(1))).toBe(true)
+    expect((await readMarkdownAudioTarget(inserted, 1)).block).not.toContain('\uFEFF')
+  })
+
   it('inserts before a real dialogue block and preserves prose, choices, and stable voice identity', async () => {
     const target = await readMarkdownAudioAtCursor(prose, 4)
     expect(target.line).toBe(3)

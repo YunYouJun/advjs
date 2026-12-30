@@ -29,9 +29,25 @@ describe('runtime authoring source map', () => {
     const dialogue = nodes.find(node => node.kind === 'dialog')!
     const narration = nodes.find(node => node.kind === 'narration')!
     expect(dialogue.data!.text).toBe('列车还没有到，\n我们再等一会儿。')
-    expect(narration.data!.text).toBe('灯光晃了晃，\r\n雨声渐渐停了。')
+    expect(narration.data!.text).toBe('灯光晃了晃，\n雨声渐渐停了。')
     expect(result.sourceMap![`intro#${dialogue.id}`]).toMatchObject({ file: 'adv/chapters/two.adv.md', line: 1, endLine: 3 })
     expect(result.sourceMap![`intro#${narration.id}`]).toMatchObject({ file: 'adv/chapters/two.adv.md', line: 5, endLine: 6 })
     expect(JSON.stringify(result.program)).not.toContain('endLine')
+  })
+
+  it('normalizes each physical file before joining and maps the second file to its own lines', async () => {
+    const compile = (a: string, b: string) => compileMarkdownProgram({
+      id: 'joined',
+      chapters: [{
+        id: 'one',
+        content: [a, b].join('\n\n'),
+        sourceFiles: [{ path: 'a.adv.md', content: a }, { path: 'b.adv.md', content: b }],
+      }],
+    })
+    const baseline = await compile('# 标题\n\n前言', '@小云\n你好🌙\n\n> 一\n> 二')
+    const mixed = await compile('\uFEFF# 标题\r\r前言', '\uFEFF@小云\r\n你好🌙\n\n> 一\r\n> 二')
+    expect(mixed.program).toBeDefined()
+    expect(mixed).toEqual(baseline)
+    expect(mixed.sourceMap?.['one#node-2']).toMatchObject({ file: 'b.adv.md', line: 1, endLine: 2 })
   })
 })

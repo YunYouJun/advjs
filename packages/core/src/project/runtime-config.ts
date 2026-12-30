@@ -1,6 +1,7 @@
+import type { MarkdownParser } from '@advjs/parser'
 import type { AdvAst, AdvCharacter, AdvGameConfig, AdvProjectCompileResult, AdvProjectFileMap, JsonObject } from '@advjs/types'
 import { isRuntimeAudioAsset, parseAudioMixerConfig, parseVoiceLedger, projectRuntimeAudioAsset, projectRuntimeVoiceLedger, runtimeAudioAssetIds } from '@advjs/audio'
-import { projectGlossarySource, readGlossaryContent } from '@advjs/parser'
+import { normalizeMarkdownSource, projectGlossarySource, readGlossaryContent } from '@advjs/parser'
 import { parseGameExtras } from '../extras/config'
 import { projectRuntimeFlowChapter } from './flow'
 
@@ -43,8 +44,10 @@ function dataUrl(content: string) {
 }
 
 /** Reuse the existing Markdown chapter transport, never ship author material. */
-function playerChapterSources(compilation: AdvProjectCompileResult, files: AdvProjectFileMap, chapterId: string, sources: string[]) {
-  const contents = sources.map(source => files[source] ?? '')
+function playerChapterSources(compilation: AdvProjectCompileResult, files: AdvProjectFileMap, chapterId: string, sources: string[], parser?: MarkdownParser) {
+  // Match compilation before stripping unreferenced author notes. A BOM on a
+  // second file must not turn its first footnote definition into plain text.
+  const contents = sources.map(source => normalizeMarkdownSource(files[source] ?? ''))
   const references = new Map<string, AdvAst.GlossaryDefinition>()
   const chapter = compilation.project.program?.chapters[chapterId]
   for (const node of Object.values(chapter?.nodes ?? {})) {
@@ -55,12 +58,12 @@ function playerChapterSources(compilation: AdvProjectCompileResult, files: AdvPr
         references.set(item.identifier, { text: item.definition, content: readGlossaryContent(item.definitionContent) })
     }
   }
-  const stripped = projectGlossarySource(contents.join('\n\n'), new Map())
+  const stripped = projectGlossarySource(contents.join('\n\n'), new Map(), parser)
   let offset = 0
   return contents.map((content, index) => {
     const source = stripped.slice(offset, offset + content.length)
     offset += content.length + 2
-    return index === 0 ? projectGlossarySource(source, references) : source
+    return index === 0 && references.size ? projectGlossarySource(source, references, parser) : source
   })
 }
 
@@ -93,7 +96,7 @@ function currentProgramMusicIds(compilation: AdvProjectCompileResult) {
   return ids
 }
 
-export function createProjectGameConfig(compilation: AdvProjectCompileResult, files: AdvProjectFileMap): AdvGameConfig {
+export function createProjectGameConfig(compilation: AdvProjectCompileResult, files: AdvProjectFileMap, parser?: MarkdownParser): AdvGameConfig {
   const { project } = compilation
   const game = project.game as JsonObject
   const bgm = isRecord(game.bgm) ? game.bgm : {}
@@ -135,7 +138,7 @@ export function createProjectGameConfig(compilation: AdvProjectCompileResult, fi
     chapters: project.chapters.map((chapter) => {
       if (chapter.flow)
         return projectRuntimeFlowChapter(chapter.flow)
-      const contents = playerChapterSources(compilation, files, chapter.id, chapter.sources)
+      const contents = playerChapterSources(compilation, files, chapter.id, chapter.sources, parser)
       return ({
         id: chapter.id,
         title: chapter.title ?? chapter.id,

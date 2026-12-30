@@ -1,6 +1,7 @@
 import type { AdvRuntime, AdvRuntimeOptions } from '@advjs/runtime'
 import type {
   CompileDiagnostic,
+  MarkdownCompiler,
   MarkdownProgramSource,
 } from '../compiler'
 import type {
@@ -12,7 +13,9 @@ import { validateRuntimeProgramPlugins } from './registry'
 
 export type AdvMarkdownRuntimeDiagnostic = CompileDiagnostic | RuntimePluginDiagnostic
 
-export type AdvMarkdownRuntimeOptions = MarkdownProgramSource & Omit<AdvRuntimeOptions, 'program'>
+export type AdvMarkdownRuntimeOptions = MarkdownProgramSource & Omit<AdvRuntimeOptions, 'program'> & {
+  markdownCompiler?: MarkdownCompiler
+}
 
 export interface AdvMarkdownRuntimeResult {
   runtime: AdvRuntime
@@ -60,7 +63,7 @@ export async function createAdvMarkdownRuntime(
     resources,
     glossary,
     glossarySourcePath,
-  })
+  }, options.markdownCompiler)
 
   if (!compiled.program)
     throw new AdvMarkdownRuntimeError(compiled.diagnostics)

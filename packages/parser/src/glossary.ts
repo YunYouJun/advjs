@@ -1,8 +1,10 @@
 import type { AdvAst } from '@advjs/types'
 import type { Content, FootnoteDefinition, Paragraph, Root } from 'mdast'
+import type { MarkdownParser } from './markdown'
 import { remark } from 'remark'
 import { readGlossaryContent } from './glossary-content'
-import { mdParseSync } from './markdown'
+import { mdParseSync, remarkMarkdownParser } from './markdown'
+import { markdownContentStart } from './markdown/source'
 
 /** Legacy safe text fallback: never HTML, link destinations or author notes. */
 function plainText(node: Content): string {
@@ -77,7 +79,6 @@ function glossaryContentAst(definition: FootnoteDefinition): AdvAst.GlossaryCont
 let glossaryRemark: ReturnType<typeof remark> | undefined
 const MAX_FOOTNOTE_LABEL_CACHE = 512
 const MAX_GLOSSARY_CONTENT_CACHE = 16
-const validFootnoteDeclarationCache = new Map<string, boolean>()
 
 interface ExtractedGlossaryItem {
   identifier: string
@@ -86,7 +87,19 @@ interface ExtractedGlossaryItem {
   entry: AdvAst.GlossaryDefinition
 }
 
-const glossaryContentCache = new Map<string, ExtractedGlossaryItem[]>()
+const caches = new WeakMap<MarkdownParser, {
+  declarations: Map<string, boolean>
+  glossaries: Map<string, ExtractedGlossaryItem[]>
+}>()
+
+function cacheFor(parser: MarkdownParser) {
+  let cache = caches.get(parser)
+  if (!cache) {
+    cache = { declarations: new Map(), glossaries: new Map() }
+    caches.set(parser, cache)
+  }
+  return cache
+}
 
 function extractSafeGlossaryText(
   node: AdvAst.GlossaryBlock | AdvAst.GlossaryInline | { type: 'listItem', children: AdvAst.GlossaryBlock[] },
@@ -123,31 +136,38 @@ function cloneGlossaryEntry(entry: AdvAst.GlossaryDefinition): AdvAst.GlossaryDe
     : { text: entry.text }
 }
 
-function getSharedGlossaryItems(glossaryContent: string): ExtractedGlossaryItem[] {
-  const cached = glossaryContentCache.get(glossaryContent)
+function mayContainDefinitions(source: string, parser: MarkdownParser) {
+  // Only the default GFM grammar is known to require this literal marker.
+  return parser !== remarkMarkdownParser || source.includes('[^')
+}
+
+function getSharedGlossaryItems(glossaryContent: string, parser: MarkdownParser): ExtractedGlossaryItem[] {
+  const { glossaries } = cacheFor(parser)
+  const cached = glossaries.get(glossaryContent)
   if (cached)
     return cached
-  const ast = mdParseSync(glossaryContent)
+  const ast = mdParseSync(glossaryContent, parser)
   const items: ExtractedGlossaryItem[] = []
   for (const node of ast.children) {
     if (node.type === 'footnoteDefinition')
       items.push(extractGlossaryItem(node as FootnoteDefinition))
   }
-  if (glossaryContentCache.size >= MAX_GLOSSARY_CONTENT_CACHE)
-    glossaryContentCache.clear()
-  glossaryContentCache.set(glossaryContent, items)
+  if (glossaries.size >= MAX_GLOSSARY_CONTENT_CACHE)
+    glossaries.clear()
+  glossaries.set(glossaryContent, items)
   return items
 }
 
-function isValidFootnoteDeclaration(declaration: string): boolean {
-  const cached = validFootnoteDeclarationCache.get(declaration)
+function isValidFootnoteDeclaration(declaration: string, parser: MarkdownParser): boolean {
+  const { declarations } = cacheFor(parser)
+  const cached = declarations.get(declaration)
   if (cached !== undefined)
     return cached
-  const parsed = mdParseSync(declaration)
+  const parsed = mdParseSync(declaration, parser)
   const valid = parsed.children.length === 1 && parsed.children[0].type === 'footnoteDefinition'
-  if (validFootnoteDeclarationCache.size >= MAX_FOOTNOTE_LABEL_CACHE)
-    validFootnoteDeclarationCache.clear()
-  validFootnoteDeclarationCache.set(declaration, valid)
+  if (declarations.size >= MAX_FOOTNOTE_LABEL_CACHE)
+    declarations.clear()
+  declarations.set(declaration, valid)
   return valid
 }
 
@@ -162,7 +182,7 @@ function hasUnresolvedFootnoteText(node: Content): boolean {
 function countNewlines(text: string): number {
   let count = 0
   for (let i = 0; i < text.length; i++) {
-    if (text.charCodeAt(i) === 10)
+    if (text[i] === '\n' || (text[i] === '\r' && text[i + 1] !== '\n'))
       count++
   }
   return count
@@ -189,12 +209,12 @@ function remapParagraphPositions(
   }
 }
 
-export function prepareGlossary(content: string, glossaryContent: string): {
+export function prepareGlossary(content: string, glossaryContent: string, parser: MarkdownParser = remarkMarkdownParser): {
   definitions: Map<string, AdvAst.GlossaryDefinition>
   diagnostics: NonNullable<AdvAst.Root['glossaryDiagnostics']>
   ast: Root
 } {
-  const ast = mdParseSync(content)
+  const ast = mdParseSync(content, parser)
   const definitions = new Map<string, AdvAst.GlossaryDefinition>()
   const diagnostics: NonNullable<AdvAst.Root['glossaryDiagnostics']> = []
 
@@ -203,7 +223,7 @@ export function prepareGlossary(content: string, glossaryContent: string): {
       diagnostics.push({
         code: 'ADV_RUNTIME_DUPLICATE_GLOSSARY_DEFINITION',
         message: `Duplicate glossary definition: ${item.label ?? item.identifier}`,
-        position: item.position,
+        position: item.position && { start: { ...item.position.start }, end: { ...item.position.end } },
         source: isShared ? 'glossary' : undefined,
       })
     }
@@ -216,8 +236,8 @@ export function prepareGlossary(content: string, glossaryContent: string): {
     if (node.type === 'footnoteDefinition')
       recordDefinition(extractGlossaryItem(node as FootnoteDefinition), false)
   }
-  if (glossaryContent && glossaryContent.includes('[^')) {
-    for (const item of getSharedGlossaryItems(glossaryContent))
+  if (glossaryContent && mayContainDefinitions(glossaryContent, parser)) {
+    for (const item of getSharedGlossaryItems(glossaryContent, parser))
       recordDefinition(item, true)
   }
 
@@ -255,7 +275,7 @@ export function prepareGlossary(content: string, glossaryContent: string): {
           if (raw[end] !== ']')
             continue
           const declaration = `${raw.slice(start, end + 1)}: .`
-          if (isValidFootnoteDeclaration(declaration)) {
+          if (isValidFootnoteDeclaration(declaration, parser)) {
             allDeclarations.add(declaration)
             hasCandidate = true
           }
@@ -283,7 +303,7 @@ export function prepareGlossary(content: string, glossaryContent: string): {
           currentLine += 4
         }
       }
-      const batchedAst = mdParseSync(batched)
+      const batchedAst = mdParseSync(batched, parser)
       const parsedByOffset = new Map<number, Paragraph>()
       for (const node of batchedAst.children) {
         if (node.type === 'paragraph' && node.position?.start.offset !== undefined)
@@ -294,7 +314,7 @@ export function prepareGlossary(content: string, glossaryContent: string): {
         let startLine = item.startLine
         let startOffset = item.startOffset
         if (!parsed) {
-          parsed = mdParseSync(prefix + item.raw).children.find((node): node is Paragraph => node.type === 'paragraph' && (node.position?.start.offset ?? -1) >= prefix.length)
+          parsed = mdParseSync(prefix + item.raw, parser).children.find((node): node is Paragraph => node.type === 'paragraph' && (node.position?.start.offset ?? -1) >= prefix.length)
           startLine = prefixLines + 1
           startOffset = prefix.length
         }
@@ -310,8 +330,10 @@ export function prepareGlossary(content: string, glossaryContent: string): {
 }
 
 /** Preserve author source separately; only referenced safe content crosses to a player. */
-export function projectGlossarySource(content: string, references: ReadonlyMap<string, string | AdvAst.GlossaryDefinition>): string {
-  const ast = mdParseSync(content)
+export function projectGlossarySource(content: string, references: ReadonlyMap<string, string | AdvAst.GlossaryDefinition>, parser: MarkdownParser = remarkMarkdownParser): string {
+  if (!references.size && !mayContainDefinitions(content, parser))
+    return content
+  const ast = mdParseSync(content, parser)
   const ranges: Array<{ start: number, end: number }> = []
   const collect = (node: Content | Root) => {
     const start = node.position?.start.offset
@@ -355,6 +377,6 @@ export function projectGlossarySource(content: string, references: ReadonlyMap<s
   // Keep YAML frontmatter at document start and definitions outside any story
   // code fence. All source files remain separate in the existing chapter model.
   const frontmatter = ast.children[0]?.type === 'yaml' ? ast.children[0] : undefined
-  const offset = frontmatter?.position?.end.offset ?? 0
+  const offset = frontmatter?.position?.end.offset ?? markdownContentStart(content)
   return `${projected.slice(0, offset)}\n\n${definitions}\n\n${projected.slice(offset)}`
 }

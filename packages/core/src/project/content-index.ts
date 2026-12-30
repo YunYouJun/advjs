@@ -9,7 +9,7 @@
 
 import type { AdvCharacter } from '@advjs/types'
 import { normalizeAdvAssetManifest, readAdvAssetManifestSource } from '@advjs/assets'
-import { parseAudioMd, parseCharacterMd, parseLocationMd, parseSceneMd } from '@advjs/parser'
+import { normalizeMarkdownSource, parseAudioMd, parseCharacterMd, parseLocationMd, parseSceneMd } from '@advjs/parser'
 
 /** Chapter roots searched in order for Markdown projects; the first with chapters wins. */
 export const PROJECT_CHAPTER_ROOTS = [
@@ -155,7 +155,7 @@ export function projectChapterPreview(file: string, content: string): string {
       ?? chapter.nodes?.find((node: { text?: string }) => node.text)?.text
       ?? ''
   }
-  const lines = content.split('\n').filter(line => line.trim() && !line.startsWith('---') && !line.startsWith('#'))
+  const lines = normalizeMarkdownSource(content).split('\n').filter(line => line.trim() && !line.startsWith('---') && !line.startsWith('#'))
   return lines[0]?.slice(0, 100) || ''
 }
 

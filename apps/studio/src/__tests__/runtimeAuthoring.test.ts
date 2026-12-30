@@ -1,4 +1,5 @@
 import type { ChapterInfo } from '../composables/useProjectContent'
+import { createMarkdownCompiler } from '@advjs/core'
 import { describe, expect, it } from 'vitest'
 import { compileRuntimeAuthoringProject } from '../utils/runtimeAuthoring'
 
@@ -7,6 +8,29 @@ function chapter(file: string, content: string): ChapterInfo {
 }
 
 describe('compileRuntimeAuthoringProject', () => {
+  it('reuses one session across active-file changes, including a preview with an invalid link', async () => {
+    const markdownCompiler = createMarkdownCompiler()
+    const file = 'adv/chapters/two.adv.md'
+    const chapters = [
+      chapter('adv/chapters/one.adv.md', '- [Continue](two#arrival)'),
+      chapter(file, '# Two {#arrival}'),
+    ]
+    await compileRuntimeAuthoringProject(chapters, {}, undefined, undefined, { markdownCompiler })
+    const override = { file, content: '\uFEFF@A\r\n蓝色[^sky]' }
+    const result = await compileRuntimeAuthoringProject(chapters, {}, override, undefined, {
+      markdownCompiler,
+      glossary: '[^sky]: 天空',
+    })
+    expect(result.program).toBeUndefined()
+    expect(result.preview).toMatchObject([{ type: 'dialog', children: [{ value: '蓝色' }, { definition: '天空' }] }])
+    expect(markdownCompiler.stats().parsed).toBe(2)
+    await compileRuntimeAuthoringProject(chapters, {}, { file, content: '# Two {#arrival}' }, undefined, {
+      markdownCompiler,
+      glossary: '[^sky]: 天空',
+    })
+    expect(markdownCompiler.stats()).toMatchObject({ parsed: 1, reused: 1 })
+  })
+
   it('compiles the whole project and exposes source-aware program rows', async () => {
     const result = await compileRuntimeAuthoringProject([
       chapter('adv/chapters/one.adv.md', [

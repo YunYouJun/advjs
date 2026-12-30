@@ -6,6 +6,9 @@ export { hashRuntimeProgram } from './hash'
 export { linkRuntimeProgram } from './link'
 export { compileMarkdownProgram } from './markdown'
 export type { MarkdownChapterSource, MarkdownProgramSource, MarkdownResourceCatalog } from './markdown'
+export { createMarkdownCompiler } from './markdown-session'
+export type { MarkdownCompiler } from './markdown-session'
+export { migrateMarkdownSnapshotLineEndings } from './markdown-snapshot'
 export type {
   CompileDiagnostic,
   CompileResult,

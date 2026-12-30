@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { createMarkdownCompiler, migrateMarkdownSnapshotLineEndings } from '../../src/compiler'
 import {
   AdvMarkdownRuntimeError,
   createAdvMarkdownRuntime,
+  createAdvRuntime,
   defineAdvPlugin,
 } from '../../src/runtime'
 
@@ -22,6 +24,30 @@ const observerPlugin = defineAdvPlugin({
 })
 
 describe('createAdvMarkdownRuntime', () => {
+  it('rechecks plugin availability on a cache hit and resumes an old pending activity', async () => {
+    const markdownCompiler = createMarkdownCompiler()
+    const content = ['```yaml', 'type: activity', 'use: observer/compare', 'input:', '  tolerance: 0.8', '```', '', '> 第一行', '> 第二行'].join('\r\n')
+    const source = { id: 'eol', chapters: [{ id: 'intro', content }] }
+    const current = (await markdownCompiler.compile(source)).program!
+    await expect(createAdvMarkdownRuntime({ ...source, markdownCompiler })).rejects.toBeInstanceOf(AdvMarkdownRuntimeError)
+    expect(markdownCompiler.stats().reused).toBe(1)
+
+    const previous = structuredClone(current)
+    previous.hash = 'c77820424ef47bb8cb1a975fc1eec00c5571479043440db9fd676792fe53659b'
+    previous.chapters.intro.nodes['node-1'].data!.text = '第一行\r\n第二行'
+    const plugins = [observerPlugin]
+    const old = createAdvRuntime({ program: previous, plugins })
+    await old.start()
+    const { runtime } = await createAdvMarkdownRuntime({ ...source, markdownCompiler, plugins })
+    const saved = await migrateMarkdownSnapshotLineEndings(old.snapshot(), previous, current)
+    const restored = runtime.restore(saved)
+    expect(restored.effects).toContainEqual(expect.objectContaining({ type: 'activity.request' }))
+    expect(runtime.state.pendingActivity).toEqual(old.state.pendingActivity)
+    await runtime.completeActivity(true)
+    expect(runtime.state.variables).toMatchObject({ accepted: true, lastTolerance: 0.8 })
+    expect(runtime.current?.data?.text).toBe('第一行\n第二行')
+  })
+
   it('compiles chapters, validates plugins, and returns an idle runtime', async () => {
     const created = await createAdvMarkdownRuntime({
       id: 'markdown-runtime',

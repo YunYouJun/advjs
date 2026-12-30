@@ -129,6 +129,56 @@ narrative/
 node narrative/compile.mjs
 ```
 
+### 章节缓存和解析器选择 {#markdown-compiler}
+
+编辑器可以为每个工作区创建一个 `MarkdownCompiler`。首次编译解析全部章节，后续编译只解析新增或有改动的章节。
+
+```ts
+import { createMarkdownCompiler } from '@advjs/core/compiler'
+
+const compiler = createMarkdownCompiler()
+const story = {
+  id: 'town',
+  chapters: [
+    { id: 'gate', content: '- [进城](shop#counter)' },
+    { id: 'shop', content: '# 柜台 {#counter}\n\n@店主\n早上好' },
+  ],
+}
+await compiler.compile(story)
+story.chapters[1].content = '# 柜台 {#counter}\n\n@店主\n晚上好'
+const result = await compiler.compile(story)
+const stats = compiler.stats() // { parsed: 1, reused: 1, cached: 2 }
+const preview = compiler.readChapter('shop')
+compiler.clear() // 关闭工作区时释放
+```
+
+缓存只保存上次编译中成功解析的 AdvAST。项目 ID、章节 ID、规范化后的内容和共享词表共同决定能否复用。更换词表会使全部章节失效。源码映射、资源、跨章跳转、插件要求和程序哈希每轮重新计算。`readChapter` 返回独立副本，其偏移量对应副本中的 `content`。原文件定位规则见[换行与源码定位](../advscript/#换行与源码定位)。
+
+已有宿主可以使用 `compileMarkdownProgram(story, compiler)`、`compileProject(source, { markdownCompiler: compiler })`，或给 `compileAuthoringProgram`、`validateProjectContent`、`createAdvMarkdownRuntime` 传入 `markdownCompiler`。省略会话时，编译结束后不保留整章。
+
+默认解析器是 Remark，启用 GFM 和 YAML frontmatter。要切换语法，给 `createMarkdownCompiler({ parser })` 传入符合 `@advjs/parser` 的 `MarkdownParser` 接口的对象。`parse(source)` 同步接收规范化后的 Markdown，每次返回一棵新的、可修改的 mdast `Root`，节点应带 UTF-16 位置。词条解析也会调用同一适配器。`parseAst(content, glossary, parser)` 和 `mdRender(content, parser)` 可直接使用它。
+
+导出和播放时保持语法一致。自定义解析器要能识别标准脚注引用 `[^id]` 和定义，以便引用共享词条、过滤作者笔记。将同一解析器传给 `createProjectGameConfig`，浏览器重新编译 Markdown 时也选择相同配置。
+
+```ts
+import type { MarkdownParser } from '@advjs/parser'
+import type { AdvProjectSource } from '@advjs/types'
+import { compileProject, createMarkdownCompiler, createProjectGameConfig } from '@advjs/core'
+
+async function buildPreview(source: AdvProjectSource, parser: MarkdownParser) {
+  const markdownCompiler = createMarkdownCompiler({ parser })
+  const result = await compileProject(source, { markdownCompiler })
+  if (!result.project.program)
+    return { diagnostics: result.diagnostics }
+  const game = createProjectGameConfig(result, source.files, markdownCompiler.parser)
+  return { game, diagnostics: result.diagnostics }
+}
+```
+
+`compileClientRuntimeProgram` 接受 `markdownCompiler`。通过 `setupAdvContext` 嵌入播放器时，使用 `markdown: { markdownCompiler }`。编译器属于宿主，不写入作品配置或存档。
+
+解析器与语法配置在会话内固定。修改配置时创建新的适配器和会话，重新编译并检查程序、诊断和存档。依赖分词的 Remark 插件需要对应的解析器支持。只消费 RuntimeProgram 的活动插件不依赖 Markdown 实现。
+
 ## 多份剧本的编排与加载
 
 ### 多章节共享一个剧情

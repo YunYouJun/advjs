@@ -1,7 +1,6 @@
 import type { RuntimeAddress, RuntimeProgram } from '@advjs/types'
-import type { CompileDiagnostic, CompileSourceLocation, MarkdownResourceCatalog } from '../compiler'
+import type { CompileDiagnostic, CompileSourceLocation, MarkdownCompiler, MarkdownResourceCatalog } from '../compiler'
 import type { AdvRuntimePlugin } from '../runtime/registry'
-import { parseAst } from '@advjs/parser'
 import { compileMarkdownProgram } from '../compiler'
 import { validateRuntimeProgramPlugins } from '../runtime/registry'
 
@@ -38,6 +37,9 @@ export interface AuthoringProgramResult {
 }
 
 export interface CompileAuthoringProgramOptions {
+  markdownCompiler?: MarkdownCompiler
+  glossary?: string
+  glossarySourcePath?: string
   chapters: readonly AuthoringChapterSource[]
   requiredPlugins?: Record<string, string>
   /** Runtime plugins the host can run; used to validate actions and nodes. */
@@ -128,29 +130,6 @@ export async function compileAuthoringProgram(
   options: CompileAuthoringProgramOptions,
 ): Promise<AuthoringProgramResult> {
   const sources = resolveChapters(options.chapters, options.override)
-  const sourceByAddress = new Map<string, CompileSourceLocation>()
-  const parseDiagnostics: CompileDiagnostic[] = []
-
-  for (const chapter of sources) {
-    try {
-      const ast = await parseAst(chapter.content)
-      ast.children.forEach((node, index) => {
-        const nodeId = node.id ?? `node-${index}`
-        sourceByAddress.set(`${chapter.id}#${nodeId}`, {
-          file: chapter.file,
-          line: node.position?.start.line,
-          column: node.position?.start.column,
-        })
-      })
-    }
-    catch (error) {
-      parseDiagnostics.push(diagnosticFromError(error, chapter.file))
-    }
-  }
-
-  if (parseDiagnostics.length > 0)
-    return { rows: [], diagnostics: parseDiagnostics }
-
   let compiled
   try {
     compiled = await compileMarkdownProgram({
@@ -161,9 +140,11 @@ export async function compileAuthoringProgram(
         content: chapter.content,
         sourcePath: chapter.file,
       })),
+      glossary: options.glossary,
+      glossarySourcePath: options.glossarySourcePath,
       requiredPlugins: options.requiredPlugins,
       resources: options.resources,
-    })
+    }, options.markdownCompiler)
   }
   catch (error) {
     return {
@@ -172,8 +153,21 @@ export async function compileAuthoringProgram(
     }
   }
 
-  if (!compiled.program)
-    return { rows: [], diagnostics: compiled.diagnostics }
+  if (!compiled.program) {
+    const diagnostics = compiled.diagnostics.map(item =>
+      item.code === 'ADV_RUNTIME_PARSE_ERROR' || item.code === 'ADV_RUNTIME_INVALID_LINE_ID'
+        ? { ...item, code: 'ADV_STUDIO_RUNTIME_PARSE_FAILED' }
+        : item,
+    )
+    return { rows: [], diagnostics }
+  }
+
+  // Rows use the same parse as the executable program, without exposing ranges
+  // or attributing the compiler-generated end node to an authored statement.
+  const sourceAt = (address: string) => {
+    const location = compiled.sourceMap?.[address]
+    return location && { file: location.file, line: location.line, column: location.column }
+  }
 
   const pluginDiagnostics: CompileDiagnostic[] = validateRuntimeProgramPlugins(
     compiled.program,
@@ -183,7 +177,7 @@ export async function compileAuthoringProgram(
     severity: diagnostic.severity,
     message: diagnostic.message,
     source: diagnostic.address
-      ? sourceByAddress.get(`${diagnostic.address.chapterId}#${diagnostic.address.nodeId}`)
+      ? sourceAt(`${diagnostic.address.chapterId}#${diagnostic.address.nodeId}`)
       : undefined,
   }))
 
@@ -194,7 +188,7 @@ export async function compileAuthoringProgram(
       nodeId,
       kind: chapter.nodes[nodeId].kind,
       next: chapter.nodes[nodeId].next,
-      source: sourceByAddress.get(`${chapter.id}#${nodeId}`)
+      source: (nodeId === 'end' ? undefined : sourceAt(`${chapter.id}#${nodeId}`))
         ?? { file: sources.find(source => source.id === chapter.id)?.file },
     }))
   ))

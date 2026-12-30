@@ -7,9 +7,8 @@
  */
 
 import type { AdvCharacter } from '@advjs/types'
-import type { AdvRuntimePlugin } from '../runtime/registry'
-import type { AuthoringChapterSource } from './authoring'
-import { extractCharacterRefs, extractSceneRefs, parseAst } from '@advjs/parser'
+import type { CompileAuthoringProgramOptions } from './authoring'
+import { extractCharacterRefs, extractSceneRefs } from '@advjs/parser'
 import { compileAuthoringProgram } from './authoring'
 
 export interface ProjectValidationScene {
@@ -33,15 +32,11 @@ export interface ProjectValidationLocation {
   linkedCharacters?: string[]
 }
 
-export interface ProjectValidationInput {
-  chapters: readonly AuthoringChapterSource[]
+export interface ProjectValidationInput extends Omit<CompileAuthoringProgramOptions, 'resources' | 'override'> {
   characters: readonly AdvCharacter[]
   scenes: readonly ProjectValidationScene[]
   audios: readonly ProjectValidationAudio[]
   locations?: readonly ProjectValidationLocation[]
-  requiredPlugins?: Record<string, string>
-  /** Runtime plugins the host can run; see {@link compileAuthoringProgram}. */
-  plugins?: readonly AdvRuntimePlugin[]
 }
 
 export interface ProjectValidationIssue {
@@ -107,6 +102,11 @@ export async function validateProjectContent(input: ProjectValidationInput): Pro
 
   // Build known chapter files lookup
   const knownChapterFiles = new Set(chapters.map(c => c.file))
+  // Syntax and runtime checks must observe the same adapter and revision.
+  const diagnostics = chapters.length ? (await compileAuthoringProgram(input)).diagnostics : []
+  const parseErrors = new Map(diagnostics
+    .filter(item => item.code === 'ADV_STUDIO_RUNTIME_PARSE_FAILED')
+    .map(item => [item.source?.file, item.message]))
 
   // 1. Syntax check + reference extraction
   for (const chapter of chapters) {
@@ -114,15 +114,13 @@ export async function validateProjectContent(input: ProjectValidationInput): Pro
       continue
 
     // Syntax check
-    try {
-      await parseAst(chapter.content)
-    }
-    catch (err) {
+    const message = parseErrors.get(chapter.file)
+    if (message !== undefined) {
       issues.push({
         type: 'error',
         category: 'syntax',
         file: chapter.file,
-        message: err instanceof Error ? err.message : String(err),
+        message,
       })
     }
 
@@ -239,23 +237,16 @@ export async function validateProjectContent(input: ProjectValidationInput): Pro
   }
 
   // 6. Whole-project runtime compilation catches cross-file links and plugin requirements.
-  if (chapters.length > 0) {
-    const runtime = await compileAuthoringProgram({
-      chapters,
-      requiredPlugins: input.requiredPlugins,
-      plugins: input.plugins,
+  for (const diagnostic of diagnostics) {
+    issues.push({
+      type: diagnostic.severity,
+      category: 'runtime',
+      file: diagnostic.source?.file ?? chapters[0].file,
+      message: diagnostic.message,
+      code: diagnostic.code,
+      line: diagnostic.source?.line,
+      column: diagnostic.source?.column,
     })
-    for (const diagnostic of runtime.diagnostics) {
-      issues.push({
-        type: diagnostic.severity,
-        category: 'runtime',
-        file: diagnostic.source?.file ?? chapters[0].file,
-        message: diagnostic.message,
-        code: diagnostic.code,
-        line: diagnostic.source?.line,
-        column: diagnostic.source?.column,
-      })
-    }
   }
 
   return {

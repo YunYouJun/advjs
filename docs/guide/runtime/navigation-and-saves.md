@@ -102,6 +102,27 @@ Runtime 可读取 v2、v3 快照，再次保存时写入 v4。旧档仅能恢复
 
 若快照处于 `waiting-activity` 且插件声明支持恢复，恢复会重新发出 `activity.request` Effect，宿主可重新呈现互动界面。`activityRollback: 'unsupported'` 的待处理活动会拒绝恢复；具体边界见[插件与活动](./plugins-and-activities)。
 
+### 旧存档换行迁移 {#markdown-save-migration}
+
+旧版编译器可能在多行旁白等展示文字中保留 CRLF。升级后先检查已发行 Program 与新 Program 的 ID 和哈希。两者一致时按原方式 `restore`。哈希变化时保留存档备份，用发行时的原始 Program 和重新编译的目标 Program 做一次显式转换。
+
+```ts
+import type { RuntimeProgram } from '@advjs/runtime'
+import { migrateMarkdownSnapshotLineEndings } from '@advjs/core/compiler'
+import { createAdvRuntime } from '@advjs/runtime'
+
+async function openSave(snapshot: unknown, released: RuntimeProgram, current: RuntimeProgram) {
+  const copy = await migrateMarkdownSnapshotLineEndings(snapshot, released, current)
+  const runtime = createAdvRuntime({ program: current })
+  runtime.restore(copy)
+  return runtime
+}
+```
+
+示例适用于无需插件的作品。有活动插件时，在创建运行时的选项中传入作品要求的 `plugins`。转换器核对原快照和两个程序各自的哈希，只允许内置正文、对白、旁白、选项文字及词条展示内容的换行规范化，以及对应的词条区间调整。它验证新快照后返回副本，保留变量、历史、检查点和待处理活动。
+
+缺少旧版 Program 时，单凭快照无法确认哈希变化的原因。请保留旧档并找回发行产物。剧情、目标地址、动作或插件参数发生变化时，转换器会拒绝迁移。不要手工覆盖快照哈希。
+
 ## Storage adapter
 
 存储不属于状态转移核心。浏览器和 Node 实现同一个接口：

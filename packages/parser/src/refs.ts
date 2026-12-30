@@ -6,6 +6,7 @@
  *
  * @module @advjs/parser
  */
+import { normalizeMarkdownSource } from './markdown/source'
 
 // Match @Name(status) or @Name（状态）— trailing parentheses to strip
 const PARENTHESES_STATUS_RE = /[（(].*?[）)]$/
@@ -22,7 +23,7 @@ export function extractCharacterRefs(content: string): string[] {
   if (!content.includes('@'))
     return []
   const names = new Set<string>()
-  for (const line of content.split('\n')) {
+  for (const line of normalizeMarkdownSource(content).split('\n')) {
     const trimmed = line.trim()
     if (!trimmed.startsWith('@'))
       continue
@@ -40,11 +41,12 @@ export function extractCharacterRefs(content: string): string[] {
 export function extractSceneRefs(content: string): string[] {
   if (!content.includes('【'))
     return []
+  const source = normalizeMarkdownSource(content)
   const places = new Set<string>()
   let match: RegExpExecArray | null
   SCENE_BLOCK_RE.lastIndex = 0
   // eslint-disable-next-line no-cond-assign
-  while ((match = SCENE_BLOCK_RE.exec(content)) !== null) {
+  while ((match = SCENE_BLOCK_RE.exec(source)) !== null) {
     const separator = '，'
     const parts = match[1].split(separator)
     if (parts[0])

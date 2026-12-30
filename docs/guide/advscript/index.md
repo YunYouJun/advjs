@@ -16,10 +16,28 @@ AdvScript 的语法基于 Markdown，它会被解析器预解析为语法树。
 
 ## 约定
 
-- 使用 `UTF-8` 作为编码
-- 使用 `LF` 换行，而非 Windows 的 `CRLF`
+- 新文件使用无 BOM 的 `UTF-8` 编码和 `LF` 换行。
 - 文件后缀名为 `.adv.md`，例如：`start.adv.md`，`.adv` 使其可被识别为本引擎脚本，`.md` 使其可被普通的 Markdown 编辑器解析并预览。
 
 ### 推荐
 
 - 建议使用 [VS Code](https://code.visualstudio.com/) 编辑器
+
+## 换行与源码定位
+
+解析器按物理文件跳过开头的 BOM，把 CRLF 和单独的 CR 转成 LF，再拼接同一章的多个文件。词条文件也遵循这一规则。空格、缩进、行尾的 Markdown 硬换行和正文中的 `U+FEFF` 保持原样。编译不回写源文件。
+
+`@advjs/parser` 的 `mdParseSync`、`mdParse` 和 `parseAst` 返回的节点位置可直接用于原文。行、列从 1 开始，首列跳过 BOM。`offset` 是原始 JavaScript 字符串中从 0 开始的 UTF-16 偏移量，结束位置不包含在范围内。
+
+```ts
+import { createMarkdownOffsetMapper, parseAst } from '@advjs/parser'
+
+const source = '\uFEFF@向导\r\n你好🌙\r\n'
+const { children } = await parseAst(source)
+const { start, end } = children[0].position!
+const block = source.slice(start.offset, end.offset) // '@向导\r\n你好🌙'
+const offsetAt = createMarkdownOffsetMapper(source)
+const firstCharacter = offsetAt(1, 1) // 1
+```
+
+浏览器 `textarea` 会把换行折叠成 LF。给它设置选区时，用 `createMarkdownOffsetMapper(textarea.value)` 换算行列。写回磁盘时使用对应版本的原文。编译多章节时，参见[章节缓存和解析器选择](../runtime/embedding#markdown-compiler)与[旧存档换行迁移](../runtime/navigation-and-saves#markdown-save-migration)。

@@ -1,6 +1,7 @@
 import type { AdvCharacter } from '@advjs/types'
 import type { AudioInfo, ChapterInfo, SceneInfo } from '../composables/useProjectContent'
 import type { IFileSystem } from '../utils/fs/types'
+import { compileClientRuntimeProgram } from '@advjs/client/runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isProxy, ref } from 'vue'
 import { useStudioAdvConfig } from '../composables/useStudioAdvConfig'
@@ -12,6 +13,48 @@ vi.mock('../stores/useStudioStore', () => ({ useStudioStore: () => project }))
 afterEach(() => vi.unstubAllGlobals())
 
 describe('studio authoring resources → embedded game', () => {
+  it('provides the player config for settings subscriptions before the first project read', () => {
+    const config = useStudioAdvConfig()
+    expect(config.ready.value).toBe(false)
+    expect(config.configRef.value?.gameConfig).toBe(config.gameConfigRef.value)
+    config.dispose()
+  })
+
+  it('reuses the player parse for visualization and refreshes shared definitions without exposing author notes', async () => {
+    let glossary = '\uFEFF[^sky]: 蓝色\r\n\r\n[^unused]: author only'
+    const fs = {
+      exists: async (path: string) => path === 'adv/glossary.md',
+      readFile: async () => glossary,
+    } as unknown as IFileSystem
+    const chapters = ref([{ file: 'adv/chapters/open.adv.md', name: 'Open', preview: '', content: '\uFEFF@云\r\n天空[^sky]' }])
+    project.content = { characters: ref([]), audios: ref([]), scenes: ref([]), chapters, getFs: () => fs }
+    const config = useStudioAdvConfig()
+    const compile = async () => {
+      await config.refresh()
+      return compileClientRuntimeProgram({
+        ...config.markdown,
+        id: 'preview',
+        chapters: config.gameConfigRef.value.chapters!,
+        fetcher: config.fetchChapter,
+      })
+    }
+    try {
+      const first = await compile()
+      expect(first.diagnostics).toEqual([])
+      expect(JSON.stringify(first.program)).not.toContain('author only')
+      expect(JSON.stringify(config.gameConfigRef.value)).not.toContain('author only')
+      expect(config.markdown.markdownCompiler.readChapter('open')?.ast.children[0]).toMatchObject({ type: 'dialog' })
+      expect(await compile()).toEqual(first)
+      expect(config.markdown.markdownCompiler.stats().parsed).toBe(0)
+      glossary = '[^sky]: 金色'
+      const next = await compile()
+      expect(next.program?.chapters.open.nodes['node-0'].data?.glossary).toMatchObject([{ definition: '金色' }])
+      expect(config.markdown.markdownCompiler.stats().parsed).toBe(1)
+    }
+    finally { config.dispose() }
+    expect(config.markdown.markdownCompiler.stats().cached).toBe(0)
+  })
+
   it('compiles native JSON Flow sources and selected entry without Markdown wrapping or author Profile leakage', async () => {
     const documents: Record<string, string> = {
       'adv.config.json': JSON.stringify({ schemaVersion: 1, id: 'native-flow', root: 'adv', format: 'flow', entryChapterId: 'finale' }),
