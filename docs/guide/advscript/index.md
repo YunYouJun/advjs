@@ -40,4 +40,8 @@ const offsetAt = createMarkdownOffsetMapper(source)
 const firstCharacter = offsetAt(1, 1) // 1
 ```
 
+对白中的 `break.position` 指向实际换行区间。硬换行还包括行尾空格或反斜杠。实体 `&#10;` 保留在 `text.value` 中，不占用源码行。详见[对白和旁白语法](./syntax#对话-dialog)。
+
+编辑单行或添加配音标记时，按原始区间局部替换，可以保留其他行的 Markdown 格式、BOM 和混合换行。用 `stringifyDialogue(node)` 重新生成整段时，源码统一使用 LF，文本内的换行写为 `&#10;`。此方法保留对白内容、词条标签和配音 ID，原来的加粗标记、实体拼法和硬换行写法可能改变。
+
 浏览器 `textarea` 会把换行折叠成 LF。给它设置选区时，用 `createMarkdownOffsetMapper(textarea.value)` 换算行列。写回磁盘时使用对应版本的原文。编译多章节时，参见[章节缓存和解析器选择](../runtime/embedding#markdown-compiler)与[旧存档换行迁移](../runtime/navigation-and-saves#markdown-save-migration)。

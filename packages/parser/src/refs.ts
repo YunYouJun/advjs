@@ -6,10 +6,8 @@
  *
  * @module @advjs/parser
  */
-import { normalizeMarkdownSource } from './markdown/source'
-
-// Match @Name(status) or @Name（状态）— trailing parentheses to strip
-const PARENTHESES_STATUS_RE = /[（(].*?[）)]$/
+import { inlineText, readInline, readSpeaker } from './inline'
+import { mdParseSync, normalizeMarkdownSource } from './markdown'
 
 // Match 【place，time，inOrOut】 scene blocks
 const SCENE_BLOCK_RE = /^【(.+)】$/gm
@@ -27,8 +25,16 @@ export function extractCharacterRefs(content: string): string[] {
     const trimmed = line.trim()
     if (!trimmed.startsWith('@'))
       continue
-    let name = trimmed.slice(1) // remove @
-    name = name.replace(PARENTHESES_STATUS_RE, '').trim()
+    // Most headers are plain. Resolve escapes and character references using
+    // the same inline grammar as the compiler only where needed.
+    let header = trimmed
+    if (/[\\&*_~<[]/u.test(trimmed)) {
+      const paragraph = mdParseSync(line.replace(/\\$/u, '')).children[0]
+      if (paragraph?.type !== 'paragraph')
+        continue
+      header = inlineText(readInline(paragraph.children))
+    }
+    const name = readSpeaker(header)?.name
     if (name)
       names.add(name)
   }

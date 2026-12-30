@@ -59,4 +59,13 @@ describe('reviewed Markdown voice identity preparation', () => {
     await expect(prepareMarkdownVoiceIdentities({ [path]: '@lin\n保留。 {#line_not-an-id}' })).rejects.toThrow()
     await expect(prepareMarkdownVoiceIdentities({ [path]: '> ```\n> ignored code\n> ```' })).rejects.toThrow('ADV_VOICE_IDENTITY_SEMANTICS_CHANGED')
   })
+
+  it('patches before trailing Markdown spaces and empty quote lines without printing decoded entities', async () => {
+    const content = '\uFEFF@向导\\\r\n**星光**&#10;  \n第二句&#32;  \r\r> A&#10;\r\n> B&amp;C  \n>\n\n尾声'
+    const result = await prepareMarkdownVoiceIdentities({ [path]: content })
+    const [a, b] = result.assigned
+    const written = content.replace('第二句&#32;', `第二句&#32; {#${a.lineId}}`).replace('B&amp;C', `B&amp;C {#${b.lineId}}`)
+    expect(result.files[path]).toBe(written)
+    expect((await prepareMarkdownVoiceIdentities(result.files)).assigned).toEqual([])
+  })
 })

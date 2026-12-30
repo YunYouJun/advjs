@@ -1,7 +1,7 @@
 import type { AdvAst } from '@advjs/types'
 import type Mdast from 'mdast'
-import { toDialog } from '../utils'
-import { parseNarration, parseScene } from './parse'
+import { readDialogue, readInline } from '../inline'
+import { parseNarration, parseScene, parseStableAnchor } from './parse'
 
 export * from './code'
 export * from './parse'
@@ -10,23 +10,18 @@ export * from './parse'
  * 解析纯文本，实现扩展语法
  */
 export function parseText(node: Mdast.Text) {
-  const textValue = node.value
+  return readDialogue(readInline([node])) ?? parsePlainText(node.value)
+}
 
-  const scene = parseScene(textValue)
-  if (scene)
-    return scene
-
-  const narration = parseNarration(textValue)
-  if (narration)
-    return narration
-
-  const dialog = toDialog(textValue)
-  if (dialog)
-    return dialog
-
-  const simpleNode: AdvAst.Text = {
-    type: 'text',
-    value: node.value,
+export function parsePlainText(value: string): AdvAst.SceneInfo | AdvAst.Narration | AdvAst.Text {
+  if (value.startsWith('【')) {
+    const anchor = parseStableAnchor(value)
+    const scene = parseScene(anchor.value)
+    if (scene) {
+      if (anchor.id)
+        scene.id = anchor.id
+      return scene
+    }
   }
-  return simpleNode
+  return parseNarration(value) ?? { type: 'text', value }
 }

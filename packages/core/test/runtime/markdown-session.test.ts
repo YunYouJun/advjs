@@ -209,4 +209,50 @@ describe('markdown compiler sessions', () => {
     expect((await validateProjectContent(input)).passed).toBe(true)
     expect(markdownCompiler.stats()).toMatchObject({ parsed: 0, reused: 2 })
   })
+
+  it('refreshes mutable resources, entry targets and diagnostic locations without retaining caller mutations', async () => {
+    const session = createMarkdownCompiler()
+    const input = story()
+    input.chapters[0].content = '@向导\n你好\n\n- [出发](two)'
+    const speakers = { 向导: 'guide' }
+    input.resources = { speakers }
+    const initial = await session.compile(input)
+    initial.program!.chapters.one.nodes['node-0'].data!.text = '外部修改'
+    initial.sourceMap!['one#node-0'].line = 999
+
+    speakers.向导 = 'navigator'
+    input.chapters[1].content = '# 新入口 {#changed}'
+    input.chapters[0].title = '改名'
+    const changed = await session.compile(input)
+    expect(changed).toEqual(await compileMarkdownProgram(input))
+    expect(changed.program?.chapters.one.nodes['node-0'].data?.speakerId).toBe('navigator')
+    expect(changed.program?.hash).not.toBe(initial.program?.hash)
+    input.chapters.pop()
+    const broken = await session.compile(input)
+    expect(broken.diagnostics[0].code).toBe('ADV_RUNTIME_UNKNOWN_TARGET')
+    broken.diagnostics[0].source!.line = 999
+    expect(await session.compile(input)).toEqual(await compileMarkdownProgram(input))
+  })
+
+  it('hashes numeric chapter IDs, nested plugin data and reordered keys exactly like one-shot compilation', async () => {
+    const compiler = createMarkdownCompiler()
+    const source: MarkdownProgramSource = {
+      id: '引号"🌙',
+      requiredPlugins: { sky: '1.0.0', character: '2.0.0' },
+      chapters: [
+        { id: '10', content: '@向导\n第一行\n第二行' },
+        { id: '2', content: '@小云\n下一句' },
+        { id: 'x', content: ['```yaml', 'type: activity', 'use: sky/show', 'input:', '  z: [3, 1]', '  a: { y: true, x: null }', '```'].join('\n') },
+      ],
+    }
+    const first = await compiler.compile(source)
+    expect(first.program).toBeDefined()
+    expect(first).toEqual(await compileMarkdownProgram(source))
+    source.requiredPlugins = { character: '2.0.0', sky: '1.0.0' }
+    expect((await compiler.compile(source)).program?.hash).toBe(first.program?.hash)
+    source.chapters[0].content += '！'
+    const edited = await compiler.compile(source)
+    expect(edited).toEqual(await compileMarkdownProgram(source))
+    expect(edited.program?.hash).not.toBe(first.program?.hash)
+  })
 })

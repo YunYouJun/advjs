@@ -3,7 +3,8 @@ import type { RuntimeProgram } from '@advjs/runtime'
 import type { AdvAst } from '@advjs/types'
 import type { CompileResult, MarkdownProgramSource } from './types'
 import { normalizeMarkdownSource, parseAst, remarkMarkdownParser } from '@advjs/parser'
-import { compileMarkdownChapters } from './markdown'
+import { compileMarkdownChapters, createMarkdownCache } from './markdown'
+import { reparseDialogue } from './markdown-edit'
 
 export interface MarkdownCompiler {
   /** Use the same syntax when projecting author sources for the player. */
@@ -25,6 +26,7 @@ interface ChapterEntry {
 export function createMarkdownCompiler({ parser = remarkMarkdownParser }: { parser?: MarkdownParser } = {}): MarkdownCompiler {
   let previous: { id: string, glossary: string, entries: Map<string, ChapterEntry> } | undefined
   let revision = 0
+  let cache = createMarkdownCache()
   let stats = { parsed: 0, reused: 0, cached: 0 }
 
   return {
@@ -44,10 +46,13 @@ export function createMarkdownCompiler({ parser = remarkMarkdownParser }: { pars
           return entry.ast
         }
         parsed++
-        const ast = await parseAst(content, glossary, parser)
+        const updated = entry && parser === remarkMarkdownParser
+          ? await reparseDialogue(entry, content)
+          : undefined
+        const ast = updated ?? await parseAst(content, glossary, parser)
         entries.set(id, { content, ast })
         return ast
-      })
+      }, cache)
       // A superseded request or a closed project cannot repopulate the cache.
       if (request === revision) {
         previous = { id: source.id, glossary, entries }
@@ -61,6 +66,7 @@ export function createMarkdownCompiler({ parser = remarkMarkdownParser }: { pars
     },
     clear() {
       revision++
+      cache = createMarkdownCache()
       previous = undefined
       stats = { parsed: 0, reused: 0, cached: 0 }
     },

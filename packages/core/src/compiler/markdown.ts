@@ -16,33 +16,48 @@ import type {
   RuntimeNodeInput,
 } from './types'
 import { AdvLineIdSyntaxError, AdvScriptSyntaxError, normalizeMarkdownSource, parseAst } from '@advjs/parser'
-import { linkRuntimeProgram } from './link'
+import { createProgramHasher } from './hash'
+import { linkChapters } from './link'
 
 export type { MarkdownChapterSource, MarkdownProgramSource, MarkdownResourceCatalog } from './types'
 
-function phrasingText(children: Array<AdvAst.PhrasingContent | AdvAst.Dialog>): string {
-  return children.map((child) => {
-    if ('value' in child)
-      return String(child.value)
-    return phrasingText(child.children)
-  }).join('')
-}
-
-function glossaryReferences(children: Array<AdvAst.PhrasingContent | AdvAst.Dialog>, diagnostics: CompileDiagnostic[], source?: CompileSourceLocation): JsonObject {
-  let offset = 0
-  const references: JsonObject[] = []
-  for (const child of children) {
+function compileInline(
+  children: Array<AdvAst.PhrasingContent | AdvAst.Dialog>,
+  diagnostics: CompileDiagnostic[],
+  source?: CompileSourceLocation,
+): { text: string, glossary?: JsonObject[] } {
+  let text = ''
+  let glossary: JsonObject[] | undefined
+  function append(child: AdvAst.PhrasingContent | AdvAst.Dialog) {
+    if (child.type === 'dialog') {
+      child.children.forEach(append)
+      return
+    }
     if (child.type === 'glossaryReference') {
-      if (child.definition === undefined || !child.definition.trim()) {
-        diagnostics.push({ code: 'ADV_RUNTIME_MISSING_GLOSSARY_DEFINITION', severity: 'error', message: `Missing glossary definition: ${child.identifier}`, source: child.position ? { file: source?.file, line: child.position.start.line, column: child.position.start.column } : source })
+      if (!child.definition?.trim()) {
+        diagnostics.push({
+          code: 'ADV_RUNTIME_MISSING_GLOSSARY_DEFINITION',
+          severity: 'error',
+          message: `Missing glossary definition: ${child.identifier}`,
+          source: child.position ? { file: source?.file, line: child.position.start.line, column: child.position.start.column } : source,
+        })
       }
       else {
-        references.push({ identifier: child.identifier, label: child.value, definition: child.definition, ...(child.definitionContent ? { definitionContent: json(child.definitionContent) } : {}), start: offset, end: offset + child.value.length })
+        glossary ??= []
+        glossary.push({
+          identifier: child.identifier,
+          label: child.value,
+          definition: child.definition,
+          ...(child.definitionContent ? { definitionContent: json(child.definitionContent) } : {}),
+          start: text.length,
+          end: text.length + child.value.length,
+        })
       }
     }
-    offset += phrasingText([child]).length
+    text += child.value
   }
-  return references.length ? { glossary: references } : {}
+  children.forEach(append)
+  return glossary ? { text, glossary } : { text }
 }
 
 function json(value: unknown): JsonValue {
@@ -311,10 +326,7 @@ function compileNode(
           speakerId: resources?.speakers?.[node.character.name] ?? node.character.name,
           ...(node.lineId ? { lineId: node.lineId } : {}),
           status: node.character.status ?? '',
-          text: node.children.every(child => child.type === 'text')
-            ? node.children.map(child => child.value).join('\n')
-            : phrasingText(node.children),
-          ...glossaryReferences(node.children, diagnostics, source),
+          ...compileInline(node.children, diagnostics, source),
         },
       })
     case 'narration':
@@ -322,8 +334,8 @@ function compileNode(
     case 'text':
       return withSource({ id, kind: 'text', data: { text: node.value } })
     case 'paragraph': {
-      const text = phrasingText(node.children)
-      return text.trim() ? withSource({ id, kind: 'text', data: { text, ...glossaryReferences(node.children, diagnostics, source) } }) : null
+      const data = compileInline(node.children, diagnostics, source)
+      return data.text.trim() ? withSource({ id, kind: 'text', data }) : null
     }
     case 'scene':
       return withSource({
@@ -456,13 +468,29 @@ export function compileMarkdownProgram(source: MarkdownProgramSource, compiler?:
     : compileMarkdownChapters(source, (_id, content) => parseAst(content, source.glossary))
 }
 
-/** Only the parse step can be reused. Resolution, diagnostics and linking are per revision. */
+/** Private, pre-link data. A new AST or a different source layout invalidates it. */
+type PreparedChapters = WeakMap<AdvAst.Root, {
+  bindings: string | undefined
+  layout: string
+  nodes: RuntimeNodeInput[]
+}>
+
+export function createMarkdownCache() {
+  const prepared: PreparedChapters = new WeakMap()
+  return { prepared, hash: createProgramHasher() }
+}
+
+/** Global targets, line IDs, plugin requirements and diagnostics are linked every revision. */
 export async function compileMarkdownChapters(
   source: MarkdownProgramSource,
   parseChapter: (id: string, content: string) => Promise<AdvAst.Root>,
+  session?: ReturnType<typeof createMarkdownCache>,
 ): Promise<CompileResult<RuntimeProgram>> {
   const diagnostics: CompileDiagnostic[] = []
   const chapters: RuntimeChapterInput[] = []
+  // A host may mutate a resource catalog in place between editor revisions.
+  const prepared = session?.prepared
+  const bindings = prepared && JSON.stringify(source.resources)
 
   for (const chapterSource of source.chapters) {
     // Each file may have its own BOM and line endings. Normalize before joining
@@ -519,6 +547,13 @@ export async function compileMarkdownChapters(
           : remap(location),
       })
     }
+    const cache = source.staticAnalysis ? undefined : prepared
+    const layout = cache && JSON.stringify([chapterSource.id, chapterSource.sourcePath, files?.map(file => [file.path, file.lineCount])])
+    const cached = cache?.get(ast)
+    if (cached && cached.bindings === bindings && cached.layout === layout) {
+      chapters.push({ id: chapterSource.id, title: chapterSource.title, entry: cached.nodes[0].id, nodes: cached.nodes })
+      continue
+    }
     const diagnosticStart = diagnostics.length
     const nodes: RuntimeNodeInput[] = []
     let pendingCondition: { value: string, source?: CompileSourceLocation } | undefined
@@ -574,6 +609,8 @@ export async function compileMarkdownChapters(
     for (const diagnostic of diagnostics.slice(diagnosticStart))
       diagnostic.source = remap(diagnostic.source)
 
+    if (cache && layout && diagnostics.length === diagnosticStart)
+      cache.set(ast, { bindings, layout, nodes })
     chapters.push({
       id: chapterSource.id,
       title: chapterSource.title,
@@ -598,13 +635,20 @@ export async function compileMarkdownChapters(
     }
   }
 
-  const linked = await linkRuntimeProgram({
+  const linked = await linkChapters({
     id: source.id,
     entry: { chapterId: firstChapter.id, nodeId: firstChapter.entry },
     chapters,
     requiredPlugins: source.requiredPlugins,
     staticAnalysis: source.staticAnalysis,
-  })
+  }, session?.hash)
+  // A linker diagnostic may point directly into a reusable input node.
+  if (prepared) {
+    for (const diagnostic of linked.diagnostics) {
+      if (diagnostic.source)
+        diagnostic.source = { ...diagnostic.source }
+    }
+  }
   return {
     program: diagnostics.some(item => item.severity === 'error' || item.certainty === 'uncertain') ? undefined : linked.program,
     diagnostics: [...diagnostics, ...linked.diagnostics],

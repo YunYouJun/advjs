@@ -41,6 +41,8 @@ export interface GlossaryReference extends Node {
   type: 'glossaryReference'
   identifier: string
   value: string
+  /** Original label when Markdown escapes or entities affect the lookup key. */
+  sourceLabel?: string
   definition?: string
   definitionContent?: GlossaryContent
 }
@@ -316,8 +318,10 @@ export interface InlineCode extends Node {
   type: 'inlineCode'
 }
 
+/** A physical Markdown line ending within a single spoken or written passage. */
 export interface Break extends Node {
   type: 'break'
+  value: '\n'
 }
 
 export interface Resource {
@@ -342,15 +346,13 @@ export interface HTML extends Node {
 
 export interface PhrasingContentMap {
   text: Text
+  break: Break
   glossaryReference: GlossaryReference
   // emphasis: Emphasis
   // strong: Strong
   // delete: Delete
   html: HTML
-  // inlinecode: InlineCode
-  // break: Break
-  // inlinecode: InlineCode
-  // break: Break
+  // inlineCode: InlineCode
   // image: Image
 }
 

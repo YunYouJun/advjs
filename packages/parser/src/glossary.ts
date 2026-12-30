@@ -8,6 +8,8 @@ import { markdownContentStart } from './markdown/source'
 
 /** Legacy safe text fallback: never HTML, link destinations or author notes. */
 function plainText(node: Content): string {
+  if (node.type === 'break')
+    return '\n'
   if (node.type === 'html')
     return ''
   if (node.type === 'image')
@@ -214,7 +216,7 @@ export function prepareGlossary(content: string, glossaryContent: string, parser
   diagnostics: NonNullable<AdvAst.Root['glossaryDiagnostics']>
   ast: Root
 } {
-  const ast = mdParseSync(content, parser)
+  const ast = mdParseSync(content, parser, { breaks: true })
   const definitions = new Map<string, AdvAst.GlossaryDefinition>()
   const diagnostics: NonNullable<AdvAst.Root['glossaryDiagnostics']> = []
 
@@ -303,7 +305,7 @@ export function prepareGlossary(content: string, glossaryContent: string, parser
           currentLine += 4
         }
       }
-      const batchedAst = mdParseSync(batched, parser)
+      const batchedAst = mdParseSync(batched, parser, { breaks: true })
       const parsedByOffset = new Map<number, Paragraph>()
       for (const node of batchedAst.children) {
         if (node.type === 'paragraph' && node.position?.start.offset !== undefined)
@@ -314,7 +316,7 @@ export function prepareGlossary(content: string, glossaryContent: string, parser
         let startLine = item.startLine
         let startOffset = item.startOffset
         if (!parsed) {
-          parsed = mdParseSync(prefix + item.raw, parser).children.find((node): node is Paragraph => node.type === 'paragraph' && (node.position?.start.offset ?? -1) >= prefix.length)
+          parsed = mdParseSync(prefix + item.raw, parser, { breaks: true }).children.find((node): node is Paragraph => node.type === 'paragraph' && (node.position?.start.offset ?? -1) >= prefix.length)
           startLine = prefixLines + 1
           startOffset = prefix.length
         }

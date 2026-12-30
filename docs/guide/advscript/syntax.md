@@ -28,12 +28,12 @@ export type Child = Unknown | Paragraph | Narration | Character | Words | Text |
 哈哈哈
 ```
 
-段落下包括 `Text` 与 `Dialog` 类型。
+普通段落会保留所有行内文本。加粗、斜体、链接和图片分别提供正文、链接文字或图片说明。带词条引用的段落使用 `paragraph` 保存引用及其位置。
 
 ```ts
 export interface Paragraph extends Node {
   type: 'paragraph'
-  children: (Text | Dialog)[]
+  children: (PhrasingContent | Dialog)[]
 }
 ```
 
@@ -56,11 +56,16 @@ export interface Text {
 export interface Dialog extends Node {
   type: 'dialog'
   character: Character
+  lineId?: string
   children: PhrasingContent[]
 }
 ```
 
-`parseAst()` 返回 `adv-root`，上面的 `dialog` 位于其 `children` 中；节点还带有源码位置 `position`。普通对白的子节点是 `text`，带术语引用的对白还可以包含 `glossaryReference`。
+角色名和台词之间要在源码中换行。普通换行、行尾两个空格或反斜杠加换行都可以。连续多行台词仍是一次发言，使用同一个配音 ID。要开始下一次发言，请先空一行。
+
+`parseAst()` 返回 `adv-root`。其中的 `dialog` 节点带有源码位置 `position`。子节点包括正文 `text`、换行 `break` 和词条引用 `glossaryReference`。按顺序拼接每个子节点的 `value` 就是显示文本，换行节点的值为 `\n`。
+
+`&#10;` 表示文本中的换行字符。把 `@小云&#10;你好` 写在同一行只会得到普通文本。
 
 在 [在线 Parser](https://parser.advjs.org/#/) 中，默认选择 **ADV AST**，展示上述 ADV 节点。**Markdown AST** 展示转换之前的 Markdown 语法树，`@小云\n你好呀！` 在这一层是段落中的普通 `text`，不会出现 `dialog`。**RuntimeProgram** 则展示编译后的运行时节点，使用 `kind: 'dialog'`。
 
@@ -124,6 +129,16 @@ export interface Character extends Node {
 ```adv
 > 我是一段可爱的旁白～
 ```
+
+每个引用块生成一条旁白。旁白的 `children` 按源码换行分组，保留段落之间的空引用行。实体解码出的换行保留在原来的字符串里。
+
+```adv
+> A&#10;
+> B&amp;C
+> 最后
+```
+
+这个例子的三行分别是 `"A\n"`、`"B&C"`、`"最后"`。第一行结尾有一个文本换行，再加上源码换行，播放时 A 和 B 之间会空一行。
 
 ## 注释 Comment
 

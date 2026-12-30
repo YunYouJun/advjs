@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, expectTypeOf, it } from 'vitest'
+import { buildRenderableNodes } from '../../../apps/studio/src/utils/advPreview'
 import { mdParse, parseAst } from '../../../packages/parser/src'
 
 const root = resolve(import.meta.dirname, '../../..')
@@ -57,6 +58,7 @@ describe('documented dialogue parsing', () => {
       character: { type: 'character', name: '小云', status: '开心' },
       children: [
         { type: 'text', value: '你好呀！' },
+        { type: 'break', value: '\n' },
         { type: 'text', value: '很高兴见到你。' },
       ],
     })
@@ -73,5 +75,10 @@ describe('documented dialogue parsing', () => {
         { type: 'text', value: '！' },
       ],
     })
+  })
+
+  it('separates physical lines and keeps glossary labels in the Studio node preview', async () => {
+    const ast = await parseAst('@向导\n看[^sky]  \n第二行\n\n[^sky]: 星空')
+    expect(buildRenderableNodes(ast)).toEqual([{ index: 0, type: 'dialog', preview: '向导: 看[sky] 第二行' }])
   })
 })
