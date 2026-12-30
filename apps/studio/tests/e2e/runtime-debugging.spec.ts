@@ -32,6 +32,18 @@ test('diagnoses an unsaved broken link and inspects the repaired runtime trace',
   const selectionStart = await textarea.evaluate(element => (element as HTMLTextAreaElement).selectionStart)
   expect(selectionStart).toBeGreaterThanOrEqual(original.length + 2)
 
+  // The browser collapses CRLF in textarea.value but keeps a leading file signature.
+  await textarea.fill('\uFEFF- [回到入口](missing#entry)\r\n\r\n@向导\r\n新预览🌙')
+  const firstLine = diagnostic.filter({ hasText: 'missing#entry' })
+  await expect(firstLine).toBeVisible()
+  await firstLine.click()
+  await expect(textarea).toBeFocused()
+  expect(await textarea.evaluate(element => (element as HTMLTextAreaElement).selectionStart)).toBe(1)
+  await page.locator('[data-authoring-tab="preview"]').click()
+  await expect(page.locator('.preview-choice')).toContainText('回到入口')
+  await expect(page.locator('.preview-dialog__bubble')).toHaveText('新预览🌙')
+  await page.locator('[data-authoring-tab="diagnostics"]').click()
+
   await textarea.fill(original)
   await expect(page.locator('[data-runtime-diagnostic]')).toHaveCount(0)
   await expect(page.getByText(/未发现编译诊断|没有运行时诊断|No compile diagnostics|No runtime diagnostics/)).toBeVisible()

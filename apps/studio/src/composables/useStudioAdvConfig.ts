@@ -10,9 +10,8 @@ import type {
 } from '@advjs/types'
 import type { AssetsManifest } from 'pixi.js'
 import { isRuntimeAudioAsset, parseAudioMixerConfig, parseVoiceLedger, projectRuntimeCharacter, projectRuntimeVoiceLedger, resolveRuntimeAudioAsset, runtimeAudioAssetIds } from '@advjs/audio'
-import { compileProject, createProjectGameConfig } from '@advjs/core'
-import { parseAst } from '@advjs/parser'
-import { ref, shallowRef } from 'vue'
+import { compileProject, createMarkdownCompiler, createProjectGameConfig } from '@advjs/core'
+import { computed, ref, shallowRef } from 'vue'
 import { useStudioStore } from '../stores/useStudioStore'
 import { loadStudioAssetCatalog } from '../utils/projectAssets'
 import { applyStudioGameSettings, loadStudioGameSettings, loadStudioSourceFormat } from '../utils/projectRuntimeFiles'
@@ -34,8 +33,14 @@ export function useStudioAdvConfig() {
 
   // Native runtime data must remain plain JSON across structuredClone boundaries.
   const gameConfigRef = shallowRef<Partial<AdvGameConfig>>({})
-  const configRef = shallowRef<AdvConfig | null>(null)
+  // The player subscribes to settings during setup, before the first async refresh.
+  const configRef = computed(() => buildMinimalConfig(gameConfigRef.value))
   const ready = ref(false)
+  const markdown = {
+    markdownCompiler: createMarkdownCompiler(),
+    glossarySourcePath: 'adv/glossary.md',
+    glossary: '',
+  }
   const chapterSources = new Map<string, string>()
   const chapterFileToId = new Map<string, string>()
   const chapterIdToFile = new Map<string, string>()
@@ -230,8 +235,13 @@ export function useStudioAdvConfig() {
         }
       : undefined
 
-    // Chapters keep their authoring AST for editor-only visualizations. Runtime
-    // compilation reads the same source through `fetchChapter` below.
+    // Keep author notes outside gameConfig. Visualizations can read the AST
+    // produced by the player, without parsing a second copy of every chapter.
+    markdown.glossary = !native && fs && await fs.exists(markdown.glossarySourcePath)
+      ? await fs.readFile(markdown.glossarySourcePath)
+      : ''
+    if (native)
+      markdown.markdownCompiler.clear()
     const chapterIds = createStudioChapterIdMap(project.chapters.value.map(chapter => chapter.file))
     const chapters: AdvChapter[] = native?.chapters ?? await Promise.all(
       project.chapters.value.map(async (ch) => {
@@ -241,13 +251,11 @@ export function useStudioAdvConfig() {
           if (fs)
             content = await fs.readFile(ch.file)
         }
-        const ast = content ? await parseAst(content) : undefined
         chapterSources.set(ch.file, content ?? '')
         const fountainNode: AdvFountainNode = {
           id: 'fountain-0',
           type: 'fountain',
           src: ch.file,
-          ast,
         }
         const chapterId = chapterIds.get(ch.file)!
         chapterFileToId.set(ch.file, chapterId)
@@ -333,9 +341,7 @@ export function useStudioAdvConfig() {
     chapterSources.clear()
     chapterFileToId.clear()
     chapterIdToFile.clear()
-    const gc = await buildGameConfig()
-    gameConfigRef.value = gc
-    configRef.value = buildMinimalConfig(gc)
+    gameConfigRef.value = await buildGameConfig()
     ready.value = true
   }
 
@@ -359,6 +365,9 @@ export function useStudioAdvConfig() {
   }
 
   function dispose() {
+    markdown.markdownCompiler.clear()
+    markdown.glossary = ''
+    chapterSources.clear()
     assetCatalog?.dispose()
     assetCatalog = null
     for (const url of blobUrls)
@@ -369,6 +378,7 @@ export function useStudioAdvConfig() {
   return {
     gameConfigRef,
     configRef,
+    markdown,
     ready,
     refresh,
     fetchChapter,
