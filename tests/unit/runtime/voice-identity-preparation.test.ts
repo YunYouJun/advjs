@@ -6,6 +6,14 @@ const retainedId = 'line_01900400-0000-7000-8000-000000000001'
 const path = 'adv/chapters/station.adv.md'
 
 describe('reviewed Markdown voice identity preparation', () => {
+  it('adds markers at original UTF-16 offsets without moving a BOM or changing mixed line endings', async () => {
+    const content = '\uFEFF@lin\r\n车站🌧\r\n\r\n> 天色暗了\r> 雨停了\n\n尾声'
+    const result = await prepareMarkdownVoiceIdentities({ [path]: content })
+    expect(result.assigned.map(item => [item.line, item.endLine])).toEqual([[1, 2], [4, 5]])
+    const [a, b] = result.assigned
+    expect(result.files[path]).toBe(content.replace('🌧', `🌧 {#${a.lineId}}`).replace('雨停了', `雨停了 {#${b.lineId}}`))
+  })
+
   it.each(['\n', '\r\n'])('preserves exact source bytes and compiled speech while assigning new identities with %j', async (newline) => {
     const content = ['# 车站 {#start}', '', `@lin\n相同对白。 {#${retainedId}}`, '', '@lin\n相同对白。', '', '@lin\n相同对白。', '', '> 列车还没有到，\n> 我们再**等一会儿**。', '', '（雨停了。）', '', '林舟：「普通正文不改写。」', '', '```markdown', `@lin\n示例中的标记。 {#${retainedId}}`, '```', ''].join('\n').replaceAll('\n', newline)
     const sources = { [path]: content }

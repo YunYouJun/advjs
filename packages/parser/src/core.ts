@@ -1,5 +1,6 @@
 import type { AdvAst } from '@advjs/types'
 import type * as MdAst from 'mdast'
+import type { MarkdownParser } from './markdown'
 
 import { prepareGlossary } from './glossary'
 import { Serialize } from './Serialize'
@@ -63,10 +64,8 @@ export function parseChild(child: MdAst.Content) {
  * 将纯文本内容解析为语法树
  * @param content 文本内容
  */
-export async function parseAst(content: string, glossaryContent = '') {
-  // const mdAst = md.parse(content, {})
-  // return convertMdToAdv(mdAst)
-  const prepared = prepareGlossary(content, glossaryContent)
+export async function parseAst(content: string, glossaryContent = '', parser?: MarkdownParser) {
+  const prepared = prepareGlossary(content, glossaryContent, parser)
   const advAst = convertMdToAdv(prepared.ast, prepared.definitions)
   if (prepared.diagnostics.length)
     advAst.glossaryDiagnostics = prepared.diagnostics

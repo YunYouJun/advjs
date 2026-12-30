@@ -1,23 +1,3 @@
-// import { unified } from 'unified'
-// import remarkParse from 'remark-parse'
-// import remarkFrontmatter from 'remark-frontmatter'
-// import remarkGfm from 'remark-gfm'
-// import remarkRehype from 'remark-rehype'
-// import rehypeStringify from 'rehype-stringify'
-
-// const { unified } = await import('unified')
-// const { default: remarkParse } = await import('remark-parse')
-// const { default: remarkFrontmatter } = await import('remark-frontmatter')
-// const { default: remarkGfm } = await import('remark-gfm')
-// const { default: remarkRehype } = await import('remark-rehype')
-// const { default: rehypeStringify } = await import('rehype-stringify')
-
-// it will be frozen because use same processor.
-// const commonUnified = unified()
-//   .use(remarkParse)
-//   .use(remarkFrontmatter)
-//   .use(remarkGfm)
-
 import type { Root } from 'mdast'
 import rehypeStringify from 'rehype-stringify'
 import remarkFrontmatter from 'remark-frontmatter'
@@ -25,36 +5,48 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
+import { normalizeMarkdownSource, restoreSourceOffsets } from './source'
 
-const mdParser = unified()
+export { createMarkdownOffsetMapper, normalizeMarkdownSource } from './source'
+
+/**
+ * Synchronous adapter for a fixed syntax configuration. Input uses LF without
+ * a BOM. Return a fresh, mutable mdast with UTF-16 positions for each parse.
+ */
+export interface MarkdownParser {
+  readonly parse: (source: string) => Root
+}
+
+const remarkProcessor = unified()
   .use(remarkParse)
   .use(remarkFrontmatter)
   .use(remarkGfm)
   .freeze()
 
-let mdRenderer: { process: (content: string) => Promise<unknown> } | undefined
+export const remarkMarkdownParser: MarkdownParser = Object.freeze({
+  parse: (source: string) => remarkProcessor.parse(source),
+})
 
-export async function mdRender(content: string) {
-  mdRenderer ??= unified()
-    .use(remarkParse)
-    .use(remarkFrontmatter)
-    .use(remarkGfm)
-    .use(remarkRehype)
-    .use(rehypeStringify)
-    .freeze()
-  const file = await mdRenderer.process(content)
-  return String(file)
+function createRenderer() {
+  return unified().use(remarkRehype).use(rehypeStringify).freeze()
 }
 
-/**
- * md 语法树
- * @param content
- */
-export async function mdParse(content: string): Promise<Root> {
-  return mdParseSync(content)
+let renderer: ReturnType<typeof createRenderer> | undefined
+
+export async function mdRender(content: string, parser?: MarkdownParser) {
+  renderer ??= createRenderer()
+  return renderer.stringify(await renderer.run(mdParseSync(content, parser)))
 }
 
-/** Synchronous syntax-only parse for source projection. */
-export function mdParseSync(content: string): Root {
-  return mdParser.parse(content)
+export async function mdParse(content: string, parser?: MarkdownParser): Promise<Root> {
+  return mdParseSync(content, parser)
+}
+
+/** Syntax-only parse with offsets into the unmodified input. */
+export function mdParseSync(content: string, parser: MarkdownParser = remarkMarkdownParser): Root {
+  const normalized = normalizeMarkdownSource(content)
+  const tree = parser.parse(normalized)
+  if (normalized.length !== content.length)
+    restoreSourceOffsets(tree, content)
+  return tree
 }
