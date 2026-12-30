@@ -9,7 +9,7 @@ import ScifiChart from './ScifiChart.vue'
 defineProps<{ still?: boolean }>()
 
 const t = useHomeCopy()
-const { current, currentId, choices, choiceClass, xrayActive, said, typed, instant, auto, variables, changes, next, choose } = usePlayer()
+const { current, currentId, choices, choiceClass, ended, xrayActive, said, typed, instant, auto, variables, changes, next, choose } = usePlayer()
 
 /** Readouts with a scale get a segmented bar. */
 const SCALES: Record<string, number> = { civilizationLevel: 5 }
@@ -108,10 +108,10 @@ const pad = (n: number) => String(n).padStart(2, '0')
         type="button"
         class="next"
         :aria-label="typed ? t.ui.next : t.ui.reveal"
-        :disabled="!!choices.length"
+        :disabled="ended || !!choices.length"
         @click.stop="next"
       >
-        <span v-show="typed && !choices.length" class="caret" />
+        <span v-show="typed && !ended && !choices.length" class="caret" />
       </button>
     </div>
   </div>
@@ -135,7 +135,11 @@ const pad = (n: number) => String(n).padStart(2, '0')
   overflow: hidden;
   border-radius: 6px;
   color: var(--sf-ink);
-  background: var(--sf-bg);
+  background:
+    linear-gradient(#02071488, transparent 46%, #02071488),
+    var(--sf-bg)
+      url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/scifi/orbit.62a3da205bb9.webp')
+      34% center / cover;
   box-shadow: inset 0 0 0 1px var(--sf-rule);
   container-type: inline-size;
 }
@@ -554,6 +558,19 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
   .bar i {
     transition: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .options {
+    top: 60px;
+    right: 40%;
+    gap: 6px;
+    transform: none;
+  }
+
+  .cmd {
+    min-height: 44px;
   }
 }
 </style>

@@ -9,7 +9,7 @@ import BookArt from './BookArt.vue'
 defineProps<{ still?: boolean }>()
 
 const t = useHomeCopy()
-const { current, currentId, choices, choiceClass, said, typed, instant, auto, stage, history, next, choose } = usePlayer()
+const { current, currentId, choices, choiceClass, ended, said, typed, instant, auto, stage, history, next, choose } = usePlayer()
 
 /** The plate is whatever the script's last `type: background` block set. */
 const plate = computed(() => stage.value.background || 'room')
@@ -74,10 +74,10 @@ const page = computed(() => history.value.length + 1)
         type="button"
         class="corner"
         :aria-label="typed ? t.ui.next : t.ui.reveal"
-        :disabled="!!choices.length"
+        :disabled="ended || !!choices.length"
         @click="next"
       >
-        <span v-show="typed && !choices.length" class="curl" />
+        <span v-show="typed && !ended && !choices.length" class="curl" />
       </button>
     </div>
   </div>
@@ -224,7 +224,7 @@ const page = computed(() => history.value.length + 1)
 
 .option {
   height: auto;
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 16px;
   font-size: 16px;
   box-shadow: 0 3px 0 rgba(60, 47, 34, 0.15);

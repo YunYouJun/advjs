@@ -9,16 +9,21 @@ import { SKINS } from './data/skin-ids'
  * Picks the game the page plays: a shelf of title cards, each a tiny still of its world.
  * Unpicked cards wait in faded colour and wake on hover; the picked one is framed in its own
  * material. A radio group: one tab stop, arrow keys move and select.
- * `compact` drops the label and genres, for the script demo's header.
  */
-const props = defineProps<{ compact?: boolean }>()
 
 const t = useHomeCopy()
 const { skin, set, preload } = useHomeSkin()
 const labelId = useId()
 
-const items = computed(() => SKINS.map(id => ({ id, ...t.value.skins[id] })))
-const buttons = ref<HTMLButtonElement[]>([])
+const expanded = ref(false)
+const featured: SkinId[] = ['tram', 'romance', 'fantasy']
+const allStories = [...featured, ...SKINS.filter(id => !featured.includes(id))]
+const items = computed(() => {
+  // A shared link or a sequel can land on a story outside the short list.
+  const shortlist = featured.includes(skin.value) ? featured : [...featured.slice(0, 2), skin.value]
+  return (expanded.value ? allStories : shortlist).map(id => ({ id, ...t.value.skins[id] }))
+})
+const cards = ref<HTMLElement>()
 const announcement = ref('')
 
 function pick(id: SkinId) {
@@ -29,7 +34,7 @@ function pick(id: SkinId) {
 }
 
 function onKeydown(event: KeyboardEvent, index: number) {
-  const last = SKINS.length - 1
+  const last = items.value.length - 1
   const to = {
     ArrowRight: index === last ? 0 : index + 1,
     ArrowDown: index === last ? 0 : index + 1,
@@ -41,19 +46,24 @@ function onKeydown(event: KeyboardEvent, index: number) {
   if (to === undefined)
     return
   event.preventDefault()
-  pick(SKINS[to])
-  buttons.value[to]?.focus()
+  pick(items.value[to].id)
+  cards.value?.querySelectorAll('button')[to]?.focus()
 }
 </script>
 
 <template>
-  <div class="shelf" :class="{ 'is-compact': props.compact }">
-    <span :id="labelId" class="shelf-label" :class="{ 'h-sr': props.compact }">{{ t.skins.label }}</span>
-    <div class="cards" role="radiogroup" :aria-labelledby="labelId">
+  <div class="shelf">
+    <div class="shelf-head">
+      <span :id="labelId" class="shelf-label">{{ t.skins.label }}</span>
+      <button type="button" class="more" :aria-expanded="expanded" aria-controls="home-stories" @click="expanded = !expanded">
+        {{ expanded ? t.skins.less : t.skins.more }}
+        <span aria-hidden="true">{{ expanded ? '−' : '+' }}</span>
+      </button>
+    </div>
+    <div id="home-stories" ref="cards" class="cards" :class="{ expanded }" role="radiogroup" :aria-labelledby="labelId">
       <button
         v-for="(item, i) in items"
         :key="item.id"
-        ref="buttons"
         type="button"
         role="radio"
         class="card"
@@ -65,82 +75,44 @@ function onKeydown(event: KeyboardEvent, index: number) {
         @pointerenter="preload(item.id)"
         @focus="preload(item.id)"
       >
-        <!-- A still from each world -->
-        <svg class="still" viewBox="0 0 64 44" aria-hidden="true">
-          <template v-if="item.id === 'tram'">
-            <rect width="64" height="44" fill="#111614" />
-            <rect x="4" y="5" width="56" height="7" rx="2" fill="#080a09" />
-            <path d="M8 8.5h48" stroke="#ffb13b" stroke-width="2" stroke-dasharray="1.4 1.4" />
-            <rect x="4" y="15" width="56" height="17" rx="3" fill="#13265a" />
-            <path d="M4 32v-8h6v-5h5v8h4v-11h6v11h5v-6h7v6h4v-9h6v9h5v-4h8v9z" fill="#0c1838" />
-            <g fill="#ffcf73"><rect x="12" y="21" width="1.4" height="1.4" /><rect x="22" y="18" width="1.4" height="1.4" /><rect x="41" y="25" width="1.4" height="1.4" /></g>
-            <rect x="4" y="35" width="56" height="5" rx="1.5" fill="#080a09" />
-          </template>
-          <template v-else-if="item.id === 'life'">
-            <rect width="64" height="44" fill="#f3efe6" />
-            <path d="M8 24h48" stroke="#2f5e4e" stroke-width="1.6" />
-            <path d="M12 20v8M20 22v4M28 20v8M36 22v4M44 20v8M52 22v4" stroke="#2f5e4e" stroke-width="1.1" />
-            <circle cx="28" cy="24" r="3" fill="#b57c2c" />
-            <rect x="8" y="10" width="22" height="5" rx="1" fill="#2f5e4e" fill-opacity="0.22" />
-            <rect x="34" y="31" width="22" height="4" rx="1" fill="#b57c2c" fill-opacity="0.3" />
-          </template>
-          <template v-else-if="item.id === 'scifi'">
-            <rect width="64" height="44" fill="#0c0d0e" />
-            <g fill="none" stroke="#e9e7e1" stroke-opacity="0.35"><circle cx="30" cy="22" r="8" /><circle cx="30" cy="22" r="16" stroke-dasharray="1 2.5" /></g>
-            <ellipse cx="30" cy="22" rx="20" ry="7" fill="none" stroke="#e9e7e1" stroke-opacity="0.7" transform="rotate(-18 30 22)" />
-            <circle cx="30" cy="22" r="2.4" fill="#e9e7e1" />
-            <circle class="moon" cx="46" cy="14" r="1.8" fill="#ff5a1f" />
-            <path d="M50 8h-2v2M56 8h2v2M50 18h-2v-2M56 18h2v-2" stroke="#ff5a1f" fill="none" stroke-width="0.9" />
-          </template>
-          <template v-else-if="item.id === 'romance'">
-            <rect width="64" height="44" fill="#f3dfca" />
-            <rect x="6" y="5" width="26" height="24" fill="#fff8ee" />
-            <rect x="8" y="7" width="22" height="7" fill="#fde3b8" /><rect x="8" y="14" width="22" height="7" fill="#f9c895" /><rect x="8" y="21" width="22" height="6" fill="#ec9673" />
-            <circle cx="22" cy="22" r="4" fill="#fff4dc" />
-            <rect x="44" y="4" width="18" height="30" fill="#8e5c3f" />
-            <g><rect x="45" y="8" width="3" height="8" fill="#3b4a6b" /><rect x="48.5" y="9" width="3" height="7" fill="#d94f6a" /><rect x="52" y="8" width="3" height="8" fill="#e8b04a" /><rect x="55.5" y="10" width="3" height="6" fill="#7a9e8e" /></g>
-            <rect x="4" y="32" width="56" height="9" rx="4.5" fill="#fffdf9" />
-            <path class="beat" d="M10 36.5l-2-2a1.3 1.3 0 0 1 2-1.6a1.3 1.3 0 0 1 2 1.6z" fill="#d94f6a" />
-          </template>
-          <template v-else-if="item.id === 'fantasy'">
-            <rect width="64" height="44" fill="#ece2cb" />
-            <path d="M0 36c10-3 16 2 26-1s18-5 38 0v9H0z" fill="#dfd3b6" />
-            <path d="M44 4c-2 6 2 10 -1 16s-4 10-3 14" stroke="#2a1f16" stroke-width="2" fill="none" />
-            <path d="M6 26c8-4 14-12 22-10s10 10 16 8s8-10 14-14" stroke="#a8321c" stroke-width="1.2" stroke-dasharray="2 2" fill="none" />
-            <path d="M52 9l4 4M56 9l-4 4" stroke="#a8321c" stroke-width="1.6" />
-            <g fill="#2a1f16"><rect x="4" y="25" width="4" height="3" /><path d="M3.4 25l2.6-2.4 2.6 2.4z" /></g>
-            <rect x="0.5" y="0.5" width="63" height="43" fill="none" stroke="#2a1f16" stroke-width="0.8" />
-          </template>
-          <template v-else>
-            <rect width="64" height="44" fill="#fbf6ea" />
-            <rect x="5" y="6" width="16" height="13" rx="1.5" fill="#bfe0d8" />
-            <circle cx="40" cy="22" r="13" fill="none" stroke="#7fb3a6" stroke-width="2" />
-            <g class="hamster">
-              <ellipse cx="40" cy="31" rx="7" ry="4.6" fill="#f2b45a" />
-              <circle cx="35.5" cy="27.5" r="1.8" fill="#f2b45a" />
-              <circle cx="34.6" cy="30.4" r="0.7" fill="#3c2f22" />
-            </g>
-            <ellipse cx="34" cy="38" rx="26" ry="2.4" fill="#efe2c4" />
-          </template>
-        </svg>
+        <span class="still" aria-hidden="true" />
         <span class="text">
           <span class="name">{{ item.name }}</span>
-          <span v-if="!props.compact" class="genre">{{ item.genre }}</span>
+          <span class="genre">{{ item.genre }}</span>
         </span>
       </button>
     </div>
-    <span v-if="!props.compact" class="h-sr" aria-live="polite">{{ announcement }}</span>
+    <span class="h-sr" aria-live="polite">{{ announcement }}</span>
   </div>
 </template>
 
 <style scoped>
 .shelf {
   display: grid;
-  gap: 10px;
+  gap: 6px 20px;
 }
 
-@media (min-width: 1240px) {
-  .shelf:not(.is-compact) {
+.shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.more {
+  min-height: 40px;
+  color: var(--vp-c-brand-1);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (min-width: 960px) {
+  .shelf-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .shelf {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: 24px;
@@ -161,7 +133,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 }
 
 @media (min-width: 640px) {
-  .cards {
+  .cards.expanded {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 10px;
   }
@@ -185,7 +157,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
   cursor: pointer;
   background: var(--paper);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
-  filter: saturate(0.25);
+  filter: saturate(0.68);
   opacity: 0.72;
   transition:
     filter 0.3s ease,
@@ -219,7 +191,8 @@ function onKeydown(event: KeyboardEvent, index: number) {
   display: block;
   flex: none;
   width: 100%;
-  height: auto;
+  aspect-ratio: 64 / 44;
+  background: var(--cover) center / cover;
   border-radius: 6px;
   overflow: hidden;
 }
@@ -293,6 +266,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 /* 末班电车: green-black car, amber LEDs, an enamel rule when picked */
 .card.is-tram {
+  --cover: url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/tram/cover.a9bd3fe8d51b.webp');
   --paper: #111614;
   --ink: #ffb13b;
   --accent: #1e6b50;
@@ -311,6 +285,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 /* 人生模拟器: archival linen, sage ruler ticks, brass highlight when picked */
 .card.is-life {
+  --cover: url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/life/cover.ecb2595bd13e.webp');
   --paper: #f3efe6;
   --ink: #24302b;
   --accent: #2f5e4e;
@@ -329,6 +304,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 /* 星海观测站: graphite, mono type, orange corner brackets when picked */
 .card.is-scifi {
+  --cover: url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/scifi/cover.766d9b9ec013.webp');
   --paper: #0c0d0e;
   --ink: #e9e7e1;
   --accent: #ff5a1f;
@@ -379,6 +355,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 /* 放课后: sunset paper, rounded type, a white and rose ring when picked */
 .card.is-romance {
+  --cover: url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/romance/cover.3bc8d74131ee.webp');
   --paper: #f3dfca;
   --ink: #4a3a35;
   --accent: #d94f6a;
@@ -395,6 +372,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 /* 地图之外: parchment, Song type, a double rule when picked */
 .card.is-fantasy {
+  --cover: url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/fantasy/cover.6ef90d33438c.webp');
   --paper: #ece2cb;
   --ink: #2a1f16;
   --accent: #a8321c;
@@ -416,6 +394,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 
 /* 小仓鼠的夏天: cream paper, Kai type, a wobbly pen line when picked */
 .card.is-book {
+  --cover: url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/book/cover.26be0480d22c.webp');
   --paper: #fbf6ea;
   --ink: #3c2f22;
   --accent: #e86a4f;
@@ -423,7 +402,13 @@ function onKeydown(event: KeyboardEvent, index: number) {
   font-family: 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', var(--h-story);
 }
 
+.is-tram .still {
+  background-position: left;
+}
+
 .is-book .still {
+  background-position: 7% 97%;
+  background-size: 250% auto;
   border-radius: 40px 8px 30px 8px / 8px 30px 8px 40px;
 }
 
@@ -433,25 +418,8 @@ function onKeydown(event: KeyboardEvent, index: number) {
     0 10px 18px -12px rgba(60, 47, 34, 0.6);
 }
 
-/* The picked still comes alive a little */
-.card[aria-checked='true'] .moon {
-  transform-box: view-box;
-  transform-origin: 30px 22px;
-  animation: card-orbit 6s linear infinite;
-}
-
-.card[aria-checked='true'] .beat {
-  transform-box: fill-box;
-  transform-origin: 50% 60%;
-  animation: card-beat 1.2s ease-in-out infinite;
-}
-
-.card[aria-checked='true'] .hamster {
-  animation: card-hop 0.5s ease-in-out infinite alternate;
-}
-
 :root:not(.dark) .card:is(.is-tram, .is-scifi):not([aria-checked='true'], :hover, :focus-visible) {
-  filter: saturate(0.45);
+  filter: saturate(0.7);
   opacity: 0.92;
 }
 
@@ -464,7 +432,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 }
 
 :root.dark .card:not([aria-checked='true'], :hover, :focus-visible) {
-  filter: saturate(0.28) brightness(0.76);
+  filter: saturate(0.68) brightness(0.76);
   opacity: 1;
 }
 
@@ -472,89 +440,9 @@ function onKeydown(event: KeyboardEvent, index: number) {
   opacity: 0.94;
 }
 
-/* Compact: the script demo's header */
-.is-compact .cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.is-compact .card {
-  flex-direction: row;
-  gap: 8px;
-  align-items: center;
-  padding: 4px 10px 4px 4px;
-}
-
-.is-compact .still {
-  width: 40px;
-}
-
-.is-compact .name {
-  font-size: 13px;
-}
-
-@media (min-width: 960px) {
-  /* The English titles need more room than the header's prose column. */
-  .is-compact {
-    width: max-content;
-    max-width: calc(100vw - 2 * var(--h-gutter));
-  }
-
-  .is-compact .cards {
-    gap: 6px;
-  }
-
-  .is-compact .card {
-    gap: 5px;
-    padding-right: 7px;
-  }
-
-  .is-compact .still {
-    width: 36px;
-  }
-}
-
-@media (max-width: 639px) {
-  .is-compact .card {
-    padding: 4px;
-  }
-
-  /* Stills only, but the names stay for screen readers */
-  .is-compact .text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-  }
-}
-
-@keyframes card-orbit {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes card-beat {
-  50% {
-    transform: scale(1.3);
-  }
-}
-
-@keyframes card-hop {
-  to {
-    transform: translateY(-1.5px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .card {
     transition: none;
-  }
-
-  .card[aria-checked='true'] :is(.moon, .beat, .hamster) {
-    animation: none;
   }
 }
 </style>

@@ -7,10 +7,10 @@ const { t, choices, root, plays } = useFinale()
 </script>
 
 <template>
-  <!-- The last page: the hamster asleep, and 完 -->
+  <!-- The last page: the hamster under the stars, and 完 -->
   <div ref="root" class="finale bk">
     <div class="page">
-      <BookArt class="plate" scene="sleep" />
+      <BookArt class="plate" scene="night" />
       <div class="words">
         <HomeTypewriter
           :key="plays"

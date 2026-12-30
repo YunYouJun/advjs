@@ -23,7 +23,6 @@ const {
   lineInstant,
   lineDone,
   lineDelay,
-  headDuration,
   auto,
   logOpen,
   backlog,
@@ -49,7 +48,6 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
     ref="stage"
     class="stage h-car"
     :class="{ 'is-still': !inView }"
-    :style="{ '--choices-delay': `${headDuration + 200}ms` }"
   >
     <!-- Game UI -->
     <div class="ui">
@@ -97,6 +95,7 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
           :href="choice.link"
           :target="choice.external ? '_blank' : undefined"
           :rel="choice.external ? 'noreferrer' : undefined"
+          @click="choice.onClick?.($event)"
         >
           <span class="h-roundel" aria-hidden="true">{{ i + 1 }}</span>
           <span class="h-sign-text">
@@ -318,12 +317,8 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
 }
 
 /* Depth, from the far skyline to the straps overhead (see useParallax) */
-.windows :deep(.track.far) {
+.windows :deep(.panorama) {
   translate: calc(var(--px, 0) * -3px) calc(var(--py, 0) * -2px);
-}
-
-.windows :deep(.track.near) {
-  translate: calc(var(--px, 0) * -7px) calc(var(--py, 0) * -3px);
 }
 
 .windows :deep(.track.lamps) {
@@ -481,7 +476,7 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
 
 .choice {
   animation: choice-in 0.6s var(--h-ease) both;
-  animation-delay: calc(var(--choices-delay) + var(--n) * 90ms);
+  animation-delay: calc(var(--n) * 90ms);
 }
 
 .choice:hover,

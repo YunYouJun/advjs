@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import xiaoyunUrl from '../../../../../../../demo/starter/public/img/characters/xiaoyun.webp?url'
 import { preloadAi, useAiMode } from '../../../../composables/ai-mode'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
@@ -15,7 +14,7 @@ defineProps<{ still?: boolean }>()
 const TramAiLayer = defineAsyncComponent(() => import('../../ai/TramAiLayer.vue'))
 
 const t = useHomeCopy()
-const { current, currentId, currentKey, choices, choiceClass, said, typed, instant, auto, trail, next, choose } = usePlayer()
+const { current, currentId, currentKey, choices, choiceClass, ended, said, typed, instant, auto, trail, next, choose } = usePlayer()
 const ai = useAiMode()
 const aiOn = computed(() => !!ai?.on.value)
 
@@ -101,16 +100,7 @@ watch([current, said], () => {
     <TramAiLayer v-if="aiOn" />
 
     <Transition name="sprite">
-      <img
-        v-if="cast"
-        class="sprite"
-        :src="xiaoyunUrl"
-        alt=""
-        width="619"
-        height="619"
-        loading="lazy"
-        decoding="async"
-      >
+      <img v-if="cast" class="sprite" src="https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/tram/xiaoyun-conductor.c261863bc688.webp" alt="" decoding="async">
     </Transition>
 
     <Transition name="scene">
@@ -157,10 +147,10 @@ watch([current, said], () => {
         type="button"
         class="next"
         :aria-label="typed ? t.ui.next : t.ui.reveal"
-        :disabled="!!choices.length"
+        :disabled="ended || !!choices.length"
         @click.stop="next"
       >
-        <span v-show="typed && !choices.length" class="h-next" />
+        <span v-show="typed && !ended && !choices.length" class="h-next" />
       </button>
     </div>
   </div>
@@ -266,7 +256,7 @@ watch([current, said], () => {
   top: 88px;
   left: 12px;
   right: 12px;
-  bottom: 34%;
+  bottom: 108px;
   overflow: hidden;
   border-radius: 16px;
   background: var(--h-sky);
@@ -277,7 +267,6 @@ watch([current, said], () => {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 1;
   border-radius: inherit;
   pointer-events: none;
   box-shadow:
@@ -305,15 +294,15 @@ watch([current, said], () => {
 
 .sprite {
   position: absolute;
-  right: 4%;
-  bottom: 22%;
-  z-index: 0;
+  right: 2%;
+  bottom: 108px;
+  height: calc(100% - 252px);
   width: auto;
-  height: 58%;
-  max-width: 60%;
   object-fit: contain;
-  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.5));
+  object-position: bottom;
+  max-width: 55%;
   pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
 }
 
 .sprite-enter-active,
@@ -372,18 +361,20 @@ watch([current, said], () => {
   z-index: 1;
   top: 88px;
   left: 0;
-  right: 0;
-  bottom: 34%;
+  right: 46%;
+  bottom: 130px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   align-items: center;
   justify-content: center;
-  padding: 0 16px;
+  padding: 0 6px 0 20px;
 }
 
 .options .h-sign {
   width: min(100%, 290px);
+  gap: 4px;
+  padding-inline: 12px;
   animation: option-in 0.45s var(--h-ease) both;
 }
 
@@ -473,6 +464,29 @@ watch([current, said], () => {
 
   .stop {
     transition: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .car-window {
+    top: 78px;
+    bottom: 92px;
+  }
+
+  .sprite {
+    height: calc(100% - 174px);
+    bottom: 86px;
+    right: 18%;
+  }
+
+  .box {
+    min-height: 80px;
+    padding-block: 18px 10px;
+  }
+
+  .options {
+    top: 78px;
+    bottom: 104px;
   }
 }
 </style>

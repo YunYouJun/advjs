@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useHero } from '../../../../composables/hero'
 import HomeTypewriter from '../../HomeTypewriter.vue'
-import FantasyMap from './FantasyMap.vue'
 
 const {
   t,
@@ -17,7 +16,6 @@ const {
   lineInstant,
   lineDone,
   lineDelay,
-  headDuration,
   auto,
   logOpen,
   backlog,
@@ -36,9 +34,8 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
     ref="stage"
     class="stage ft"
     :class="{ 'is-still': !inView }"
-    :style="{ '--choices-delay': `${headDuration + 200}ms` }"
   >
-    <FantasyMap class="scenery" />
+    <div class="scenery" aria-hidden="true" />
 
     <div class="ui">
       <div class="ui-top">
@@ -66,6 +63,7 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
           :href="choice.link"
           :target="choice.external ? '_blank' : undefined"
           :rel="choice.external ? 'noreferrer' : undefined"
+          @click="choice.onClick?.($event)"
         >
           <span class="numeral" aria-hidden="true">{{ NUMERALS[i] }}</span>
           <span class="post-text">
@@ -174,13 +172,9 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
   position: absolute;
   inset: 0;
   z-index: -1;
-  opacity: 0.55;
-}
-
-@media (min-width: 960px) {
-  .scenery {
-    opacity: 1;
-  }
+  bottom: 20%;
+  background: url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/fantasy/river.b8c0f4388d34.webp')
+    36% center / cover;
 }
 
 .ui {
@@ -283,6 +277,9 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
 }
 
 .signposts-label {
+  align-self: flex-start;
+  background: var(--ft-paper);
+  padding: 2px 8px;
   margin-bottom: 6px;
   font-size: 13px;
   letter-spacing: 0.5em;
@@ -299,7 +296,7 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
   text-decoration: none;
   background: rgba(236, 226, 203, 0.95);
   animation: post-in 0.8s var(--h-ease) both;
-  animation-delay: calc(var(--choices-delay) + var(--n) * 140ms);
+  animation-delay: calc(var(--n) * 140ms);
 }
 
 .post:first-of-type {
@@ -542,6 +539,25 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
   .post,
   .quill {
     animation: none;
+  }
+}
+
+@media (width < 480px) {
+  .cartouche {
+    padding: 8px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .sub {
+    display: none;
+  }
+
+  .ft-key {
+    white-space: nowrap;
+    padding-inline: 8px;
   }
 }
 </style>

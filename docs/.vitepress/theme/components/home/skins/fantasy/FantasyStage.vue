@@ -9,7 +9,7 @@ import HomeTypewriter from '../../HomeTypewriter.vue'
 defineProps<{ still?: boolean }>()
 
 const t = useHomeCopy()
-const { program, findNode, current, currentId, choices, choiceClass, said, typed, instant, auto, variables, history, trail, next, choose, save, load } = usePlayer()
+const { program, findNode, current, currentId, choices, choiceClass, ended, said, typed, instant, auto, variables, history, trail, next, choose, save, load } = usePlayer()
 
 const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ']
 
@@ -174,10 +174,10 @@ function closeJournal() {
         type="button"
         class="next"
         :aria-label="typed ? t.ui.next : t.ui.reveal"
-        :disabled="!!choices.length"
+        :disabled="ended || !!choices.length"
         @click.stop="next"
       >
-        <span v-show="typed && !choices.length" class="quill">✒</span>
+        <span v-show="typed && !ended && !choices.length" class="quill">✒</span>
       </button>
     </div>
 
@@ -228,22 +228,35 @@ function closeJournal() {
   --drive: paused;
 }
 
+.ft::before {
+  content: '';
+  position: absolute;
+  inset: 5px 5px 92px;
+  z-index: -2;
+  background:
+    linear-gradient(var(--ft-paper) 2%, transparent 35%),
+    url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/fantasy/river.b8c0f4388d34.webp')
+      32% 80% / cover;
+}
+
 /* Chart */
 
 .chart {
   position: absolute;
   z-index: -1;
-  top: 64px;
-  left: 0;
-  width: 100%;
-  height: 46%;
+  top: 120px;
+  right: 12px;
+  width: min(65%, 246px);
+  background: rgb(248 239 214 / 90%);
+  border: 1px solid var(--ft-mute);
 }
 
 @container (min-width: 560px) {
   .chart {
-    top: 20px;
-    width: 76%;
-    height: 56%;
+    top: 76px;
+    right: auto;
+    left: 14px;
+    width: 40%;
   }
 }
 
@@ -307,7 +320,7 @@ function closeJournal() {
 
 .names text {
   font-family: var(--h-story);
-  font-size: 13px;
+  font-size: 28px;
   font-style: italic;
   letter-spacing: 0.12em;
   fill: var(--ft-ink);
@@ -330,10 +343,7 @@ function closeJournal() {
 
 @container (min-width: 560px) {
   .margin {
-    left: auto;
-    flex-direction: column;
-    align-items: flex-end;
-    width: 30%;
+    align-items: center;
   }
 }
 
@@ -481,9 +491,10 @@ function closeJournal() {
 
 @container (min-width: 560px) {
   .options {
-    top: 34%;
-    left: 36%;
-    transform: translate(-50%, -30%);
+    top: 90px;
+    left: auto;
+    right: 14px;
+    transform: none;
   }
 }
 
@@ -668,6 +679,27 @@ function closeJournal() {
   .ft-scene-enter-active,
   .ft-scene-leave-active {
     transition: none;
+  }
+}
+
+@container (width < 560px) {
+  .chart:has(~ .options) {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .chart {
+    top: 84px;
+    width: 32%;
+  }
+
+  .options {
+    top: 82px;
+  }
+
+  .post {
+    padding-block: 6px;
   }
 }
 </style>

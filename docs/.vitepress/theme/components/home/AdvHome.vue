@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { provide, ref } from 'vue'
+import { playKey } from '../../composables/hero'
 import { useHomeCopy } from '../../composables/home'
 import { provideHomeSkin } from '../../composables/skin'
 import HomeCapabilities from './HomeCapabilities.vue'
@@ -10,6 +12,8 @@ import HomeModular from './HomeModular.vue'
 import HomeScriptDemo from './HomeScriptDemo.vue'
 import HomeWorkflow from './HomeWorkflow.vue'
 
+const demo = ref<InstanceType<typeof HomeScriptDemo>>()
+provide(playKey, () => demo.value?.play())
 const t = useHomeCopy()
 const { skin, ready, phase, duration } = provideHomeSkin()
 </script>
@@ -24,7 +28,7 @@ const { skin, ready, phase, duration } = provideHomeSkin()
     :style="{ '--skin-phase': `${duration}ms` }"
   >
     <HomeHero />
-    <HomeScriptDemo />
+    <HomeScriptDemo ref="demo" />
     <HomeCapabilities />
     <HomeWorkflow />
     <HomeModular />

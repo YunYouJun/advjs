@@ -21,7 +21,9 @@ export const zh = {
     nextStop: '下一站',
   },
   skins: {
-    label: '同一个引擎，换一部游戏',
+    label: '选择故事',
+    more: '更多故事',
+    less: '收起',
     switched: (name: string) => `已切换到《${name}》`,
     tram: { name: '末班电车', genre: '都市' },
     life: { name: '人生模拟器', genre: '人生' },
@@ -46,7 +48,7 @@ export const zh = {
     close: '关闭',
     menu: '开始',
     guide: '从指南开始',
-    demo: '试玩 Demo',
+    play: '开始试玩',
     editor: '打开在线 Editor',
     scifi: {
       station: 'OBS-01',
@@ -87,8 +89,9 @@ export const zh = {
   },
   script: {
     title: '剧本就是游戏',
-    lead: '下面是一个完整的小项目：每个 `adv/chapters/<章节>/` 文件夹是一章，里面的 `.adv.md` 按文件名顺序拼成这一章。`@` 后面是说话的人，`>` 是旁白，标题是锚点，列表是选项。舞台用 ADV.JS 的 Runtime 逐句演出它编译出的 RuntimeProgram。换一部游戏，剧本、舞台和规则都跟着换，引擎还是同一个。',
-    hint: '点击一句，从那里开始',
+    lead: '点击对白推进剧情，选择分支。也可以点剧本中的任意一句，从那里开始。',
+    replay: '重新开始',
+    nextStory: '下一部',
     files: '项目文件',
     follow: '回到播放位置',
     playing: '正在播放',
@@ -114,11 +117,6 @@ export const zh = {
     source: '剧本源码',
     preview: '预览方式',
     stage: '舞台',
-    notes: [
-      '选项写成链接：`[重新上车](#start)` 跳回本章的锚点，跨章写 `章节#锚点`，比如 `tram#start`。左边的灯跟着正在播放的文件走。',
-      '同一章可以拆成多个文件；`adv check` 报错时指回原来的文件和行号，而不是拼接后的位置。',
-      '变量、条件与宿主活动用 YAML 代码块声明，`adv check` 会在构建前检查跳转与资源。',
-    ],
     syntax: '阅读剧本语法',
   },
   capabilities: {
@@ -259,6 +257,7 @@ export const zh = {
     quickStart: '快速开始',
     github: '在 GitHub 上关注',
     sponsor: '成为赞助者',
+    conductor: '乘务员立绘改编自',
     license: ['以 MPL-2.0 协议开源，由 ', ' 与贡献者一起维护。'] as [string, string],
   },
 }
@@ -281,7 +280,9 @@ export const en: HomeCopy = {
     nextStop: 'Next stop',
   },
   skins: {
-    label: 'One engine, another game',
+    label: 'Choose a story',
+    more: 'More stories',
+    less: 'Show less',
     switched: (name: string) => `Now playing: ${name}`,
     tram: { name: 'The Last Tram', genre: 'Urban' },
     life: { name: 'Life Simulator', genre: 'Life' },
@@ -306,7 +307,7 @@ export const en: HomeCopy = {
     close: 'Close',
     menu: 'Get started',
     guide: 'Start with the guide',
-    demo: 'Play the demo',
+    play: 'Play now',
     editor: 'Open the Editor',
     scifi: {
       station: 'OBS-01',
@@ -347,8 +348,9 @@ export const en: HomeCopy = {
   },
   script: {
     title: 'The script is the game',
-    lead: 'A complete small project (the story is in Chinese): each `adv/chapters/<chapter>/` folder is one chapter, its `.adv.md` files joined in file-name order. `@` names the speaker, `>` is narration, headings are anchors and list items are choices. The stage plays the RuntimeProgram it compiles to on the ADV.JS runtime, line by line. Switch games and the script, stage and rules all change; the engine stays the same.',
-    hint: 'Click any line to play',
+    lead: 'Click the dialogue to advance the story in Chinese, choose a branch, or select a line in the script to play from there.',
+    replay: 'Replay',
+    nextStory: 'Play next',
     files: 'Project files',
     follow: 'Back to playhead',
     playing: 'Playing',
@@ -374,11 +376,6 @@ export const en: HomeCopy = {
     source: 'Script source',
     preview: 'Preview',
     stage: 'Stage',
-    notes: [
-      'Choices are links: `[重新上车](#start)` jumps to an anchor in the same chapter, and `chapter#anchor` (say, `tram#start`) reaches into another. The lamp in the tree follows the file that is playing.',
-      'A chapter can span several files; `adv check` reports problems against the original file and line, not the joined text.',
-      'Variables, conditions and host activities are declared in YAML code blocks, and `adv check` validates jumps and assets before you build.',
-    ],
     syntax: 'Read the script syntax',
   },
   capabilities: {
@@ -519,6 +516,7 @@ export const en: HomeCopy = {
     quickStart: 'Quick start',
     github: 'Star on GitHub',
     sponsor: 'Become a sponsor',
+    conductor: 'Conductor portrait adapted from',
     license: ['Open source under MPL-2.0, maintained by ', ' and contributors.'],
   },
 }

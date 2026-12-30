@@ -176,6 +176,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
   const chapterId = computed(() => address.value.chapterId)
   const currentKey = computed(() => addressKey(address.value))
   const current = computed(() => nodeAt(address.value)!)
+  const ended = computed(() => !scene.value && state.value.status === 'ended')
   const variables = computed(() => state.value.variables)
   /** What the story's stage blocks (`type: background` and the like) have set. */
   const stage = computed(() => state.value.stage)
@@ -310,10 +311,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
       return show()
     }
     const node = current.value
-    // After an ending, the next beat starts the story over from its entry.
-    if (node?.kind === 'end' || state.value.status === 'ended')
-      return jump(program.value.entry)
-    if (!node || node.kind === 'choices')
+    if (ended.value || !node || node.kind === 'choices')
       return
     if (!typed.value) {
       instant.value = true
@@ -415,6 +413,11 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
     lastChoice.value = undefined
   }
 
+  function replay() {
+    reset()
+    return start()
+  }
+
   watch(story, async (next, previous) => {
     // The same program growing (AI mode adds a chapter) carries on through `continueAt`.
     if (previous && next.program.id === previous.program.id)
@@ -434,11 +437,12 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
 
   watch([beat, typed, auto, active, started], () => {
     timer.clear()
-    if (!started.value || !auto.value || !active.value)
+    if (ended.value || !started.value || !active.value)
       return
+    // Scene titles are transient, even when dialogue is advanced manually.
     if (scene.value)
       timer.start(next, SCENE_HOLD)
-    else if (said.value && typed.value && current.value?.kind !== 'choices')
+    else if (auto.value && said.value && typed.value && current.value?.kind !== 'choices')
       timer.start(next, LINE_HOLD)
   })
 
@@ -456,6 +460,8 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
     program,
     state,
     started,
+    ended,
+    replay,
     current,
     currentId,
     currentKey,

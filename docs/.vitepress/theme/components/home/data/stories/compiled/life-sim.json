@@ -216,12 +216,8 @@
     "sketch#node-11": {
       "file": "adv/chapters/sketch/02-youth.adv.md",
       "lines": [
-        13
-      ]
-    },
-    "sketch#node-12": {
-      "file": "adv/chapters/sketch/02-youth.adv.md",
-      "lines": [
+        13,
+        14,
         15
       ]
     }
@@ -620,31 +616,7 @@
           },
           "node-11": {
             "id": "node-11",
-            "kind": "narration",
-            "data": {
-              "text": "这一段手写速写到这里结束。开启 AI 模式，就可以从出生一直走到一百岁。",
-              "speakerId": "narrator"
-            },
-            "next": {
-              "chapterId": "sketch",
-              "nodeId": "node-12"
-            }
-          },
-          "node-12": {
-            "id": "node-12",
-            "kind": "choices",
-            "data": {
-              "options": [
-                {
-                  "id": "choice-1",
-                  "label": "回到出生重新看看",
-                  "target": {
-                    "chapterId": "birth",
-                    "nodeId": "start"
-                  }
-                }
-              ]
-            },
+            "kind": "end",
             "next": {
               "chapterId": "sketch",
               "nodeId": "end"
@@ -668,12 +640,11 @@
           "node-9",
           "node-10",
           "node-11",
-          "node-12",
           "end"
         ]
       }
     },
     "requiredPlugins": {},
-    "hash": "374f54c9dca3abf785845dc33e3917dff64c5dd867c096f2b4f902fe6ce8310b"
+    "hash": "53cc9d935bae38adcc8ee8a3907dd77e079ae2c9228ce53e615a93132e0ecf2c"
   }
 }

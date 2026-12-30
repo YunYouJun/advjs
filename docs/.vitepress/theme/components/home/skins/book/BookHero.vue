@@ -105,6 +105,7 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
           :href="choice.link"
           :target="choice.external ? '_blank' : undefined"
           :rel="choice.external ? 'noreferrer' : undefined"
+          @click="choice.onClick?.($event)"
         >
           <span class="tab-label">{{ choice.label }}</span>
           <span class="tab-sub">{{ choice.sub }}</span>
@@ -274,6 +275,7 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
 .plate {
   width: 100%;
   height: 100%;
+  translate: calc(var(--px, 0) * 4px) calc(var(--py, 0) * 3px);
 }
 
 .plate-enter-active,
@@ -421,7 +423,7 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
   .tab {
     padding: 14px 16px 12px 20px;
     animation: tab-in 0.6s var(--h-ease) both;
-    animation-delay: calc(0.6s + var(--n) * 0.12s);
+    animation-delay: calc(var(--n) * 0.12s);
   }
 
   .tab:hover,
@@ -520,6 +522,24 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
   .leaf-leave-active,
   .tab {
     transition: none;
+  }
+}
+
+@media (width < 960px) {
+  .tabs {
+    grid-row: 2;
+    margin: 8px 0;
+  }
+
+  .tab {
+    padding: 10px 6px;
+    text-align: center;
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .tab-sub {
+    display: none;
   }
 }
 </style>

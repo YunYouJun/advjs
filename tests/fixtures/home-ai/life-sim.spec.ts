@@ -24,8 +24,10 @@ test('life skin plays hand-written sketch without a key and runs AI birth, branc
 
   // Switch to the new `life` skin
   const demo = page.locator('#script')
-  await demo.getByRole('radio', { name: /人生模拟器/ }).click()
+  await page.getByRole('button', { name: '更多故事' }).click()
+  await page.getByRole('radio', { name: /人生模拟器/ }).click()
   await expect(page.locator('.adv-home')).toHaveAttribute('data-skin', 'life')
+  await page.getByRole('link', { name: /开始试玩/ }).click()
 
   // Hand-written sketch plays with no API key
   await expect(demo.locator('.age-badge')).toContainText('0 岁')

@@ -2,7 +2,6 @@
 import { useHomeSkin } from '../../composables/skin'
 import { skinComponents } from './data/skin-components'
 import HomeSkinSwitcher from './HomeSkinSwitcher.vue'
-import HomeTransitionCue from './HomeTransitionCue.vue'
 
 const { skin } = useHomeSkin()
 </script>
@@ -12,7 +11,6 @@ const { skin } = useHomeSkin()
     <HomeSkinSwitcher class="switcher" />
     <div class="slot">
       <component :is="skinComponents[skin].hero" class="h-skinned h-stage" />
-      <HomeTransitionCue />
     </div>
   </section>
 </template>

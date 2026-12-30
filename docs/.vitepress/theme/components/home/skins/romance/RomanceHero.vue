@@ -18,7 +18,6 @@ const {
   lineInstant,
   lineDone,
   lineDelay,
-  headDuration,
   auto,
   logOpen,
   backlog,
@@ -40,9 +39,8 @@ const TILT = [-2.2, 1.6, -0.8]
     ref="stage"
     class="stage rm"
     :class="{ 'is-still': !inView }"
-    :style="{ '--choices-delay': `${headDuration + 200}ms` }"
   >
-    <RomanceRoom class="scenery" />
+    <RomanceRoom class="scenery" :cast="false" />
 
     <div class="ui">
       <div class="ui-top">
@@ -62,6 +60,7 @@ const TILT = [-2.2, 1.6, -0.8]
       </div>
 
       <nav class="notes" :aria-label="t.hero.menu">
+        <img class="librarian" src="https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/romance/lin-xia.571d52855bec.webp" alt="">
         <span class="notes-label" aria-hidden="true">{{ t.hero.romance.menu }}</span>
         <a
           v-for="(choice, i) in choices"
@@ -71,6 +70,7 @@ const TILT = [-2.2, 1.6, -0.8]
           :href="choice.link"
           :target="choice.external ? '_blank' : undefined"
           :rel="choice.external ? 'noreferrer' : undefined"
+          @click="choice.onClick?.($event)"
         >
           <span class="note-label">{{ choice.label }}</span>
           <span class="note-sub">{{ choice.sub }}</span>
@@ -175,6 +175,7 @@ const TILT = [-2.2, 1.6, -0.8]
   position: absolute;
   inset: 0;
   z-index: -1;
+  background-color: #d39b7a;
 }
 
 .ui {
@@ -245,6 +246,7 @@ const TILT = [-2.2, 1.6, -0.8]
 }
 
 .rm-pill {
+  white-space: nowrap;
   display: inline-flex;
   gap: 6px;
   align-items: center;
@@ -286,15 +288,29 @@ const TILT = [-2.2, 1.6, -0.8]
 
 /* Choices: sticky notes on the window glass */
 
+.librarian {
+  position: absolute;
+  bottom: -20px;
+  left: clamp(94%, 46vw, 610px);
+  width: min(46vw, 560px);
+  max-width: none;
+  height: calc(100% + 18px);
+  object-fit: contain;
+  object-position: bottom;
+  pointer-events: none;
+  translate: calc(var(--px, 0) * 7px) calc(var(--py, 0) * 3px);
+}
+
 .notes {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 14px;
   align-items: flex-start;
   justify-content: center;
-  width: min(100%, 300px);
-  margin: 0 auto;
+  width: min(55%, 300px);
+  margin: 0;
   padding: 28px 0 24px;
 }
 
@@ -327,7 +343,7 @@ const TILT = [-2.2, 1.6, -0.8]
   box-shadow: 0 6px 12px -4px rgba(120, 70, 40, 0.28);
   transform: rotate(var(--tilt));
   animation: note-in 0.5s var(--h-ease) both;
-  animation-delay: calc(var(--choices-delay) + var(--n) * 110ms);
+  animation-delay: calc(var(--n) * 110ms);
   transition: transform 0.25s var(--h-ease);
 }
 
@@ -571,6 +587,30 @@ const TILT = [-2.2, 1.6, -0.8]
   .note,
   .rm-pill {
     transition: none;
+  }
+}
+
+@media (width < 640px) {
+  .note {
+    padding: 12px 10px;
+  }
+
+  .note-sub {
+    display: none;
+  }
+}
+
+@media (width < 420px) {
+  .title-card {
+    padding: 8px 10px;
+  }
+
+  .rm-pill {
+    padding-inline: 9px;
+  }
+
+  .date {
+    display: none;
   }
 }
 </style>

@@ -11,7 +11,7 @@ const groups = computed(() => {
     {
       title: c.stage,
       items: [
-        { name: 'PixiJS', icon: 'i-ri-landscape-line' },
+        { name: 'PixiJS', icon: 'i-logos-pixijs?mask', wordmark: true },
         { name: 'Three.js', icon: 'i-simple-icons-threedotjs', feature: 'three' },
         { name: 'Babylon.js', icon: 'i-simple-icons-babylondotjs' },
         { name: c.vrm, icon: 'i-ri-body-scan-line' },
@@ -59,7 +59,10 @@ const groups = computed(() => {
         <ul class="items">
           <li v-for="item in group.items" :key="item.name">
             <span :class="item.icon" aria-hidden="true" />
-            {{ item.name }}
+            <span v-if="item.wordmark" class="sr-only">{{ item.name }}</span>
+            <template v-else>
+              {{ item.name }}
+            </template>
             <FeatureStatus v-if="item.feature" :id="item.feature" />
           </li>
         </ul>

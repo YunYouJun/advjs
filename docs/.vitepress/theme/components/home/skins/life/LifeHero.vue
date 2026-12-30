@@ -93,6 +93,7 @@ const decades = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
           :href="choice.link"
           :target="choice.external ? '_blank' : undefined"
           :rel="choice.external ? 'noreferrer' : undefined"
+          @click="choice.onClick?.($event)"
         >
           <span class="label">{{ choice.label }}</span>
           <span class="sub">{{ choice.sub }}</span>
@@ -154,7 +155,9 @@ const decades = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
   overflow: hidden;
   border-radius: 14px;
   color: var(--lf-ink);
-  background: var(--lf-paper);
+  background: var(--lf-paper)
+    url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/life/courtyard.845403013fd7.webp')
+    center 73% / cover;
   border: 1px solid rgba(47, 94, 78, 0.2);
 }
 
@@ -188,8 +191,8 @@ const decades = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
   position: relative;
   display: grid;
   gap: 20px;
-  width: min(100%, 780px);
-  margin: 0 auto;
+  width: min(100%, 640px);
+  margin: 0 2% 0 auto;
   padding: 32px 28px 28px;
   box-sizing: border-box;
   border-radius: 10px;
@@ -368,5 +371,21 @@ const decades = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 
 .log-headline {
   font-weight: 700;
+}
+
+@media (width < 760px) {
+  .lf {
+    padding: min(54vw, 270px) 12px 12px;
+    background-size: auto min(60vw, 315px);
+    background-position: center top;
+    background-repeat: no-repeat;
+    justify-content: flex-end;
+  }
+
+  .chronicle {
+    margin: 0;
+    gap: 12px;
+    padding: 16px;
+  }
 }
 </style>

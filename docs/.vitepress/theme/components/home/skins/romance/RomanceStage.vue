@@ -9,7 +9,7 @@ import RomanceRoom from './RomanceRoom.vue'
 defineProps<{ still?: boolean }>()
 
 const t = useHomeCopy()
-const { current, currentId, choices, choiceClass, said, typed, instant, auto, variables, changes, next, choose } = usePlayer()
+const { current, currentId, choices, choiceClass, ended, said, typed, instant, auto, variables, changes, next, choose } = usePlayer()
 
 const TILT = [-1.8, 1.4, -0.6]
 
@@ -90,10 +90,10 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
         type="button"
         class="next"
         :aria-label="typed ? t.ui.next : t.ui.reveal"
-        :disabled="!!choices.length"
+        :disabled="ended || !!choices.length"
         @click.stop="next"
       >
-        <svg v-show="typed && !choices.length" class="heart" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.6 2.7 8.4a3.1 3.1 0 0 1 4.4-4.4L8 4.9l.9-.9a3.1 3.1 0 0 1 4.4 4.4z" /></svg>
+        <svg v-show="typed && !ended && !choices.length" class="heart" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.6 2.7 8.4a3.1 3.1 0 0 1 4.4-4.4L8 4.9l.9-.9a3.1 3.1 0 0 1 4.4 4.4z" /></svg>
       </button>
     </div>
   </div>
@@ -128,7 +128,7 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
 
 .scenery {
   position: absolute;
-  inset: 0;
+  inset: 0 0 102px;
   z-index: -1;
 }
 
@@ -278,8 +278,8 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
   z-index: 1;
   top: 56px;
   left: 0;
-  right: 0;
-  bottom: 34%;
+  right: 39%;
+  bottom: 122px;
   display: flex;
   flex-direction: column;
   gap: 14px;

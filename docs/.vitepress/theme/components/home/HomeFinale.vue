@@ -19,6 +19,10 @@ const { skin } = useHomeSkin()
       <p>
         {{ t.finale.license[0] }}<a href="https://www.yunyoujun.cn" target="_blank" rel="noreferrer">YunYouJun</a>{{ t.finale.license[1] }}
       </p>
+      <p v-if="skin === 'tram'">
+        {{ t.finale.conductor }} <a href="https://github.com/YunYouJun/yun">YunYouJun / 小云</a>
+        · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>
+      </p>
     </footer>
   </section>
 </template>

@@ -1,6 +1,10 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { InjectionKey } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useHomeCopy, useInView, useReducedMotion, useTimer } from './home'
+import { useHomeSkin } from './skin'
 import { computeTypewriterSchedule } from './typewriter'
+
+export const playKey: InjectionKey<() => void> = Symbol('home-play')
 
 export interface HeroChoice {
   label: string
@@ -8,6 +12,7 @@ export interface HeroChoice {
   sub: string
   link: string
   external: boolean
+  onClick?: (event: MouseEvent) => void
 }
 
 const HEAD_SPEED = 64
@@ -20,11 +25,24 @@ const AUTO_DELAY = 5200
  */
 export function useHero() {
   const t = useHomeCopy()
+  const { skin } = useHomeSkin()
+  const play = inject(playKey)!
   const lines = computed(() => t.value.hero.lines)
 
   const choices = computed<HeroChoice[]>(() => [
+    {
+      label: t.value.hero.play,
+      sub: t.value.skins[skin.value].name,
+      link: '#play',
+      external: false,
+      onClick(event) {
+        if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey)
+          return
+        event.preventDefault()
+        play()
+      },
+    },
     { label: t.value.hero.guide, sub: `docs.advjs.org${t.value.guide}`, link: t.value.guide, external: false },
-    { label: t.value.hero.demo, sub: 'demo.advjs.org', link: 'https://demo.advjs.org', external: true },
     { label: t.value.hero.editor, sub: 'editor.advjs.org', link: 'https://editor.advjs.org', external: true },
   ])
 
@@ -108,7 +126,6 @@ export function useHero() {
     lineInstant,
     lineDone,
     lineDelay,
-    headDuration,
     auto,
     logOpen,
     backlog,

@@ -12,7 +12,7 @@ defineProps<{ still?: boolean }>()
 const LifeAiLayer = defineAsyncComponent(() => import('../../ai/LifeAiLayer.vue'))
 
 const t = useHomeCopy()
-const { current, currentId, chapterId, choices, choiceClass, said, typed, instant, auto, variables, next, choose } = usePlayer()
+const { current, currentId, chapterId, choices, choiceClass, ended, said, typed, instant, auto, variables, next, choose } = usePlayer()
 const ai = useAiMode()
 const aiOn = computed(() => !!ai?.on.value && ai.mode.value === 'life-sim')
 const hasAiFreeInput = computed(() => {
@@ -122,10 +122,10 @@ function toggleAi() {
             type="button"
             class="next"
             :aria-label="typed ? t.ui.next : t.ui.reveal"
-            :disabled="!!choices.length"
+            :disabled="ended || !!choices.length"
             @click.stop="next"
           >
-            <span v-show="typed && !choices.length" class="h-next" />
+            <span v-show="typed && !ended && !choices.length" class="h-next" />
           </button>
         </div>
       </Transition>
@@ -169,7 +169,11 @@ function toggleAi() {
   overflow: hidden;
   border-radius: 14px;
   color: var(--lf-ink);
-  background: var(--lf-paper);
+  background:
+    linear-gradient(var(--lf-paper) 6%, transparent 32%, transparent 64%, var(--lf-paper) 80%),
+    var(--lf-paper)
+      url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/life/courtyard.845403013fd7.webp')
+      center top / auto 76% no-repeat;
   border: 1px solid rgba(47, 94, 78, 0.22);
 }
 
@@ -381,8 +385,8 @@ function toggleAi() {
   position: absolute;
   right: 10px;
   bottom: 10px;
-  width: 24px;
-  height: 20px;
+  width: 38px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: 0;
@@ -437,5 +441,19 @@ function toggleAi() {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .options {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (orientation: portrait) {
+  .lf:has(.options) {
+    background-size:
+      100% 100%,
+      auto 56%;
+  }
 }
 </style>

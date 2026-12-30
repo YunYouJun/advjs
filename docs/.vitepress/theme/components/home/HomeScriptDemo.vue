@@ -6,10 +6,9 @@ import { prefersReducedMotion, useHomeCopy, useInView } from '../../composables/
 import { playerKey, useStoryPlayer } from '../../composables/player'
 import { useHomeSkin } from '../../composables/skin'
 import { skinComponents } from './data/skin-components'
-import { stories } from './data/skins'
+import { nextStory, stories } from './data/skins'
 import { data as sourceTokens } from './data/stories.data'
 import HomeRich from './HomeRich.vue'
-import HomeSkinSwitcher from './HomeSkinSwitcher.vue'
 import HomeTransitionCue from './HomeTransitionCue.vue'
 
 interface Token {
@@ -21,7 +20,7 @@ const HomeAiSettings = defineAsyncComponent(() => import('./ai/HomeAiSettings.vu
 const ContinuationAiLayer = defineAsyncComponent(() => import('./ai/ContinuationAiLayer.vue'))
 
 const t = useHomeCopy()
-const { skin } = useHomeSkin()
+const { skin, set } = useHomeSkin()
 
 // AI mode: Endless Tram (`tram`), Life Simulator (`life`), or P2 continuation on any hand-written skin.
 const ai = createAiMode(t.value.locale === 'en' ? 'en' : 'zh')
@@ -61,6 +60,8 @@ const { currentId, chapterId, current, variables, file: playingFile, lines: litL
 const { xrayActive, xray, toggleXray, pulseRole, beat, recentChanges, stage, when } = player
 provide(playerKey, player)
 ai.attach(player)
+
+const nextSkin = computed(() => nextStory(skin.value, player.trail.value.at(-1)))
 
 // Project explorer: the story's files as a tree, and the open file, which follows the playhead
 // from file to file and chapter to chapter until someone opens another one.
@@ -106,6 +107,18 @@ const rows = computed<Row[]>(() => {
 const openFile = ref<string>()
 const following = ref(true)
 const shownFile = computed(() => (following.value ? aiWriting.value?.path ?? playingFile.value : openFile.value) ?? playingFile.value ?? story.value.chapters[0]?.sources[0])
+
+async function play() {
+  tab.value = 'stage'
+  following.value = true
+  if (player.ended.value && !ai.on.value)
+    await player.replay()
+  await nextTick()
+  playerEl.value?.focus({ preventScroll: true })
+  playerEl.value?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
+}
+
+defineExpose({ play })
 
 watch(story, () => {
   following.value = true
@@ -204,7 +217,6 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
       <p class="h-lead">
         <HomeRich :text="t.script.lead" />
       </p>
-      <HomeSkinSwitcher compact class="switcher" />
     </header>
 
     <div class="demo" :style="paletteVars">
@@ -217,7 +229,6 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           <button v-if="!following" type="button" class="follow" @click="following = true">
             {{ t.script.follow }}
           </button>
-          <span v-else class="hint">{{ t.script.hint }}</span>
         </div>
         <div class="explorer">
           <nav ref="treeEl" class="tree" :aria-label="t.script.files">
@@ -264,7 +275,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
         </div>
       </div>
 
-      <div ref="playerEl" class="player">
+      <div id="play" ref="playerEl" class="player" tabindex="-1" :aria-label="t.skins[skin].name" role="region">
         <div class="pane-bar">
           <div class="h-seg" role="tablist" :aria-label="t.script.preview">
             <button
@@ -300,7 +311,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           >
             {{ t.ui.aiContinue }}
           </button>
-          <span class="h-hud node-id">{{ currentId }}</span>
+          <span class="h-hud story-name">{{ t.skins[skin].name }}</span>
         </div>
 
         <div
@@ -324,7 +335,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
               <span v-for="delta in recentChanges" :key="delta" class="h-insight">{{ delta }}</span>
             </span>
           </div>
-          <HomeTransitionCue />
+          <HomeTransitionCue v-if="xrayActive" />
         </div>
 
         <div
@@ -350,12 +361,18 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           </div>
         </div>
 
+        <div v-if="tab === 'stage' && player.ended.value && !ai.on.value" class="ending" aria-live="polite">
+          <button type="button" @click="player.replay()">
+            {{ t.script.replay }}
+          </button>
+          <button type="button" @click="set(nextSkin)">
+            {{ t.script.nextStory }} · {{ t.skins[nextSkin].name }} →
+          </button>
+        </div>
+
         <ul class="notes">
           <li class="feature">
             <HomeRich :text="t.script.feature[skin]" />
-          </li>
-          <li v-for="note in t.script.notes" :key="note">
-            <HomeRich :text="note" />
           </li>
           <li>
             <a class="h-link" href="/guide/advscript/syntax">{{ t.script.syntax }}</a>
@@ -389,7 +406,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 .player {
   order: 1;
   min-width: 0;
-  scroll-margin-top: calc(var(--vp-nav-height) + 16px);
+  scroll-margin-top: 12px;
 }
 
 @media (min-width: 960px) {
@@ -401,6 +418,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   }
 
   .player {
+    scroll-margin-top: calc(var(--vp-nav-height) + 16px);
     order: 0;
     align-self: start;
     position: sticky;
@@ -465,8 +483,8 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
     font-size: 13px;
   }
 
-  .player .node-id {
-    letter-spacing: 0;
+  .player .story-name {
+    display: none;
   }
 }
 
@@ -613,18 +631,6 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   color: var(--h-lamp);
 }
 
-.hint {
-  display: none;
-  font-size: 12px;
-  color: var(--h-mist-3);
-}
-
-@media (min-width: 640px) {
-  .hint {
-    display: inline;
-  }
-}
-
 .xray {
   flex: none;
   margin-left: auto;
@@ -645,7 +651,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   background: var(--vp-c-brand-soft);
 }
 
-.node-id {
+.story-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -779,6 +785,8 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 
 .screen-slot {
   position: relative;
+  width: 100%;
+  min-height: 440px;
 }
 
 .screen-slot.is-xray::after {
@@ -886,12 +894,33 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   white-space: pre-wrap;
 }
 
-/* Notes */
-
-.switcher {
-  margin-top: 24px;
-  justify-content: flex-start;
+.ending {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
 }
+
+.ending button {
+  padding: 0 14px;
+  min-height: 44px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ending button:last-child {
+  color: var(--vp-button-brand-text);
+  background: var(--vp-button-brand-bg);
+}
+
+.ending button:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+/* Notes */
 
 .notes .feature {
   color: var(--vp-c-text-1);
@@ -936,6 +965,19 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 
   .playhead {
     animation: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Leave the 60px preview toolbar just above the viewport. */
+  .player {
+    scroll-margin-top: -56px;
+  }
+
+  .screen-slot {
+    height: calc(100svh - 8px);
+    min-height: 340px;
+    aspect-ratio: auto;
   }
 }
 </style>

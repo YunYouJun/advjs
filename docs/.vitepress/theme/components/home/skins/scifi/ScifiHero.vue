@@ -19,7 +19,6 @@ const {
   lineInstant,
   lineDone,
   lineDelay,
-  headDuration,
   auto,
   logOpen,
   backlog,
@@ -57,7 +56,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
     ref="stage"
     class="stage sf"
     :class="{ 'is-still': !inView }"
-    :style="{ '--choices-delay': `${headDuration + 200}ms` }"
   >
     <div class="scenery" aria-hidden="true">
       <div class="grid" />
@@ -94,6 +92,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
           :href="choice.link"
           :target="choice.external ? '_blank' : undefined"
           :rel="choice.external ? 'noreferrer' : undefined"
+          @click="choice.onClick?.($event)"
         >
           <span class="cmd-no" aria-hidden="true">{{ pad(i + 1) }}</span>
           <span class="cmd-text">
@@ -188,7 +187,11 @@ const pad = (n: number) => String(n).padStart(2, '0')
   overflow: hidden;
   border-radius: 6px;
   color: var(--sf-ink);
-  background: var(--sf-bg);
+  background:
+    linear-gradient(#02071488, transparent 46%, #02071488),
+    var(--sf-bg)
+      url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/scifi/orbit.62a3da205bb9.webp')
+      34% center / cover;
   box-shadow: inset 0 0 0 1px var(--sf-rule);
 }
 
@@ -437,7 +440,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
   text-decoration: none;
   background: rgba(12, 13, 14, 0.82);
   animation: cmd-in 0.4s steps(4) both;
-  animation-delay: calc(var(--choices-delay) + var(--n) * 120ms);
+  animation-delay: calc(var(--n) * 120ms);
   transition:
     color 0.12s,
     background-color 0.12s,
@@ -727,6 +730,16 @@ const pad = (n: number) => String(n).padStart(2, '0')
   .cmd,
   .sf-key {
     transition: none;
+  }
+}
+
+@media (width < 420px) {
+  .station span {
+    display: none;
+  }
+
+  .sf-key {
+    white-space: nowrap;
   }
 }
 </style>
