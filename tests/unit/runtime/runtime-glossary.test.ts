@@ -6,6 +6,26 @@ const glossary = '# 私密作者资料\n\n| 术语 | 定义 | 备注 |\n| --- | 
 const chapter = '@小雨\n星之记忆[^星之记忆]，再次[^星之记忆]。'
 
 describe('player glossary projection', () => {
+  it('strips unused definitions at the start of later BOM-prefixed files before exporting', async () => {
+    const files = {
+      'adv.config.json': '{"root":"adv"}',
+      'adv/chapters/intro/a.adv.md': '\uFEFF@Host\r\nHello[^term]\r',
+      'adv/chapters/intro/b.adv.md': '\uFEFF[^unused]: Private note\r\n\r\n[^term]: Explanation\r\n\r\n@Host\r\nGoodbye',
+    }
+    const compiled = await compileProject({ files }, { validateContentReferences: false })
+    expect(compiled.diagnostics).toEqual([])
+    const { id, title, nodes } = createProjectGameConfig(compiled, files).chapters[0]
+    const sources = nodes.map(node =>
+      node.type === 'fountain' ? decodeURIComponent(node.src.split(',')[1]) : '',
+    )
+    expect(sources).toHaveLength(2)
+    expect(sources.join('')).not.toContain('Private note')
+    expect(sources.join('')).not.toMatch(/[\r\uFEFF]/u)
+    const rebuilt = await compileMarkdownProgram({ id: 'preview', chapters: [{ id, title, content: sources.join('\n\n') }] })
+    expect(rebuilt.program?.chapters.intro).toEqual(compiled.project.program?.chapters.intro)
+    expect(files['adv/chapters/intro/b.adv.md']).toContain('\uFEFF[^unused]: Private note\r\n')
+  })
+
   it('keeps stable voice identity, glossary references and newline text through player export', async () => {
     const lineId = 'line_019d137e-7abc-7000-8000-000000000001'
     const files = {

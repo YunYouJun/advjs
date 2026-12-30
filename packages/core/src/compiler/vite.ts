@@ -1,7 +1,6 @@
 import type { JsonObject } from '@advjs/runtime'
 import type { Plugin } from 'vite'
-import type { MarkdownProgramSource } from './markdown'
-import type { CompileDiagnostic } from './types'
+import type { CompileDiagnostic, MarkdownProgramSource } from './types'
 import { createHash } from 'node:crypto'
 import { isRuntimeIdentifier } from './address'
 import { compileMarkdownProgram } from './markdown'
