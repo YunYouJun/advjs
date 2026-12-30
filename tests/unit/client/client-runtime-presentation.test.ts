@@ -2,7 +2,7 @@ import type { AdvGameConfig, RuntimeState } from '@advjs/types'
 import type { AdvPresentationResources } from '../../../packages/client/runtime/effects'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { applyRuntimePresentationEffects } from '../../../packages/client/runtime/effects'
+import { applyRuntimePresentationEffects, syncRuntimePresentation } from '../../../packages/client/runtime/effects'
 
 function resources(): AdvPresentationResources {
   return {
@@ -30,6 +30,39 @@ const state: RuntimeState = {
 }
 
 describe('runtime presentation history synchronization', () => {
+  it('replaces portraits by stable ID and restores the previous expression on rewind', () => {
+    const presentation = resources()
+    const config = {
+      characters: [
+        { id: 'hero', name: '林' },
+        { id: 'guest', name: '汐', aliases: ['阿汐'] },
+      ],
+    } as unknown as AdvGameConfig
+    const next = { ...state, stage: { ...state.stage, tachies: { 阿汐: { status: 'surprised' } } } }
+
+    syncRuntimePresentation(state, config, presentation)
+    syncRuntimePresentation(next, config, presentation)
+    applyRuntimePresentationEffects(
+      [{ type: 'stage.tachie', payload: { exit: ['林'], enter: '阿汐' } }],
+      next,
+      presentation,
+      config,
+    )
+    expect([...presentation.tachiesMapRef.value]).toEqual([['guest', { status: 'surprised' }]])
+    expect(presentation.tachieCueRef.value?.value).toMatchObject({
+      exit: [{ name: 'hero' }],
+      enter: [{ name: 'guest' }],
+    })
+
+    syncRuntimePresentation(state, config, presentation)
+    applyRuntimePresentationEffects([{ type: 'runtime.back' }], state, presentation, config)
+    expect([...presentation.tachiesMapRef.value]).toEqual([['hero', { status: 'smile' }]])
+    expect(presentation.tachieCueRef.value?.value).toMatchObject({
+      enter: [{ name: 'hero' }],
+      instant: true,
+    })
+  })
+
   it('restores final stage state without replaying authored cues', () => {
     const presentation = resources()
     const gallery = { unlock: vi.fn() }
