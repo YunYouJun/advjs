@@ -1,7 +1,7 @@
 {
   "name": "@advjs/runtime",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Zero-dependency headless JSON story runtime for ADV.JS",
   "author": {
     "name": "YunYouJun",

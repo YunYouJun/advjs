@@ -1,7 +1,7 @@
 {
   "name": "@advjs/theme-default",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Default Theme for ADV.JS",
   "author": {
     "name": "YunYouJun",
@@ -48,11 +48,11 @@
     "colorSchema": "both"
   },
   "dependencies": {
-    "@advjs/client": "workspace:0.2.0",
-    "@advjs/types": "workspace:0.2.0",
+    "@advjs/client": "workspace:0.2.1",
+    "@advjs/types": "workspace:0.2.1",
     "@iconify-json/ri": "catalog:icons"
   },
   "devDependencies": {
-    "@advjs/core": "workspace:0.2.0"
+    "@advjs/core": "workspace:0.2.1"
   }
 }

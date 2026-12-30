@@ -1,7 +1,7 @@
 {
   "name": "@advjs/types",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Shared types declaration for AdvJS",
   "author": {
     "name": "YunYouJun",
@@ -55,7 +55,7 @@
     "vite": "catalog:build"
   },
   "dependencies": {
-    "@advjs/runtime": "workspace:0.2.0",
+    "@advjs/runtime": "workspace:0.2.1",
     "@antfu/utils": "catalog:utils",
     "@types/mdast": "catalog:types",
     "@types/unist": "catalog:types",

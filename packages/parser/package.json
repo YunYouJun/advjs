@@ -1,7 +1,7 @@
 {
   "name": "@advjs/parser",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A parser for advjs.",
   "author": {
     "name": "YunYouJun",
@@ -57,7 +57,7 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@advjs/types": "workspace:0.2.0",
+    "@advjs/types": "workspace:0.2.1",
     "@types/mdast": "catalog:types",
     "consola": "catalog:cli",
     "js-yaml": "catalog:utils",
