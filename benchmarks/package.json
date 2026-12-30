@@ -2,6 +2,8 @@
   "name": "@advjs/benchmarks",
   "private": true,
   "scripts": {
+    "check:markdown": "node src/markdown-compatibility.mts",
+    "start:markdown": "node src/markdown-authoring.mts",
     "start:visit": "tsx src/visit/index.ts",
     "start:json-xml": "tsx src/json-xml/index.ts",
     "generate:json-xml": "tsx src/json-xml/generate.ts --generate"
