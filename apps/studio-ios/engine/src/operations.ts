@@ -4,6 +4,7 @@ import type { AdvAssetManifest, AdvCharacter, AdvGameConfig, AdvProjectCompileOp
 import type { Input } from './input'
 import type { EngineContentType, EngineDiagnostic } from './protocol'
 import { normalizeAdvAssetManifest, readAdvAssetManifestSource } from '@advjs/assets'
+import { createMarkdownCompiler } from '@advjs/core/compiler'
 import {
   analyzeBranches,
   applyProjectPatches,
@@ -66,6 +67,9 @@ import { ENGINE_API_VERSION, EngineFailure } from './protocol'
 
 type Operation = (input: Input) => unknown
 
+// Each JavaScriptCore engine owns one bounded session, never serialized across the bridge.
+const markdownCompiler = createMarkdownCompiler()
+
 const CONTENT_TYPES: readonly EngineContentType[] = ['audio', 'chapter', 'character', 'location', 'scene']
 const ABSOLUTE_URL = /^(?:https?:|data:|blob:)/u
 
@@ -127,9 +131,9 @@ function contentType(input: Input): EngineContentType {
   return type as EngineContentType
 }
 
-function compileOptions(input: Input): AdvProjectCompileOptions {
-  const options = optionalObject(input, 'options') ?? {}
-  return { plugins: officialPluginVersions(), ...options } as AdvProjectCompileOptions
+function compileOptions(input: Input) {
+  const options = (optionalObject(input, 'options') ?? {}) as AdvProjectCompileOptions
+  return { plugins: officialPluginVersions(), ...options, markdownCompiler }
 }
 
 function compilationFiles(input: Input) {
@@ -267,6 +271,9 @@ export const operations: Record<string, Operation> = {
     const settings = gameSettings(files)
     const result = await validateProjectContent({
       chapters: index.chapters,
+      markdownCompiler,
+      glossary: files['adv/glossary.md'],
+      glossarySourcePath: 'adv/glossary.md',
       characters: index.characters,
       scenes: index.scenes,
       audios: index.audios,
@@ -282,6 +289,9 @@ export const operations: Record<string, Operation> = {
     const override = optionalObject(input, 'override')
     const result = await compileAuthoringProgram({
       chapters: index.chapters,
+      markdownCompiler,
+      glossary: files['adv/glossary.md'],
+      glossarySourcePath: 'adv/glossary.md',
       requiredPlugins: gameSettings(files).requiredPlugins,
       plugins: officialRuntimePlugins(),
       override: override && {
