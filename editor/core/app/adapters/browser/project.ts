@@ -1,3 +1,4 @@
+import type { MarkdownCompiler } from '@advjs/core'
 import type {
   AdvGameConfig,
   AdvProjectCompileResult,
@@ -61,13 +62,13 @@ export async function readBrowserProjectFiles(root: BrowserProjectDirectory): Pr
   return Object.fromEntries(files.sort(([left], [right]) => compareText(left, right)))
 }
 
-export async function compileEditorProject(source: AdvProjectSource): Promise<EditorProjectModel> {
+export async function compileEditorProject(source: AdvProjectSource, markdownCompiler?: MarkdownCompiler): Promise<EditorProjectModel> {
   const files = Object.fromEntries(Object.entries(source.files).sort(([left], [right]) => compareText(left, right)))
-  const compilation = await compileProject({ ...source, files })
-  return createEditorProjectModel(compilation, files)
+  const compilation = await compileProject({ ...source, files }, { markdownCompiler })
+  return createEditorProjectModel(compilation, files, markdownCompiler?.parser)
 }
 
-export function createEditorProjectModel(compilation: AdvProjectCompileResult, sourceFiles: AdvProjectFileMap): EditorProjectModel {
+export function createEditorProjectModel(compilation: AdvProjectCompileResult, sourceFiles: AdvProjectFileMap, parser?: MarkdownCompiler['parser']): EditorProjectModel {
   const files = Object.fromEntries(Object.entries(sourceFiles).sort(([left], [right]) => compareText(left, right)))
   const hasMarkdownChapter = Object.keys(files).some(path => path.endsWith('.adv.md'))
   const legacyEntry = Object.keys(files).find(path => LEGACY_ENTRY_RE.test(path))
@@ -90,6 +91,6 @@ export function createEditorProjectModel(compilation: AdvProjectCompileResult, s
     files,
     migrationNotice,
     mode: legacyJsonOnly ? 'legacy-json' : 'standard-markdown',
-    previewConfig: createProjectGameConfig(compilation, files),
+    previewConfig: createProjectGameConfig(compilation, files, parser),
   }
 }

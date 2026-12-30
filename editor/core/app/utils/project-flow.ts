@@ -8,7 +8,7 @@ import type {
 } from '@advjs/types'
 import type { EditorProjectModel } from '../adapters/browser/project'
 import { evaluateRuntimeExpression } from '@advjs/core'
-import { parseAst } from '@advjs/parser'
+import { normalizeMarkdownSource, parseAst } from '@advjs/parser'
 
 export type ProjectFlowReachability = 'reachable' | 'unreachable' | 'unknown'
 
@@ -528,14 +528,14 @@ export function createProjectFlowBuilder(): ProjectFlowBuilder {
       const { project, sourceMap } = model.compilation
       const configured = new Map(project.chapters.map(chapter => [chapter.id, chapter]))
       const chapterIds = [...new Set([...configured.keys(), ...Object.keys(project.program?.chapters ?? {})])]
-      const files = new Map(Object.entries(model.files).map(([path, content]) => [normalizedPath(path), {
-        content,
-        lineCount: content.split('\n').length,
-      }]))
+      const files = new Map(Object.entries(model.files).map(([path, content]) => [normalizedPath(path), content]))
       const nextCache = new Map<string, SourceCacheEntry>()
       const locations = new Map(await Promise.all(chapterIds.map(async (chapterId) => {
         const paths = sourceMap.chapters[chapterId] ?? configured.get(chapterId)?.sources ?? []
-        const sources = paths.map((path): SourceFile => ({ path, ...files.get(normalizedPath(path)) ?? { content: '', lineCount: 1 } }))
+        const sources = paths.map((path): SourceFile => {
+          const content = normalizeMarkdownSource(files.get(normalizedPath(path)) ?? '')
+          return { path, content, lineCount: content.split('\n').length }
+        })
         const existing = cache.get(chapterId)
         let entry: SourceCacheEntry
         if (existing && existing.sources.length === sources.length && existing.sources.every((file, index) => file.path === sources[index].path && file.content === sources[index].content)) {

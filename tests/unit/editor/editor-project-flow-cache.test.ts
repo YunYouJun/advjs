@@ -16,6 +16,23 @@ async function model(chapters: AdvProjectFileMap, settings: Record<string, unkno
 }
 
 describe('workspace project flow source indexes', () => {
+  it('keeps positions for each joined file when only line endings and signatures change', async () => {
+    const first = 'adv/chapters/first.adv.md'
+    const second = 'adv/chapters/second.adv.md'
+    const settings = { chapters: [{ id: 'intro', sources: [first, second] }] }
+    const builder = createProjectFlowBuilder()
+    const files = { [first]: '## Start {#start}\n\nHello\n', [second]: '## Next {#next}\n\n- [Back](#start)' }
+    const baseline = await builder.buildProjectFlow(await model(files, settings))
+    const mixed = await model({
+      [first]: files[first].replaceAll('\n', '\r'),
+      [second]: '\uFEFF## Next {#next}\r\n\r\n- [Back](#start)',
+    }, settings)
+    const graph = await builder.buildProjectFlow(mixed)
+    expect(graph.nodes.find(node => node.kind === 'choice')?.source).toEqual({ path: second, line: 3, column: 1 })
+    expect(graph).toEqual(baseline)
+    expect(builder.stats).toMatchObject({ sourceHits: 1, sourceMisses: 1 })
+  })
+
   it('reuses unchanged chapters and reparses only the chapter whose content changed', async () => {
     const files = {
       'adv/chapters/a.adv.md': '## A {#a}\n\n前文。',
