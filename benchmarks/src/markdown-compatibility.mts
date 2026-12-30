@@ -6,11 +6,12 @@ import { readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
-import { isDeepStrictEqual } from 'node:util'
+import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { compileMarkdownProgram, createMarkdownCompiler, migrateMarkdownSnapshotLineEndings } from '@advjs/core/compiler'
 import { prepareMarkdownVoiceIdentities } from '@advjs/core/project'
 import { createAdvRuntime } from '@advjs/core/runtime'
 import { normalizeMarkdownSource, parseAst, stringifyDialogue } from '@advjs/parser'
+import { loadSatoriGear } from './markdown-satorigear.mts'
 
 const variants = {
   LF: (text: string) => text,
@@ -53,8 +54,13 @@ async function main() {
   // Use Node's package resolution so a historical compiler loads its own parser,
   // even if the current checkout's tsconfig aliases point to newer sources.
   const root = resolve(import.meta.dirname, '../..')
-  const diff = process.argv.includes('--diff')
-  const [previous] = process.argv.slice(2).filter(arg => arg !== '--diff')
+  const { values: { diff, satorigear }, positionals: [previous] } = parseArgs({
+    allowPositionals: true,
+    options: { diff: { type: 'boolean' }, satorigear: { type: 'string' } },
+  })
+  if (satorigear && (diff || previous))
+    throw new Error('Run --satorigear separately from the historical comparison')
+  const adapter = satorigear ? await loadSatoriGear(satorigear, true) : undefined
   if (diff && !previous)
     throw new Error('Pass the path to a built reference checkout with --diff')
   const reference = resolve(previous ?? root)
@@ -98,6 +104,12 @@ async function main() {
       const context = `${name} (${kind})`
       const current = await session.compile(input)
       assert.deepEqual(current, expected, context)
+      if (adapter) {
+        // Parse every variant anew, including original BOM and CRLF offsets.
+        for (const { content } of input.chapters)
+          assert.deepEqual(await parseAst(content, input.glossary, adapter), await parseAst(content, input.glossary), context)
+        assert.deepEqual(await createMarkdownCompiler({ parser: adapter }).compile(input), expected, context)
+      }
       if (kind !== 'LF')
         assert.deepEqual(await compileMarkdownProgram(input), expected, context)
       assert.equal(session.stats().parsed, kind === 'LF' ? input.chapters.length : 0, context)
@@ -138,7 +150,7 @@ async function main() {
     for (const node of ast.children) {
       if (node.type !== 'dialog' && node.type !== 'narration')
         continue
-      const written = await parseAst(stringifyDialogue(node))
+      const written = await parseAst(stringifyDialogue(node), '', adapter)
       assert.deepEqual(written.children.map(spokenContent), [spokenContent(node)], `${file} line ${node.position?.start.line}`)
       passages[node.type]++
     }
@@ -158,6 +170,8 @@ async function main() {
     glossary: read(`${template}/glossary.md`),
   })
   process.stdout.write(`${files.length} scripts + ${chapters.length}-chapter template · ${reference === root ? 'current build' : reference}\n`)
+  if (adapter)
+    process.stdout.write(`SatoriGear with breaks · ${files.length * Object.keys(variants).length} script variants + template matched Remark\n`)
   process.stdout.write(`${passages.dialog} dialogues + ${passages.narration} narrations round-tripped\n`)
   process.stdout.write(`${identities.assigned} voice IDs added in memory, ${identities.retained} retained, source verified\n`)
   process.stdout.write(`${JSON.stringify(Object.fromEntries(totals), null, 2)}\n`)
