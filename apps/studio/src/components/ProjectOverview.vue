@@ -168,6 +168,7 @@ async function handleValidation() {
       audios.value,
       locations.value,
       runtimeSettings,
+      glossaryMd.value,
     )
     const r = validationResult.value
     const errors = r.issues.filter(i => i.type === 'error').length
@@ -244,6 +245,7 @@ async function handleValidationSilent() {
       audios.value,
       locations.value,
       runtimeSettings,
+      glossaryMd.value,
     )
   }
   catch {

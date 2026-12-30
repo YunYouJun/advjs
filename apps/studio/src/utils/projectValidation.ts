@@ -33,9 +33,12 @@ export async function validateProject(
   audios: AudioInfo[],
   locations: LocationInfo[] = [],
   settings: StudioGameSettings = {},
+  glossary?: string,
 ): Promise<ValidationResult> {
   return validateProjectContent({
     chapters,
+    glossary,
+    glossarySourcePath: 'adv/glossary.md',
     characters,
     scenes,
     audios,

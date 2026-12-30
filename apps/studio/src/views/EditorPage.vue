@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { StudioGameSettings } from '../utils/projectRuntimeFiles'
+import { createMarkdownOffsetMapper, normalizeMarkdownSource } from '@advjs/parser'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -11,6 +12,7 @@ import SButton from '../components/ui/SButton.vue'
 import SIcon from '../components/ui/SIcon.vue'
 import { useCloudSync } from '../composables/useCloudSync'
 import { useProjectContent } from '../composables/useProjectContent'
+import { useProjectDescription } from '../composables/useProjectDescription'
 import { showToast } from '../composables/useStudioOverlay'
 import { useTextDocument } from '../composables/useTextDocument'
 import { useUndoHistory } from '../composables/useUndoHistory'
@@ -29,6 +31,7 @@ const router = useRouter()
 const studioStore = useStudioStore()
 const settingsStore = useSettingsStore()
 const projectContent = useProjectContent()
+const { glossaryMd } = useProjectDescription()
 const textDocument = useTextDocument(projectContent.getFs, () => studioStore.currentProject?.projectId)
 const content = ref('')
 const isSaving = ref(false)
@@ -61,28 +64,31 @@ onUnmounted(() => {
 })
 
 /** Insert text at cursor position in textarea */
-function insertAtCursor(text: string) {
+async function insertAtCursor(text: string) {
   const el = textareaRef.value
   if (!el)
     return
   const start = el.selectionStart
   const end = el.selectionEnd
-  const before = content.value.slice(0, start)
-  const after = content.value.slice(end)
+  // The DOM indexes its LF value, even before the first edit of a CRLF file.
+  const before = el.value.slice(0, start)
+  const after = el.value.slice(end)
 
   // If inserting at start of line or empty, just insert
   // For block-level items (heading, list, quote, hr, scene), ensure we're at start of line
-  const needsNewline = start > 0 && before.at(-1) !== '\n' && BLOCK_LEVEL_RE.test(text)
+  const needsNewline = before.at(-1) !== '\n' && BLOCK_LEVEL_RE.test(text) && normalizeMarkdownSource(before).length > 0
   const prefix = needsNewline ? '\n' : ''
 
   content.value = before + prefix + text + after
 
-  // Restore cursor position after the inserted text
+  // Restore the caret as soon as Vue updates the value. Waiting for a frame
+  // can overwrite a new selection made immediately after the insertion.
   const cursorPos = start + prefix.length + text.length
-  requestAnimationFrame(() => {
-    el.focus()
-    el.setSelectionRange(cursorPos, cursorPos)
-  })
+  await nextTick()
+  if (textareaRef.value !== el)
+    return
+  el.focus()
+  el.setSelectionRange(cursorPos, cursorPos)
 }
 
 const toolbarItems = [
@@ -263,13 +269,8 @@ function focusSourcePosition(line: number, column: number) {
   const textarea = textareaRef.value
   if (!textarea)
     return
-  const lines = content.value.split('\n')
-  const safeLine = Math.min(Math.max(line, 1), Math.max(lines.length, 1))
-  const lineStart = lines.slice(0, safeLine - 1).reduce((total, value) => total + value.length + 1, 0)
-  const position = Math.min(
-    lineStart + Math.max(column - 1, 0),
-    lineStart + (lines[safeLine - 1]?.length ?? 0),
-  )
+  // Browser selection indices refer to the textarea's LF value, even for a CRLF file.
+  const position = createMarkdownOffsetMapper(textarea.value)(line, column)
   textarea.focus()
   textarea.setSelectionRange(position, position)
 }
@@ -475,10 +476,12 @@ async function save() {
         />
         <RuntimeAuthoringPanel
           v-if="isAdvScript"
+          :key="studioStore.currentProject?.projectId"
           class="editor-preview"
           :content="content"
           :file="filePath"
           :chapters="projectContent.chapters.value"
+          :glossary="glossaryMd"
           :settings="runtimeSettings"
           :scenes="projectContent.scenes.value"
           :characters="projectContent.characters.value"

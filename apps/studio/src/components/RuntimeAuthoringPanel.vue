@@ -4,6 +4,7 @@ import type { AdvCharacter } from '@advjs/types'
 import type { AudioInfo, ChapterInfo, SceneInfo } from '../composables/useProjectContent'
 import type { StudioGameSettings } from '../utils/projectRuntimeFiles'
 import type { RuntimeAuthoringResult, RuntimeProgramRow } from '../utils/runtimeAuthoring'
+import { createMarkdownCompiler } from '@advjs/core'
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { compileRuntimeAuthoringProject } from '../utils/runtimeAuthoring'
@@ -13,6 +14,7 @@ const props = defineProps<{
   content: string
   file: string
   chapters: ChapterInfo[]
+  glossary?: string
   settings: StudioGameSettings
   scenes?: SceneInfo[]
   characters?: AdvCharacter[]
@@ -28,7 +30,11 @@ type Tab = 'preview' | 'program' | 'diagnostics'
 const { t } = useI18n()
 const currentTab = shallowRef<Tab>('preview')
 const compiling = shallowRef(false)
+const markdownCompiler = createMarkdownCompiler()
 const result = shallowRef<RuntimeAuthoringResult>({ rows: [], diagnostics: [] })
+const previewError = computed(() => result.value.diagnostics.find(item =>
+  item.source?.file === props.file && item.code === 'ADV_STUDIO_RUNTIME_PARSE_FAILED',
+)?.message)
 let compileTimer: ReturnType<typeof setTimeout> | undefined
 let compileToken = 0
 
@@ -155,6 +161,7 @@ function scheduleCompile() {
       props.settings,
       { file: props.file, content: props.content },
       resourceCatalog.value,
+      { markdownCompiler, glossary: props.glossary },
     )
     if (token !== compileToken)
       return
@@ -181,7 +188,7 @@ function nextAddress(row: RuntimeProgramRow): string {
 }
 
 watch(
-  [() => props.content, () => props.file, () => props.chapters, () => props.settings],
+  [() => props.content, () => props.file, () => props.chapters, () => props.settings, () => props.glossary, resourceCatalog],
   scheduleCompile,
   { deep: true, immediate: true },
 )
@@ -189,6 +196,7 @@ watch(
 onBeforeUnmount(() => {
   compileToken += 1
   clearTimeout(compileTimer)
+  markdownCompiler.clear()
 })
 </script>
 
@@ -223,7 +231,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="runtime-authoring-panel__content">
-      <AdvPreviewPanel v-if="currentTab === 'preview'" :content="content" />
+      <AdvPreviewPanel v-if="currentTab === 'preview'" :nodes="result.preview" :parse-error="previewError" />
 
       <div v-else-if="currentTab === 'program'" class="runtime-authoring-panel__program">
         <p v-if="programGroups.length === 0" class="runtime-authoring-panel__empty">

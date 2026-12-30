@@ -6,6 +6,7 @@ import RuntimeAuthoringPanel from '../components/RuntimeAuthoringPanel.vue'
 
 const messages = {
   en: {
+    editor: { editPlaceholder: 'Write a chapter' },
     runtimeAuthoring: {
       preview: 'Preview',
       program: 'Program',
@@ -29,7 +30,6 @@ function mountPanel(chapters: ChapterInfo[], file: string, content: string) {
     props: { chapters, file, content, settings: {} },
     global: {
       plugins: [i18n],
-      stubs: { AdvPreviewPanel: true },
     },
   })
 }
@@ -37,6 +37,28 @@ function mountPanel(chapters: ChapterInfo[], file: string, content: string) {
 afterEach(() => vi.useRealTimers())
 
 describe('runtimeAuthoringPanel', () => {
+  it('previews the current buffer on link errors, clears a failed parse and recovers on correction', async () => {
+    vi.useFakeTimers()
+    const file = 'adv/chapters/one.adv.md'
+    const wrapper = mountPanel([chapter(file, 'Old text')], file, '\uFEFF@Hero\r\nNew text\r\n\r\n- [Leave](missing)')
+    const settle = async () => {
+      await vi.advanceTimersByTimeAsync(301)
+      await vi.waitFor(() => expect(wrapper.text()).not.toContain('Compiling'))
+    }
+    await settle()
+    expect(wrapper.get('.preview-dialog__bubble').text()).toBe('New text')
+    expect(wrapper.get('.preview-choice').text()).toContain('Leave')
+    await wrapper.setProps({ content: '@Hero\nInvalid {#line_invalid}' })
+    await settle()
+    expect(wrapper.find('.preview-dialog').exists()).toBe(false)
+    expect(wrapper.get('.adv-preview__error').text()).toContain('UUIDv7')
+    await wrapper.setProps({ content: '@Hero\nCorrected' })
+    await settle()
+    expect(wrapper.find('.adv-preview__error').exists()).toBe(false)
+    expect(wrapper.get('.preview-dialog__bubble').text()).toBe('Corrected')
+    wrapper.unmount()
+  })
+
   it('shows live diagnostics and emits source selection', async () => {
     vi.useFakeTimers()
     const file = 'adv/chapters/one.adv.md'
