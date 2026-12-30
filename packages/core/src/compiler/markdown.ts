@@ -1,10 +1,10 @@
 import type {
-  AdvAst,
   JsonObject,
   JsonValue,
   RuntimeActionCall,
   RuntimeProgram,
-} from '@advjs/types'
+} from '@advjs/runtime'
+import type { AdvAst } from '@advjs/types'
 import type {
   CompileDiagnostic,
   CompileResult,
@@ -589,6 +589,8 @@ export async function compileMarkdownProgram(source: MarkdownProgramSource): Pro
 
   const firstChapter = chapters[0]
   if (!firstChapter) {
+    if (diagnostics.some(item => item.severity === 'error'))
+      return { diagnostics }
     return {
       diagnostics: [{
         code: 'ADV_RUNTIME_NO_CHAPTERS',

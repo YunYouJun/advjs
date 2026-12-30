@@ -1,9 +1,8 @@
+import type { JsonObject, JsonValue, RuntimeProgram } from '@advjs/runtime'
 import type { AdvAssetManifest } from './config/assets'
 import type { AdvChapter } from './game/chapter'
 import type { AdvCharacter } from './game/character'
 import type { GameSettingsConfig } from './player-settings'
-import type { JsonObject, JsonValue } from './runtime/json'
-import type { RuntimeProgram } from './runtime/program'
 
 export type AdvProjectFileMap = Record<string, string>
 

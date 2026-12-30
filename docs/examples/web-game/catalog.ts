@@ -1,4 +1,4 @@
-import type { RuntimeProgram } from '@advjs/types'
+import type { RuntimeProgram } from '@advjs/runtime'
 
 /** Host-side allowlist and Program cache; each conversation creates its own Runtime. */
 export function createProgramCatalog<Key extends string>(loaders: Record<Key, () => Promise<RuntimeProgram>>) {

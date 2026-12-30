@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { NPM_CLI_VERSION, NPM_REGISTRY, NPM_REPOSITORY, NPM_WORKFLOW, verifyNpmArtifact } from './npm-oidc.mjs'
 import { readTarEntries } from './package-archive.mjs'
 
@@ -13,6 +15,55 @@ export function npmTrustConfiguration() {
     type: 'github',
     claims: { repository: NPM_REPOSITORY, workflow_ref: { file: NPM_WORKFLOW } },
     permissions: ['createPackage', 'manageDistTags'],
+  }
+}
+
+function createTarEntry(path, content) {
+  const body = Buffer.from(content)
+  const header = Buffer.alloc(512)
+  header.write(path, 0, 'utf8')
+  header.write('0000644\0', 100, 'ascii')
+  header.write('0000000\0', 108, 'ascii')
+  header.write('0000000\0', 116, 'ascii')
+  header.write(`${body.length.toString(8).padStart(11, '0')}\0`, 124, 'ascii')
+  header.write('00000000000\0', 136, 'ascii')
+  header.fill(32, 148, 156)
+  header.write('0', 156, 'ascii')
+  header.write('ustar\0', 257, 'ascii')
+  header.write('00', 263, 'ascii')
+  const checksum = header.reduce((sum, byte) => sum + byte, 0)
+  header.write(`${checksum.toString(8).padStart(6, '0')}\0 `, 148, 'ascii')
+  const padding = Buffer.alloc((512 - body.length % 512) % 512)
+  return [header, body, padding]
+}
+
+/**
+ * Create a minimal placeholder package at `<version>-bootstrap.0` so npm allows
+ * configuring OIDC trust before `release-npm.yml` uploads the real aligned version.
+ */
+export function createBootstrapPackage(packageJson, readme) {
+  const bootstrapVersion = `${packageJson.version}-bootstrap.0`
+  const metadata = {
+    name: packageJson.name,
+    version: bootstrapVersion,
+    ...(packageJson.description ? { description: packageJson.description } : {}),
+    ...(packageJson.author ? { author: packageJson.author } : {}),
+    ...(packageJson.license ? { license: packageJson.license } : {}),
+    ...(packageJson.homepage ? { homepage: packageJson.homepage } : {}),
+    ...(packageJson.repository ? { repository: packageJson.repository } : {}),
+    ...(packageJson.bugs ? { bugs: packageJson.bugs } : {}),
+    publishConfig: { access: 'public' },
+  }
+  const tarChunks = [
+    ...createTarEntry('package/package.json', `${JSON.stringify(metadata, null, 2)}\n`),
+    ...(readme ? createTarEntry('package/README.md', readme) : []),
+    Buffer.alloc(1024),
+  ]
+  const manifest = readme ? { ...metadata, readme } : metadata
+  return {
+    bootstrapVersion,
+    manifest,
+    archive: gzipSync(Buffer.concat(tarChunks)),
   }
 }
 
@@ -84,12 +135,16 @@ async function main(directory) {
     const archive = await readFile(join(directory, pkg.tarball))
     const entries = readTarEntries(archive)
     const packageJson = JSON.parse(entries.get('package/package.json').toString('utf8'))
-    const readme = [...entries].find(([path]) => /^package\/readme(?:\.md|\.markdown|\.mdown)?$/iu.test(path))?.[1]
-    if (readme)
-      packageJson.readme = readme.toString('utf8')
-    console.log(`Initialize new package name: ${pkg.name}@${pkg.version}`)
-    await otpRequest(opts => publish(packageJson, archive, { ...opts, access: 'public', defaultTag: 'rc' }))
-    ledger.accepted[pkg.name] = { version: pkg.version, integrity: pkg.integrity, acceptedAt: new Date().toISOString() }
+    const readme = [...entries].find(([path]) => /^package\/readme(?:\.md|\.markdown|\.mdown)?$/iu.test(path))?.[1]?.toString('utf8')
+    const bootstrap = createBootstrapPackage(packageJson, readme)
+    console.log(`Initialize new package name: ${pkg.name}@${bootstrap.bootstrapVersion} (reserving ${pkg.version} for OIDC publish)`)
+    await otpRequest(opts => publish(bootstrap.manifest, bootstrap.archive, { ...opts, access: 'public', defaultTag: 'bootstrap' }))
+    ledger.accepted[pkg.name] = {
+      bootstrapVersion: bootstrap.bootstrapVersion,
+      version: pkg.version,
+      integrity: pkg.integrity,
+      acceptedAt: new Date().toISOString(),
+    }
     await writeFile(ledgerPath, `${JSON.stringify(ledger, null, 2)}\n`)
   }
 

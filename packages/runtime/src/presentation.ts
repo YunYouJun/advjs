@@ -7,7 +7,7 @@ import type {
   RuntimeProgram,
   RuntimeStageState,
   StageFxPreset,
-} from '@advjs/types'
+} from './types'
 import { validateAudioOperation } from './audio-validation'
 import { runtimeConditionMatches } from './expression'
 import { validateStageOperation } from './stage-validation'

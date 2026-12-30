@@ -4,7 +4,7 @@
 
 ## 准备固定包
 
-升级新版本时，可先运行 `pnpm release`（基于 `bumpp` 与根目录 `bump.config.ts` 自动对齐根包、桌面端、14 个公开包、`LAUNCH_VERSION`、`workspace:<version>` 依赖及 `pnpm-lock.yaml`，默认不直接提交或推送，以配合 `main` 的 PR 保护），合入 `main` 并等待 CI 通过后，再执行 `prepare` 操作。
+升级新版本时，可先运行 `pnpm release`（基于 `bumpp` 与根目录 `bump.config.ts` 自动对齐根包、桌面端、15 个公开包、`LAUNCH_VERSION`、`workspace:<version>` 依赖及 `pnpm-lock.yaml`，默认不直接提交或推送，以配合 `main` 的 PR 保护），合入 `main` 并等待 CI 通过后，再执行 `prepare` 操作。
 
 选择已通过完整 ADV.JS CI 的提交所在分支，从同一分支运行 workflow 的 `prepare` 操作。该流程检查精确提交的 CI、构建包并上传 `npm-packages-<run-id>`，其中包含 `packages.json` 和所有 `.tgz`。
 
@@ -28,7 +28,7 @@ gh run download <prepare-run-id> --name npm-packages-<prepare-run-id> --dir rele
 pnpm exec node scripts/release/configure-npm-oidc.mjs release/npm-setup
 ```
 
-脚本校验包的 SHA-512，只为尚不存在的包执行一次初始化发布，并保存已接受的上传记录。它为整个固定包集合建立以下信任配置，同时保留其他 workflow 的现有配置：
+脚本校验包的 SHA-512，只为尚不存在的包以 `<version>-bootstrap.0`（dist-tag 为 `bootstrap`）执行一次初始化占坑发布，并保存已接受的上传记录。这样紧接着的 `release-npm.yml` `publish` 流程会以 OIDC 真正上传对齐后的正式版本，在 npm 两天验证窗口内完成信任校验。它为整个固定包集合建立以下信任配置，同时保留其他 workflow 的现有配置：
 
 | 配置        | 值                                |
 | ----------- | --------------------------------- |

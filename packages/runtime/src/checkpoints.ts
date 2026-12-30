@@ -1,4 +1,4 @@
-import type { RuntimeCheckpoint, RuntimeSnapshot, RuntimeSnapshotCheckpoint, RuntimeState, RuntimeTimelineCheckpoint } from '@advjs/types'
+import type { RuntimeCheckpoint, RuntimeSnapshot, RuntimeSnapshotCheckpoint, RuntimeState, RuntimeTimelineCheckpoint } from './types'
 import { TIMELINE_INTERVAL } from './history'
 
 export type Frame = RuntimeSnapshotCheckpoint & { routes?: string[] }

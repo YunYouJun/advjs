@@ -1,5 +1,5 @@
-import type { JsonObject, JsonValue, RuntimeVariableChange } from '@advjs/types'
-import { cloneJsonData } from '../utils/json'
+import type { JsonObject, JsonValue, RuntimeVariableChange } from './types'
+import { cloneJsonData } from './json'
 
 function isObject(value: JsonValue | undefined): value is JsonObject {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))

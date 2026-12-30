@@ -32,7 +32,7 @@ Release 顶部提供“简体中文 · English · 完整变更记录”导航，
 
 版本和比较范围由 [ai 中的集中脚本](https://github.com/YunYouJun/ai/blob/main/scripts/release-notes.mjs) 在调用模型前确定。默认选择同一 tag 前缀下、可从目标提交追溯到的最高较早正式版本；首次发布使用目标提交可达的历史。`v`、`desktop-v`、`core-v` 各自比较，不混用。可用 `from_tag` 指定同系列、较早且为目标祖先的 tag。
 
-外部发布通过 `release: published` 触发。仓库的 `release.yml` 在发布事务和桌面附件上传成功后直接调用可复用工作流，因为 `GITHUB_TOKEN` 创建的 Release 不会再次触发普通 Release 事件工作流。`release-core.yml` 只发布 npm 包，推送 tag 本身不会创建 GitHub Release，也不会生成摘要。
+外部发布通过 `release: published` 触发。仓库的 `release.yml` 在发布事务和桌面附件上传成功后直接调用可复用工作流，因为 `GITHUB_TOKEN` 创建的 Release 不会再次触发普通 Release 事件工作流。npm 发布统一由 `release-npm.yml` 负责；`release-core.yml` 仅对 `core-v*` tag 执行构建、测试和打包校验，不会上传 npm 包、创建 GitHub Release 或生成摘要。
 
 预检查和 Copilot 分析运行在不同 job，二者都必须检出完整 Git 历史。分析 job 使用顶层 `checkout.fetch-depth: 0`，优先从本地 Git 读取历史版本；GitHub MCP 的完整性过滤可能隐藏历史内容，不能将其作为唯一数据来源。首次发布的比较起点为空是正常情况。
 

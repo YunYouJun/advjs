@@ -1,13 +1,14 @@
 {
   "name": "@advjs/core",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Core library for AdvJS, providing essential functionalities and utilities.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/YunYouJun/advjs.git",
     "directory": "packages/core"
   },
+  "sideEffects": false,
   "publishConfig": {
     "access": "public"
   },
@@ -32,12 +33,20 @@
     "./project": {
       "types": "./dist/project.d.mts",
       "default": "./dist/project.mjs"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.mts",
+      "default": "./dist/vite.mjs"
+    },
+    "./vite/client": {
+      "types": "./adv-md.d.ts"
     }
   },
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
   "files": [
+    "adv-md.d.ts",
     "dist"
   ],
   "engines": {
@@ -48,11 +57,20 @@
     "dev": "tsdown --watch",
     "prepublishOnly": "npm run build"
   },
+  "peerDependencies": {
+    "vite": "catalog:build"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
   "dependencies": {
-    "@advjs/assets": "workspace:0.2.0",
-    "@advjs/audio": "workspace:0.2.0",
-    "@advjs/parser": "workspace:0.2.0",
-    "@advjs/types": "workspace:0.2.0",
+    "@advjs/assets": "workspace:0.2.1",
+    "@advjs/audio": "workspace:0.2.1",
+    "@advjs/parser": "workspace:0.2.1",
+    "@advjs/runtime": "workspace:0.2.1",
+    "@advjs/types": "workspace:0.2.1",
     "@types/mdast": "catalog:types",
     "consola": "catalog:cli",
     "dayjs": "catalog:utils",
@@ -60,6 +78,7 @@
   },
   "devDependencies": {
     "tsdown": "catalog:build",
+    "vite": "catalog:build",
     "vue": "catalog:frontend"
   }
 }

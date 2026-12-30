@@ -30,8 +30,11 @@ export const commonAlias: Alias[] = [
   { find: '@advjs/core/runtime', replacement: `${resolve(packagesDir, 'core/src/runtime/headless.ts')}` },
   { find: '@advjs/core/compiler', replacement: `${resolve(packagesDir, 'core/src/compiler/index.ts')}` },
   { find: '@advjs/core/project', replacement: `${resolve(packagesDir, 'core/src/project/index.ts')}` },
+  { find: '@advjs/core/vite', replacement: `${resolve(packagesDir, 'core/src/compiler/vite.ts')}` },
   { find: '@advjs/core', replacement: `${resolve(packagesDir, 'core/src')}/index.ts` },
   { find: '@advjs/parser', replacement: `${resolve(packagesDir, 'parser/src', 'index.ts')}` },
+  { find: '@advjs/runtime/internal', replacement: `${resolve(packagesDir, 'runtime/src/internal.ts')}` },
+  { find: '@advjs/runtime', replacement: `${resolve(packagesDir, 'runtime/src/index.ts')}` },
   { find: '@advjs/types', replacement: `${resolve(packagesDir, 'types/src', 'index.ts')}` },
 
   // themes

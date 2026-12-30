@@ -1,4 +1,4 @@
-import type { RuntimeActionCall, RuntimeExpression } from '@advjs/types'
+import type { RuntimeActionCall, RuntimeExpression } from '@advjs/runtime'
 import type { CompileDiagnostic, CompileSourceLocation, RuntimeNodeInput, RuntimeProgramInput, RuntimeTargetInput } from './types'
 import { evaluateRuntimeExpression, parseRuntimeExpression } from '../runtime/expression'
 import { parseRuntimeTarget } from './address'

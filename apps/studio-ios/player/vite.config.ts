@@ -64,6 +64,8 @@ export default defineConfig({
       { find: /^@advjs\/client$/, replacement: path.join(repoRoot, 'packages/client/embed.ts') },
       { find: /^@advjs\/core\/runtime$/, replacement: path.join(repoRoot, 'packages/core/src/runtime/headless.ts') },
       { find: /^@advjs\/core\/compiler$/, replacement: path.join(repoRoot, 'packages/core/src/compiler/index.ts') },
+      { find: /^@advjs\/runtime\/internal$/, replacement: path.join(repoRoot, 'packages/runtime/src/internal.ts') },
+      { find: /^@advjs\/runtime$/, replacement: path.join(repoRoot, 'packages/runtime/src/index.ts') },
     ],
   },
   build: {

@@ -6,7 +6,7 @@
 
 送完信可以回港，也可以换作第一位来访者，打开《窗边的来信》。清晨的信号会在午后得到回应。两条引航路线都可以抵达《把光寄回明天》或《留一封未拆的信》。想试试另一个结局，点「重读来信」就能从拆信处重新开始。
 
-这个示例用原生 Canvas 2D 绘制地图，浏览器只按需加载 `@advjs/core/runtime` 和编译后的剧情。地图和输入都由示例负责。接入 Phaser、PixiJS 或已有游戏时，可以保留编译和剧情适配部分，换掉地图与界面。
+这个示例用原生 Canvas 2D 绘制地图，浏览器只按需加载 `@advjs/runtime` 和编译后的剧情，开发期通过 `@advjs/core/vite` 编译 `.adv.md`。地图和输入都由示例负责。接入 Phaser、PixiJS 或已有游戏时，可以保留编译和剧情适配部分，换掉地图与界面。
 
 ## 运行
 
@@ -36,10 +36,10 @@ pnpm -C examples/2d-rpg dev
 
 ## 接入步骤
 
-1. 在 [harbor.adv.md](./src/harbor.adv.md) 编写对白、选择、`harbor/signal` 活动和结果条件。[Vite 配置](./vite.config.ts)在开发和生产构建时调用 [compileHarbor](./compile.ts)，编译错误会中止构建。
+1. 在 [harbor.adv.md](./src/harbor.adv.md) 编写对白、选择、`harbor/signal` 活动和结果条件。[Vite 配置](./vite.config.ts)在开发和生产构建时通过 `@advjs/core/vite` 调用 [harborSource](./compile.ts)，编译错误会中止构建。
 2. 在 [main.ts](./src/main.ts) 中查看 `talk()`。首次交谈或需要恢复进行中的剧情时，宿主才加载剧本和[运行时适配器](./src/quest.ts)。`run()` 串行处理指令，清空移动输入。对话框接管焦点，关闭后交还地图。
 3. 运行时进入 `waiting-activity` 后，`frame()` 暴露请求 ID，宿主允许玩家继续走动。抵达目的地并互动时，`signal()` 核对当前请求与玩家位置，调用 `completeActivity()`。插件把结果写入剧情变量，剧本的 `when` 决定下一句，不需要在 UI 里判断台词。
-4. [delivery.adv.md](./src/delivery.adv.md) 负责小云接信和两种信号的回响。[compileDelivery](./compile.ts) 在构建时把它与 Starter 的 `letter.adv.md`、`ending.adv.md` 编成另一份独立剧本。读信沿用 Starter 的小云头像、变量初值和原作分支。资源随示例一起部署，进入场景才下载，无需启动 Starter 或访问其他站点。
+4. [delivery.adv.md](./src/delivery.adv.md) 负责小云接信和两种信号的回响。[deliverySource](./compile.ts) 在构建时把它与 Starter 的 `letter.adv.md`、`ending.adv.md` 编成另一份独立剧本。读信沿用 Starter 的小云头像、变量初值和原作分支。资源随示例一起部署，进入场景才下载，无需启动 Starter 或访问其他站点。
 5. [save.ts](./src/save.ts) 使用原有的本地记录保存位置、引航信号和当前剧情。港口和来信分别校验快照。首次发布的港口剧本只改了台词，适配器仅对[已验证的旧版](../../tests/fixtures/harbor/v1.adv.md)更新剧本引用，再交给运行时校验。其他不兼容的快照会从对应段落重新开始，保留有效地图状态。右上角的重新开始按钮只重置本示例的记录。
 
 `activityRollback` 允许恢复这次请求，因为地图只需重建可交互目标。接入发放奖励、消费物品等操作时，宿主还需自行处理幂等性。港口不保留历史，来信保留上一个停顿，让玩家刷新后仍能对照上文作选择。存档仅保存在当前浏览器，与 Starter 独立。

@@ -1,6 +1,6 @@
+import type { JsonObject } from '@advjs/runtime'
 import type { AdvAssetEntry, AdvAssetManifest } from '../config/assets'
 import type { AdvVoiceCandidate, AdvVoiceSynthesisResult } from '../config/voice'
-import type { JsonObject } from '../runtime/json'
 import type { AudioPronunciationDictionary } from './pronunciation'
 import type { VoiceAlignment } from './voice-alignment'
 import type { AudioVoiceProfiles } from './voice-profiles'

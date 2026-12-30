@@ -1,17 +1,18 @@
-import { defineConfig, normalizePath } from 'vite'
-import { compileDelivery, compileHarbor } from './compile.ts'
+import { advScriptPlugin } from '@advjs/core/vite'
+import { defineConfig } from 'vite'
+import { deliverySource, harborSource } from './compile.ts'
 
 export default defineConfig({
   base: './',
-  plugins: [{
-    name: 'harbor-script',
-    enforce: 'pre',
-    async transform(source, id) {
-      const path = normalizePath(id.split('?', 1)[0])
-      if (path.endsWith('/harbor.adv.md'))
-        return `export default ${JSON.stringify(await compileHarbor(source))}`
-      if (path.endsWith('/delivery.adv.md'))
-        return `export default ${JSON.stringify(await compileDelivery(source, file => this.addWatchFile(file)))}`
-    },
-  }],
+  plugins: [
+    advScriptPlugin({
+      resolveSource({ path, code, addWatchFile }) {
+        if (path.endsWith('/harbor.adv.md'))
+          return harborSource(code)
+        if (path.endsWith('/delivery.adv.md'))
+          return deliverySource(code, addWatchFile)
+        return null
+      },
+    }),
+  ],
 })

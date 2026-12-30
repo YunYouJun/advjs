@@ -1,5 +1,5 @@
-import type { RuntimeProgram, RuntimeSnapshot } from '@advjs/types'
-import { createAdvRuntime, defineAdvPlugin, visibleRuntimeChoices } from '@advjs/core/runtime'
+import type { RuntimeProgram, RuntimeSnapshot } from '@advjs/runtime'
+import { createAdvRuntime, defineAdvPlugin, visibleRuntimeChoices } from '@advjs/runtime'
 
 export interface GameWorld { hasQuest: boolean }
 export interface DialogueView {

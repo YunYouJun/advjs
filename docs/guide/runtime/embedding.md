@@ -36,14 +36,16 @@ pnpm -C examples/2d-rpg dev
 
 ## 选择接入范围
 
-| 方式           | 导入入口                   | 适用场景                                            |
-| -------------- | -------------------------- | --------------------------------------------------- |
-| 轻量运行时     | `@advjs/core/runtime`      | 已有游戏执行预编译的 `RuntimeProgram`，自行渲染对白 |
-| 构建时编译     | `@advjs/core/compiler`     | Node 构建脚本把 Markdown / Flow 转成 JSON           |
-| 根入口         | `@advjs/core`              | 同时需要编译、运行时和 Core 的其他能力              |
-| 完整游戏客户端 | `advjs` 与 `@advjs/client` | 使用 ADV.JS 页面、主题、舞台、资源和存档 UI         |
+| 方式               | 导入入口                   | 适用场景                                                                   |
+| ------------------ | -------------------------- | -------------------------------------------------------------------------- |
+| 独立轻量运行时     | `@advjs/runtime`           | 零运行时依赖（`dependencies: {}`），自带纯运行时类型，执行预编译 JSON 剧本 |
+| 轻量运行时兼容入口 | `@advjs/core/runtime`      | 已有项目继续从 Core 子入口导入（重导出 `@advjs/runtime`）                  |
+| Vite 构建插件      | `@advjs/core/vite`         | 轻量 Vite 宿主自动编译 `*.adv.md`（跳过 `?raw`/`?url`/`?inline`）          |
+| 构建时编译         | `@advjs/core/compiler`     | Node 构建脚本把 Markdown / Flow 转成 JSON                                  |
+| 根入口             | `@advjs/core`              | 同时需要编译、运行时和 Core 的其他能力                                     |
+| 完整游戏客户端     | `advjs` 与 `@advjs/client` | 使用 ADV.JS 页面、主题、舞台、资源和存档 UI                                |
 
-“精简版”指同一 Core 包的轻量子入口，目前没有单独的 `@advjs/lite` 包。`runtime` 共用既有状态机，依赖闭包不包含 Markdown 解析器、资源加载、存储驱动、Vue 或默认主题；仍包含条件、插件、舞台数据与快照等运行能力。`@advjs/types` 提供共享 JSON 类型。
+`@advjs/runtime` 是零依赖（`dependencies: {}`）、零解析器、零 UI 的独立运行包，自带 `RuntimeProgram` / `RuntimeSnapshot` 等纯运行时类型与 schema 常量（`@advjs/types` 反向依赖并重导出这些类型）。`@advjs/core/runtime` 直接重导出 `@advjs/runtime` 保持兼容。接入 Vite 的宿主只需在生产 `dependencies` 保留 `@advjs/runtime`，在 `devDependencies` 安装 `@advjs/core`（无需额外安装 `@advjs/types`）。使用 `@advjs/core/vite` 时不要同时启用完整 `advjs` 框架的 Markdown 转 Vue 加载器（`packages/advjs/node/vite/loaders.ts`）；查询导入原样交给 Vite（`?raw`、`?url`、`?url&inline` 原生可用，裸 `?inline` 需配合其他 loader）；需要稳定存档 ID 时可传 `programId` 选项或 `resolveSource`。开发期 `addWatchFile` 会跟踪关联章节，但剧本 hash 变化时宿主应显式重启当前会话，避免静默热替破坏游标或历史。
 
 子入口减少浏览器导入的代码，不改变 Core 的安装依赖清单：安装整个包仍会下载其声明的解析器等依赖。把编译器移到构建阶段、使用 ESM 和动态导入，才能保持玩家端的轻量边界。仅设置 `maxCheckpoints: 0` 或 `maxTraceEntries: 0` 是关闭历史记录，不是进一步裁剪所有对应代码。
 
@@ -51,21 +53,20 @@ pnpm -C examples/2d-rpg dev
 
 ## 按需导入与 SDK 打包
 
-ESM 命名导入允许消费端打包器 tree shaking；动态 `import()` 决定何时下载和执行模块。两者分别解决产物裁剪与首次加载的问题。浏览器从 `@advjs/core/runtime` 获取执行 API，编译脚本从 `@advjs/core/compiler` 获取编译 API，类型使用 `import type`。
+ESM 命名导入允许消费端打包器 tree shaking；动态 `import()` 决定何时下载和执行模块。两者分别解决产物裁剪与首次加载的问题。浏览器从 `@advjs/runtime` 获取执行 API，编译脚本从 `@advjs/core/compiler` 获取编译 API，类型使用 `import type`（`@advjs/core/runtime` 保留作兼容重导出）。
 
 如果宿主需要把剧情能力包装成自己的 SDK，可保留以下异步入口：
 
 ```ts
-import type { AdvRuntimeOptions } from '@advjs/core/runtime'
-import type { RuntimeProgram } from '@advjs/types'
+import type { AdvRuntimeOptions, RuntimeProgram } from '@advjs/runtime'
 
 export async function createStoryRuntime(program: RuntimeProgram, options: Omit<AdvRuntimeOptions, 'program'> = {}) {
-  const { createAdvRuntime } = await import('@advjs/core/runtime')
+  const { createAdvRuntime } = await import('@advjs/runtime')
   return createAdvRuntime({ maxCheckpoints: 0, maxTraceEntries: 0, ...options, program })
 }
 ```
 
-宿主通过 `options.plugins` 注册剧本要求的插件。SDK 发布 ESM，并由最终游戏打包时，可以把 `@advjs/core/runtime` 标为 external，声明经过验证的 Core 依赖版本，让消费端保留动态导入和共享同一份运行时；编译器只用于构建。需要自包含 SDK 时，也可以直接打包运行时，但应保留代码分块，检查重复依赖。合并为单文件、把动态导入内联或提前预加载，都会改变首次加载行为。
+宿主通过 `options.plugins` 注册剧本要求的插件。SDK 发布 ESM，并由最终游戏打包时，可以把 `@advjs/runtime` 标为 external，声明经过验证的 Runtime 依赖版本，让消费端保留动态导入和共享同一份运行时；编译器只用于构建。需要自包含 SDK 时，也可以直接打包运行时，但应保留代码分块，检查重复依赖。合并为单文件、把动态导入内联或提前预加载，都会改变首次加载行为。
 
 `createStoryRuntime()` 是宿主示例函数，不是新增的 Core API。命名导入不保证状态机内部每个功能都能独立裁剪；按子入口选择依赖边界，再用实际产物和浏览器网络请求确认结果。
 
@@ -85,21 +86,19 @@ workspace/
 
 ```bash
 pnpm install
-pnpm types:build
-pnpm parser:build
-pnpm core:build
+pnpm runtime:build && pnpm types:build && pnpm assets:build && pnpm audio:build && pnpm parser:build && pnpm core:build
 ```
 
 再在 `my-web-game/` 安装本地链接：
 
 ```bash
-pnpm add @advjs/core@link:../advjs/packages/core @advjs/types@link:../advjs/packages/types
+pnpm add @advjs/runtime@link:../advjs/packages/runtime @advjs/core@link:../advjs/packages/core
 ```
 
 pnpm workspace 内的应用应按其 `package.json` 位置调整路径。检查解析结果：
 
 ```bash
-node --input-type=module -e "await import('@advjs/core/runtime'); await import('@advjs/core/compiler'); console.log('ADV.JS entries ready')"
+node --input-type=module -e "await import('@advjs/runtime'); await import('@advjs/core/compiler'); console.log('ADV.JS entries ready')"
 ```
 
 本地链接依赖另一份 checkout，不能直接交给独立 CI。正式发行使用固定包版本和锁文件；CI 不依赖开发者的绝对路径。联调时先构建 ADV.JS，再启动宿主或浏览器测试，避免链接包重建触发 Vite 重载。
@@ -161,7 +160,7 @@ node narrative/compile-chapters.mjs
 复制 `catalog.ts` 后，下面的声明加载前两种方式生成的 JSON；动态导入路径使用字面量，方便 Vite 等打包器识别分块：
 
 ```ts
-import type { RuntimeProgram } from '@advjs/types'
+import type { RuntimeProgram } from '@advjs/runtime'
 import { createProgramCatalog } from './narrative/catalog'
 
 const stories = createProgramCatalog({
@@ -202,7 +201,7 @@ await session.choose('accept')
 session.close()
 ```
 
-调用处通过 `import type { RuntimeProgram } from '@advjs/types'` 获取类型。不要把示例里的三个命令连续执行为真实用户流程；只在对应输入发生时调用。动态导入开始前显示加载态，重复确认应被拦截；导入未完成就关闭时，用会话序号丢弃迟到的结果，避免重新打开已关闭的对白。
+调用处通过 `import type { RuntimeProgram } from '@advjs/runtime'` 获取类型。不要把示例里的三个命令连续执行为真实用户流程；只在对应输入发生时调用。动态导入开始前显示加载态，重复确认应被拦截；导入未完成就关闭时，用会话序号丢弃迟到的结果，避免重新打开已关闭的对白。
 
 直接实例化 `createAdvRuntime({ plugins })` 的宿主无需插件 `client` 描述。只有使用 ADV.JS Client / Vite 插件自动重建插件工厂和活动 renderer 时，才需要对应的静态 `client` 配置。完整协议见[插件与活动](./plugins-and-activities)。
 

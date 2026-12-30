@@ -1,3 +1,4 @@
+import type { RuntimeRegistry } from './registry'
 import type {
   JsonObject,
   JsonValue,
@@ -7,8 +8,7 @@ import type {
   RuntimeProgram,
   RuntimeState,
   RuntimeUpdate,
-} from '@advjs/types'
-import type { RuntimeRegistry } from './registry'
+} from './types'
 import { runtimeConditionMatches } from './expression'
 import { applyRuntimeStageOperation } from './presentation'
 import { createRuntimeRegistry } from './registry'

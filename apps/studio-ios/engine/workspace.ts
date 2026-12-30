@@ -19,6 +19,8 @@ export const engineAliases: Record<string, string> = {
   '@advjs/core/project': 'packages/core/src/project/index.ts',
   '@advjs/parser': 'packages/parser/src/index.ts',
   '@advjs/plugin-interactions': 'plugins/plugin-interactions/src/index.ts',
+  '@advjs/runtime': 'packages/runtime/src/index.ts',
+  '@advjs/runtime/internal': 'packages/runtime/src/internal.ts',
   '@advjs/types': 'packages/types/src/index.ts',
 }
 

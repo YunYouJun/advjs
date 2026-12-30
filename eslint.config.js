@@ -85,4 +85,20 @@ export default antfu(
       '@typescript-eslint/no-explicit-any': 'off',
     },
   },
+  {
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{
+          name: '@advjs/runtime/internal',
+          message: '@advjs/runtime/internal is private to @advjs/runtime and @advjs/core implementation code.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['packages/runtime/**/*', 'packages/core/src/**/*'],
+    rules: {
+      'no-restricted-imports': 'off',
+    },
+  },
 )

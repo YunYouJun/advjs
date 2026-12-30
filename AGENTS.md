@@ -31,7 +31,7 @@ pnpm docs                       # Run docs dev server
 ## Build Order
 
 Packages have dependencies that require ordered builds:
-`@advjs/types` → `@advjs/assets` → `@advjs/audio` / `@advjs/parser` → `@advjs/core` → `advjs`
+`@advjs/runtime` → `@advjs/types` → `@advjs/assets` → `@advjs/audio` / `@advjs/parser` → `@advjs/core` → `advjs`
 
 Use `pnpm build:advjs` to build the full chain in order.
 
@@ -41,7 +41,8 @@ Managed with pnpm workspaces. Dependency versions use pnpm catalogs (defined in 
 
 ### Key Packages (`packages/`)
 
-- **`@advjs/types`** — Shared TypeScript type declarations for the entire project
+- **`@advjs/runtime`** — Zero-dependency headless JSON story runtime and pure runtime types (`RuntimeProgram`, `RuntimeSnapshot`, etc.)
+- **`@advjs/types`** — Shared TypeScript type declarations for the entire project (depends on and re-exports `@advjs/runtime` types)
 - **`@advjs/assets`** — Platform-neutral asset catalog and authoring workflow primitives
 - **`@advjs/parser`** — Markdown-to-AST parser using unified/remark ecosystem (with `@advjs/parser/character` for character catalog/frontmatter). Parses `.adv.md` files into a structured AST for the game engine
 - **`@advjs/core`** — Core engine library: game engine runtime, session management, i18n, VRM model support
