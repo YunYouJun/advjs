@@ -152,11 +152,17 @@ const preview = compiler.readChapter('shop')
 compiler.clear() // 关闭工作区时释放
 ```
 
-缓存只保存上次编译中成功解析的 AdvAST。项目 ID、章节 ID、规范化后的内容和共享词表共同决定能否复用。更换词表会使全部章节失效。源码映射、资源、跨章跳转、插件要求和程序哈希每轮重新计算。`readChapter` 返回独立副本，其偏移量对应副本中的 `content`。原文件定位规则见[换行与源码定位](../advscript/#换行与源码定位)。
+会话保留上次成功解析的章节。项目 ID、章节 ID、规范化后的内容和共享词表共同决定能否复用 AdvAST。更换词表会使全部章节失效。默认 Remark 适配器还可以单独重解析一个以空行分隔的两行对白段落。只有台词行发生变化且没有引用语法时才尝试这条路径。改动段落结构或使用自定义解析器时，会重新解析整个改动章。统计里的 `parsed` 包括这些局部重解析的章节。
+
+未改动章节在文件布局和资源表相同时可复用链接前的节点。每轮仍检查跨章跳转、配音 ID 和插件要求，按完整程序计算 SHA-256。只有链接后的章节数据完全相同时才复用已排序的 JSON。静态分析会重新生成节点和诊断。
+
+`readChapter` 返回独立副本，其偏移量对应副本中的 `content`。原文件定位规则见[换行与源码定位](../advscript/#换行与源码定位)。
 
 已有宿主可以使用 `compileMarkdownProgram(story, compiler)`、`compileProject(source, { markdownCompiler: compiler })`，或给 `compileAuthoringProgram`、`validateProjectContent`、`createAdvMarkdownRuntime` 传入 `markdownCompiler`。省略会话时，编译结束后不保留整章。
 
-默认解析器是 Remark，启用 GFM 和 YAML frontmatter。要切换语法，给 `createMarkdownCompiler({ parser })` 传入符合 `@advjs/parser` 的 `MarkdownParser` 接口的对象。`parse(source)` 同步接收规范化后的 Markdown，每次返回一棵新的、可修改的 mdast `Root`，节点应带 UTF-16 位置。词条解析也会调用同一适配器。`parseAst(content, glossary, parser)` 和 `mdRender(content, parser)` 可直接使用它。
+默认解析器是 Remark，启用 GFM 和 YAML frontmatter。要切换语法，给 `createMarkdownCompiler({ parser })` 传入符合 `@advjs/parser` 的 `MarkdownParser` 对象。`parse(source, options)` 同步接收规范化后的 Markdown，每次返回一棵新的、可修改的 mdast `Root`，节点应带 UTF-16 位置。
+
+剧本解析会传入 `{ breaks: true }`，请将正文中的源码换行表示为带位置的 `break` 节点，保留 `&#10;` 解码后的文本换行。如果适配器只能提供跨行 `text`，行内转换会按其中的 LF 分行，无法区分同一节点内由实体产生的 LF。自定义适配器包装 Remark 时可直接转发 `remarkMarkdownParser.parse(source, options)`。普通 `mdParse` 和 `mdRender` 仍按 Markdown 规则处理软换行。
 
 导出和播放时保持语法一致。自定义解析器要能识别标准脚注引用 `[^id]` 和定义，以便引用共享词条、过滤作者笔记。将同一解析器传给 `createProjectGameConfig`，浏览器重新编译 Markdown 时也选择相同配置。
 

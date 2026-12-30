@@ -1,8 +1,48 @@
 # AdvScript 的 Markdown 解析器选型验证
 
-2026-12-30 · [ADV.JS #173](https://github.com/YunYouJun/advjs/issues/173) · P0 已在分支上实现并验证，尚未发布。
+2026-12-30 · [ADV.JS #173](https://github.com/YunYouJun/advjs/issues/173) · [P0 已合并](https://github.com/YunYouJun/advjs/pull/175)，P1 已本地验证。
 
-**保留 Remark + unified，把缓存放在 AdvAST 层。** 《仓鼠》16 章连续编辑实测，每次改一句的预览编译从 28.58 ms 降到 3.65 ms。使用 SatoriGear 适配器后同一用例再少约 0.72 ms。优先保留现有插件和工具链，待大项目或移动端实测表明解析仍影响交互，再评估更换默认实现。
+**保留 Remark + unified。** 在已启用章节缓存的 P0 上继续优化，实测《仓鼠》每次改一句对白的预览编译中位数从 2.942 ms 降到 1.018 ms。512 句单章的同类编辑从 9.680 ms 降到 1.553 ms。更换默认解析器仍需大项目、移动端和插件验证。
+
+## P1 行内转换与增量编辑 {#p1}
+
+### 换行和写回
+
+- [作者给出的例子](https://github.com/YunYouJun/advjs/issues/173#issuecomment-8216054980)中，第一行的 `&#10;` 属于文本，紧随其后的 CRLF 才是源码行边界。写回再编译后，三行旁白仍然只播放一次，保留文本中的两个连续换行和原程序哈希。
+- 剧本在 Remark 读取源码换行时就生成带位置的 `break` 节点，避免 GFM 自动链接拆分文本时丢失换行信息。普通 Markdown 预览沿用标准软换行。对白和普通段落保留完整的行内文字。词条偏移按显示文本的 UTF-16 长度计算，写回保留词条名中的转义和实体。参见[脚本语法](../guide/advscript/syntax#对话-dialog)和[源码位置](../guide/advscript/#换行与源码定位)。
+- 111 份剧本按 LF、CRLF、混合换行和 BOM + LF 验证。P1 的 698 段对白、291 段旁白逐段写回并重新解析，角色、状态、正文、分行、词条标签、词条 ID 和配音 ID 均一致。独立片段的源码位置和词条定义上下文不参与比较。加上三章模板，240 份本版本测试存档跨换行直接恢复。
+- 给每份剧本加上 BOM 并循环使用 LF、CR 和 CRLF。在内存中新增 988 个配音 ID，保留已有的 1 个。去掉新增标记后与输入逐字一致，重复执行没有产生新的修改。
+- 单独对照 P0 时，7 份剧本的 AdvAST 有变化，主要来自多行对白显式保留换行节点。110 份剧本的编译结果一致。[《雷雨》第 173 行](https://github.com/YunYouJun/advjs/blob/450d8168037ee867cd217e9a1ce05aaaf2e0c130/examples/adv-format/%E9%9B%B7%E9%9B%A8.adv.md#L173)有嵌套括号，P1 正确识别角色「周朴园」，将括号内文字完整保留为状态。角色标识及程序哈希随之变化。修复丢失的文本也可能改变哈希，本次没有增加迁移或放宽恢复校验。
+
+### 预览编译耗时
+
+基线为 [P0 主分支构建](https://github.com/YunYouJun/advjs/tree/450d8168037ee867cd217e9a1ce05aaaf2e0c130)。两份构建各自加载对应的解析器和编译器。在 Apple M5 Pro、macOS 26.6.2、Node.js 26.13.1 上分别运行 5 个独立进程，进程内轮换四组的执行顺序。每轮 3 次连续编辑，预热 5 轮，计时 13 轮。先取各轮平均单次耗时的中位数，再取五个进程的中位数。
+
+| 场景            | 编译方式     |        P0 |        P1 |  耗时减少 |
+| --------------- | ------------ | --------: | --------: | --------: |
+| 《仓鼠》16 章   | 每次完整编译 | 11.878 ms | 11.119 ms |      6.4% |
+| 《仓鼠》16 章   | 复用会话     |  2.942 ms |  1.018 ms | **65.4%** |
+| 合成单章 512 句 | 每次完整编译 | 10.007 ms |  8.892 ms |     11.1% |
+| 合成单章 512 句 | 复用会话     |  9.680 ms |  1.553 ms | **84.0%** |
+
+《仓鼠》轮换编辑 16 章的第一句对白，合成样本连续编辑第 257 句。两组都带星图和文明插件。每个进程的 54 次编辑逐次核对完整运行程序、哈希、结构行和诊断，四组结果一致。两组分别有 396 和 513 行结构数据。计时范围为 `compileAuthoringProgram`，包含插件校验，不包含磁盘读取、结果对照和 UI 渲染。
+
+单句提速来自用 Remark 单独重解析可隔离的对白段落、复用未变化章节的链接输入、减少位置复制和 JSON 转换。每轮仍重新链接，只有链接后整章 JSON 一致时才复用规范化编码，最终仍对完整程序计算 SHA-256。跨段变更、引用语法和自定义解析器会走整章解析，不能套用上面的单句加速比。详见[编译会话](../guide/runtime/embedding#markdown-compiler)。
+
+### 复测
+
+先在两个目录分别构建 P0 与本版本。将 `P0_ROOT` 指向 P0 检出目录，在当前目录执行下列命令。`--diff` 单独列出两版在 AdvAST 和编译结果上有差异的剧本文件。省略参数时，检查本版本的源码写回、编译和读档。
+
+```bash
+pnpm build:advjs
+pnpm --filter @advjs/benchmarks check:markdown
+pnpm --filter @advjs/benchmarks check:markdown "$P0_ROOT" --diff
+for i in 1 2 3 4 5
+do
+  node benchmarks/src/markdown-authoring.mts "$P0_ROOT"
+  node benchmarks/src/markdown-authoring.mts "$P0_ROOT" --long
+done
+```
 
 ## P0 实现与验证 {#p0}
 
