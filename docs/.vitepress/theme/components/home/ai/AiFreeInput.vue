@@ -4,7 +4,7 @@ import { ref } from 'vue'
 const props = defineProps<{
   placeholder: string
   submitLabel: string
-  ariaLabel: string
+  inputLabel: string
   maxLength: number
   allowEmpty?: boolean
   disabled?: boolean
@@ -34,7 +34,7 @@ function onSubmit() {
       type="text"
       :maxlength="maxLength"
       :placeholder="placeholder"
-      :aria-label="ariaLabel"
+      :aria-label="inputLabel"
       :disabled="disabled"
       autocomplete="off"
     >

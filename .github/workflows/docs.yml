@@ -39,3 +39,14 @@ jobs:
             turbo-${{ runner.os }}-
       - name: Build docs
         run: pnpm docs:build
+      - name: Check homepage types
+        run: pnpm exec vue-tsc -p tests/tsconfig.home.json --noEmit
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-docs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Check lazy loading, source navigation and all six stories
+        run: pnpm exec playwright test -c tests/fixtures/home-ai/playwright.config.ts home-tour.spec.ts --workers=2

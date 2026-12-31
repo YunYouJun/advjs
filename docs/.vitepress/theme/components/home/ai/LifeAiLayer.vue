@@ -178,7 +178,7 @@ function openSettings() {
       <AiFreeInput
         :placeholder="t.life.birthPlaceholder"
         :submit-label="t.life.birthSubmit"
-        :aria-label="t.life.birthLabel"
+        :input-label="t.life.birthLabel"
         :max-length="run!.freeInputLimit"
         allow-empty
         @submit="text => run?.submitFreeInput(text, true)"
@@ -188,7 +188,7 @@ function openSettings() {
       <AiFreeInput
         :placeholder="t.freeInput.placeholder"
         :submit-label="t.freeInput.submit"
-        :aria-label="t.freeInput.label"
+        :input-label="t.freeInput.label"
         :max-length="run!.freeInputLimit"
         @submit="text => run?.submitFreeInput(text)"
       />

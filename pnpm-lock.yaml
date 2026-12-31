@@ -1491,6 +1491,9 @@ importers:
       '@shikijs/vitepress-twoslash':
         specifier: 'catalog:'
         version: 4.5.0(@nuxt/kit@3.21.11(magicast@0.5.4))(supports-color@10.2.2)(typescript@5.9.3)
+      '@types/three':
+        specifier: catalog:types
+        version: 0.186.0
       '@yunyoujun/docs':
         specifier: 'catalog:'
         version: 0.1.14(vite@8.3.4(@types/node@24.19.2)(esbuild@0.28.1)(jiti@2.7.0)(sass@1.105.1)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0))
@@ -1500,6 +1503,9 @@ importers:
       shiki:
         specifier: 'catalog:'
         version: 4.5.0
+      three:
+        specifier: catalog:frontend
+        version: 0.186.1
       typedoc-plugin-markdown:
         specifier: 'catalog:'
         version: 4.13.1(typedoc@0.28.20(typescript@5.9.3))

@@ -1,0 +1,250 @@
+import { expect, test } from '@playwright/test'
+import { offlineArt } from '../story-art'
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await offlineArt(context, baseURL!)
+})
+
+test('keeps implementation files opt-in and highlights Vue and TypeScript', async ({ page }) => {
+  await page.goto('/')
+  const demo = page.locator('#script')
+  const toggle = demo.getByRole('button', { name: '组件与逻辑' })
+  const files = demo.locator('.tree')
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(files.getByText('TramStage.vue')).toHaveCount(0)
+  await toggle.click()
+  const code = demo.locator('.implementation .shiki')
+  await expect(code).toContainText('<script setup lang="ts">')
+  await expect(code.locator('span[style]').first()).toBeVisible()
+  await files.getByText('player.ts', { exact: true }).click()
+  await expect(code).toContainText('function useStoryPlayer')
+  await toggle.click()
+  await expect(demo.locator('.code-line').first()).toBeVisible()
+  await expect(files.getByText('player.ts')).toHaveCount(0)
+})
+
+test('restores a decision and keeps a single stamp across reloads', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: /^开始试玩/ }).click()
+  const player = page.locator('#play')
+  const ticket = player.locator('.ticket')
+  await ticket.locator('summary').click()
+  const skip = ticket.getByRole('button', { name: '快进至选项' })
+  await skip.click()
+  const bookshop = player.getByRole('button', { name: /在旧书店下车/ })
+  await expect(bookshop).toBeVisible()
+  await ticket.getByRole('button', { name: '快存' }).click()
+  await bookshop.click()
+  await skip.click()
+  await expect(ticket.locator('summary')).toContainText('1/6')
+  await page.reload()
+  await expect(ticket.locator('summary')).toContainText('1/6')
+  await ticket.locator('summary').click()
+  await ticket.getByRole('button', { name: '快读' }).click()
+  await expect(bookshop).toBeVisible()
+  await bookshop.click()
+  await skip.click()
+  await expect(player.locator('.ending')).toBeVisible()
+  await expect(ticket.locator('summary')).toContainText('1/6')
+})
+
+for (const skin of ['tram', 'romance', 'book', 'life', 'fantasy', 'scifi']) {
+  test(`${skin} opens its own interaction on demand`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const requested: string[] = []
+    page.on('request', request => requested.push(request.url()))
+    await page.goto(`/?skin=${skin}`)
+    await expect(page.locator('.adv-home.is-ready')).toHaveAttribute('data-skin', skin)
+    await page.locator('.stage a[href="#play"]').first().click()
+    const player = page.locator('#play')
+    await player.locator('.ticket summary').click()
+    const skip = player.getByRole('button', { name: '快进至选项' })
+    const choices = player.locator('.options button:enabled')
+    if (await skip.isEnabled())
+      await skip.click()
+    await expect(choices.first()).toBeVisible()
+    // Exercise the normal animations too. A reduced-motion-only run used to
+    // hide the observatory's four-step jumps entirely.
+    const commands = skin === 'scifi' ? player.locator('.options button').or(page.locator('.stage .menu .cmd')) : player.locator('.options button')
+    const motions = await commands.evaluateAll(buttons => buttons.map((button) => {
+      const style = getComputedStyle(button)
+      return { name: style.animationName, easing: style.animationTimingFunction }
+    }))
+    for (const { name, easing } of motions) {
+      if (skin === 'scifi')
+        expect(name).not.toBe('none')
+      expect(easing).not.toMatch(/step[s-]/)
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(() => commands.evaluateAll(buttons => buttons.every(button => getComputedStyle(button).animationName === 'none'))).toBe(true)
+    if (skin === 'tram')
+      await expect(player.locator('.sprite')).toBeVisible()
+    if (skin === 'book' || skin === 'life') {
+      await choices.first().click()
+      await skip.click()
+      if (skin === 'book')
+        await expect(player.locator('.ending')).toBeVisible()
+      else
+        await expect(choices.first()).toBeVisible()
+    }
+    if (skin === 'scifi') {
+      await choices.nth(1).click()
+      await skip.click()
+      await player.getByRole('button', { name: /回到观测/ }).click()
+      await player.getByRole('button', { name: /调快时间流速/ }).click()
+      const dial = player.locator('.calibration input')
+      await dial.press('End')
+      await dial.press('ArrowLeft')
+      await dial.press('ArrowLeft')
+      await player.locator('.calibration button').click()
+      await expect(player.locator('.said')).toContainText('小云的报站声')
+    }
+
+    expect(requested.filter(url => /TramRadio|RomanceBookmark|BookGallery|LifeAlbum|FantasyChart|ScifiOrbit|xiaoyun-opening/.test(url))).toEqual([])
+    await player.locator(skin === 'romance' ? '.bookmark' : 'button.souvenir').click()
+    const dialog = page.locator('dialog.keepsake')
+    const action = (name: RegExp) => dialog.getByRole('button', { name })
+    if (skin === 'tram') {
+      await action(/车轮声/).click()
+      await expect(action(/车轮声/)).toHaveAttribute('aria-pressed', 'true')
+      expect(requested.some(url => url.includes('xiaoyun-opening'))).toBe(false)
+      await page.route('**/xiaoyun-opening*.mp3', route => route.abort())
+      await action(/听小云说话/).click()
+      await expect(dialog).toContainText('配音加载失败')
+    }
+    if (skin === 'romance') {
+      await expect(dialog.locator('strong')).toContainText('云乐坊环游票')
+      await expect(dialog.locator('em')).toContainText('给明天')
+    }
+    if (skin === 'book') {
+      await expect(dialog).toContainText('1/2')
+      await expect(action(/一颗瓜子/)).toBeEnabled()
+      await expect(action(/遥远的回音/)).toBeDisabled()
+    }
+    if (skin === 'life') {
+      await action(/6 岁/).click()
+      await expect(dialog.locator('.memory')).toContainText('铁皮小车')
+      await action(/泛黄相纸/).click()
+      await expect(action(/泛黄相纸/)).toHaveAttribute('aria-pressed', 'true')
+    }
+    if (skin === 'fantasy') {
+      await action(/检查航线/).click()
+      await expect(dialog).toContainText('ADV_RUNTIME_UNKNOWN_TARGET')
+      await action(/修复并复查/).click()
+      await expect(dialog).toContainText('检查通过')
+    }
+    if (skin === 'scifi') {
+      await expect(dialog.locator('canvas')).toBeVisible()
+      await action(/复位镜头/).click()
+    }
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+  })
+}
+
+test('follows the observatory source on a phone and keeps line jumps live after switching files', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/?skin=scifi')
+  await expect(page.locator('.adv-home.is-ready')).toHaveAttribute('data-skin', 'scifi')
+  await page.locator('.stage a[href="#play"]').first().click()
+  const player = page.locator('#play')
+  await player.locator('.ticket summary').click()
+  const skip = player.getByRole('button', { name: '快进至选项' })
+  if (await skip.isEnabled())
+    await skip.click()
+  await expect(player.locator('.options .cmd').first()).toBeVisible()
+
+  const tree = page.locator('#script .tree')
+  const source = page.locator('#script .source .code')
+  const active = tree.locator('[aria-current="page"]')
+  await expect(active).toHaveAttribute('title', '02-console.adv.md')
+  await expect.poll(() => active.evaluate((tab) => {
+    const rect = tab.getBoundingClientRect()
+    const strip = tab.parentElement!.getBoundingClientRect()
+    return rect.left >= strip.left - 1 && rect.right <= strip.right + 1
+  })).toBe(true)
+  await expect(source.locator('button.is-active').filter({ hasText: '继续观测' })).toHaveCount(1)
+  await expect(source.locator('.code-line').last()).toContainText('回到观测')
+  await tree.getByText('01-briefing.adv.md').click()
+  await expect(source).toContainText('目标：仓鼠文明')
+  await expect(source).not.toContainText('继续观测')
+  await page.locator('#script .follow').click()
+  await expect(source.locator('.code-line').last()).toContainText('回到观测')
+  await source.locator('button.code-line').filter({ hasText: '回到观测' }).last().click()
+  await expect(player.getByRole('button', { name: /回到观测/ })).toBeVisible()
+})
+
+test('keeps the current decision when another story fails to load', async ({ page }) => {
+  await page.route('**/after-school.*.js', route => route.abort())
+  await page.goto('/')
+  await page.locator('.stage a[href="#play"]').first().click()
+  const player = page.locator('#play')
+  await player.locator('.ticket summary').click()
+  await player.getByRole('button', { name: '快进至选项' }).click()
+  const choice = player.getByRole('button', { name: /在旧书店下车/ })
+  await expect(choice).toBeVisible()
+  await page.locator('#home-stories .is-romance').click()
+  await expect(page.getByRole('button', { name: /放课后.*加载失败/ })).toBeVisible()
+  await expect(choice).toBeVisible()
+  await expect(player).toHaveAttribute('aria-label', '末班电车')
+})
+
+test('loads only the chosen scripts and ignores late results', async ({ page }) => {
+  const scripts: string[] = []
+  const story = /\/(after-school|life-sim|beyond-the-map|hamster-summer|observatory)\.[\w-]+\.js$/
+  page.on('request', (request) => {
+    const id = request.url().match(story)?.[1]
+    if (id)
+      scripts.push(id)
+  })
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/after-school.*.js', async (route) => {
+    await gate
+    await route.continue()
+  })
+  await page.goto('/')
+  await expect(page.locator('.adv-home.is-ready')).toBeVisible()
+  expect(scripts).toEqual([])
+  await page.locator('#home-stories .is-romance').click()
+  await expect(page.locator('.shelf [role=status]')).toBeVisible()
+  await page.locator('#home-stories .is-fantasy').click()
+  const player = page.locator('#play')
+  await expect(player).toHaveAttribute('aria-label', '地图之外')
+  const response = page.waitForResponse('**/after-school.*.js')
+  release()
+  await response
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await expect(player).toHaveAttribute('aria-label', '地图之外')
+  expect(scripts).toEqual(['after-school', 'beyond-the-map'])
+  await page.locator('#features').getByRole('button', { name: /放课后/ }).first().click()
+  await expect(player).toHaveAttribute('aria-label', '放课后')
+  await expect(player).toBeInViewport()
+})
+
+test('defers the exhibit and diagram renderer until their content is requested', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (request.resourceType() === 'script')
+      requests.push(request.url())
+  })
+  await page.goto('/')
+  await expect(page.locator('.adv-home.is-ready')).toBeVisible()
+  await expect(page.locator('#compose .lost')).toHaveCount(0)
+  expect(requests.filter(url => /LostAndFoundDemo|[Mm]ermaid|[Oo]bservatory|after-school|hamster-summer|life-sim|beyond-the-map/.test(url))).toEqual([])
+  await page.locator('#compose').scrollIntoViewIfNeeded()
+  const exhibit = page.locator('#compose .lost')
+  await expect(exhibit).toBeVisible()
+  const line = exhibit.locator('.line span')
+  const before = (await line.textContent())?.trim() ?? ''
+  await exhibit.locator('.actions button').first().click()
+  await expect(line).not.toHaveText(before)
+  const after = (await line.textContent())?.trim() ?? ''
+  await page.getByRole('link', { name: /^开始试玩/ }).first().scrollIntoViewIfNeeded()
+  await expect(line).toHaveText(after)
+  await page.goto('/about/design/design-system.html')
+  await expect(page.locator('.mermaid svg').first()).toBeVisible({ timeout: 15_000 })
+})

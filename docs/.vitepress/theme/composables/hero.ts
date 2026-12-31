@@ -1,4 +1,4 @@
-import type { InjectionKey } from 'vue'
+import type { InjectionKey, TemplateRef } from 'vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useHomeCopy, useInView, useReducedMotion, useTimer } from './home'
 import { useHomeSkin } from './skin'
@@ -23,7 +23,11 @@ const AUTO_DELAY = 5200
  * The opening scene every skin plays: the headline types out, then the pitch line by line,
  * with auto-advance, a backlog and the three ways in. Each skin only draws it.
  */
-export function useHero() {
+export function useHero({ stage, logButton, logClose }: {
+  stage: TemplateRef<HTMLElement>
+  logButton: TemplateRef<HTMLButtonElement>
+  logClose: TemplateRef<HTMLButtonElement>
+}) {
   const t = useHomeCopy()
   const { skin } = useHomeSkin()
   const play = inject(playKey)!
@@ -48,9 +52,6 @@ export function useHero() {
 
   const headDuration = computed(() => computeTypewriterSchedule(t.value.hero.headline, HEAD_SPEED).totalDuration)
 
-  const stage = ref<HTMLElement>()
-  const logButton = ref<HTMLButtonElement>()
-  const logClose = ref<HTMLButtonElement>()
   const inView = useInView(stage)
   const reduced = useReducedMotion()
   const timer = useTimer()
@@ -117,8 +118,6 @@ export function useHero() {
     lines,
     choices,
     stage,
-    logButton,
-    logClose,
     inView,
     index,
     advances,
@@ -140,7 +139,7 @@ export function useHero() {
 /**
  * The closing scene: one last line, typed when it first comes into view, and the ways onward.
  */
-export function useFinale() {
+export function useFinale(root: TemplateRef<HTMLElement>) {
   const t = useHomeCopy()
 
   const choices = computed<(HeroChoice & { primary?: boolean })[]>(() => [
@@ -149,7 +148,6 @@ export function useFinale() {
     { label: t.value.finale.sponsor, sub: 'sponsors.yunyoujun.cn', link: 'https://sponsors.yunyoujun.cn', external: true },
   ])
 
-  const root = ref<HTMLElement>()
   const inView = useInView(root, 0.5)
   const plays = ref(0)
 
@@ -158,5 +156,5 @@ export function useFinale() {
       plays.value++
   })
 
-  return { t, choices, root, inView, plays }
+  return { t, choices, inView, plays }
 }

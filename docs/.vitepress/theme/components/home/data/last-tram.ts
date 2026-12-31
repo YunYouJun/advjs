@@ -1,7 +1,7 @@
 import type { RuntimeNode } from '@advjs/types'
-import { stories } from './skins'
+import { tramStory } from './skins'
 
-const { program } = stories.tram
+const { program } = tramStory
 const ordered = [program.entry.chapterId, ...Object.keys(program.chapters).filter(id => id !== program.entry.chapterId)]
 
 /**

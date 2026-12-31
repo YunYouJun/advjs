@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useFinale } from '../../../../composables/hero'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 import BookArt from './BookArt.vue'
 
-const { t, choices, root, plays } = useFinale()
+const { t, choices, plays } = useFinale(useTemplateRef('root'))
 </script>
 
 <template>

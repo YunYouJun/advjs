@@ -15,11 +15,11 @@ declare const data: Record<string, Record<string, SourceLines>>
 export { data }
 
 export default {
-  watch: ['./stories/*/**', '../../../../../../packages/parser/syntaxes/*.json'],
+  watch: ['../../../../../../demo/shared-stories/stories/*/**', '../../../../../../packages/parser/syntaxes/*.json'],
   async load(): Promise<Record<string, Record<string, SourceLines>>> {
-    const dir = fileURLToPath(new URL('./stories/', import.meta.url))
+    const dir = fileURLToPath(new URL('../../../../../../demo/shared-stories/stories/', import.meta.url))
     const projects = (await readdir(dir, { withFileTypes: true }))
-      .filter(entry => entry.isDirectory() && entry.name !== 'compiled' && entry.name !== 'lost-and-found')
+      .filter(entry => entry.isDirectory() && entry.name !== 'compiled')
       .map(entry => entry.name)
     return loadStorySources(Object.fromEntries(projects.map(id => [id, join(dir, id)])))
   },

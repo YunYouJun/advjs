@@ -8,7 +8,7 @@
 
 ## 1. 背景
 
-首页现在有五个皮肤，每个皮肤是一个小的 ADV.JS 项目（`docs/.vitepress/theme/components/home/data/stories/<id>/`）。`scripts/home-stories.ts` 在构建前用 `compileProject` 把它们编译成 JSON，浏览器只带无界面运行时（`createAdvRuntime`），左侧项目区按节点点亮源码行。解析器和编译器不进首页包。
+首页现在有五个皮肤，每个皮肤是一个小的 ADV.JS 项目（`demo/shared-stories/stories/<id>/`）。`scripts/home-stories.ts` 在构建前用 `compileProject` 把它们编译成 JSON，浏览器只带无界面运行时（`createAdvRuntime`），左侧项目区按节点点亮源码行。解析器和编译器不进首页包。
 
 本设计让访客填入自己的模型密钥，让 AI 接着写故事：
 

@@ -1,19 +1,22 @@
+import type { SkinId } from './skin-ids'
+
 /**
  * What a visual novel engine is expected to do and ADV.JS already does, for the home page's
  * capability index:
  * - `shown`: plays in this page's own demos, on the real runtime;
- * - `engine`: in ADV.JS but not shown here.
+ * - `station`: explored through a specific story.
  * Unbuilt features don't belong on the home page: they live as `planned` in
  * `../../../data/feature-status.ts`, for roadmap pages. A partly finished feature names its
  * entry there in `feature`, which tags it (preview / unreleased).
  * Names live in `copy.ts` under `capabilities.items`, keyed by id. Links go to the guide (Chinese
  * only for now) or, where the guide has no page yet, to the source on GitHub.
  */
-export type CapabilityStatus = 'shown' | 'engine'
+export type CapabilityStatus = 'shown' | 'station'
 
 export interface Capability {
   id: string
   status: CapabilityStatus
+  skin?: SkinId
   href: string
   exampleHref?: string
   /** Id in `feature-status.ts` when the feature isn't finished. */
@@ -34,25 +37,25 @@ export const capabilities: Capability[] = [
   { id: 'transitions', status: 'shown', href: '/guide/runtime/presentation#场景转场' },
   { id: 'hostUi', status: 'shown', href: '/guide/runtime/embedding#对接游戏规则与对白-ui' },
   { id: 'program', status: 'shown', href: '/guide/runtime/embedding#编译与运行分开' },
+  { id: 'saveSlots', status: 'shown', href: '/guide/runtime/navigation-and-saves#浏览器存档槽位' },
+  { id: 'progression', status: 'shown', href: '/guide/runtime/meta-progression' },
+  { id: 'skip', status: 'shown', href: '/guide/runtime/controls#快进与已读文本' },
+  { id: 'settings', status: 'shown', href: '/guide/runtime/presentation#自定义设置界面' },
+  { id: 'controls', status: 'shown', href: '/guide/runtime/controls' },
+  { id: 'devtools', status: 'shown', href: '/guide/runtime/devtools' },
+  { id: 'embedding', status: 'shown', href: '/guide/runtime/embedding' },
 
-  // In the engine, not shown here
-  { id: 'tachie', status: 'engine', href: '/guide/runtime/presentation#立绘调度与逐帧动画' },
-  { id: 'cg', status: 'engine', href: '/guide/runtime/presentation#cg-与跨周目画廊' },
-  { id: 'audio', status: 'engine', href: '/guide/audio#mixer' },
-  { id: 'voice', status: 'engine', href: '/guide/audio#对白配音绑定', exampleHref: '/guide/authoring-voice#xiaoyun-opening-voice' },
-  { id: 'saveSlots', status: 'engine', href: '/guide/runtime/navigation-and-saves#浏览器存档槽位' },
-  { id: 'progression', status: 'engine', href: '/guide/runtime/meta-progression' },
-  { id: 'glossary', status: 'engine', href: '/guide/advscript/glossary' },
-  { id: 'richText', status: 'engine', href: '/guide/features#富文本' },
-  { id: 'settings', status: 'engine', href: '/guide/runtime/presentation#自定义设置界面' },
-  { id: 'skip', status: 'engine', href: '/guide/runtime/controls#快进与已读文本' },
-  { id: 'controls', status: 'engine', href: '/guide/runtime/controls' },
-  { id: 'extras', status: 'engine', href: '/guide/runtime/extras' },
-  { id: 'themes', status: 'engine', href: '/guide/customization/start-screen' },
-  { id: 'activities', status: 'engine', href: '/guide/runtime/plugins-and-activities' },
-  { id: 'embedding', status: 'engine', href: '/guide/runtime/embedding' },
-  { id: 'three', status: 'engine', href: '/guide/runtime/three', feature: 'three' },
-  { id: 'check', status: 'engine', href: '/guide/runtime/static-diagnostics' },
-  { id: 'devtools', status: 'engine', href: '/guide/runtime/devtools' },
+  // Story interactions
+  { id: 'tachie', status: 'station', skin: 'tram', href: '/guide/runtime/presentation#立绘调度与逐帧动画' },
+  { id: 'cg', status: 'station', skin: 'book', href: '/guide/runtime/presentation#cg-与跨周目画廊' },
+  { id: 'audio', status: 'station', skin: 'tram', href: '/guide/audio#mixer' },
+  { id: 'voice', status: 'station', skin: 'tram', href: '/guide/audio#对白配音绑定', exampleHref: '/guide/authoring-voice#xiaoyun-opening-voice' },
+  { id: 'glossary', status: 'station', skin: 'romance', href: '/guide/advscript/glossary' },
+  { id: 'richText', status: 'station', skin: 'romance', href: '/guide/features#富文本' },
+  { id: 'extras', status: 'station', skin: 'life', href: '/guide/runtime/extras' },
+  { id: 'themes', status: 'station', skin: 'life', href: '/guide/customization/start-screen' },
+  { id: 'activities', status: 'station', skin: 'scifi', href: '/guide/runtime/plugins-and-activities' },
+  { id: 'three', status: 'station', skin: 'scifi', href: '/guide/runtime/three', feature: 'three' },
+  { id: 'check', status: 'station', skin: 'fantasy', href: '/guide/runtime/static-diagnostics' },
 
 ]

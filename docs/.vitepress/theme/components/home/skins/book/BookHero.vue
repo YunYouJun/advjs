@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useHero } from '../../../../composables/hero'
 import { useParallax } from '../../../../composables/home'
 import HomeTypewriter from '../../HomeTypewriter.vue'
@@ -10,8 +10,6 @@ const {
   lines,
   choices,
   stage,
-  logButton,
-  logClose,
   inView,
   index,
   advances,
@@ -27,7 +25,11 @@ const {
   closeLog,
   HEAD_SPEED,
   LINE_SPEED,
-} = useHero()
+} = useHero({
+  stage: useTemplateRef('stage'),
+  logButton: useTemplateRef('logButton'),
+  logClose: useTemplateRef('logClose'),
+})
 
 useParallax(stage)
 
@@ -422,8 +424,8 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
 @media (min-width: 960px) {
   .tab {
     padding: 14px 16px 12px 20px;
-    animation: tab-in 0.6s var(--h-ease) both;
-    animation-delay: calc(var(--n) * 0.12s);
+    animation: tab-in 360ms var(--h-ease) backwards;
+    animation-delay: calc(var(--n) * 55ms);
   }
 
   .tab:hover,

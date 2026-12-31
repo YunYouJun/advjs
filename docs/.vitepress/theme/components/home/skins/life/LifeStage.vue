@@ -5,6 +5,7 @@ import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
 import HomeChoiceHint from '../../HomeChoiceHint.vue'
 import HomeTypewriter from '../../HomeTypewriter.vue'
+import { useAlbum } from './album'
 
 defineProps<{ still?: boolean }>()
 
@@ -42,10 +43,11 @@ function toggleAi() {
   else
     ai?.enter('life-sim')
 }
+const { style: albumStyle } = useAlbum()
 </script>
 
 <template>
-  <div class="screen lf" :class="{ 'is-still': still }">
+  <div class="screen lf" :style="albumStyle" :class="{ 'is-still': still }">
     <div v-if="!aiOn" class="age-ruler" aria-hidden="true">
       <div class="track" />
       <div class="progress" :style="{ width: `${Math.min(100, Math.max(0, age))}%` }" />
@@ -153,11 +155,11 @@ function toggleAi() {
 
 <style scoped>
 .lf {
-  --lf-paper: #f3efe6;
-  --lf-card: #fbf9f4;
-  --lf-ink: #1e2421;
+  --lf-paper: var(--adv-c-bg, #f3efe6);
+  --lf-card: var(--adv-c-bg-alt, #fbf9f4);
+  --lf-ink: var(--adv-c-text, #1e2421);
   --lf-mute: #65726c;
-  --lf-sage: #2f5e4e;
+  --lf-sage: var(--adv-c-primary, #2f5e4e);
   --lf-ochre: #b57c2c;
   position: relative;
   display: flex;

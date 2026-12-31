@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { sheet } from './gallery'
 
 // Inset each quadrant slightly to exclude the illustrated seam.
 const props = withDefaults(defineProps<{ scene?: string }>(), { scene: 'room' })
@@ -13,7 +14,7 @@ const frame = computed(() => {
 <template>
   <svg viewBox="0 0 156 86" aria-hidden="true">
     <svg :viewBox="frame" width="156" height="86" overflow="hidden">
-      <image href="https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/book/summer.aa68404d8934.webp" width="320" height="180" preserveAspectRatio="none" />
+      <image :href="sheet" width="320" height="180" preserveAspectRatio="none" />
     </svg>
   </svg>
 </template>

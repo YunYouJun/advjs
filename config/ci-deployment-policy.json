@@ -15,7 +15,7 @@
         "domains": ["advjs.org", "docs.advjs.org", "www.advjs.org"],
         "buildCommand": "pnpm docs:build",
         "outputDirectory": "docs/.vitepress/dist",
-        "paths": ["docs/*", "packages/*", "plugins/*", "themes/*", "scripts/prepare-workspace.mjs"]
+        "paths": ["docs/*", "demo/shared-stories/*", "packages/*", "plugins/*", "themes/*", "scripts/prepare-workspace.mjs"]
       },
       "demo": {
         "name": "advjs-demo-preview",

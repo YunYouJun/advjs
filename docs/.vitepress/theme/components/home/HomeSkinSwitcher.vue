@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SkinId } from './data/skin-ids'
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, useTemplateRef } from 'vue'
 import { useHomeCopy } from '../../composables/home'
 import { useHomeSkin } from '../../composables/skin'
 import { SKINS } from './data/skin-ids'
@@ -12,7 +12,7 @@ import { SKINS } from './data/skin-ids'
  */
 
 const t = useHomeCopy()
-const { skin, set, preload } = useHomeSkin()
+const { skin, set, preload, failed, incoming } = useHomeSkin()
 const labelId = useId()
 
 const expanded = ref(false)
@@ -23,13 +23,15 @@ const items = computed(() => {
   const shortlist = featured.includes(skin.value) ? featured : [...featured.slice(0, 2), skin.value]
   return (expanded.value ? allStories : shortlist).map(id => ({ id, ...t.value.skins[id] }))
 })
-const cards = ref<HTMLElement>()
+const cards = useTemplateRef('cards')
 const announcement = ref('')
 
-function pick(id: SkinId) {
+async function pick(id: SkinId) {
   if (id === skin.value)
     return
-  set(id)
+  await set(id)
+  if (skin.value !== id)
+    return
   announcement.value = t.value.skins.switched(t.value.skins[id].name)
 }
 
@@ -55,6 +57,10 @@ function onKeydown(event: KeyboardEvent, index: number) {
   <div class="shelf">
     <div class="shelf-head">
       <span :id="labelId" class="shelf-label">{{ t.skins.label }}</span>
+      <button v-if="failed" type="button" class="h-link" @click="set(failed)">
+        {{ t.skins[failed].name }} · {{ t.souvenir.retry }}
+      </button>
+      <span v-else-if="incoming" role="status">{{ t.souvenir.loading }}</span>
       <button type="button" class="more" :aria-expanded="expanded" aria-controls="home-stories" @click="expanded = !expanded">
         {{ expanded ? t.skins.less : t.skins.more }}
         <span aria-hidden="true">{{ expanded ? '−' : '+' }}</span>

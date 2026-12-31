@@ -1,15 +1,15 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useHero } from '../../../../composables/hero'
 import { useParallax } from '../../../../composables/home'
 import HomeTypewriter from '../../HomeTypewriter.vue'
+import { useAlbum } from './album'
 
 const {
   t,
   lines,
   choices,
   stage,
-  logButton,
-  logClose,
   inView,
   index,
   advances,
@@ -25,16 +25,24 @@ const {
   closeLog,
   HEAD_SPEED,
   LINE_SPEED,
-} = useHero()
+} = useHero({
+  stage: useTemplateRef('stage'),
+  logButton: useTemplateRef('logButton'),
+  logClose: useTemplateRef('logClose'),
+})
 
 useParallax(stage)
 
 const decades = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+const { vintage, style: albumStyle } = useAlbum()
 </script>
 
 <template>
-  <div ref="stage" class="stage lf" :class="{ 'is-still': !inView }">
+  <div ref="stage" class="stage lf" :style="albumStyle" :class="{ 'is-still': !inView }">
     <div class="quick-menu">
+      <button type="button" class="lf-btn" :aria-pressed="vintage" @click="vintage = !vintage">
+        {{ t.locale === 'en' ? 'Sepia' : '旧相纸' }}
+      </button>
       <button type="button" class="lf-btn" :aria-pressed="auto" @click="auto = !auto">
         {{ t.ui.auto }}
       </button>
@@ -139,11 +147,11 @@ const decades = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 
 <style scoped>
 .lf {
-  --lf-paper: #f3efe6;
-  --lf-card: #fbf9f4;
-  --lf-ink: #1e2421;
+  --lf-paper: var(--adv-c-bg, #f3efe6);
+  --lf-card: var(--adv-c-bg-alt, #fbf9f4);
+  --lf-ink: var(--adv-c-text, #1e2421);
   --lf-mute: #65726c;
-  --lf-sage: #2f5e4e;
+  --lf-sage: var(--adv-c-primary, #2f5e4e);
   --lf-ochre: #b57c2c;
   position: relative;
   display: flex;

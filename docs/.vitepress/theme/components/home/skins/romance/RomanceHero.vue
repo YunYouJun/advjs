@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useHero } from '../../../../composables/hero'
 import { useParallax } from '../../../../composables/home'
 import HomeTypewriter from '../../HomeTypewriter.vue'
@@ -9,8 +10,6 @@ const {
   lines,
   choices,
   stage,
-  logButton,
-  logClose,
   inView,
   index,
   advances,
@@ -26,7 +25,11 @@ const {
   closeLog,
   HEAD_SPEED,
   LINE_SPEED,
-} = useHero()
+} = useHero({
+  stage: useTemplateRef('stage'),
+  logButton: useTemplateRef('logButton'),
+  logClose: useTemplateRef('logClose'),
+})
 
 useParallax(stage)
 
@@ -342,8 +345,8 @@ const TILT = [-2.2, 1.6, -0.8]
   background: var(--rm-note);
   box-shadow: 0 6px 12px -4px rgba(120, 70, 40, 0.28);
   transform: rotate(var(--tilt));
-  animation: note-in 0.5s var(--h-ease) both;
-  animation-delay: calc(var(--n) * 110ms);
+  animation: note-in 360ms var(--h-ease) backwards;
+  animation-delay: calc(var(--n) * 55ms);
   transition: transform 0.25s var(--h-ease);
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { preloadAi, useAiMode } from '../../../../composables/ai-mode'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
@@ -10,11 +10,13 @@ import HomeTypewriter from '../../HomeTypewriter.vue'
 
 defineProps<{ still?: boolean }>()
 
+const emit = defineEmits<{ souvenir: [] }>()
+
 // AI mode draws its own route map and boards; it loads with the rest of the AI chunk.
 const TramAiLayer = defineAsyncComponent(() => import('../../ai/TramAiLayer.vue'))
 
 const t = useHomeCopy()
-const { current, currentId, currentKey, choices, choiceClass, ended, said, typed, instant, auto, trail, next, choose } = usePlayer()
+const { current, currentId, currentKey, stage, choices, choiceClass, ended, said, typed, instant, auto, trail, next, choose } = usePlayer()
 const ai = useAiMode()
 const aiOn = computed(() => !!ai?.on.value)
 
@@ -42,14 +44,7 @@ const route = computed(() => stations.map(st => ({
   passed: trail.value.includes(st.id),
 })))
 
-/** 小云 boards with her first line in a scene and gets off at the next scene. */
-const cast = ref(false)
-watch([current, said], () => {
-  if (current.value?.kind === 'scene')
-    cast.value = false
-  else if (said.value?.speaker)
-    cast.value = true
-})
+const cast = computed(() => stage.value.tachies.小云)
 </script>
 
 <template>
@@ -100,7 +95,7 @@ watch([current, said], () => {
     <TramAiLayer v-if="aiOn" />
 
     <Transition name="sprite">
-      <img v-if="cast" class="sprite" src="https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/tram/xiaoyun-conductor.c261863bc688.webp" alt="" decoding="async">
+      <img v-if="cast || (aiOn && said?.speaker)" class="sprite" :class="{ centered: cast?.position === 'center' }" :style="{ scale: cast?.scale }" src="https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/tram/xiaoyun-conductor.c261863bc688.webp" alt="" decoding="async">
     </Transition>
 
     <Transition name="scene">
@@ -115,10 +110,11 @@ watch([current, said], () => {
 
     <div v-if="choices.length" class="options">
       <button
-        v-for="choice in choices"
+        v-for="(choice, i) in choices"
         :key="`${currentId}-${choice.id}`"
         type="button"
         class="h-sign"
+        :style="{ '--n': i }"
         :class="choiceClass(choice)"
         :disabled="choice.locked"
         @click="choose(choice)"
@@ -133,6 +129,9 @@ watch([current, said], () => {
 
     <div v-if="said" class="h-led-board box" :class="{ 'is-narration': !said.speaker }" @click="next">
       <span v-if="said.speaker" class="h-plate">{{ said.speaker }}</span>
+      <button v-if="!aiOn && current?.data?.lineId" class="voice h-chip" type="button" @click.stop="emit('souvenir')">
+        {{ t.souvenir.tram }} ↗
+      </button>
       <HomeTypewriter
         :key="said.key"
         cadence="default"
@@ -300,9 +299,19 @@ watch([current, said], () => {
   width: auto;
   object-fit: contain;
   object-position: bottom;
+  transform-origin: bottom;
+  transition:
+    right 0.36s var(--h-ease),
+    translate 0.36s var(--h-ease),
+    scale 0.36s var(--h-ease);
   max-width: 55%;
   pointer-events: none;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+}
+
+.sprite.centered {
+  right: 50%;
+  translate: 50% 0;
 }
 
 .sprite-enter-active,
@@ -375,11 +384,8 @@ watch([current, said], () => {
   width: min(100%, 290px);
   gap: 4px;
   padding-inline: 12px;
-  animation: option-in 0.45s var(--h-ease) both;
-}
-
-.options .h-sign:nth-child(2) {
-  animation-delay: 80ms;
+  animation: option-in 280ms var(--h-ease) backwards;
+  animation-delay: calc(var(--n) * 55ms);
 }
 
 .options .h-sign:hover,
@@ -393,6 +399,13 @@ watch([current, said], () => {
   min-height: 112px;
   padding: 26px 20px 16px;
   cursor: pointer;
+}
+
+.voice {
+  position: absolute;
+  right: 16px;
+  top: 0;
+  transform: translateY(-50%);
 }
 
 .box > .h-plate {
@@ -453,6 +466,7 @@ watch([current, said], () => {
 @media (prefers-reduced-motion: reduce) {
   .scene-enter-active,
   .scene-leave-active,
+  .sprite,
   .sprite-enter-active,
   .sprite-leave-active {
     transition: none;

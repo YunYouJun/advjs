@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useHomeCopy } from '../../composables/home'
+import { computed, defineAsyncComponent, ref, useTemplateRef } from 'vue'
+import { useHomeCopy, useInView } from '../../composables/home'
 import HomeRich from './HomeRich.vue'
-import LostAndFoundDemo from './LostAndFoundDemo.vue'
+
+const LostAndFoundDemo = defineAsyncComponent(() => import('./LostAndFoundDemo.vue'))
+const nearExhibit = useInView(useTemplateRef<HTMLElement>('exhibit'), 0, '300px')
+// Once visited, keep the player's choices when scrolling away and back.
+const activated = computed<boolean>(previous => previous || nearExhibit.value)
 
 type Mode = 'game' | 'embed'
 
@@ -70,9 +74,10 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
       </p>
     </header>
 
-    <div class="example">
+    <div ref="exhibit" class="example">
       <h3>{{ t.locale === 'en' ? 'Lost and Found' : '失物招领处' }}</h3>
-      <LostAndFoundDemo />
+      <LostAndFoundDemo v-if="activated" />
+      <div v-else class="exhibit-placeholder" aria-hidden="true" />
       <a class="h-link" href="/resources/showcases">{{ t.locale === 'en' ? 'Visit the exhibition' : '前往互动个展查看更多案例' }} →</a>
     </div>
 
@@ -170,6 +175,11 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 </template>
 
 <style scoped>
+.exhibit-placeholder {
+  aspect-ratio: 45 / 32;
+  margin-block: 54px 104px;
+}
+
 .example {
   max-width: 680px;
   margin: 0 auto 40px;

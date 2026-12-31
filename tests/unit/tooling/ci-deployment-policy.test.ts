@@ -63,6 +63,16 @@ describe('deployment policy', () => {
   it('rejects an unrelated repository before configuring a preview', () => {
     expect(() => pagesPreviewProject('docs', { full_name: 'other/repo' })).toThrow('Preview repository mismatch')
   })
+  it('rebuilds the documentation site when a shared story changes', () => {
+    const project = pagesPreviewProject('docs', { full_name: 'YunYouJun/advjs', id: 300401568, owner: { id: 25154432 } })
+    for (const path of [
+      'demo/shared-stories/stories/observatory/adv/chapters/watch/02-console.adv.md',
+      'demo/shared-stories/stories/compiled/last-tram.json',
+      'demo/shared-stories/observatory.ts',
+    ]) {
+      expect(project.source.config.path_includes.some(pattern => matchesWatchPath(path, pattern)), path).toBe(true)
+    }
+  })
   it('rebuilds the parser when copied story samples or shared CSS inputs change', () => {
     const project = pagesPreviewProject('parser', { full_name: 'YunYouJun/advjs', id: 300401568, owner: { id: 25154432 } })
     for (const path of [
