@@ -199,7 +199,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
   position: relative;
   isolation: isolate;
   display: flex;
-  min-height: max(660px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
   overflow: hidden;
   border-radius: 6px;
   color: var(--sf-ink);
@@ -211,10 +210,22 @@ const pad = (n: number) => String(n).padStart(2, '0')
   box-shadow: inset 0 0 0 1px var(--sf-rule);
 }
 
+@media (min-width: 640px) {
+  .sf {
+    min-height: max(660px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
+  }
+}
+
 @media (min-width: 960px) {
   .sf {
     min-height: 0;
     height: clamp(620px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 32px), 860px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .sf {
+    min-height: 0;
   }
 }
 
@@ -226,6 +237,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
   position: absolute;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -675,11 +687,33 @@ const pad = (n: number) => String(n).padStart(2, '0')
 }
 
 /* Block cursor: waiting for input */
+@media (width < 640px) {
+  .chart {
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .menu {
+    padding: 16px 0;
+  }
+
+  .progress {
+    gap: 4px;
+  }
+
+  .prog-btn {
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
+  }
+}
+
 .caret {
   width: 10px;
   height: 18px;
   background: var(--sf-signal);
   animation: sf-blink 1s steps(1) infinite;
+  animation-play-state: var(--drive, running);
 }
 
 /* Backlog */

@@ -105,6 +105,15 @@ $in: cubic-bezier(0.6, 0, 0.8, 0.3);
   }
 }
 
+@media (max-width: 639px) {
+  @keyframes tram-smear {
+    to {
+      filter: brightness(1.25);
+      transform: scaleX(1.04);
+    }
+  }
+}
+
 @keyframes tram-streak {
   to {
     background-position:

@@ -62,6 +62,20 @@ const EMBED_LINES: Record<PipelineNode, number[]> = {
   target: [5],
 }
 
+function onNodeEnter(node: PipelineNode, event: PointerEvent) {
+  if (event.pointerType === 'mouse')
+    hoveredNode.value = node
+}
+
+function onNodeLeave(event: PointerEvent) {
+  if (event.pointerType === 'mouse')
+    hoveredNode.value = null
+}
+
+function onNodeClick(node: PipelineNode) {
+  hoveredNode.value = hoveredNode.value === node ? null : node
+}
+
 function isLineLit(index: number) {
   if (!hoveredNode.value)
     return false
@@ -151,8 +165,9 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
             <div
               class="node"
               tabindex="0"
-              @pointerenter="hoveredNode = 'source'"
-              @pointerleave="hoveredNode = null"
+              @pointerenter="onNodeEnter('source', $event)"
+              @pointerleave="onNodeLeave($event)"
+              @click="onNodeClick('source')"
               @focus="hoveredNode = 'source'"
               @blur="hoveredNode = null"
             >
@@ -163,8 +178,9 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
             <div
               class="node"
               tabindex="0"
-              @pointerenter="hoveredNode = 'compiler'"
-              @pointerleave="hoveredNode = null"
+              @pointerenter="onNodeEnter('compiler', $event)"
+              @pointerleave="onNodeLeave($event)"
+              @click="onNodeClick('compiler')"
               @focus="hoveredNode = 'compiler'"
               @blur="hoveredNode = null"
             >
@@ -179,8 +195,9 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
         <div
           class="node is-data"
           tabindex="0"
-          @pointerenter="hoveredNode = 'program'"
-          @pointerleave="hoveredNode = null"
+          @pointerenter="onNodeEnter('program', $event)"
+          @pointerleave="onNodeLeave($event)"
+          @click="onNodeClick('program')"
           @focus="hoveredNode = 'program'"
           @blur="hoveredNode = null"
         >
@@ -196,8 +213,9 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
             <div
               class="node"
               tabindex="0"
-              @pointerenter="hoveredNode = 'runtime'"
-              @pointerleave="hoveredNode = null"
+              @pointerenter="onNodeEnter('runtime', $event)"
+              @pointerleave="onNodeLeave($event)"
+              @click="onNodeClick('runtime')"
               @focus="hoveredNode = 'runtime'"
               @blur="hoveredNode = null"
             >
@@ -213,8 +231,9 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
               <div
                 class="node target is-game"
                 tabindex="0"
-                @pointerenter="hoveredNode = 'target'"
-                @pointerleave="hoveredNode = null"
+                @pointerenter="onNodeEnter('target', $event)"
+                @pointerleave="onNodeLeave($event)"
+                @click="onNodeClick('target')"
                 @focus="hoveredNode = 'target'"
                 @blur="hoveredNode = null"
               >
@@ -224,8 +243,9 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
               <div
                 class="node target is-embed"
                 tabindex="0"
-                @pointerenter="hoveredNode = 'target'"
-                @pointerleave="hoveredNode = null"
+                @pointerenter="onNodeEnter('target', $event)"
+                @pointerleave="onNodeLeave($event)"
+                @click="onNodeClick('target')"
                 @focus="hoveredNode = 'target'"
                 @blur="hoveredNode = null"
               >
@@ -524,6 +544,18 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
   display: block;
   padding: 0 22px;
   overflow-x: auto;
+}
+
+@media (max-width: 639px) {
+  .code {
+    padding: 16px 0;
+    font-size: 12.5px;
+  }
+
+  .code code {
+    padding: 0 16px;
+    scrollbar-width: thin;
+  }
 }
 
 .code-line {

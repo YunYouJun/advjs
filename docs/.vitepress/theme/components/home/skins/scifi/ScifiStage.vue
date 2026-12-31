@@ -532,6 +532,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
   height: 16px;
   background: var(--sf-signal);
   animation: sf-blink 1s steps(1) infinite;
+  animation-play-state: var(--drive, running);
 }
 
 .sf :is(a, button):focus-visible {

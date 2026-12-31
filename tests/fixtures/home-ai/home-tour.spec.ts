@@ -300,3 +300,53 @@ test('defers the exhibit and diagram renderer until their content is requested',
   await page.goto('/about/design/design-system.html')
   await expect(page.locator('.mermaid svg').first()).toBeVisible({ timeout: 15_000 })
 })
+
+test('keeps mobile heroes framed, touch targets sized, offscreen animations paused, and keepsakes dismissible', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 375, height: 667 })
+
+  for (const [skin, pitchSelector] of [
+    ['tram', '.stop-btn'],
+    ['romance', '.page-btn'],
+    ['scifi', '.prog-btn'],
+  ] as const) {
+    await page.goto(`/?skin=${skin}`)
+    await expect(page.locator('.adv-home.is-ready')).toHaveAttribute('data-skin', skin)
+
+    const metrics = await page.evaluate((selector) => {
+      const hero = document.querySelector<HTMLElement>('.hero .h-stage')
+      const buttons = [...document.querySelectorAll<HTMLElement>(`.hero .h-stage ${selector}`)].map((el) => {
+        const r = el.getBoundingClientRect()
+        return { width: r.width, height: r.height }
+      })
+      const cursor = document.querySelector<HTMLElement>('#workflow .cursor')
+      return {
+        docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+        heroOverflow: hero ? hero.scrollWidth - hero.clientWidth : -1,
+        buttons,
+        cursorState: cursor ? getComputedStyle(cursor).animationPlayState : null,
+      }
+    }, pitchSelector)
+
+    expect(metrics.docOverflow).toBeLessThanOrEqual(0)
+    expect(metrics.heroOverflow).toBeLessThanOrEqual(1)
+    expect(metrics.buttons.length).toBe(3)
+    for (const btn of metrics.buttons) {
+      expect(btn.width).toBeGreaterThanOrEqual(36)
+      expect(btn.height).toBeGreaterThanOrEqual(36)
+    }
+    if (metrics.cursorState !== null)
+      expect(metrics.cursorState).toBe('paused')
+  }
+
+  // Backdrop tap closes the keepsake dialog cleanly while body taps keep it open.
+  const souvBtn = page.locator('#play button.souvenir')
+  await souvBtn.scrollIntoViewIfNeeded()
+  await souvBtn.click()
+  const dialog = page.locator('dialog.keepsake')
+  await expect(dialog).toBeVisible()
+  await dialog.locator('.keepsake-body').click({ position: { x: 12, y: 12 } })
+  await expect(dialog).toBeVisible()
+  await page.mouse.click(8, 8)
+  await expect(dialog).toBeHidden()
+})

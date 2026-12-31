@@ -99,7 +99,7 @@ onMounted(() => dialog.value?.showModal())
 </script>
 
 <template>
-  <dialog ref="dialog" class="ai-settings" aria-labelledby="ai-settings-title" @cancel.prevent="cancel">
+  <dialog ref="dialog" class="ai-settings" aria-labelledby="ai-settings-title" @cancel.prevent="cancel" @click="event => event.target === dialog && cancel()">
     <form @submit.prevent="submit">
       <h2 id="ai-settings-title" class="title">
         {{ dialogTitle }}
@@ -178,6 +178,8 @@ onMounted(() => dialog.value?.showModal())
   margin: auto;
   width: min(480px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0;
   border: 1px solid var(--vp-c-divider);
   border-radius: 16px;
@@ -245,6 +247,13 @@ form {
   font-size: 14px;
   color: inherit;
   background: var(--vp-c-bg-soft);
+}
+
+@media (max-width: 639px) {
+  .field :is(input, select) {
+    height: 42px;
+    font-size: 16px;
+  }
 }
 
 .field :is(input, select):focus-visible {

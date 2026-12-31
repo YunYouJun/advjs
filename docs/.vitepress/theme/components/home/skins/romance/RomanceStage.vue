@@ -425,6 +425,7 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
   height: 16px;
   fill: var(--rm-rose);
   animation: heart-beat 1.2s ease-in-out infinite;
+  animation-play-state: var(--drive, running);
 }
 
 .rm :is(a, button):focus-visible {
@@ -464,6 +465,13 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
   }
   30% {
     transform: scale(1.25);
+  }
+}
+
+@container (width < 460px) {
+  .options {
+    right: 26%;
+    padding: 0 12px;
   }
 }
 

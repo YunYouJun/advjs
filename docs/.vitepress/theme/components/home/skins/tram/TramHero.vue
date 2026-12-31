@@ -315,7 +315,7 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
   .scenery {
     position: relative;
     flex: none;
-    height: 120px;
+    height: 104px;
     margin-top: 12px;
   }
 
@@ -329,6 +329,19 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
 
   .straps {
     display: none;
+  }
+
+  .destination {
+    height: 40px;
+  }
+
+  .marquee {
+    padding-top: 6px;
+  }
+
+  .marquee span {
+    font-size: 22px;
+    line-height: 28px;
   }
 }
 
@@ -463,7 +476,7 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
     flex: none;
     justify-content: flex-start;
     gap: 8px;
-    padding: 8px 0 32px;
+    padding: 10px 0 24px;
   }
 
   .ui-mid .h-sign {
@@ -635,6 +648,18 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
 @media (min-width: 640px) {
   .stop-label {
     display: inline;
+  }
+}
+
+@media (width < 640px) {
+  .stops {
+    gap: 4px;
+  }
+
+  .stop-btn {
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
   }
 }
 

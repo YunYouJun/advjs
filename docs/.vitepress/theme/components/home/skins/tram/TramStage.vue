@@ -23,10 +23,10 @@ const aiOn = computed(() => !!ai?.on.value)
 // The route map: anchors laid out as a tram line that forks after 钟楼.
 const STOPS: Record<string, { x: number, y: number }> = {
   start: { x: 8, y: 26 },
-  bookshop: { x: 32, y: 26 },
-  clock: { x: 56, y: 26 },
-  sea: { x: 82, y: 13 },
-  observatory: { x: 82, y: 41 },
+  bookshop: { x: 30, y: 26 },
+  clock: { x: 52, y: 26 },
+  sea: { x: 78, y: 13 },
+  observatory: { x: 78, y: 41 },
 }
 
 const route = computed(() => stations.map(st => ({
@@ -44,7 +44,7 @@ const cast = computed(() => stage.value.tachies.小云)
   <div class="screen h-car" :class="{ 'is-still': still }">
     <div v-if="!aiOn" class="route-map" aria-hidden="true">
       <svg class="route-line" viewBox="0 0 100 56" preserveAspectRatio="none">
-        <path d="M8 26 H58 C 66 26, 66 13, 74 13 H82 M58 26 C 66 26, 66 41, 74 41 H82" vector-effect="non-scaling-stroke" />
+        <path d="M8 26 H54 C 62 26, 62 13, 70 13 H78 M54 26 C 62 26, 62 41, 70 41 H78" vector-effect="non-scaling-stroke" />
       </svg>
       <template v-for="stop in route" :key="stop.id">
         <i
@@ -145,6 +145,7 @@ const cast = computed(() => stage.value.tachies.小云)
   box-sizing: border-box;
   height: 100%;
   padding: 14px;
+  container-type: inline-size;
 }
 
 @media (min-width: 640px) {
@@ -457,6 +458,25 @@ const cast = computed(() => stage.value.tachies.小云)
 
   .stop {
     transition: none;
+  }
+}
+
+@container (width < 460px) {
+  .route-map {
+    overflow: hidden;
+  }
+
+  .stop-name {
+    font-size: 11px;
+  }
+
+  .stop-name.is-branch {
+    margin: -8px 0 0 9px;
+  }
+
+  .options {
+    right: 28%;
+    padding: 0 8px 0 14px;
   }
 }
 

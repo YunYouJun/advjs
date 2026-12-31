@@ -170,7 +170,6 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  min-height: max(660px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
   padding: 16px;
   box-sizing: border-box;
   overflow: hidden;
@@ -180,11 +179,23 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
   background: var(--bk-desk);
 }
 
+@media (min-width: 640px) {
+  .bk {
+    min-height: max(660px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
+  }
+}
+
 @media (min-width: 960px) {
   .bk {
     min-height: 0;
     height: clamp(620px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 32px), 860px);
     padding: 28px 32px 32px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .bk {
+    min-height: 0;
   }
 }
 
@@ -361,6 +372,18 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
   }
 }
 
+@media (width < 640px) {
+  .pitch-dots {
+    gap: 4px;
+  }
+
+  .pitch-dot {
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
+  }
+}
+
 .folio {
   position: absolute;
   bottom: 14px;
@@ -459,7 +482,9 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
   border-radius: 0 0 6px 0;
   background: linear-gradient(135deg, transparent 50%, #e8dcc2 50%);
   box-shadow: -2px -2px 0 -1px rgba(60, 47, 34, 0.12);
+  transform-origin: bottom right;
   animation: curl 1.4s ease-in-out infinite alternate;
+  animation-play-state: var(--drive, running);
 }
 
 /* Bookmarks */
@@ -571,8 +596,7 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
 
 @keyframes curl {
   to {
-    width: 34px;
-    height: 34px;
+    transform: scale(1.22);
   }
 }
 

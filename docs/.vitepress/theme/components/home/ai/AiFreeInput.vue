@@ -92,4 +92,15 @@ function onSubmit() {
   opacity: 0.5;
   cursor: default;
 }
+
+@media (max-width: 639px) {
+  .ai-free-input input {
+    height: 38px;
+    font-size: 16px;
+  }
+
+  .ai-free-input button {
+    height: 38px;
+  }
+}
 </style>

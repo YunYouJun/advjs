@@ -230,6 +230,13 @@ const total = capabilities.length
   text-underline-offset: 2px;
 }
 
+@media (max-width: 639px) {
+  .item-example {
+    min-height: 36px;
+    padding: 4px 2px;
+  }
+}
+
 .item-name {
   grid-column: 1;
   font-size: 15px;

@@ -682,6 +682,17 @@ function closeJournal() {
   }
 }
 
+@container (width < 420px) {
+  .margin {
+    gap: 6px 10px;
+  }
+
+  .seal {
+    width: 34px;
+    height: 34px;
+  }
+}
+
 @container (width < 560px) {
   .chart:has(~ .options) {
     display: none;

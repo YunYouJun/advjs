@@ -275,7 +275,9 @@ const page = computed(() => history.value.length + 1)
   height: 26px;
   border-radius: 0 0 10px 0;
   background: linear-gradient(135deg, transparent 50%, #e8dcc2 50%);
+  transform-origin: bottom right;
   animation: curl 1.4s ease-in-out infinite alternate;
+  animation-play-state: var(--drive, running);
 }
 
 .bk :is(a, button):focus-visible {
@@ -285,8 +287,7 @@ const page = computed(() => history.value.length + 1)
 
 @keyframes curl {
   to {
-    width: 32px;
-    height: 32px;
+    transform: scale(1.22);
   }
 }
 

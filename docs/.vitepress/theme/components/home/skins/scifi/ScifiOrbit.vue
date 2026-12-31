@@ -72,9 +72,11 @@ onBeforeUnmount(() => view?.dispose())
 
 <style scoped>
 canvas {
+  display: block;
   width: 100%;
   height: min(46svh, 300px);
   border-radius: 10px;
+  touch-action: none;
   background: radial-gradient(ellipse at 35% 30%, #193649, #060c16);
 }
 </style>

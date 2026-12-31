@@ -89,8 +89,12 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
   box-sizing: border-box;
   max-width: calc(var(--h-max) + var(--h-gutter) * 2);
   margin: 0 auto;
-  padding: 104px var(--h-gutter) 0;
+  padding: 72px var(--h-gutter) 0;
   scroll-margin-top: var(--vp-nav-height);
+
+  @media (min-width: 640px) {
+    padding-top: 104px;
+  }
 
   @media (min-width: 960px) {
     padding-top: 152px;
@@ -99,7 +103,11 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
 
 .adv-home .h-head {
   max-width: 38rem;
-  margin-bottom: 44px;
+  margin-bottom: 28px;
+
+  @media (min-width: 640px) {
+    margin-bottom: 44px;
+  }
 }
 
 // The section's anchor, written the way .adv.md writes one.
@@ -356,6 +364,7 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
   filter: drop-shadow(0 0 6px rgba(34, 255, 233, 0.8));
   transform: rotate(45deg);
   animation: h-bob 0.9s ease-in-out infinite alternate;
+  animation-play-state: var(--drive, running);
 }
 
 // Quiet control inside a stage (自动 / 记录)
@@ -465,6 +474,10 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
     &:focus-visible {
       outline: 2px solid var(--vp-c-brand-1);
       outline-offset: -2px;
+    }
+
+    @media (max-width: 639px) {
+      height: 36px;
     }
   }
 

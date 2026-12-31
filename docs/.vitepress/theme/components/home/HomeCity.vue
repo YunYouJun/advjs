@@ -15,7 +15,7 @@ const round = (n: number) => Math.round(n * 10) / 10
 const lamps = Array.from({ length: 7 }, () => ({
   left: round(rand() * 50),
   top: `${round(54 + rand() * 18)}%`,
-  size: `${Math.round(14 + rand() * 30)}px`,
+  size: `${Math.round(24 + rand() * 44)}px`,
   color: rand() < 0.6 ? 'rgba(255, 177, 59, 0.55)' : 'rgba(170, 205, 255, 0.45)',
 })).flatMap(lamp => [lamp, { ...lamp, left: lamp.left + 50 }].map(l => ({ ...l, left: `${l.left}%` })))
 </script>
@@ -24,7 +24,7 @@ const lamps = Array.from({ length: 7 }, () => ({
   <div class="city" :style="{ '--pace': `${pace}s` }" aria-hidden="true">
     <img class="panorama" src="https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/tram/midnight-bay.751a3236bef3.webp" alt="">
     <div class="track lamps">
-      <i v-for="(l, i) in lamps" :key="i" :style="{ left: l.left, top: l.top, width: l.size, height: l.size, background: l.color }" />
+      <i v-for="(l, i) in lamps" :key="i" :style="{ left: l.left, top: l.top, width: l.size, height: l.size, background: `radial-gradient(circle, ${l.color} 0%, transparent 72%)` }" />
     </div>
   </div>
 </template>
@@ -39,19 +39,24 @@ const lamps = Array.from({ length: 7 }, () => ({
 
 .panorama {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  left: 0;
+  width: 118%;
+  max-width: none;
   height: 100%;
   object-fit: cover;
-  object-position: 12% 45%;
+  object-position: left 45%;
+  will-change: transform;
   animation: coast var(--pace) ease-in-out infinite alternate;
   animation-play-state: var(--drive, running);
 }
 
 @keyframes coast {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
   to {
-    object-position: 91% 45%;
-    transform: scale(1.06);
+    transform: translate3d(-14%, 0, 0) scale(1.04);
   }
 }
 
@@ -61,6 +66,7 @@ const lamps = Array.from({ length: 7 }, () => ({
   bottom: 0;
   display: flex;
   width: max(200%, 1600px);
+  will-change: transform;
   animation: drive var(--pace) linear infinite;
   animation-play-state: var(--drive, running);
 }
@@ -75,7 +81,6 @@ const lamps = Array.from({ length: 7 }, () => ({
 .track.lamps i {
   position: absolute;
   border-radius: 50%;
-  filter: blur(7px);
 }
 
 @keyframes drive {

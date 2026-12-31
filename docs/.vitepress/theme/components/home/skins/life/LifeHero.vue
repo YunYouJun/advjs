@@ -176,7 +176,6 @@ const { vintage, style: albumStyle } = useAlbum()
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: max(620px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
   padding: 20px;
   box-sizing: border-box;
   overflow: hidden;
@@ -186,6 +185,18 @@ const { vintage, style: albumStyle } = useAlbum()
     url('https://yunlefun-assets-prod-1325586649.cos.ap-shanghai.myqcloud.com/games/advjs-home/v1/life/courtyard.845403013fd7.webp')
     center 73% / cover;
   border: 1px solid rgba(47, 94, 78, 0.2);
+}
+
+@media (min-width: 640px) {
+  .lf {
+    min-height: max(620px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .lf {
+    min-height: 0;
+  }
 }
 
 .quick-menu {
@@ -408,9 +419,25 @@ const { vintage, style: albumStyle } = useAlbum()
   }
 }
 
+@media (width < 640px) {
+  .pitch-tabs {
+    gap: 4px;
+  }
+
+  .pitch-tab {
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
+  }
+
+  .menu-item {
+    padding: 10px 12px;
+  }
+}
+
 .next {
-  width: 32px;
-  height: 24px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
   border: 0;
@@ -461,8 +488,8 @@ const { vintage, style: albumStyle } = useAlbum()
 
 @media (width < 760px) {
   .lf {
-    padding: min(54vw, 270px) 12px 12px;
-    background-size: auto min(60vw, 315px);
+    padding: min(44vw, 200px) 12px 12px;
+    background-size: auto min(50vw, 240px);
     background-position: center top;
     background-repeat: no-repeat;
     justify-content: flex-end;

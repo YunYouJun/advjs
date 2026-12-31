@@ -161,7 +161,6 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
   position: relative;
   isolation: isolate;
   display: flex;
-  min-height: max(660px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
   overflow: hidden;
   border-radius: 4px;
   font-family: var(--h-story);
@@ -173,10 +172,22 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
     inset 0 0 0 7px rgba(42, 31, 22, 0.6);
 }
 
+@media (min-width: 640px) {
+  .ft {
+    min-height: max(660px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
+  }
+}
+
 @media (min-width: 960px) {
   .ft {
     min-height: 0;
     height: clamp(620px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 32px), 860px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .ft {
+    min-height: 0;
   }
 }
 
@@ -505,6 +516,7 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
   font-size: 18px;
   color: var(--ft-rubric);
   animation: quill 1.4s ease-in-out infinite alternate;
+  animation-play-state: var(--drive, running);
 }
 
 /* Backlog */
@@ -590,6 +602,26 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
   .post,
   .quill {
     animation: none;
+  }
+}
+
+@media (width < 640px) {
+  .ui {
+    padding: 16px;
+  }
+
+  .signposts {
+    padding: 16px 0;
+  }
+
+  .leaves {
+    gap: 4px;
+  }
+
+  .leaf-btn {
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
   }
 }
 

@@ -488,6 +488,18 @@ pre {
   overflow-wrap: anywhere;
 }
 
+@media (max-width: 639px) {
+  .brass button,
+  .replay {
+    min-height: 36px;
+  }
+
+  .line {
+    font-size: 15.5px;
+    line-height: 1.75;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .compare i::after {
     transition: none;

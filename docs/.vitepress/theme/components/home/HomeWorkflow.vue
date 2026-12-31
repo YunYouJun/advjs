@@ -189,7 +189,7 @@ async function copy() {
         </li>
       </ol>
 
-      <div class="terminal h-ink">
+      <div class="terminal h-ink" :class="{ 'is-still': !inView }">
         <div class="terminal-bar">
           <span class="cwd">~/last-tram</span>
           <button type="button" class="copy" @click="copy">
@@ -412,6 +412,14 @@ async function copy() {
   line-height: 1.7;
 }
 
+@media (max-width: 639px) {
+  .terminal-body {
+    min-height: 220px;
+    padding: 16px;
+    font-size: 13px;
+  }
+}
+
 .term-line {
   display: flex;
   flex-wrap: wrap;
@@ -476,6 +484,10 @@ async function copy() {
   vertical-align: middle;
   background: var(--h-cyan);
   animation: blink 1.1s steps(1) infinite;
+}
+
+.terminal.is-still .cursor {
+  animation-play-state: paused;
 }
 
 /* Agents */

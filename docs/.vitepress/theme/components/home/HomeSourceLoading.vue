@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useHomeCopy } from '../../composables/home'
 
-defineProps<{ failed: boolean }>()
+withDefaults(defineProps<{ failed: boolean, active?: boolean }>(), { active: true })
 defineEmits<{ retry: [] }>()
 const t = useHomeCopy()
 </script>
 
 <template>
-  <div class="loading" role="status">
+  <div class="loading" :class="{ 'is-paused': !active }" role="status">
     <button v-if="failed" type="button" class="h-link" @click="$emit('retry')">
       {{ t.script.retrySource }}
     </button>
@@ -35,6 +35,10 @@ const t = useHomeCopy()
     border-radius: 50%;
     vertical-align: middle;
     animation: spin 0.8s linear infinite;
+  }
+
+  .loading.is-paused span::before {
+    animation-play-state: paused;
   }
 }
 

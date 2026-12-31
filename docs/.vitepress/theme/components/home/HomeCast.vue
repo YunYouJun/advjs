@@ -202,6 +202,14 @@ const cast = computed(() => {
   box-shadow: 0 0 0 1px rgba(160, 190, 240, 0.12);
 }
 
+@media (max-width: 639px) {
+  .term {
+    padding: 12px;
+    font-size: 11.5px;
+    scrollbar-width: thin;
+  }
+}
+
 .term-line {
   white-space: pre;
 }
@@ -405,6 +413,12 @@ const cast = computed(() => {
   gap: 4px 24px;
   margin: 14px 0 0;
   font-size: 15px;
+}
+
+@media (max-width: 767px) {
+  .cue-name::before {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

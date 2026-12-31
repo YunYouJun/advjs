@@ -411,7 +411,7 @@ const stateJson = computed(() => {
             </template>
           </nav>
           <HomeImplementation v-if="loadSource" :key="shownFile" :load="loadSource" :path="shownFile!" :aria-label="shownFile" />
-          <HomeSourceLoading v-else-if="!sourceTokens && !aiRun" :failed="sourceFailed" @retry="loadTokens" />
+          <HomeSourceLoading v-else-if="!sourceTokens && !aiRun" :active="nearDemo" :failed="sourceFailed" @retry="loadTokens" />
           <div v-else :key="`${story.id}/${shownFile}`" ref="codeEl" class="code" :aria-label="`${t.script.source}: ${shownFile}`">
             <component
               :is="line.starts ? 'button' : 'div'"
@@ -731,6 +731,13 @@ const stateJson = computed(() => {
   cursor: pointer;
 }
 
+@media (max-width: 639px) {
+  .follow {
+    min-height: 32px;
+    padding: 4px 12px;
+  }
+}
+
 @media (max-width: 560px) {
   .player :deep(.h-seg > button) {
     padding-inline: 10px;
@@ -808,6 +815,11 @@ const stateJson = computed(() => {
 
 /* On phones the tree is a strip of files; folders give way to their files */
 @media (max-width: 639px) {
+  .row {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+
   .row.is-dir {
     display: none;
   }
@@ -1100,7 +1112,7 @@ const stateJson = computed(() => {
 .screen-slot,
 .json {
   box-sizing: border-box;
-  height: 480px;
+  height: clamp(440px, 64svh, 520px);
   animation: panel-in 150ms ease;
 }
 

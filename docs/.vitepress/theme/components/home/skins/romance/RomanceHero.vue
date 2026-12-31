@@ -169,7 +169,6 @@ const TILT = [-2.2, 1.6, -0.8]
   position: relative;
   isolation: isolate;
   display: flex;
-  min-height: max(660px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
   overflow: hidden;
   border-radius: 24px;
   font-family: var(--rm-round);
@@ -177,10 +176,22 @@ const TILT = [-2.2, 1.6, -0.8]
   background: #f3dfca;
 }
 
+@media (min-width: 640px) {
+  .rm {
+    min-height: max(660px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 24px));
+  }
+}
+
 @media (min-width: 960px) {
   .rm {
     min-height: 0;
     height: clamp(620px, calc(100svh - var(--vp-nav-height) - var(--h-switcher) - 32px), 860px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .rm {
+    min-height: 0;
   }
 }
 
@@ -547,6 +558,7 @@ const TILT = [-2.2, 1.6, -0.8]
   height: 18px;
   fill: var(--rm-rose);
   animation: heart-beat 1.2s ease-in-out infinite;
+  animation-play-state: var(--drive, running);
 }
 
 /* Backlog */
@@ -645,13 +657,41 @@ const TILT = [-2.2, 1.6, -0.8]
   }
 }
 
+@media (640px <= width < 960px) {
+  .librarian {
+    left: clamp(94%, 42vw, 520px);
+    width: min(44vw, 480px);
+  }
+}
+
 @media (width < 640px) {
+  .notes {
+    width: min(58%, 215px);
+    gap: 10px;
+    padding: 14px 0 16px;
+  }
+
+  .librarian {
+    left: 92%;
+    width: min(42vw, 175px);
+  }
+
   .note {
     padding: 12px 10px;
   }
 
   .note-sub {
     display: none;
+  }
+
+  .pages {
+    gap: 4px;
+  }
+
+  .page-btn {
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
   }
 }
 

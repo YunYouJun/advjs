@@ -48,20 +48,22 @@ onBeforeUnmount(close)
     <span class="i-ri-bookmark-line" aria-hidden="true" />
     {{ t.souvenir[skin] }} ↗
   </button>
-  <dialog ref="dialog" class="keepsake" :aria-label="t.souvenir[skin]" @close="close">
-    <header>
-      <b>{{ t.souvenir[skin] }}</b>
-      <button type="button" autofocus :aria-label="t.script.close" @click="dialog?.close()">
-        <span class="i-ri-close-line" aria-hidden="true" />
+  <dialog ref="dialog" class="keepsake" :aria-label="t.souvenir[skin]" @close="close" @click="event => event.target === dialog && dialog?.close()">
+    <div class="keepsake-body">
+      <header>
+        <b>{{ t.souvenir[skin] }}</b>
+        <button type="button" autofocus :aria-label="t.script.close" @click="dialog?.close()">
+          <span class="i-ri-close-line" aria-hidden="true" />
+        </button>
+      </header>
+      <component :is="panel" v-if="panel" />
+      <button v-else-if="failed" type="button" @click="open">
+        {{ t.souvenir.retry }}
       </button>
-    </header>
-    <component :is="panel" v-if="panel" />
-    <button v-else-if="failed" type="button" @click="open">
-      {{ t.souvenir.retry }}
-    </button>
-    <p v-else role="status">
-      {{ t.souvenir.loading }}
-    </p>
+      <p v-else role="status">
+        {{ t.souvenir.loading }}
+      </p>
+    </div>
   </dialog>
 </template>
 
@@ -85,12 +87,18 @@ onBeforeUnmount(close)
   width: min(480px, 92vw);
   max-height: 85svh;
   margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--vp-c-divider);
   border-radius: 16px;
-  padding: 20px;
+  padding: 0;
   color: var(--vp-c-text-1);
   background: var(--vp-c-bg);
   font: 15px/1.65 var(--h-system);
+}
+
+.keepsake-body {
+  padding: 20px;
 }
 
 .keepsake::backdrop {
@@ -99,6 +107,13 @@ onBeforeUnmount(close)
 .keepsake header {
   justify-content: space-between;
   margin-bottom: 12px;
+}
+.keepsake header button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
 }
 .keepsake header span {
   display: block;
