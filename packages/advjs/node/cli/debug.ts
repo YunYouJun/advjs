@@ -50,6 +50,34 @@ export function installDebugCommand(cli: Argv) {
         },
       )
       .command(
+        'routes [project]',
+        t('debug.routes_desc'),
+        y => y
+          .positional('project', { type: 'string', describe: t('debug.routes_root') })
+          .option('cases', { type: 'string', describe: t('debug.routes_cases') })
+          .option('baseline', { type: 'string', describe: t('debug.routes_baseline') })
+          .option('max-routes', { type: 'number', conflicts: 'cases', describe: t('debug.routes_limit') })
+          .option('max-steps', { type: 'number', conflicts: 'cases', describe: t('debug.routes_steps') })
+          .option('strict-coverage', { type: 'boolean', describe: t('debug.routes_strict') })
+          .option('format', { type: 'string', choices: ['text', 'json'] as const, default: 'text' as const, describe: t('debug.coverage_format_desc') })
+          .strict()
+          .help(),
+        async (argv) => {
+          const { analyzeProjectRoutes, formatProjectRoutes } = await import('../commands/routes')
+          const report = await analyzeProjectRoutes({
+            root: argv.project,
+            cases: argv.cases,
+            baseline: argv.baseline,
+            maxRoutes: argv.maxRoutes,
+            maxSteps: argv.maxSteps,
+            strictCoverage: argv.strictCoverage,
+          })
+          console.log(argv.format === 'json' ? JSON.stringify(report, null, 2) : formatProjectRoutes(report))
+          if (!report.ok)
+            process.exitCode = 1
+        },
+      )
+      .command(
         'coverage [script]',
         t('debug.coverage_desc'),
         y => y

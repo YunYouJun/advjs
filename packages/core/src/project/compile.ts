@@ -12,7 +12,7 @@ import type {
   AdvProjectSourceMap,
   JsonObject,
 } from '@advjs/types'
-import type { MarkdownCompiler, MarkdownResourceCatalog } from '../compiler'
+import type { CompileSourceLocation, MarkdownCompiler, MarkdownResourceCatalog } from '../compiler'
 import {
   CharacterAvatarsSchema,
   CharacterVisualSchema,
@@ -28,6 +28,21 @@ import { validateGameExtras } from '../extras/validate'
 import { parseGameSettings } from '../player-settings'
 import { validateProjectAudio } from './audio'
 import { collectProjectFlowChapters } from './flow'
+
+function projectNodeSources(sourceMap: Record<string, CompileSourceLocation> = {}): AdvProjectSourceMap['nodes'] {
+  return Object.fromEntries(Object.entries(sourceMap).flatMap(([address, location]) => {
+    const { file, line, column, endLine, endColumn, synthetic } = location
+    if (!file)
+      return []
+    return [[address, {
+      path: file,
+      line,
+      column,
+      ...(endLine === undefined ? {} : { endLine, endColumn }),
+      ...(synthetic ? { synthetic } : {}),
+    }]]
+  }))
+}
 
 const PROJECT_SCHEMA_VERSION = 1 as const
 const WINDOWS_DRIVE_RE = /^[a-z]:[\\/]/iu
@@ -1056,7 +1071,7 @@ export async function compileProject(
       staticAnalysis: options.staticAnalysis ? { variables: isRecord(gameConfig.variables) ? gameConfig.variables as JsonObject : undefined } : undefined,
     }, options.markdownCompiler)
     program = compiled.program
-    sourceMap.nodes = Object.fromEntries(Object.entries(compiled.sourceMap ?? {}).flatMap(([address, location]) => location.file ? [[address, { path: location.file, line: location.line, column: location.column, ...(location.endLine === undefined ? {} : { endLine: location.endLine, endColumn: location.endColumn }) }]] : []))
+    sourceMap.nodes = projectNodeSources(compiled.sourceMap)
     diagnostics.push(...compiled.diagnostics.map((diagnostic): AdvProjectDiagnostic => ({
       code: diagnostic.code,
       severity: diagnostic.severity,
@@ -1082,7 +1097,7 @@ export async function compileProject(
       staticAnalysis: options.staticAnalysis ? { variables: isRecord(gameConfig.variables) ? gameConfig.variables as JsonObject : undefined } : undefined,
     })
     program = compiled.program
-    sourceMap.nodes = Object.fromEntries(Object.entries(compiled.sourceMap ?? {}).flatMap(([address, location]) => location.file ? [[address, { path: location.file, line: location.line, column: location.column, ...(location.endLine === undefined ? {} : { endLine: location.endLine, endColumn: location.endColumn }) }]] : []))
+    sourceMap.nodes = projectNodeSources(compiled.sourceMap)
     diagnostics.push(...compiled.diagnostics.map(diagnostic => ({
       code: diagnostic.code,
       severity: diagnostic.severity,

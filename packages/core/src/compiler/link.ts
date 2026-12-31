@@ -256,7 +256,7 @@ export async function linkChapters(input: RuntimeProgramInput, hashProgram = has
 
     for (const [nodeId, nodeInput] of nodeInputs.get(chapterId) ?? []) {
       const node = chapter.nodes[nodeId]
-      // Locations contain only strings and numbers. Snapshot them now, while
+      // Locations contain only scalar fields. Snapshot them now, while
       // visiting each node, before control returns to the editor.
       if (nodeInput.source)
         sourceMap[`${chapterId}#${nodeId}`] = { ...nodeInput.source }

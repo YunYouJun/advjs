@@ -123,6 +123,33 @@ async function openSave(snapshot: unknown, released: RuntimeProgram, current: Ru
 
 缺少旧版 Program 时，单凭快照无法确认哈希变化的原因。请保留旧档并找回发行产物。剧情、目标地址、动作或插件参数发生变化时，转换器会拒绝迁移。不要手工覆盖快照哈希。
 
+### 发行后的剧情修订 {#released-story}
+
+普通 `restore` 仍要求作品和程序哈希匹配。为每个兼容版本保留实际发行的 Program、从旧哈希到新哈希的规则和旧版车票。只在玩家打开旧档时按需加载。两个迁移接口都返回 `{ backup, migrated }`，存储仍由宿主控制。
+
+- `migrateStoryText(snapshot, previous, current)` 适用于作者已核准的对白、旁白和选项展示文字修订。修改选项目标、条件、动作、插件、标识或剧本结构时会拒绝迁移。包含词条区间的文案请先核对上面的换行迁移规则。
+- `restartStorySnapshot(snapshot, previous, current, rule, plugins)` 适用于结构变更。先展示将要重启的位置与会丢失的本站历史，得到玩家确认后再执行。旧活动仍在等待时应保留原档。新程序会从作者指定的锚点开始，重新执行场景逻辑，清空旧舞台和回退历史。
+
+```ts
+import type { StoryRestartRule } from '@advjs/core/compiler'
+
+// 哈希由发行时的兼容清单给出。这里只展示规则的数据形状。
+const rule: StoryRestartRule = {
+  fromHash: previousReleaseHash,
+  toHash: currentReleaseHash,
+  fromChapter: 'tram',
+  anchor: { chapterId: 'tram', nodeId: 'bookshop' },
+  transfer: { oldName: 'passenger', visits: 'count' },
+  types: { passenger: 'string', count: 'number' },
+  optional: ['visits'],
+  defaults: { count: 0 },
+}
+```
+
+`transfer` 的键是旧变量名，值是目标变量名。上例要求旧档里有字符串 `oldName`。只有 `visits` 允许缺省，目标 `count` 缺省为 0。每个目标变量都要用 `types` 声明类型，或提供可用于推断类型的默认值。两者都缺少时，迁移会终止并保留旧档。未列出的变量不会从旧档带入。跨章记忆若依赖已访问节点或 CG，须在重启前转成明确的业务字段。
+
+先在目标 Runtime 恢复并检查结果，写入新槽、读回校验后再切换活动槽。写入失败时保留原档，并允许导出。可参考[《星海来信》](../demos#star-letter)的 `demo/star-letter/upgrades.ts` 与 `wallet.ts`。示例用 Web Locks 串行化提交，用 IndexedDB 事务核对槽位修订号。单独的浏览器存储适配器只负责单槽的索引和正文，不会代替宿主决定分支策略。
+
 ## Storage adapter
 
 存储不属于状态转移核心。浏览器和 Node 实现同一个接口：

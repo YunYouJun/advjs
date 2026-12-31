@@ -1,0 +1,20 @@
+[
+  {
+    "name": "书店",
+    "verifySaves": true,
+    "steps": [{ "label": "在旧书店下车" }],
+    "expect": { "end": "tram#node-10" }
+  },
+  {
+    "name": "海边",
+    "verifySaves": true,
+    "steps": [{ "choiceId": "choice-2" }, { "choiceId": "choice-1" }],
+    "expect": { "end": "clock#node-6" }
+  },
+  {
+    "name": "天文台",
+    "verifySaves": true,
+    "steps": [{ "choiceId": "choice-2" }, { "choiceId": "choice-2" }],
+    "expect": { "end": "clock#node-10" }
+  }
+]

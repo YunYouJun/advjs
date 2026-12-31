@@ -3,12 +3,14 @@ import type { StoryNodeDiffStatus } from '@advjs/core'
 import type { ToolbarDropdown } from '@advjs/gui/components/toolbar/types'
 import type { Position } from '@vue-flow/core'
 import type { ProjectFlowViewNode } from '../../../utils/project-flow-view'
+import type { CoverageMark } from '../../../utils/story-coverage'
 import AGUITag from '@advjs/gui/client/components/tag/AGUITag.vue'
 import AGUIButton from '@advjs/gui/components/button/AGUIButton.vue'
 import AGUIIconButton from '@advjs/gui/components/button/AGUIIconButton.vue'
 import AGUIDropdownMenu from '@advjs/gui/components/dropdown-menu/AGUIDropdownMenu.vue'
 import { Handle } from '@vue-flow/core'
 import { computed } from 'vue'
+import { coverageLabel } from '../../../utils/story-coverage'
 import { STORY_NODE_META, storyNodeIcon } from '../../../utils/story-node-icons'
 import { canQuickEditStoryNode } from '../../../utils/story-quick-edit'
 
@@ -20,6 +22,7 @@ const props = defineProps<{
   busy: boolean
   active?: boolean
   diffStatus?: StoryNodeDiffStatus
+  coverage?: CoverageMark
   canPlaytest?: boolean
   playtestReason?: string
 }>()
@@ -120,6 +123,9 @@ const actionMenu = computed<ToolbarDropdown>(() => ({
     </div>
     <div class="node-state" :data-state="data.reachability">
       <span v-if="!data.overflow">{{ reachability }}</span>
+      <span v-if="coverage" class="node-coverage" :data-flow-coverage="coverage" :title="coverageLabel(coverage, zh)" role="img" :aria-label="coverageLabel(coverage, zh)">
+        <i :class="coverage === 'hit' ? 'i-ri-check-line' : 'i-ri-checkbox-blank-circle-line'" aria-hidden="true" />
+      </span>
       <span v-if="data.conditional && !data.overflow">{{ zh ? '有条件' : 'Conditional' }}</span>
       <span v-if="data.overflow">{{ zh ? '展开明细选择准确目标' : 'Open details to choose a destination' }}</span>
       <span v-else-if="data.portal">{{ zh ? '其他区块' : 'Other block' }}</span>
@@ -156,6 +162,14 @@ const actionMenu = computed<ToolbarDropdown>(() => ({
 .project-flow-node.is-playing {
   border-color: var(--agui-c-primary);
   box-shadow: inset 2px 0 0 var(--agui-c-primary);
+}
+.node-coverage {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+}
+.node-coverage[data-flow-coverage='hit'] {
+  color: var(--agui-c-success-text);
 }
 .node-playing {
   padding: 0 4px;

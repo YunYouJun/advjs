@@ -518,11 +518,7 @@ adv context --chapter 2
 
 ## `adv debug`
 
-剧本分支分析工具，纯静态解析 AST，无需运行播放。
-
-```bash
-adv debug <subcommand> <script.adv.md> [options]
-```
+用 `branches` 和 `coverage` 静态分析剧本。用 `routes` 在无界面 Runtime 中执行路线，核对选项、结局和读档后的下一步。
 
 ### `adv debug branches`
 
@@ -609,6 +605,37 @@ Dead options     : 0
 - `distinctPaths` —— 从 START 到终点的无环路径数（环会被剪枝；超大分支超过 5000 上限时 `pathsTruncated: true`）
 - `orphanScenes` —— 被卡在 `choices` 节点之后、无任何选项指向的孤立场景
 - `deadOptions` —— 选择后无后续节点的死选项
+
+### `adv debug routes` {#debug-routes}
+
+在仓库根目录用《末班电车》试跑三条路线。已安装 CLI 时可用 `adv` 代替下面的 `node packages/advjs/bin/adv.mjs`。
+
+```bash
+project=demo/shared-stories/stories/last-tram
+node packages/advjs/bin/adv.mjs debug routes "$project" \
+  --cases demo/shared-stories/routes/last-tram.json \
+  --strict-coverage --format json > tram-report.json
+node packages/advjs/bin/adv.mjs debug routes "$project" \
+  --baseline tram-report.json --strict-coverage
+```
+
+`--cases` 接受 JSON 路线数组，也可以直接重放上一次生成的 JSON 报告。每个用例有唯一的 `name`。下面的用例验证选择钟楼后前往天文台的结局。地址或断言不匹配时，命令会失败并报告用例和剧情位置。
+
+```json
+[
+  {
+    "name": "天文台",
+    "verifySaves": true,
+    "steps": [{ "choiceId": "choice-2" }, { "choiceId": "choice-2" }],
+    "expect": { "end": "clock#node-10" }
+  }
+]
+```
+
+- 每步用 `choiceId` 或唯一的可见 `label` 指定选项。活动使用 `{ "activity": "observatory/calibrate", "result": 7 }` 这样的结果样本。`verifySaves` 会在停顿点读回快照，比较恢复后执行下一步的结果。可用 `expect.variables` 核对关键变量。
+- 省略 `--cases` 时自动探索。默认最多 32 条路线，每条 512 步，同一地址每条路线最多访问 4 次。`--max-routes` 和 `--max-steps` 可调整前两项。遇到没有样本的活动或到达上限时，检查 `interrupted` 和 `omitted`。
+- `--format json` 记录实际到达的节点、选项和显式结局。合成的兜底结局单列在 `syntheticEnds`。未命中项区分尚未测试、已观察到锁定、静态不可达和无法判断。有限次探索不能证明所有分支都可达。
+- `--baseline` 对同一作品比较覆盖变化。曾命中且仍存在的地址本次没有命中时返回非零退出码，新增命中和已删除地址分别报告。`--strict-coverage` 还会因遗漏选项、显式结局或探索未完成而失败。
 
 ## 国际化
 
