@@ -34,9 +34,9 @@ function normalizedConfig(config: AdvGameGalleryConfig) {
   return { id: config.id, version, ids: new Set(ids) }
 }
 
-function readStored(storage: Storage, key: string, allowed: ReadonlySet<string>): string[] {
+function readStored(storage: Storage | undefined, key: string, allowed: ReadonlySet<string>): string[] {
   try {
-    const raw = storage.getItem(key)
+    const raw = storage?.getItem(key)
     if (!raw)
       return []
     const parsed = JSON.parse(raw) as Partial<StoredGallery>
@@ -54,13 +54,19 @@ export function createBrowserGalleryController(
   options: BrowserGalleryOptions = {},
 ): RuntimeGalleryController {
   const normalized = normalizedConfig(config)
-  const storage = options.storage ?? globalThis.localStorage
+  let storage = options.storage
+  try {
+    storage ??= globalThis.localStorage
+  }
+  catch {
+    // A sandbox can deny access to the storage getter itself. Keep unlocks in memory.
+  }
   const storageKey = `${options.prefix ?? 'advjs:gallery:'}${encodeURIComponent(normalized.id)}:v${normalized.version}`
   const unlocked = ref(readStored(storage, storageKey, normalized.ids))
 
   function persist() {
     const value: StoredGallery = { schemaVersion: 1, unlocked: unlocked.value }
-    storage.setItem(storageKey, JSON.stringify(value))
+    storage?.setItem(storageKey, JSON.stringify(value))
   }
 
   return {
@@ -69,7 +75,9 @@ export function createBrowserGalleryController(
     unlock(id) {
       if (!normalized.ids.has(id) || unlocked.value.includes(id))
         return false
-      unlocked.value = [...unlocked.value, id]
+      // A different tab may already have added an ending since this controller opened.
+      const collected = readStored(storage, storageKey, normalized.ids)
+      unlocked.value = [...new Set([...unlocked.value, ...collected, id])]
       try {
         persist()
       }
@@ -82,7 +90,7 @@ export function createBrowserGalleryController(
     clear() {
       unlocked.value = []
       try {
-        storage.removeItem(storageKey)
+        storage?.removeItem(storageKey)
       }
       catch {
         // In-memory state is still cleared.

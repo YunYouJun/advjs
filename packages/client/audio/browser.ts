@@ -18,6 +18,8 @@ export interface BrowserAudioBusCapture {
 }
 
 export interface BrowserAudioBackend extends AudioBackend {
+  /** Transfer a prefetched buffer out of the ordinary LRU into the chapter's ownership. */
+  claimPrefetch: (asset: AudioResolvedAsset) => { bytes: number, release: () => void } | undefined
   /** Tap a single audio bus GainNode without altering main playback routing. */
   createBusCapture: (bus: Exclude<AudioBus, 'master'>) => BrowserAudioBusCapture
 }
@@ -45,6 +47,7 @@ export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = 
   const sources = new Set<AudioPlayback>()
   const pendingLoads = new Set<AbortController>()
   const cache = new Map<string, { buffer: AudioBuffer, bytes: number }>()
+  const chapterVoices = new Map<string, AudioBuffer>()
   const cacheLimit = options.maxDecodedBytes ?? 64 * 1024 * 1024
   const webKit = isWebKitAudioRoutingAffected(options.userAgent)
   let cacheBytes = 0
@@ -365,6 +368,9 @@ export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = 
 
   async function decode(asset: AudioResolvedAsset, signal: AbortSignal) {
     const key = `${asset.assetId}\0${asset.url}`
+    const prefetched = chapterVoices.get(key)
+    if (prefetched)
+      return prefetched
     const cached = cache.get(key)
     if (cached) {
       cache.delete(key)
@@ -562,6 +568,23 @@ export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = 
       if (context && graph.size)
         gainValue(graph.get(bus)!.gain, value, rampMs)
     },
+    claimPrefetch(asset) {
+      const key = `${asset.assetId}\0${asset.url}`
+      const item = cache.get(key)
+      if (!item)
+        return
+      cache.delete(key)
+      cacheBytes -= item.bytes
+      chapterVoices.set(key, item.buffer)
+      return {
+        bytes: item.bytes,
+        release() {
+          // Active sources own their own reference until playback ends.
+          if (chapterVoices.get(key) === item.buffer)
+            chapterVoices.delete(key)
+        },
+      }
+    },
     async prefetch(asset, signal) {
       if (disposed || signal.aborted || context?.state !== 'running')
         return
@@ -630,6 +653,7 @@ export function createBrowserAudioBackend(options: BrowserAudioBackendOptions = 
       for (const gain of graph.values())
         gain.disconnect()
       graph.clear()
+      chapterVoices.clear()
       cache.clear()
       cacheBytes = 0
       disposed = true

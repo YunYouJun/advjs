@@ -187,7 +187,7 @@ const stageViewportStyle = computed(() => {
         :style="stageViewportStyle"
       >
         <AdvScene />
-        <AdvPixiCanvas />
+        <AdvPixiCanvas v-if="$adv.config.value.features?.pixi !== false" />
         <slot name="scene" />
         <AdvCg />
         <AdvTachieBox v-show="!$adv.store.state.stage.cg" class="z-1" :tachies-map="$adv.resources.tachiesMapRef.value" />

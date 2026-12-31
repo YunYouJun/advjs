@@ -80,6 +80,8 @@ settings:
   landscape: 是否横屏
   speech_synthesis: 语音合成
   speech_language: 语音语言
+  speech_voice: 朗读声音
+  speech_default: 系统默认
   script_path: 剧本路径
   animation_duration: 过渡动画
   motion: 场景动态效果

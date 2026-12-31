@@ -67,10 +67,14 @@ async function preload(src: string): Promise<void> {
 }
 
 async function present(raw: string, transition?: SceneTransition) {
-  if (current.value?.raw === raw)
+  const id = ++requestId
+  if (current.value?.raw === raw) {
+    // A → B → A can return to the visible layer while B is still loading.
+    await $adv.chapterMedia?.background(current.value.src, previous.value?.src)
     return
+  }
   if (!raw) {
-    requestId++
+    void $adv.chapterMedia?.background()
     if (clearTimer)
       clearTimeout(clearTimer)
     previous.value = undefined
@@ -80,12 +84,16 @@ async function present(raw: string, transition?: SceneTransition) {
     duration.value = 0
     return
   }
-  const id = ++requestId
   const src = resolveSource(raw)
   try {
-    await preload(src)
+    if ($adv.chapterMedia)
+      await $adv.chapterMedia.background(src, current.value?.src)
+    else
+      await preload(src)
   }
   catch (error) {
+    if (id !== requestId)
+      return
     console.warn('[advjs] Scene background retained after preload failure', error)
     $adv.compileDiagnostics.value = [
       ...$adv.compileDiagnostics.value.filter(item => (
@@ -107,16 +115,21 @@ async function present(raw: string, transition?: SceneTransition) {
   duration.value = resolved.duration
   easing.value = resolved.easing
   previous.value = current.value
-  current.value = { id: ++layerId, raw, src }
+  const mounted = ++layerId
+  current.value = { id: mounted, raw, src }
   active.value = resolved.duration === 0
   await nextTick()
+  if (current.value?.id !== mounted)
+    return
   requestAnimationFrame(() => {
-    active.value = true
+    if (current.value?.id === mounted)
+      active.value = true
   })
   if (clearTimer)
     clearTimeout(clearTimer)
   clearTimer = setTimeout(() => {
     previous.value = undefined
+    $adv.chapterMedia?.backgroundSettled(src)
   }, resolved.duration + 80)
 }
 
@@ -130,6 +143,9 @@ watch(background, (value) => {
 }, { immediate: true })
 
 onBeforeUnmount(() => {
+  requestId++
+  current.value = undefined
+  void $adv.chapterMedia?.background()
   if (clearTimer)
     clearTimeout(clearTimer)
 })

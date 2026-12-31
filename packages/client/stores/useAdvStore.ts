@@ -6,6 +6,7 @@ import type {
 } from '@advjs/types'
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
+import { shareOrCloneProgram } from '../runtime/program-view'
 
 export type AdvGameRecord = RuntimeSnapshot
 
@@ -36,7 +37,7 @@ export const useAdvStore = defineStore('@advjs/client/adv', () => {
   ): void {
     state.value = structuredClone(nextState)
     current.value = nextCurrent ? structuredClone(nextCurrent) : undefined
-    program.value = structuredClone(nextProgram)
+    program.value = shareOrCloneProgram(nextProgram)
   }
 
   return {

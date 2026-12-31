@@ -145,6 +145,11 @@ test.describe('Hamster flagship demo', () => {
     await expect(stage.locator('.cutaway.active img')).toHaveAttribute('src', /summer-feeding\./)
     await expect(stage.locator('.adv-tachie-box')).toHaveCSS('opacity', '0')
     expect([...backgrounds]).toEqual([expect.stringMatching(/^summer-room\./)])
+    await expect(page.locator('#advjs-pixi-canvas')).toHaveCount(0)
+    await expect.poll(() => page.evaluate(() => {
+      const { chapterMedia, pixiGame } = (window as any).$adv
+      return !pixiGame && chapterMedia?.stats().pinnedBytes > 0
+    })).toBe(true)
     const openingMusic = await page.evaluate(() => {
       const track = (window as any).$adv.config.value.gameConfig.audio.assets['bgm/summer-day']
       return new URL(track.src, location.href).href
@@ -694,6 +699,8 @@ for (const cors of [false, true]) {
       const image = card.locator('img')
       await expect(image).toHaveAttribute('src', /^data:image\/png/)
       await expect.poll(() => image.evaluate((img) => {
+        if (!(img instanceof HTMLImageElement) || !img.naturalWidth)
+          return 0
         const context = document.createElement('canvas').getContext('2d')!
         context.drawImage(img, 0, 0)
         // A scene transition or overlay may dim the solid green background.

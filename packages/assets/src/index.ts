@@ -1,5 +1,6 @@
 export * from './authoring'
 export * from './catalog'
+export * from './chapter'
 export * from './download'
 export * from './music'
 export * from './source'

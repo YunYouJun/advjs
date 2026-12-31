@@ -114,9 +114,8 @@ const audioAssets = Object.fromEntries(assetCatalog.list({ kind: 'bgm' })
 export default defineAdvConfig({
   theme: 'default',
   viewportFit: 'responsive',
-  // AdvBg decodes each scene before its transition. Avoid fetching all 15
-  // backgrounds in the Pixi bundle when starting the first chapter.
-  preload: false,
+  // This production uses the DOM stage. Load only visible scenes and cast variants.
+  preload: { type: 'chapter', budgetBytes: 64 * 1024 ** 2 },
   themeConfig: {
     cutaways,
     ui: {
@@ -159,6 +158,7 @@ export default defineAdvConfig({
   ],
   features: {
     babylon: false,
+    pixi: false,
   },
   gameConfig: {
     ...gameSettings,

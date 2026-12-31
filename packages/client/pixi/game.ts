@@ -8,9 +8,28 @@ import { TachieSystem } from './system/tachie'
 import 'pixi.js/unsafe-eval'
 
 const gameBundleName = '@advjs/game/bundle'
+let assetsReady: Promise<void> | undefined
+
+async function registerAssets(manifest: AssetsManifest) {
+  // Pixi's global loader outlives an individual game canvas. Initialize it once,
+  // including when a second preview starts before the first has finished.
+  assetsReady ??= Assets.init({
+    // Local single-file games have an opaque origin. Avoid the blob worker probe in WebKit.
+    preferences: window.location.protocol === 'file:' ? { preferWorkers: false } : undefined,
+  }).catch((cause) => {
+    assetsReady = undefined
+    throw cause
+  })
+  await assetsReady
+  for (const bundle of manifest.bundles) {
+    if (!Assets.resolver.hasBundle(bundle.name))
+      Assets.addBundle(bundle.name, bundle.assets)
+  }
+}
 
 export class PixiGame {
   app: Application
+  private destroyed = false
   // wait init
   SceneSystem!: SceneSystem
   TachieSystem!: TachieSystem
@@ -22,8 +41,8 @@ export class PixiGame {
     this.app = app
     this.$adv = $adv
 
-    // @ts-expect-error debug
-    window.__PIXI_APP__ = app
+    const host = window as Window & { __PIXI_APP__?: Application }
+    host.__PIXI_APP__ = app
   }
 
   initGameAssetsBundle() {
@@ -78,17 +97,12 @@ export class PixiGame {
 
     if (this.assetsManifest) {
       consola.debug('assets manifest', this.assetsManifest)
-      await Assets.init({
-        manifest: this.assetsManifest,
-        // Local single-file games have an opaque origin. WebKit rejects the
-        // blob worker Pixi uses to probe createImageBitmap in that context.
-        preferences: window.location.protocol === 'file:' ? { preferWorkers: false } : undefined,
-      })
+      await registerAssets(this.assetsManifest)
     }
 
     const preload = this.$adv.config.value.preload
     if (typeof preload === 'object') {
-      if (['all', 'chapter'].includes(preload.type)) {
+      if (preload.type === 'all') {
         // 加载第一张图片
         const gameBundleAssets = this.assetsManifest?.bundles.find(b => b.name === gameBundleName)?.assets
         if (Array.isArray(gameBundleAssets) && gameBundleAssets.length > 0) {
@@ -110,6 +124,19 @@ export class PixiGame {
 
     this.TachieSystem = new TachieSystem(this)
     this.TachieSystem.init()
-    // this.TachieSystem.showCharacter('xiao-yun')
+  }
+
+  destroy() {
+    if (this.destroyed)
+      return
+    this.destroyed = true
+    const host = window as Window & { __PIXI_APP__?: Application }
+    if (host.__PIXI_APP__ === this.app)
+      delete host.__PIXI_APP__
+    this.SceneSystem?.dispose()
+    this.TachieSystem?.dispose()
+    // The canvas belongs to Vue. Chapter textures may still be pinned by another layer.
+    if (this.app.renderer)
+      this.app.destroy({ removeView: false }, { children: true })
   }
 }

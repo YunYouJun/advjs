@@ -16,6 +16,7 @@ export const setupAdv: UserModule = async ({ app, router }) => {
   app.provide(advDataSymbol, advData)
 
   const advContext = initAdvContext(advData)
+  app.onUnmount(advContext.dispose)
   if (typeof window !== 'undefined')
     (window as Window & { $adv?: typeof advContext }).$adv = advContext
   app.provide(advConfigSymbol, advContext.config)

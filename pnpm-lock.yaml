@@ -2082,6 +2082,9 @@ importers:
 
   packages/client:
     dependencies:
+      '@advjs/assets':
+        specifier: workspace:0.2.1
+        version: link:../assets
       '@advjs/audio':
         specifier: workspace:0.2.1
         version: link:../audio

@@ -1,5 +1,5 @@
 import type { CompileDiagnostic } from '@advjs/core'
-import type { AdvGameConfig } from '@advjs/types'
+import type { AdvGameConfig, AdvTachie } from '@advjs/types'
 
 export interface LoadedImageDimensions {
   width: number
@@ -59,6 +59,22 @@ async function browserImageProbe(src: string): Promise<LoadedImageDimensions> {
   })
 }
 
+export function spritesheetDimensionDiagnostic(
+  characterId: string,
+  status: string,
+  sprite: NonNullable<AdvTachie['sprite']>,
+  image: LoadedImageDimensions,
+): CompileDiagnostic | undefined {
+  const expectedWidth = sprite.frameWidth * sprite.frames
+  if (image.width !== expectedWidth || image.height !== sprite.frameHeight) {
+    return diagnostic(
+      'ADV_RUNTIME_SPRITESHEET_DIMENSION_MISMATCH',
+      'error',
+      `Spritesheet ${characterId}/${status} is ${image.width}×${image.height}; expected ${expectedWidth}×${sprite.frameHeight}`,
+    )
+  }
+}
+
 export async function validateSpritesheetImages(
   gameConfig: Readonly<AdvGameConfig>,
   probe: RuntimeImageProbe = browserImageProbe,
@@ -71,14 +87,9 @@ export async function validateSpritesheetImages(
         continue
       try {
         const image = await probe(tachie.src)
-        const expectedWidth = sprite.frameWidth * sprite.frames
-        if (image.width !== expectedWidth || image.height !== sprite.frameHeight) {
-          diagnostics.push(diagnostic(
-            'ADV_RUNTIME_SPRITESHEET_DIMENSION_MISMATCH',
-            'error',
-            `Spritesheet ${character.id}/${status} is ${image.width}×${image.height}; expected ${expectedWidth}×${sprite.frameHeight}`,
-          ))
-        }
+        const mismatch = spritesheetDimensionDiagnostic(character.id, status, sprite, image)
+        if (mismatch)
+          diagnostics.push(mismatch)
       }
       catch (error) {
         diagnostics.push(diagnostic(

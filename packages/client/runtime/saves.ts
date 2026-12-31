@@ -131,10 +131,13 @@ function nextTimestamp(timestamp: number, after?: number): number {
 }
 
 export function shouldCreateAutoSave(entry: Readonly<RuntimeTraceEntry>): boolean {
+  if (entry.status === 'error' || entry.status === 'idle')
+    return false
   if (entry.command === 'restore' || entry.command === 'back' || entry.command === 'forward')
     return false
   return entry.command === 'start'
     || entry.command === 'go'
+    || entry.command === 'choose'
     || entry.command === 'complete-activity'
     || entry.from.chapterId !== entry.to.chapterId
     || entry.status === 'waiting-choice'

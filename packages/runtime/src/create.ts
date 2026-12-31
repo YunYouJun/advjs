@@ -18,7 +18,7 @@ import { isRuntimeIdentifier, parseRuntimeTarget } from './address'
 import { cloneJsonData } from './json'
 import { createRuntimeRegistry } from './registry'
 import { validateRuntimeSnapshot } from './snapshot'
-import { createInitialRuntimeState, getRuntimeNode } from './state'
+import { cloneRuntimeState, createInitialRuntimeState, getRuntimeNode } from './state'
 import { createTimeline } from './timeline'
 import { diffRuntimeVariables } from './trace'
 import { projectRuntimeNode, transitionRuntime } from './transition'
@@ -74,6 +74,7 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
   const maxCheckpoints = options.maxCheckpoints
   const maxTraceEntries = options.maxTraceEntries === undefined ? 200 : options.maxTraceEntries
   const now = options.now ?? Date.now
+  const hasPlugins = !!options.plugins?.length
   const registry = createRuntimeRegistry(options.plugins, program.requiredPlugins)
   if (maxCheckpoints !== undefined && (!Number.isInteger(maxCheckpoints) || maxCheckpoints < 0))
     throw new TypeError('maxCheckpoints must be a non-negative integer')
@@ -137,10 +138,10 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
   }
 
   const publish = (update: RuntimeUpdate): RuntimeUpdate => {
-    const published = structuredClone(update)
+    const published = { state: cloneRuntimeState(update.state), effects: structuredClone(update.effects) }
     for (const subscriber of subscribers) {
       subscriber(
-        structuredClone(published.state),
+        cloneRuntimeState(published.state),
         structuredClone(published.effects),
       )
     }
@@ -159,7 +160,9 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
   }
 
   const dispatch = async (command: RuntimeCommand): Promise<RuntimeUpdate> => {
-    const previous = structuredClone(state)
+    // The built-in transition always works on a new state. Plugins may retain
+    // a reference to a past state, so continue taking a defensive copy there.
+    const previous = hasPlugins ? cloneRuntimeState(state) : state
     const routes: string[] = []
     const update = transitionRuntime(program, state, command, registry, routes)
     timeline.record(previous, update.state, routes, shouldCheckpoint(command))
@@ -240,7 +243,7 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
 
   return {
     get state() {
-      return structuredClone(state)
+      return cloneRuntimeState(state)
     },
     get current() {
       const node = getRuntimeNode(program, state.cursor)
@@ -259,7 +262,7 @@ export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
     forward: () => navigate('forward'),
     snapshot: () => timeline.snapshot(program, state),
     restore(snapshot) {
-      const previous = structuredClone(state)
+      const previous = cloneRuntimeState(state)
       const restored = validateRuntimeSnapshot(snapshot, program)
       assertActivityRollbackSupported(restored.state)
       timeline.restore(restored)

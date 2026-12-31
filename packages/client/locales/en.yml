@@ -78,6 +78,8 @@ settings:
   landscape: Landscape
   speech_synthesis: Speech Synthesis
   speech_language: Speech Language
+  speech_voice: Reading voice
+  speech_default: System default
   script_path: Script Path
   animation_duration: Animation Duration
   motion: Scene Motion

@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import type { AdvGalleryItem, SceneTransition } from '@advjs/types'
 import { useAdvContext, useSettingsStore } from '@advjs/client'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 const { $adv } = useAdvContext()
 const settings = useSettingsStore()
+const layer = $adv.chapterMedia?.imageLayer()
 const current = ref<AdvGalleryItem>()
 const transitionName = ref('crossfade')
 const duration = ref(650)
 const easing = ref('ease-in-out')
 let requestId = 0
+let pending = false
 
 const stageCg = computed(() => $adv.store.state.stage.cg)
 const cue = computed(() => $adv.resources.cgCueRef.value)
@@ -46,23 +48,35 @@ async function preload(src: string) {
 
 async function present(id: string, action: 'show' | 'hide', transition?: SceneTransition) {
   const requested = ++requestId
+  pending = false
   const resolved = resolveTransition(transition)
   transitionName.value = resolved.name
   duration.value = resolved.duration
   easing.value = resolved.easing
   if (action === 'hide' || !id) {
+    layer?.retain(current.value?.src)
     current.value = undefined
     return
   }
   const item = $adv.gameConfig.value.gallery?.items.find(item => item.id === id)
   if (!item) {
+    layer?.retain(current.value?.src)
     console.warn(`[advjs] CG retained because gallery item is missing: ${id}`)
     return
   }
+  pending = true
   try {
-    await preload(item.src)
+    if (layer) {
+      if (!await layer.show(item.src, current.value?.src))
+        return
+    }
+    else {
+      await preload(item.src)
+    }
   }
   catch (error) {
+    if (requested !== requestId)
+      return
     console.warn('[advjs] CG retained after preload failure', error)
     $adv.compileDiagnostics.value = [
       ...$adv.compileDiagnostics.value.filter(diagnostic => (
@@ -76,9 +90,25 @@ async function present(id: string, action: 'show' | 'hide', transition?: SceneTr
     ]
     return
   }
+  finally {
+    if (requested === requestId)
+      pending = false
+  }
   if (requested === requestId)
     current.value = item
 }
+
+function afterLeave() {
+  if (current.value)
+    layer?.settled(current.value.src)
+  else if (!pending)
+    layer?.clear()
+}
+
+onBeforeUnmount(() => {
+  requestId++
+  layer?.clear()
+})
 
 watch(cue, (value) => {
   if (value)
@@ -91,7 +121,7 @@ watch(stageCg, (id) => {
 </script>
 
 <template>
-  <Transition name="adv-cg" mode="out-in">
+  <Transition name="adv-cg" mode="out-in" @after-leave="afterLeave">
     <figure
       v-if="current"
       :key="current.id"

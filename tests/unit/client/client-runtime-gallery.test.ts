@@ -26,6 +26,23 @@ const gallery: AdvGameGalleryConfig = {
 }
 
 describe('browser gallery controller', () => {
+  it('keeps unlocks in memory when reading localStorage itself is forbidden', () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')!
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() {
+      throw new Error('denied')
+    } })
+    try {
+      const controller = createBrowserGalleryController(gallery)
+      controller.unlock('star-in-hand')
+      expect(controller.isUnlocked('star-in-hand')).toBe(true)
+      controller.clear()
+      expect(controller.unlocked.value).toEqual([])
+    }
+    finally {
+      Object.defineProperty(globalThis, 'localStorage', original)
+    }
+  })
+
   it('persists stable ids without storing image payloads', () => {
     const storage = memoryStorage()
     const controller = createBrowserGalleryController(gallery, { storage })
@@ -38,6 +55,15 @@ describe('browser gallery controller', () => {
     expect(stored).toContain('star-in-hand')
     expect(stored).not.toContain('/cg/star.webp')
     expect(createBrowserGalleryController(gallery, { storage }).unlocked.value).toEqual(['star-in-hand'])
+  })
+
+  it('keeps earlier stamps when two tabs unlock different endings in sequence', () => {
+    const storage = memoryStorage()
+    const first = createBrowserGalleryController(gallery, { storage })
+    const other = createBrowserGalleryController(gallery, { storage })
+    first.unlock('star-in-hand')
+    other.unlock('real-workstation')
+    expect(createBrowserGalleryController(gallery, { storage }).unlocked.value).toEqual(['star-in-hand', 'real-workstation'])
   })
 
   it('filters stale ids and clears collection state', () => {
