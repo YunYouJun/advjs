@@ -59,6 +59,16 @@ jobs:
         run: pnpm typecheck
       - name: Lint
         run: pnpm lint
+      - name: Check flagship story types and benchmark smoke
+        run: |
+          pnpm exec vue-tsc -p demo/star-letter/tsconfig.json
+          pnpm bench:story --smoke
+      - name: Replay authored endings and compare playable coverage
+        run: |
+          project=demo/shared-stories/stories/last-tram
+          report="$RUNNER_TEMP/last-tram-routes.json"
+          node packages/advjs/bin/adv.mjs debug routes "$project" --cases demo/shared-stories/routes/last-tram.json --strict-coverage --format json > "$report"
+          node packages/advjs/bin/adv.mjs debug routes "$project" --baseline "$report" --strict-coverage
       - name: Check game theme type contracts
         run: pnpm exec tsc -p tests/tsconfig.game-theme.json --noEmit
       # The exporter uses channel: 'chromium', which requires full Chromium.
@@ -278,6 +288,8 @@ jobs:
       # No file filter: every current and future root browser suite runs once.
       - name: Run all Chromium tests
         run: pnpm exec playwright test --project=chromium
+      - name: Play both Star Letter endings
+        run: pnpm test:demo:letter
       - name: Run complete launch journey
         run: pnpm test:launch:journey
       - uses: actions/upload-artifact@v7
