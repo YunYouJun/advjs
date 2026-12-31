@@ -1,0 +1,14 @@
+{
+  "hash": "296c48a6a659784af6ac775aa11e7e6edb4ad7e42574e82c187893d68252bc7d",
+  "lines": {
+    "ferry#node-2": "The river is wide. Here the map ends. You turn over your Yunlefun ticket. The ink is still wet.",
+    "ferry#node-3": "Traveller, once you cross this river, you’ll be off the map.",
+    "ferry#node-5/choice-1": "Search the reeds",
+    "ferry#node-5/choice-2": "Pay a copper coin for passage",
+    "ferry#node-5/choice-3": "Tie the rope and follow the river round",
+    "ferry#node-8": "Somebody has left a coil of old rope deep in the reeds.",
+    "ferry#node-9/choice-1": "Return to the bank",
+    "far-bank#node-1": "Fare received. Don’t look back. Look in the water. Those upside-down stars are the windows of the observatory.",
+    "far-bank#node-4": "All night you walk along the bank, until you reach the back of the map. Every crossing is a star. The brightest is labelled OBS-01."
+  }
+}

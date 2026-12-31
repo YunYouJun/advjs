@@ -71,6 +71,16 @@ export default antfu(
     },
   },
   {
+    files: ['tests/fixtures/star-letter/tickets/*.json'],
+    rules: {
+      // Frozen localStorage values are compared byte-for-byte on upgrade and export.
+      'jsonc/key-spacing': 'off',
+      'jsonc/object-curly-spacing': 'off',
+      'style/comma-spacing': 'off',
+      'style/eol-last': 'off',
+    },
+  },
+  {
     files: ['**/*.adv.md'],
     rules: {
       // AdvScript anchors (`{#start}`) also sit on scene lines, which Markdown does not see as headings.

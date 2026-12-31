@@ -1,0 +1,21 @@
+{
+  "hash": "61c126f2cf93263f68bf63e454446c92262df0f68cca25ba587c3a04a57cb0e0",
+  "lines": {
+    "post-scifi#node-1": "In the observatory archives, six reels of tape sit in a neat row. Each label bears the same time, 23:42.",
+    "post-scifi#node-3": "You feed the Channel 7 recording to your left ear. In your right ear, Xiaoyun draws breath. The sounds line up perfectly.",
+    "post-scifi#node-5": "There’s only static on Channel 7. You play the tape backwards. Between two bursts of noise you can just make out a breath.",
+    "post-scifi#node-7": "On the star chart, the outline of an observatory turns into two chairs side by side.",
+    "post-scifi#node-8": "Hear that? Before every announcement she leaves three seconds.",
+    "post-scifi#node-9": "You splice the six gaps together. In the first second there are waves. Then a page turning, tiny paws, a shutter, an oar. The last three seconds are utterly still.",
+    "post-scifi#node-10": "I leave that time for passengers to answer. But I’m the one holding the switch. The minute I speak, I can’t hear them.",
+    "post-scifi#node-11": "On the desk is a faded red button. Hold to talk. Release to listen.",
+    "post-scifi#node-12/choice-1": "Say “Thank you for today” into the microphone",
+    "post-scifi#node-12/choice-2": "Give Xiaoyun the receiver and let her speak first",
+    "post-scifi#node-14": "By the time your words reach the star, a generation has grown old. Children carve the sentence above the observatory door in the script they’ve just learnt.",
+    "post-scifi#node-15": "I know every word. How can it take so long to hear them all together?",
+    "post-scifi#node-16": "She plays those three seconds again. This time you’re in no hurry to leave.",
+    "post-scifi#node-19": "You slip the headphones over her ears. Three seconds go by, then seven. She puts the announcement she knows by heart back in the drawer.",
+    "post-scifi#node-20": "I’m a little sleepy. Will you wake me when we get there?",
+    "post-scifi#node-21": "You turn the volume down. In a row of windows across the observatory, the lights go out one by one."
+  }
+}

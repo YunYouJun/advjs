@@ -1,0 +1,344 @@
+{
+  "schemaVersion": 2,
+  "id": "star-letter-post-fantasy",
+  "entry": {
+    "chapterId": "post-fantasy",
+    "nodeId": "margin"
+  },
+  "chapters": {
+    "post-fantasy": {
+      "id": "post-fantasy",
+      "entry": "margin",
+      "nodes": {
+        "margin": {
+          "id": "margin",
+          "kind": "scene",
+          "data": {
+            "place": "渡口背面",
+            "time": "入夜",
+            "inOrOut": "外景"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-1"
+          }
+        },
+        "node-1": {
+          "id": "node-1",
+          "kind": "narration",
+          "data": {
+            "text": "摆渡人把船翻过来，露出龙骨上刻的字。每一行都是一位乘客没来得及说出口的地名。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-2"
+          }
+        },
+        "node-2": {
+          "id": "node-2",
+          "kind": "dialog",
+          "data": {
+            "character": "摆渡人",
+            "speakerId": "摆渡人",
+            "status": "",
+            "text": "河会把说出来的地方送到对岸。没说出来的，就压在船底。近来，这船越来越沉了。"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-4"
+          }
+        },
+        "node-4": {
+          "id": "node-4",
+          "kind": "narration",
+          "data": {
+            "text": "你用绳索把船头系在岸边。绳结刚紧，河面就浮出一条虚线。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "memory"
+            ]
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-6"
+          }
+        },
+        "node-6": {
+          "id": "node-6",
+          "kind": "narration",
+          "data": {
+            "text": "铜币从船板缝里落入河心。涟漪一圈圈扩开，在地图之外画出一小片陆地。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "memory"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-8"
+          }
+        },
+        "node-8": {
+          "id": "node-8",
+          "kind": "narration",
+          "data": {
+            "text": "合影里，你们脚下那道突起的树根，恰好能接上断掉的河岸。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "together"
+            ]
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-9"
+          }
+        },
+        "node-9": {
+          "id": "node-9",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "船底最下面那一行……是我的笔迹。"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-10"
+          }
+        },
+        "node-10": {
+          "id": "node-10",
+          "kind": "narration",
+          "data": {
+            "text": "「我想去一个没有人问我下一站在哪里的地方。」",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-11"
+          }
+        },
+        "node-11": {
+          "id": "node-11",
+          "kind": "dialog",
+          "data": {
+            "character": "摆渡人",
+            "speakerId": "摆渡人",
+            "status": "",
+            "text": "这里有块空白的路牌。你们要立在哪边？"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-12"
+          }
+        },
+        "node-12": {
+          "id": "node-12",
+          "kind": "choices",
+          "data": {
+            "options": [
+              {
+                "id": "choice-1",
+                "label": "立在近岸，给晚到的人指路",
+                "target": {
+                  "chapterId": "post-fantasy",
+                  "nodeId": "near"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "choice-2",
+                "label": "立在河心，等水退了再读",
+                "target": {
+                  "chapterId": "post-fantasy",
+                  "nodeId": "mid"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "near"
+          }
+        },
+        "near": {
+          "id": "near",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "岸边"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-14"
+          }
+        },
+        "node-14": {
+          "id": "node-14",
+          "kind": "narration",
+          "data": {
+            "text": "你在牌上画了两张并排的椅子。第一个认出它的，是背着书包、跑丢了一只鞋的孩子。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-15"
+          }
+        },
+        "node-15": {
+          "id": "node-15",
+          "kind": "dialog",
+          "data": {
+            "character": "摆渡人",
+            "speakerId": "摆渡人",
+            "status": "",
+            "text": "今天最后一趟，我也坐坐看。"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-16"
+          }
+        },
+        "node-16": {
+          "id": "node-16",
+          "kind": "narration",
+          "data": {
+            "text": "木船离开岸边时，水线比昨天浅了整整一寸。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-17"
+          }
+        },
+        "node-17": {
+          "id": "node-17",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "mid"
+          }
+        },
+        "mid": {
+          "id": "mid",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "河心"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-19"
+          }
+        },
+        "node-19": {
+          "id": "node-19",
+          "kind": "narration",
+          "data": {
+            "text": "路牌沉入水里，只留下一根微微发光的木桩。小云把耳朵贴在上面。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-20"
+          }
+        },
+        "node-20": {
+          "id": "node-20",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "有人在敲门。一长，两短。你也来听听。"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-21"
+          }
+        },
+        "node-21": {
+          "id": "node-21",
+          "kind": "narration",
+          "data": {
+            "text": "河底那群还没学会写字的人，把第一封信敲进了水里。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "node-22"
+          }
+        },
+        "node-22": {
+          "id": "node-22",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-fantasy",
+            "nodeId": "end"
+          }
+        },
+        "end": {
+          "id": "end",
+          "kind": "end"
+        }
+      },
+      "order": [
+        "margin",
+        "node-1",
+        "node-2",
+        "node-4",
+        "node-6",
+        "node-8",
+        "node-9",
+        "node-10",
+        "node-11",
+        "node-12",
+        "near",
+        "node-14",
+        "node-15",
+        "node-16",
+        "node-17",
+        "mid",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-22",
+        "end"
+      ]
+    }
+  },
+  "requiredPlugins": {},
+  "hash": "2114ddb75ee140aa2c4381a46842f204c1087d2f1a2634325da43bc159cb13af"
+}

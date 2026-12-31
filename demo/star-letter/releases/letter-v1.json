@@ -1,0 +1,378 @@
+{
+  "schemaVersion": 2,
+  "id": "star-letter",
+  "entry": {
+    "chapterId": "letter",
+    "nodeId": "return"
+  },
+  "chapters": {
+    "letter": {
+      "id": "letter",
+      "entry": "return",
+      "nodes": {
+        "return": {
+          "id": "return",
+          "kind": "scene",
+          "data": {
+            "place": "云乐坊",
+            "time": "清晨",
+            "inOrOut": "内景"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-1"
+          }
+        },
+        "node-1": {
+          "id": "node-1",
+          "kind": "narration",
+          "data": {
+            "text": "末班电车开进一间还亮着灯的印刷铺。墙上挂着六枚印章。小云取下最后一枚，迟迟没有盖下去。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-2"
+          }
+        },
+        "node-2": {
+          "id": "node-2",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "我只负责送信。可是这一封，收件人那一栏……怎么是我的名字？"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-3"
+          }
+        },
+        "node-3": {
+          "id": "node-3",
+          "kind": "narration",
+          "data": {
+            "text": "信纸展开，头一行是云游君的字。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-4"
+          }
+        },
+        "node-4": {
+          "id": "node-4",
+          "kind": "dialog",
+          "data": {
+            "character": "云游君",
+            "speakerId": "云游君",
+            "status": "",
+            "text": "小云，写下第一行 ADV.JS 剧本的那个晚上，我忘了给你写一站下车的地方。"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-6"
+          }
+        },
+        "node-6": {
+          "id": "node-6",
+          "kind": "narration",
+          "data": {
+            "text": "信封里掉出旧书店的借书卡。第一位读者签着「小云」，归还日期一直空着。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "bookshop"
+            ]
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-8"
+          }
+        },
+        "node-8": {
+          "id": "node-8",
+          "kind": "narration",
+          "data": {
+            "text": "卡片背面是林夏添的一行铅笔字。「明天放学，图书室靠窗。给你也留了座。」",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "promised"
+            ]
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-10"
+          }
+        },
+        "node-10": {
+          "id": "node-10",
+          "kind": "narration",
+          "data": {
+            "text": "墙里响起两声轻轻的敲击。笼子那头的小家伙，竟等了这么多年才收到回音。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "echo"
+            ]
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-12"
+          }
+        },
+        "node-12": {
+          "id": "node-12",
+          "kind": "narration",
+          "data": {
+            "text": "十二岁那年读过的旧地图上，六条折痕恰好拼成一扇门。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "map"
+            ]
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-14"
+          }
+        },
+        "node-14": {
+          "id": "node-14",
+          "kind": "narration",
+          "data": {
+            "text": "绳索从河的另一岸一直牵到门口。原来你绕过的那一段路，有人替你攥着另一头。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "rope"
+            ]
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-15"
+          }
+        },
+        "node-15": {
+          "id": "node-15",
+          "kind": "dialog",
+          "data": {
+            "character": "云游君",
+            "speakerId": "云游君",
+            "status": "",
+            "text": "所以我把车票交给了一个乘客。最后这一站叫什么，让你们自己定吧。"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-16"
+          }
+        },
+        "node-16": {
+          "id": "node-16",
+          "kind": "choices",
+          "data": {
+            "options": [
+              {
+                "id": "choice-1",
+                "label": "盖下「明日」，把信送回第一班车",
+                "target": {
+                  "chapterId": "letter",
+                  "nodeId": "tomorrow"
+                }
+              },
+              {
+                "id": "choice-2",
+                "label": "拨回频道 7，邀请小云一起下车",
+                "target": {
+                  "chapterId": "letter",
+                  "nodeId": "home"
+                },
+                "when": {
+                  "type": "binary",
+                  "operator": "&&",
+                  "left": {
+                    "type": "variable",
+                    "path": [
+                      "promised"
+                    ]
+                  },
+                  "right": {
+                    "type": "variable",
+                    "path": [
+                      "aligned"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "tomorrow"
+          }
+        },
+        "tomorrow": {
+          "id": "tomorrow",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "明日"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-18"
+          }
+        },
+        "node-18": {
+          "id": "node-18",
+          "kind": "narration",
+          "data": {
+            "text": "小云把信折成一只纸船，放在驾驶台上。第一缕阳光照亮了站牌，那个字迹还带着新墨的名字是「明日」。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-19"
+          }
+        },
+        "node-19": {
+          "id": "node-19",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "下次听见报站声，记得答我一声呀。"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-20"
+          }
+        },
+        "node-20": {
+          "id": "node-20",
+          "kind": "end",
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "home"
+          }
+        },
+        "home": {
+          "id": "home",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "到家"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-22"
+          }
+        },
+        "node-22": {
+          "id": "node-22",
+          "kind": "narration",
+          "data": {
+            "text": "电流沙沙作响。你听见林夏把椅子往旁边挪了挪，听见小仓鼠在嗑瓜子，听见巷口一辆铁皮车，终于又滚了起来。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-23"
+          }
+        },
+        "node-23": {
+          "id": "node-23",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "原来那颗星一直在说的，是「欢迎回来」。"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-24"
+          }
+        },
+        "node-24": {
+          "id": "node-24",
+          "kind": "narration",
+          "data": {
+            "text": "你把印章递给小云。她在车票正中盖下「云乐坊」，又从柜台里拿出两本空白的书。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-25"
+          }
+        },
+        "node-25": {
+          "id": "node-25",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "这回我也当一次乘客。第一站，我们写哪儿？"
+          },
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "node-26"
+          }
+        },
+        "node-26": {
+          "id": "node-26",
+          "kind": "end",
+          "next": {
+            "chapterId": "letter",
+            "nodeId": "end"
+          }
+        },
+        "end": {
+          "id": "end",
+          "kind": "end"
+        }
+      },
+      "order": [
+        "return",
+        "node-1",
+        "node-2",
+        "node-3",
+        "node-4",
+        "node-6",
+        "node-8",
+        "node-10",
+        "node-12",
+        "node-14",
+        "node-15",
+        "node-16",
+        "tomorrow",
+        "node-18",
+        "node-19",
+        "node-20",
+        "home",
+        "node-22",
+        "node-23",
+        "node-24",
+        "node-25",
+        "node-26",
+        "end"
+      ]
+    }
+  },
+  "requiredPlugins": {},
+  "hash": "b241d3d19406ee77178be072871f4a7140ca5c0a0ea296c2acf5a73bb9ca5139"
+}

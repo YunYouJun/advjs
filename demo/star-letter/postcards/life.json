@@ -1,0 +1,342 @@
+{
+  "schemaVersion": 2,
+  "id": "star-letter-post-life",
+  "entry": {
+    "chapterId": "post-life",
+    "nodeId": "prints"
+  },
+  "chapters": {
+    "post-life": {
+      "id": "post-life",
+      "entry": "prints",
+      "nodes": {
+        "prints": {
+          "id": "prints",
+          "kind": "scene",
+          "data": {
+            "place": "相册",
+            "time": "十二岁",
+            "inOrOut": "内景"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-1"
+          }
+        },
+        "node-1": {
+          "id": "node-1",
+          "kind": "narration",
+          "data": {
+            "text": "相册里有两张很像的照片。院子一样，槐树一样，连墙上的水痕都一模一样。只有树影挪了六年的路。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-3"
+          }
+        },
+        "node-3": {
+          "id": "node-3",
+          "kind": "narration",
+          "data": {
+            "text": "一朵向日葵从两张照片的缝里长出来，花盘朝着拍照的人。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "sprouted"
+            ]
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-4"
+          }
+        },
+        "node-4": {
+          "id": "node-4",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "你看，每一张都是你站在树下。给你拍照的人在哪里呢？"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-5"
+          }
+        },
+        "node-5": {
+          "id": "node-5",
+          "kind": "narration",
+          "data": {
+            "text": "你把相册凑近。铁皮小车的车窗上，映着一个戴乘务帽的女孩，正弯腰摆弄一架旧相机。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-7"
+          }
+        },
+        "node-7": {
+          "id": "node-7",
+          "kind": "narration",
+          "data": {
+            "text": "十二岁的你已经会看地图了。你在院墙外的那条小路上，标出她每天经过的方向。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "memory"
+            ]
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-9"
+          }
+        },
+        "node-9": {
+          "id": "node-9",
+          "kind": "narration",
+          "data": {
+            "text": "照片背面的日期模糊了。你认得出那个夏天，是因为当时膝盖上贴着一块兔子形状的创可贴。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "memory"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-10"
+          }
+        },
+        "node-10": {
+          "id": "node-10",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "快门要按住，照相的人才能进到照片里。那时候，我的手还不够长。"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-11"
+          }
+        },
+        "node-11": {
+          "id": "node-11",
+          "kind": "narration",
+          "data": {
+            "text": "你摸到了相机背面一枚没用过的拨片。延时，十秒。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-12"
+          }
+        },
+        "node-12": {
+          "id": "node-12",
+          "kind": "choices",
+          "data": {
+            "options": [
+              {
+                "id": "choice-1",
+                "label": "拨到十秒，一起跑进画面",
+                "target": {
+                  "chapterId": "post-life",
+                  "nodeId": "together"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "choice-2",
+                "label": "接过相机，给小云拍张单人照",
+                "target": {
+                  "chapterId": "post-life",
+                  "nodeId": "solo"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "together"
+          }
+        },
+        "together": {
+          "id": "together",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "合影"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-14"
+          }
+        },
+        "node-14": {
+          "id": "node-14",
+          "kind": "narration",
+          "data": {
+            "text": "十、九、八。你们没算好树根的高度，肩膀撞在一起。咔嚓。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-15"
+          }
+        },
+        "node-15": {
+          "id": "node-15",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "这张洗两份吧。一张给十二岁的你，另一张给今天的我。"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-16"
+          }
+        },
+        "node-16": {
+          "id": "node-16",
+          "kind": "narration",
+          "data": {
+            "text": "胶卷转到最后一格。你在小小的取景框里，又看见了那条河。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-17"
+          }
+        },
+        "node-17": {
+          "id": "node-17",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "solo"
+          }
+        },
+        "solo": {
+          "id": "solo",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "单人照"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-19"
+          }
+        },
+        "node-19": {
+          "id": "node-19",
+          "kind": "narration",
+          "data": {
+            "text": "起初她站得笔直。你把乘务帽摘下来，轻轻往空中一抛。她笑着去接的那一刻，你按下快门。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-20"
+          }
+        },
+        "node-20": {
+          "id": "node-20",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "好奇怪。原来我笑起来，帽檐会歪到这边。"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-21"
+          }
+        },
+        "node-21": {
+          "id": "node-21",
+          "kind": "narration",
+          "data": {
+            "text": "你在照片背面写道：小云，休息日第一天。地点一栏，暂时空着。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "node-22"
+          }
+        },
+        "node-22": {
+          "id": "node-22",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-life",
+            "nodeId": "end"
+          }
+        },
+        "end": {
+          "id": "end",
+          "kind": "end"
+        }
+      },
+      "order": [
+        "prints",
+        "node-1",
+        "node-3",
+        "node-4",
+        "node-5",
+        "node-7",
+        "node-9",
+        "node-10",
+        "node-11",
+        "node-12",
+        "together",
+        "node-14",
+        "node-15",
+        "node-16",
+        "node-17",
+        "solo",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-22",
+        "end"
+      ]
+    }
+  },
+  "requiredPlugins": {},
+  "hash": "452226c6e166289363008d31d6ae86573fcf90170cdf04f0e9fe0c1b2b7055e3"
+}
