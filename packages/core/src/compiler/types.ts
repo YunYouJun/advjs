@@ -6,6 +6,8 @@ import type {
 } from '@advjs/runtime'
 
 export interface CompileSourceLocation {
+  /** The compiler appended this fallback. Never part of a RuntimeProgram or hash. */
+  synthetic?: boolean
   file?: string
   line?: number
   column?: number

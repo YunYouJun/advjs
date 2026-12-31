@@ -902,4 +902,11 @@ const userConfig = defineConfig({
   },
 })
 
-export default withMermaid(userConfig)
+// Keep the plugin's Markdown fences, aliases and virtual settings. Register its Vue
+// component lazily in the theme instead of injecting a static import into every page.
+const config = withMermaid(userConfig)
+for (const plugin of config.vite?.plugins ?? []) {
+  if (plugin && 'name' in plugin && plugin.name === 'vite-plugin-mermaid')
+    delete plugin.transform
+}
+export default config

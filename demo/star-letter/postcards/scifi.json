@@ -1,0 +1,342 @@
+{
+  "schemaVersion": 2,
+  "id": "star-letter-post-scifi",
+  "entry": {
+    "chapterId": "post-scifi",
+    "nodeId": "tape"
+  },
+  "chapters": {
+    "post-scifi": {
+      "id": "post-scifi",
+      "entry": "tape",
+      "nodes": {
+        "tape": {
+          "id": "tape",
+          "kind": "scene",
+          "data": {
+            "place": "OBS-01",
+            "time": "值班室",
+            "inOrOut": "内景"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-1"
+          }
+        },
+        "node-1": {
+          "id": "node-1",
+          "kind": "narration",
+          "data": {
+            "text": "观测站的档案柜里，整齐地放着六卷带子。每一卷的标签上都写着同一个时间，二十三点四十二分。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-3"
+          }
+        },
+        "node-3": {
+          "id": "node-3",
+          "kind": "narration",
+          "data": {
+            "text": "你把频道七的录音接到左耳。右耳里，小云刚好吸了一口气。两个声音严丝合缝地重在一起。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "memory"
+            ]
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-5"
+          }
+        },
+        "node-5": {
+          "id": "node-5",
+          "kind": "narration",
+          "data": {
+            "text": "频道七里只有沙沙的噪声。你把带子倒过来，在两片雪花之间辨出一次很轻的呼吸。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "memory"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-7"
+          }
+        },
+        "node-7": {
+          "id": "node-7",
+          "kind": "narration",
+          "data": {
+            "text": "星图上，一座天文台的轮廓变成两张并排的椅子。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "near"
+            ]
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-8"
+          }
+        },
+        "node-8": {
+          "id": "node-8",
+          "kind": "dialog",
+          "data": {
+            "character": "云游君",
+            "speakerId": "云游君",
+            "status": "",
+            "text": "听见了吗？每次报站之前，她都会留出三秒钟。"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-9"
+          }
+        },
+        "node-9": {
+          "id": "node-9",
+          "kind": "narration",
+          "data": {
+            "text": "你把六段空白接在一起。第一秒有海浪，接着是翻书的声音、细小的爪子、快门、船桨。最后三秒安静极了。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-10"
+          }
+        },
+        "node-10": {
+          "id": "node-10",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "那是我留给乘客回答的时间。可是广播的开关在我手里，我一开口，就听不见了。"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-11"
+          }
+        },
+        "node-11": {
+          "id": "node-11",
+          "kind": "narration",
+          "data": {
+            "text": "台面上有一个褪色的红钮。按住说话，松开收听。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-12"
+          }
+        },
+        "node-12": {
+          "id": "node-12",
+          "kind": "choices",
+          "data": {
+            "options": [
+              {
+                "id": "choice-1",
+                "label": "对着话筒说「今天辛苦了」",
+                "target": {
+                  "chapterId": "post-scifi",
+                  "nodeId": "speak"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "choice-2",
+                "label": "把收听键交给小云，等她先说",
+                "target": {
+                  "chapterId": "post-scifi",
+                  "nodeId": "listen"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "speak"
+          }
+        },
+        "speak": {
+          "id": "speak",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "回声"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-14"
+          }
+        },
+        "node-14": {
+          "id": "node-14",
+          "kind": "narration",
+          "data": {
+            "text": "话传到那颗星上时，一代人已经老去。孩子们用刚学会的文字，把这句话刻在天文台的门楣上。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-15"
+          }
+        },
+        "node-15": {
+          "id": "node-15",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "每一个字我都认得。可它们放在一起，怎么要听这么久呀。"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-16"
+          }
+        },
+        "node-16": {
+          "id": "node-16",
+          "kind": "narration",
+          "data": {
+            "text": "她把那三秒钟又听了一遍。这次，你没有催她发车。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-17"
+          }
+        },
+        "node-17": {
+          "id": "node-17",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "listen"
+          }
+        },
+        "listen": {
+          "id": "listen",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "收听"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-19"
+          }
+        },
+        "node-19": {
+          "id": "node-19",
+          "kind": "narration",
+          "data": {
+            "text": "你把耳机戴到她头上。第三秒过去，第七秒过去。她把早就背熟的报站词放回抽屉。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-20"
+          }
+        },
+        "node-20": {
+          "id": "node-20",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "我有点困了。到站的时候，可以叫我吗？"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-21"
+          }
+        },
+        "node-21": {
+          "id": "node-21",
+          "kind": "narration",
+          "data": {
+            "text": "你把声音调低。那座天文台的一排窗子，也跟着一盏盏熄了灯。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "node-22"
+          }
+        },
+        "node-22": {
+          "id": "node-22",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-scifi",
+            "nodeId": "end"
+          }
+        },
+        "end": {
+          "id": "end",
+          "kind": "end"
+        }
+      },
+      "order": [
+        "tape",
+        "node-1",
+        "node-3",
+        "node-5",
+        "node-7",
+        "node-8",
+        "node-9",
+        "node-10",
+        "node-11",
+        "node-12",
+        "speak",
+        "node-14",
+        "node-15",
+        "node-16",
+        "node-17",
+        "listen",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-22",
+        "end"
+      ]
+    }
+  },
+  "requiredPlugins": {},
+  "hash": "61c126f2cf93263f68bf63e454446c92262df0f68cca25ba587c3a04a57cb0e0"
+}

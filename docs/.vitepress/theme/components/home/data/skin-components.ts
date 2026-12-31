@@ -4,6 +4,7 @@ import { defineAsyncComponent } from 'vue'
 import TramFinale from '../skins/tram/TramFinale.vue'
 import TramHero from '../skins/tram/TramHero.vue'
 import TramStage from '../skins/tram/TramStage.vue'
+import { loadStory } from './skins'
 
 type Part = 'hero' | 'stage' | 'finale'
 type Loader = () => Promise<{ default: Component }>
@@ -59,8 +60,8 @@ export const skinComponents: Record<SkinId, Record<Part, Component>> = {
 }
 
 /** Fetches a skin's components ahead of time, so its entrance doesn't wait on the network. */
-export async function preloadSkin(id: SkinId): Promise<void> {
-  if (id === 'tram')
-    return
-  await Promise.all(Object.values(loaders[id]).map(load => load())).catch(() => {})
+export async function preloadSkin(id: SkinId) {
+  const parts = id === 'tram' ? [] : Object.values(loaders[id])
+  const [script] = await Promise.all([loadStory(id), ...parts.map(load => load())])
+  return script
 }

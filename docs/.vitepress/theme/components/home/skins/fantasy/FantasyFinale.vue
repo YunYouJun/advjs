@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useFinale } from '../../../../composables/hero'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 
-const { t, choices, root, plays } = useFinale()
+const { t, choices, plays } = useFinale(useTemplateRef('root'))
 
 const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ']
 </script>

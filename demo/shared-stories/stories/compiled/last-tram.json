@@ -1,0 +1,580 @@
+{
+  "title": "末班电车",
+  "variables": {},
+  "chapters": [
+    {
+      "id": "clock",
+      "sources": [
+        "adv/chapters/clock/01-clock.adv.md",
+        "adv/chapters/clock/02-terminus.adv.md"
+      ]
+    },
+    {
+      "id": "tram",
+      "sources": [
+        "adv/chapters/tram/01-depart.adv.md",
+        "adv/chapters/tram/02-bookshop.adv.md"
+      ]
+    }
+  ],
+  "files": [
+    "adv.config.json",
+    "adv/chapters/clock/01-clock.adv.md",
+    "adv/chapters/clock/02-terminus.adv.md",
+    "adv/chapters/tram/01-depart.adv.md",
+    "adv/chapters/tram/02-bookshop.adv.md",
+    "adv/characters/xiaoyun.character.md",
+    "adv/settings/game.json",
+    "adv/world.md"
+  ],
+  "nodes": {
+    "clock#clock": {
+      "file": "adv/chapters/clock/01-clock.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "clock#node-1": {
+      "file": "adv/chapters/clock/01-clock.adv.md",
+      "lines": [
+        3,
+        4
+      ]
+    },
+    "clock#node-2": {
+      "file": "adv/chapters/clock/01-clock.adv.md",
+      "lines": [
+        6,
+        7
+      ]
+    },
+    "clock#sea": {
+      "file": "adv/chapters/clock/02-terminus.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "clock#node-4": {
+      "file": "adv/chapters/clock/02-terminus.adv.md",
+      "lines": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "clock#node-5": {
+      "file": "adv/chapters/clock/02-terminus.adv.md",
+      "lines": [
+        8
+      ]
+    },
+    "clock#node-6": {
+      "file": "adv/chapters/clock/02-terminus.adv.md",
+      "lines": [
+        10,
+        11,
+        12
+      ]
+    },
+    "clock#observatory": {
+      "file": "adv/chapters/clock/02-terminus.adv.md",
+      "lines": [
+        14
+      ]
+    },
+    "clock#node-8": {
+      "file": "adv/chapters/clock/02-terminus.adv.md",
+      "lines": [
+        16,
+        17,
+        18,
+        19
+      ]
+    },
+    "clock#node-9": {
+      "file": "adv/chapters/clock/02-terminus.adv.md",
+      "lines": [
+        21
+      ]
+    },
+    "clock#node-10": {
+      "file": "adv/chapters/clock/02-terminus.adv.md",
+      "lines": [
+        23,
+        24,
+        25
+      ]
+    },
+    "tram#start": {
+      "file": "adv/chapters/tram/01-depart.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "tram#node-1": {
+      "file": "adv/chapters/tram/01-depart.adv.md",
+      "lines": [
+        3
+      ]
+    },
+    "tram#node-2": {
+      "file": "adv/chapters/tram/01-depart.adv.md",
+      "lines": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    "tram#node-3": {
+      "file": "adv/chapters/tram/01-depart.adv.md",
+      "lines": [
+        14,
+        15
+      ]
+    },
+    "tram#node-4": {
+      "file": "adv/chapters/tram/01-depart.adv.md",
+      "lines": [
+        17,
+        18
+      ]
+    },
+    "tram#node-5": {
+      "file": "adv/chapters/tram/01-depart.adv.md",
+      "lines": [
+        20,
+        21
+      ]
+    },
+    "tram#bookshop": {
+      "file": "adv/chapters/tram/02-bookshop.adv.md",
+      "lines": [
+        1
+      ]
+    },
+    "tram#node-7": {
+      "file": "adv/chapters/tram/02-bookshop.adv.md",
+      "lines": [
+        3
+      ]
+    },
+    "tram#node-8": {
+      "file": "adv/chapters/tram/02-bookshop.adv.md",
+      "lines": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "tram#node-9": {
+      "file": "adv/chapters/tram/02-bookshop.adv.md",
+      "lines": [
+        13,
+        14
+      ]
+    },
+    "tram#node-10": {
+      "file": "adv/chapters/tram/02-bookshop.adv.md",
+      "lines": [
+        16,
+        17,
+        18
+      ]
+    }
+  },
+  "program": {
+    "schemaVersion": 2,
+    "id": "last-tram",
+    "entry": {
+      "chapterId": "tram",
+      "nodeId": "start"
+    },
+    "chapters": {
+      "tram": {
+        "id": "tram",
+        "title": "tram",
+        "entry": "start",
+        "nodes": {
+          "start": {
+            "id": "start",
+            "kind": "scene",
+            "data": {
+              "place": "7 路电车",
+              "time": "深夜",
+              "inOrOut": "内景"
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "node-1"
+            }
+          },
+          "node-1": {
+            "id": "node-1",
+            "kind": "narration",
+            "data": {
+              "text": "车厢里只剩你一个乘客。座位上有张「云乐坊」环游票，六个空格，背面署名云游君。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "node-2"
+            }
+          },
+          "node-2": {
+            "id": "node-2",
+            "kind": "effects",
+            "data": {
+              "operations": [
+                {
+                  "type": "tachie",
+                  "enter": [
+                    {
+                      "name": "小云",
+                      "position": "right",
+                      "scale": 0.96,
+                      "motion": "slide-right"
+                    }
+                  ]
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "node-3"
+            }
+          },
+          "node-3": {
+            "id": "node-3",
+            "kind": "dialog",
+            "data": {
+              "character": "小云",
+              "speakerId": "小云",
+              "lineId": "line_01a1f41a-a3a3-7000-87f8-9649aba0da16",
+              "status": "",
+              "text": "哈喽，我是小云！今天的冒险，你想从哪儿开始呀？"
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "node-4"
+            }
+          },
+          "node-4": {
+            "id": "node-4",
+            "kind": "dialog",
+            "data": {
+              "character": "小云",
+              "speakerId": "小云",
+              "status": "",
+              "text": "末班车不收钱。每读完一个故事，我就替你盖一枚章。第一站，想去哪儿？"
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "node-5"
+            }
+          },
+          "node-5": {
+            "id": "node-5",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "在旧书店下车",
+                  "target": {
+                    "chapterId": "tram",
+                    "nodeId": "bookshop"
+                  }
+                },
+                {
+                  "id": "choice-2",
+                  "label": "坐到钟楼",
+                  "target": {
+                    "chapterId": "clock",
+                    "nodeId": "clock"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "bookshop"
+            }
+          },
+          "bookshop": {
+            "id": "bookshop",
+            "kind": "anchor",
+            "data": {
+              "depth": 2,
+              "text": "旧书店"
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "node-7"
+            }
+          },
+          "node-7": {
+            "id": "node-7",
+            "kind": "narration",
+            "data": {
+              "text": "书店老板把车票夹进一本没写完的书。借书卡上，林夏的名字旁写着「放学后，图书室」。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "node-8"
+            }
+          },
+          "node-8": {
+            "id": "node-8",
+            "kind": "effects",
+            "data": {
+              "operations": [
+                {
+                  "type": "tachie",
+                  "enter": [
+                    {
+                      "name": "小云",
+                      "position": "center",
+                      "scale": 1.08
+                    }
+                  ]
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "node-9"
+            }
+          },
+          "node-9": {
+            "id": "node-9",
+            "kind": "dialog",
+            "data": {
+              "character": "小云",
+              "speakerId": "小云",
+              "status": "",
+              "text": "后半本，要你自己来写。"
+            },
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "node-10"
+            }
+          },
+          "node-10": {
+            "id": "node-10",
+            "kind": "end",
+            "next": {
+              "chapterId": "tram",
+              "nodeId": "end"
+            }
+          },
+          "end": {
+            "id": "end",
+            "kind": "end"
+          }
+        },
+        "order": [
+          "start",
+          "node-1",
+          "node-2",
+          "node-3",
+          "node-4",
+          "node-5",
+          "bookshop",
+          "node-7",
+          "node-8",
+          "node-9",
+          "node-10",
+          "end"
+        ]
+      },
+      "clock": {
+        "id": "clock",
+        "title": "clock",
+        "entry": "clock",
+        "nodes": {
+          "clock": {
+            "id": "clock",
+            "kind": "anchor",
+            "data": {
+              "depth": 2,
+              "text": "钟楼"
+            },
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "node-1"
+            }
+          },
+          "node-1": {
+            "id": "node-1",
+            "kind": "dialog",
+            "data": {
+              "character": "小云",
+              "speakerId": "小云",
+              "status": "",
+              "text": "往左是海边，往右是天文台。"
+            },
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "node-2"
+            }
+          },
+          "node-2": {
+            "id": "node-2",
+            "kind": "choices",
+            "data": {
+              "options": [
+                {
+                  "id": "choice-1",
+                  "label": "去海边",
+                  "target": {
+                    "chapterId": "clock",
+                    "nodeId": "sea"
+                  }
+                },
+                {
+                  "id": "choice-2",
+                  "label": "去天文台",
+                  "target": {
+                    "chapterId": "clock",
+                    "nodeId": "observatory"
+                  }
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "sea"
+            }
+          },
+          "sea": {
+            "id": "sea",
+            "kind": "anchor",
+            "data": {
+              "depth": 2,
+              "text": "海边"
+            },
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "node-4"
+            }
+          },
+          "node-4": {
+            "id": "node-4",
+            "kind": "effects",
+            "data": {
+              "operations": [
+                {
+                  "type": "tachie",
+                  "exit": "小云"
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "node-5"
+            }
+          },
+          "node-5": {
+            "id": "node-5",
+            "kind": "narration",
+            "data": {
+              "text": "退潮后，车票上洇出一张地图。墨线画到渡口，就断了。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "node-6"
+            }
+          },
+          "node-6": {
+            "id": "node-6",
+            "kind": "end",
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "observatory"
+            }
+          },
+          "observatory": {
+            "id": "observatory",
+            "kind": "anchor",
+            "data": {
+              "depth": 2,
+              "text": "天文台"
+            },
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "node-8"
+            }
+          },
+          "node-8": {
+            "id": "node-8",
+            "kind": "effects",
+            "data": {
+              "operations": [
+                {
+                  "type": "tachie",
+                  "exit": "小云"
+                }
+              ]
+            },
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "node-9"
+            }
+          },
+          "node-9": {
+            "id": "node-9",
+            "kind": "narration",
+            "data": {
+              "text": "望远镜对准的那颗星，还没有名字。车票背面亮起一行小字：观测站 OBS-01。",
+              "speakerId": "narrator"
+            },
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "node-10"
+            }
+          },
+          "node-10": {
+            "id": "node-10",
+            "kind": "end",
+            "next": {
+              "chapterId": "clock",
+              "nodeId": "end"
+            }
+          },
+          "end": {
+            "id": "end",
+            "kind": "end"
+          }
+        },
+        "order": [
+          "clock",
+          "node-1",
+          "node-2",
+          "sea",
+          "node-4",
+          "node-5",
+          "node-6",
+          "observatory",
+          "node-8",
+          "node-9",
+          "node-10",
+          "end"
+        ]
+      }
+    },
+    "requiredPlugins": {},
+    "hash": "10fe43be85f303c206e743b4be6a4f9fdaa14e16224189b2f63b021428977364"
+  }
+}

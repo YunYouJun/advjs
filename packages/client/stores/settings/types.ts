@@ -9,7 +9,7 @@ export interface SettingOptions {
     mdUrl: string
   }
   speech: boolean
-  speechOptions: UseSpeechSynthesisOptions
+  speechOptions: UseSpeechSynthesisOptions & { voiceURI?: string }
   animation: {
     duration: number
     motion: MotionPreference

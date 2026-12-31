@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useFinale } from '../../../../composables/hero'
 import HomeRain from '../../HomeRain.vue'
 import HomeTypewriter from '../../HomeTypewriter.vue'
@@ -6,7 +7,7 @@ import HomeTypewriter from '../../HomeTypewriter.vue'
 /** Line colours of the transfer signs. */
 const SIGNS = ['var(--h-enamel)', '#2f6fb5', '#b5531f']
 
-const { t, choices, root, plays } = useFinale()
+const { t, choices, plays } = useFinale(useTemplateRef('root'))
 </script>
 
 <template>

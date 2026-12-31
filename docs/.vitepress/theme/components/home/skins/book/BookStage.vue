@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
 import HomeChoiceHint from '../../HomeChoiceHint.vue'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 import BookArt from './BookArt.vue'
+import { summerGallery } from './gallery'
 
 defineProps<{ still?: boolean }>()
 
@@ -12,7 +13,11 @@ const t = useHomeCopy()
 const { current, currentId, choices, choiceClass, ended, said, typed, instant, auto, stage, history, next, choose } = usePlayer()
 
 /** The plate is whatever the script's last `type: background` block set. */
-const plate = computed(() => stage.value.background || 'room')
+const plate = computed(() => stage.value.cg || stage.value.background || 'room')
+watchEffect(() => {
+  if (stage.value.cg && typeof window !== 'undefined')
+    summerGallery().unlock(stage.value.cg)
+})
 const page = computed(() => history.value.length + 1)
 </script>
 
@@ -56,10 +61,11 @@ const page = computed(() => history.value.length + 1)
 
       <div v-if="choices.length" class="options">
         <button
-          v-for="choice in choices"
+          v-for="(choice, i) in choices"
           :key="`${currentId}-${choice.id}`"
           type="button"
           class="bk-btn option"
+          :style="{ '--n': i }"
           :class="choiceClass(choice)"
           :disabled="choice.locked"
           @click="choose(choice)"
@@ -228,11 +234,8 @@ const page = computed(() => history.value.length + 1)
   padding: 4px 16px;
   font-size: 16px;
   box-shadow: 0 3px 0 rgba(60, 47, 34, 0.15);
-  animation: option-in 0.4s var(--h-ease) both;
-}
-
-.option:nth-child(2) {
-  animation-delay: 90ms;
+  animation: option-in 280ms var(--h-ease) backwards;
+  animation-delay: calc(var(--n) * 55ms);
 }
 
 .option:hover,

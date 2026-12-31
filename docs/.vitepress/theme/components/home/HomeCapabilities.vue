@@ -1,14 +1,26 @@
 <script setup lang="ts">
 import type { CapabilityStatus } from './data/capabilities'
-import { computed } from 'vue'
+import type { SkinId } from './data/skin-ids'
+import { computed, inject } from 'vue'
+import { playKey } from '../../composables/hero'
 import { useHomeCopy } from '../../composables/home'
+import { useHomeSkin } from '../../composables/skin'
 import FeatureStatus from '../FeatureStatus.vue'
 import { capabilities } from './data/capabilities'
 import HomeRich from './HomeRich.vue'
 
 const t = useHomeCopy()
+const { set, skin } = useHomeSkin()
+const play = inject(playKey)!
 
-const STATUSES: CapabilityStatus[] = ['shown', 'engine']
+async function visit(id: SkinId) {
+  if (skin.value !== id)
+    await set(id)
+  if (skin.value === id)
+    play()
+}
+
+const STATUSES: CapabilityStatus[] = ['shown', 'station']
 
 const groups = computed(() => STATUSES.map(status => ({
   status,
@@ -34,6 +46,7 @@ const total = capabilities.length
       </h2>
       <p class="h-lead">
         {{ t.capabilities.lead }}
+        <a class="h-link" href="/guide/demos#home-tour">{{ t.capabilities.tour }} →</a>
       </p>
     </header>
 
@@ -77,6 +90,9 @@ const total = capabilities.length
               <span v-if="item.external" class="item-source">{{ t.capabilities.source }}</span>
               <span class="item-arrow i-ri-arrow-right-up-line" aria-hidden="true" />
             </a>
+            <button v-if="item.skin" type="button" class="item-example" @click="visit(item.skin)">
+              ▶ {{ t.skins[item.skin].name }}
+            </button>
             <a v-if="item.exampleHref && item.example" class="item-example" :href="item.exampleHref">
               {{ item.example }}
             </a>
@@ -91,7 +107,7 @@ const total = capabilities.length
 /* Status marks: a lit dot, a ring */
 .capabilities {
   --shown: var(--vp-c-brand-1);
-  --engine: var(--vp-c-text-1);
+  --station: var(--vp-c-text-1);
 }
 
 .tally {
@@ -107,8 +123,8 @@ const total = capabilities.length
   background: var(--shown);
 }
 
-.tally-part.is-engine {
-  background: color-mix(in srgb, var(--engine) 20%, var(--vp-c-bg-soft));
+.tally-part.is-station {
+  background: color-mix(in srgb, var(--station) 20%, var(--vp-c-bg-soft));
 }
 
 .ledger {
@@ -118,17 +134,17 @@ const total = capabilities.length
 
 @media (min-width: 960px) {
   .ledger {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: 48px;
   }
 
-  /* The engine list is the longer one: let it run in two columns of its own */
-  .is-engine .items {
+  /* The script list is the longer one: let it run in two columns of its own */
+  .is-shown .items {
     columns: 2;
     column-gap: 32px;
   }
 
-  .is-engine .items li {
+  .is-shown .items li {
     break-inside: avoid;
   }
 }
@@ -161,8 +177,8 @@ const total = capabilities.length
   box-shadow: 0 0 0 3px var(--vp-c-brand-soft);
 }
 
-.is-engine .mark {
-  border: 2px solid var(--engine);
+.is-station .mark {
+  border: 2px solid var(--station);
 }
 
 .column-count {

@@ -12,7 +12,7 @@ import type {
 import { runtimeConditionMatches } from './expression'
 import { applyRuntimeStageOperation } from './presentation'
 import { createRuntimeRegistry } from './registry'
-import { getRuntimeNode, runtimeAddressKey } from './state'
+import { cloneRuntimeState, getRuntimeNode, runtimeAddressKey } from './state'
 
 export type RuntimeCommand
   = | { type: 'start' }
@@ -271,7 +271,7 @@ export function transitionRuntime(
   registry: RuntimeRegistry = createRuntimeRegistry(),
   routes?: string[],
 ): RuntimeUpdate {
-  const state = structuredClone(previous)
+  const state = cloneRuntimeState(previous)
 
   if (command.type === 'start')
     return enterUntilPause(program, state, registry, routes)

@@ -117,6 +117,11 @@ describe('game save controller', () => {
   it('autosaves only at stable recovery points', () => {
     expect(shouldCreateAutoSave(trace({ command: 'start' }))).toBe(true)
     expect(shouldCreateAutoSave(trace({ command: 'go' }))).toBe(true)
+    expect(shouldCreateAutoSave(trace({ command: 'choose' }))).toBe(true)
+    expect(shouldCreateAutoSave(trace({ command: 'complete-activity' }))).toBe(true)
+    expect(shouldCreateAutoSave(trace({ status: 'waiting-activity' }))).toBe(true)
+    expect(shouldCreateAutoSave(trace({ command: 'complete-activity', status: 'error' }))).toBe(false)
+    expect(shouldCreateAutoSave(trace({ command: 'choose', status: 'error' }))).toBe(false)
     expect(shouldCreateAutoSave(trace({ status: 'waiting-choice' }))).toBe(true)
     expect(shouldCreateAutoSave(trace({
       from: { chapterId: 'chapter-1', nodeId: 'end' },

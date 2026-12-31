@@ -9,17 +9,18 @@ import {
   runStorageKey,
   saveStoredRun,
 } from '../../../docs/.vitepress/theme/components/home/ai/storage'
-import { SKINS, stories } from '../../../docs/.vitepress/theme/components/home/data/skins'
+import { loadStory, SKINS } from '../../../docs/.vitepress/theme/components/home/data/skins'
 
 describe('home AI run storage and life skin', () => {
   beforeEach(() => {
     localStorage.clear()
   })
 
-  it('registers the life skin with a compiled story', () => {
+  it('registers the life skin with a compiled story', async () => {
+    const life = await loadStory('life')
     expect(SKINS).toContain('life')
-    expect(stories.life.id).toBe('life-sim')
-    expect(stories.life.program.entry).toEqual({ chapterId: 'birth', nodeId: 'start' })
+    expect(life.id).toBe('life-sim')
+    expect(life.program.entry).toEqual({ chapterId: 'birth', nodeId: 'start' })
   })
 
   it('saves, loads, clears runs without apiKey, and enforces the 200 KB limit', () => {

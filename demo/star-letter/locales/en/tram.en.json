@@ -1,0 +1,17 @@
+{
+  "hash": "10fe43be85f303c206e743b4be6a4f9fdaa14e16224189b2f63b021428977364",
+  "lines": {
+    "tram#node-1": "You’re the last passenger aboard. On the seat lies a Yunlefun round-trip ticket with six empty spaces. YunYouJun has signed the back.",
+    "tram#node-3": "Hi, I’m Xiaoyun! Where shall we start today’s adventure?",
+    "tram#node-4": "No fare on the last tram. Finish a story and I’ll stamp your ticket. First stop?",
+    "tram#node-5/choice-1": "Get off at the old bookshop",
+    "tram#node-5/choice-2": "Ride to the clock tower",
+    "tram#node-7": "The bookseller slips your ticket into an unfinished book. Next to Lin Xia’s name on the library card someone has written, “After school, in the library.”",
+    "tram#node-9": "You’ll have to write the second half.",
+    "clock#node-1": "The sea is to your left. The observatory is to your right.",
+    "clock#node-2/choice-1": "Go to the sea",
+    "clock#node-2/choice-2": "Go to the observatory",
+    "clock#node-5": "As the tide ebbs, a map bleeds through the ticket. The ink trails off at a ferry crossing.",
+    "clock#node-9": "The star in the telescope has no name yet. Small letters glow on the back of your ticket. Observatory OBS-01."
+  }
+}

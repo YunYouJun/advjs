@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
 import HomeChoiceHint from '../../HomeChoiceHint.vue'
@@ -9,16 +9,17 @@ import ScifiChart from './ScifiChart.vue'
 defineProps<{ still?: boolean }>()
 
 const t = useHomeCopy()
-const { current, currentId, choices, choiceClass, ended, xrayActive, said, typed, instant, auto, variables, changes, next, choose } = usePlayer()
+const dial = ref(1)
+const { current, currentId, activity, calibrate, choices, choiceClass, ended, xrayActive, said, typed, instant, auto, variables, changes, next, choose } = usePlayer()
 
 /** Readouts with a scale get a segmented bar. */
 const SCALES: Record<string, number> = { civilizationLevel: 5 }
 
 const labels = computed<Record<string, string>>(() => t.value.locale === 'en'
-  ? { observationCount: 'Observations', civilizationLevel: 'Civilization' }
-  : { observationCount: '观测次数', civilizationLevel: '文明等级' })
+  ? { observationCount: 'Observations', civilizationLevel: 'Civilization', aligned: 'Aligned' }
+  : { observationCount: '观测次数', civilizationLevel: '文明等级', aligned: '已校准' })
 
-const readouts = computed(() => Object.entries(variables.value).map(([key, value]) => {
+const readouts = computed(() => Object.entries(variables.value).filter(([key, value]) => key !== 'aligned' || value).map(([key, value]) => {
   const change = changes.value.find(c => c.key === key)
   const delta = change && typeof change.from === 'number' && typeof change.to === 'number' ? change.to - change.from : undefined
   return {
@@ -71,7 +72,16 @@ const pad = (n: number) => String(n).padStart(2, '0')
       </div>
     </Transition>
 
-    <div v-if="choices.length" class="options">
+    <form v-if="activity" class="options calibration" @submit.prevent="calibrate(dial)">
+      <label>
+        {{ t.locale === 'en' ? 'Tune to tram channel' : '接收末班车信号，调至频道' }} {{ activity.input.target }}
+        <input v-model.number="dial" type="range" min="1" max="9">
+      </label>
+      <button type="submit">
+        {{ t.locale === 'en' ? 'Transmit' : '发送读数' }} · 0{{ dial }}
+      </button>
+    </form>
+    <div v-else-if="choices.length" class="options">
       <button
         v-for="(choice, i) in choices"
         :key="`${currentId}-${choice.id}`"
@@ -90,7 +100,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
       </button>
     </div>
 
-    <div v-if="said" class="log-box" @click="next">
+    <div v-if="said && !activity" class="log-box" @click="next">
       <p class="who">
         <b>{{ said.speaker ? `@${said.speaker}` : '>' }}</b>
       </p>
@@ -362,6 +372,29 @@ const pad = (n: number) => String(n).padStart(2, '0')
   }
 }
 
+.calibration {
+  width: min(90%, 290px);
+  margin-inline: auto;
+  background: var(--sf-bg);
+  color: var(--sf-ink);
+  border: 1px solid var(--sf-signal);
+  padding-block: 12px;
+  font-size: 14px;
+}
+
+.calibration input {
+  display: block;
+  width: 100%;
+  accent-color: var(--sf-signal);
+  margin-block: 12px;
+}
+
+.calibration button {
+  padding: 6px 14px;
+  color: var(--sf-bg);
+  background: var(--sf-ink);
+}
+
 .cmd {
   display: flex;
   gap: 12px;
@@ -374,8 +407,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
   text-align: left;
   cursor: pointer;
   background: rgba(12, 13, 14, 0.9);
-  animation: sf-cmd 0.35s steps(4) both;
-  animation-delay: calc(var(--n) * 90ms);
+  animation: sf-cmd 280ms cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+  animation-delay: calc(var(--sf-command-delay, 0ms) + var(--n) * 55ms);
 }
 
 .cmd:hover:not(:disabled),

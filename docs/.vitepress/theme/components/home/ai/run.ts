@@ -5,6 +5,7 @@ import type { StoryPlayer } from '../../../composables/player'
 import type { Story } from '../data/skins'
 import type { SourceLines } from '../data/source-roles'
 import { computed, ref, shallowRef, watch } from 'vue'
+import { mapStoryNodes } from '../../../../../../demo/shared-stories/story-map'
 import {
   AiApiError,
   buildStoryZip,
@@ -16,7 +17,6 @@ import {
 } from '../../../../../../packages/ai/src'
 import { compileProject } from '../../../../../../packages/core/src/project/compile'
 import { parseAst } from '../../../../../../packages/parser/src'
-import { mapStoryNodes } from '../data/story-map'
 import { highlight } from './highlight'
 import { endlessTram } from './modes/endless-tram'
 import { lifeSim } from './modes/life-sim'

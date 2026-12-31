@@ -12,6 +12,8 @@ import type { AdvAuthoringVoiceConfig } from './voice'
  */
 export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
   settings?: AdvGameConfig['settings']
+  /** Maximum retained rollback steps. Omit for full history, set 0 to disable rollback. */
+  maxCheckpoints?: number
   /** Author-only voice and music services; excluded from player configuration and exports. */
   authoring?: { voice?: AdvAuthoringVoiceConfig, music?: AdvAuthoringMusicConfig }
 
@@ -156,11 +158,13 @@ export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
      * 预加载类型
      *
      * - 'all': 预加载所有章节资源
-     * - 'chapter': 仅预加载当前章节资源
+     * - 'chapter': 按需保留当前画面，在预算内预取语音
      *
      * @default 'chapter'
      */
     type: 'all' | 'chapter'
+    /** Shared decoded image, texture and voice prefetch budget in bytes (chapter mode, default 64 MiB). */
+    budgetBytes?: number
     /**
      * 是否在背后预加载
      *

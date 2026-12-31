@@ -3,7 +3,7 @@ import { join, relative } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { parseAst } from '@advjs/parser'
-import { mapStoryNodes } from '../docs/.vitepress/theme/components/home/data/story-map'
+import { mapStoryNodes } from '../demo/shared-stories/story-map'
 import { compileProject } from '../packages/core/src/project/compile'
 
 async function readTree(root: string): Promise<Record<string, string>> {

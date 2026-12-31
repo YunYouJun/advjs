@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useHero } from '../../../../composables/hero'
 import { useParallax, useReducedMotion } from '../../../../composables/home'
 import HomeTypewriter from '../../HomeTypewriter.vue'
@@ -10,8 +10,6 @@ const {
   lines,
   choices,
   stage,
-  logButton,
-  logClose,
   inView,
   index,
   advances,
@@ -27,7 +25,11 @@ const {
   closeLog,
   HEAD_SPEED,
   LINE_SPEED,
-} = useHero()
+} = useHero({
+  stage: useTemplateRef('stage'),
+  logButton: useTemplateRef('logButton'),
+  logClose: useTemplateRef('logClose'),
+})
 
 // Depth in the chart: background stars, then the instrument rings, then the system, then the lock.
 useParallax(stage)
@@ -439,8 +441,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
   color: var(--sf-ink);
   text-decoration: none;
   background: rgba(12, 13, 14, 0.82);
-  animation: cmd-in 0.4s steps(4) both;
-  animation-delay: calc(var(--n) * 120ms);
+  animation: cmd-in 280ms cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+  animation-delay: calc(var(--sf-command-delay, 0ms) + var(--n) * 55ms);
   transition:
     color 0.12s,
     background-color 0.12s,

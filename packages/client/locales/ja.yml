@@ -74,6 +74,8 @@ settings:
   landscape: 横画面
   speech_synthesis: テキスト読み上げ
   speech_language: 読み上げ言語
+  speech_voice: 読み上げ音声
+  speech_default: システムのデフォルト
   script_path: スクリプトのパス
   animation_duration: アニメーション時間
   motion: 画面の動き

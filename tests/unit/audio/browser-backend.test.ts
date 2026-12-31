@@ -119,6 +119,29 @@ describe('browser audio backend', () => {
     backend.dispose()
   })
 
+  it('transfers a prefetched decode to the chapter budget and evicts it without stopping playback', async () => {
+    const { context, current } = fakeContext()
+    const fetcher = vi.fn(async () => new Response(new ArrayBuffer(16)))
+    const backend = createBrowserAudioBackend({ context, fetch: fetcher })
+    const next = resource('next', 2)
+    await backend.prefetch!(next, new AbortController().signal)
+    const lease = backend.claimPrefetch(next)!
+    expect(lease.bytes).toBe(64)
+    const playing = await backend.createPlayback(next, request('voice'))
+    await playing.play()
+    expect(current.decodeAudioData).toHaveBeenCalledOnce()
+    lease.release()
+    expect(current.createMediaElementSource).not.toHaveBeenCalled()
+    await backend.prefetch!(next, new AbortController().signal)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    const other = backend.claimPrefetch(next)!
+    lease.release()
+    await backend.prefetch!(next, new AbortController().signal)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    other.release()
+    playing.stop()
+    backend.dispose()
+  })
   it('prefetches without playing, reuses short decoded cache and cancels long media loads', async () => {
     const { context, current } = fakeContext()
     const fetcher = vi.fn(async () => new Response(new ArrayBuffer(16)))

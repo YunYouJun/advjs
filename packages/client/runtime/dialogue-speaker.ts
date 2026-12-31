@@ -1,6 +1,7 @@
 import type { AdvCharacter, RuntimeNode, RuntimeProgram, RuntimeState } from '@advjs/types'
 import type { TachieState } from '../utils'
 import { getCharacter } from '@advjs/core'
+import { isProgramView } from './program-view'
 
 /** Use the same canonical speaker for the name, avatar, spotlight and mouth animation. */
 export function dialogueSpeaker(characters: AdvCharacter[], node?: RuntimeNode) {
@@ -16,6 +17,14 @@ export function dialogueSpeaker(characters: AdvCharacter[], node?: RuntimeNode) 
     ?? (name && name !== key ? getCharacter(characters, name) : undefined)
 }
 
+const stageCommands = new WeakMap<RuntimeProgram['chapters'][string], Set<string>>()
+
+function hasStageCommand(node?: RuntimeNode) {
+  const operations = node?.data?.operations
+  return node?.kind === 'effects' && Array.isArray(operations) && operations.some(value =>
+    value && typeof value === 'object' && !Array.isArray(value) && value.type === 'tachie')
+}
+
 function authoredStage(state: Readonly<RuntimeState>, program: RuntimeProgram) {
   const chapter = program.chapters[state.cursor.chapterId]
   if (!chapter)
@@ -23,14 +32,21 @@ function authoredStage(state: Readonly<RuntimeState>, program: RuntimeProgram) {
   // An explicit exit leaves an empty stage. Only commands actually reached
   // on this route take ownership, including after rewind and save restoration.
   const prefix = `${chapter.id}#`
-  return state.visited.some((address) => {
-    if (!address.startsWith(prefix))
-      return false
-    const node = chapter.nodes[address.slice(prefix.length)]
-    const operations = node?.data?.operations
-    return node?.kind === 'effects' && Array.isArray(operations) && operations.some(value =>
-      value && typeof value === 'object' && !Array.isArray(value) && value.type === 'tachie')
-  })
+  if (!isProgramView(program))
+    return state.visited.some(address => address.startsWith(prefix) && hasStageCommand(chapter.nodes[address.slice(prefix.length)]))
+
+  // Most chapters leave portraits to the speaker. Index immutable commands
+  // once, so each line in such a chapter can skip the entire visit history.
+  let commands = stageCommands.get(chapter)
+  if (!commands) {
+    commands = new Set<string>()
+    for (const [id, node] of Object.entries(chapter.nodes)) {
+      if (hasStageCommand(node))
+        commands.add(prefix + id)
+    }
+    stageCommands.set(chapter, commands)
+  }
+  return commands.size > 0 && state.visited.some(address => commands.has(address))
 }
 
 /** The presentation map is ephemeral. Never write an inferred sprite into the runtime or save. */

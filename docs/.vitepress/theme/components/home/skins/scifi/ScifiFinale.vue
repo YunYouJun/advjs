@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useFinale } from '../../../../composables/hero'
 import { createRandom } from '../../../../composables/home'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 
-const { t, choices, root, plays } = useFinale()
+const { t, choices, plays } = useFinale(useTemplateRef('root'))
 
 const random = createRandom(1013)
 const stars = Array.from({ length: 40 }, () => ({

@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import advPalette from '../../../../../packages/parser/syntaxes/adv.palette.json'
 import { aiModeKey, createAiMode, preloadAi } from '../../composables/ai-mode'
 import { prefersReducedMotion, useHomeCopy, useInView } from '../../composables/home'
 import { playerKey, useStoryPlayer } from '../../composables/player'
 import { useHomeSkin } from '../../composables/skin'
+import { demoSources } from '../../data/demo-sources'
 import { skinComponents } from './data/skin-components'
-import { nextStory, stories } from './data/skins'
-import { data as sourceTokens } from './data/stories.data'
+import { nextStory } from './data/skins'
+import HomeImplementation from './HomeImplementation.vue'
 import HomeRich from './HomeRich.vue'
+import HomeSourceLoading from './HomeSourceLoading.vue'
+import HomeSouvenir from './HomeSouvenir.vue'
+import HomeTicket from './HomeTicket.vue'
 import HomeTransitionCue from './HomeTransitionCue.vue'
 
 interface Token {
@@ -20,7 +24,7 @@ const HomeAiSettings = defineAsyncComponent(() => import('./ai/HomeAiSettings.vu
 const ContinuationAiLayer = defineAsyncComponent(() => import('./ai/ContinuationAiLayer.vue'))
 
 const t = useHomeCopy()
-const { skin, set } = useHomeSkin()
+const { skin, set, script } = useHomeSkin()
 
 // AI mode: Endless Tram (`tram`), Life Simulator (`life`), or P2 continuation on any hand-written skin.
 const ai = createAiMode(t.value.locale === 'en' ? 'en' : 'zh')
@@ -36,7 +40,7 @@ const aiRun = computed(() => {
     return ai.run.value
   return undefined
 })
-const story = computed(() => aiRun.value?.story.value ?? stories[skin.value])
+const story = computed(() => aiRun.value?.story.value ?? script.value)
 /** The file the model is writing, shown in the explorer as it streams. */
 const aiWriting = computed(() => aiRun.value?.writing.value)
 watch(skin, () => {
@@ -51,11 +55,13 @@ const paletteVars = Object.fromEntries(
 )
 
 // Player
-const playerEl = ref<HTMLElement>()
+const playerEl = useTemplateRef('playerEl')
 // Watch the stage, not the section: stacked on narrow screens, the section is taller than the viewport.
 const inView = useInView(playerEl, 0.35)
 const tab = ref<'stage' | 'json'>('stage')
-const player = useStoryPlayer(story, computed(() => inView.value && tab.value === 'stage'), playerEl)
+const souvenir = useTemplateRef('souvenir')
+const paused = ref(false)
+const player = useStoryPlayer(story, computed(() => !paused.value && inView.value && tab.value === 'stage'), playerEl)
 const { currentId, chapterId, current, variables, file: playingFile, lines: litLines, jump } = player
 const { xrayActive, xray, toggleXray, pulseRole, beat, recentChanges, stage, when } = player
 provide(playerKey, player)
@@ -74,6 +80,8 @@ interface Row {
   chapter?: string
 }
 
+const showImplementation = ref(false)
+const implementation = computed(() => demoSources(skin.value))
 const entryChapter = computed(() => story.value.program.entry.chapterId)
 
 const rows = computed<Row[]>(() => {
@@ -101,12 +109,59 @@ const rows = computed<Row[]>(() => {
     })
     out.push({ path, name: parts.at(-1)!, depth: parts.length - 1, dir: false })
   }
+  if (!showImplementation.value)
+    return out
+  out.push({ path: 'implementation', name: t.value.script.implementation, depth: 0, dir: true })
+  for (const path of implementation.value.keys())
+    out.push({ path, name: path.split('/').at(-1)!, depth: 1, dir: false })
   return out
 })
 
 const openFile = ref<string>()
 const following = ref(true)
 const shownFile = computed(() => (following.value ? aiWriting.value?.path ?? playingFile.value : openFile.value) ?? playingFile.value ?? story.value.chapters[0]?.sources[0])
+
+const loadSource = computed(() => implementation.value.get(shownFile.value ?? ''))
+
+function toggleImplementation() {
+  showImplementation.value = !showImplementation.value
+  if (!showImplementation.value && loadSource.value)
+    following.value = true
+  if (showImplementation.value) {
+    const first = implementation.value.keys().next().value
+    if (first)
+      open(first)
+  }
+}
+
+const sourceTokens = shallowRef<typeof import('./data/stories.data').data>()
+const sourceFailed = ref(false)
+const sourcePane = useTemplateRef('sourcePane')
+const nearDemo = useInView(sourcePane, 0, '80px')
+async function loadTokens() {
+  sourceFailed.value = false
+  try {
+    sourceTokens.value = (await import('./data/stories.data')).data
+  }
+  catch {
+    sourceFailed.value = true
+  }
+}
+watch(nearDemo, () => void loadTokens(), { once: true })
+
+function onPlayKey(event: KeyboardEvent) {
+  if (tab.value !== 'stage' || ai.on.value || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    return
+  if (event.key === ' ' || event.key === 'Enter') {
+    event.preventDefault()
+    void player.next()
+  }
+  else if (/^[1-9]$/.test(event.key)) {
+    const choice = player.choices.value[Number(event.key) - 1]
+    if (choice && !choice.locked)
+      void player.choose(choice)
+  }
+}
 
 async function play() {
   tab.value = 'stage'
@@ -147,29 +202,51 @@ const fileTokens = computed(() => {
     return aiWriting.value.lines
   if (aiRun.value?.story.value === story.value)
     return aiRun.value.tokens.value[path] ?? []
-  return sourceTokens[story.value.id]?.[path] ?? []
+  return sourceTokens.value?.[story.value.id]?.[path] ?? []
 })
 
 const sourceLines = computed(() => fileTokens.value.map((tokens, i) => {
   const node = lineToNode.value[i + 1]
   return {
     no: i + 1,
-    tokens: tokens.map(token => ({ text: token.text, kind: token.role })),
+    tokens,
     node: node?.key,
     starts: !!node?.starts,
-    lit: !!litLines.value[shownFile.value ?? '']?.has(i + 1),
   }
 }))
 
-// On phones the tree is a strip; keep the playing file in sight as the playhead moves.
-const treeEl = ref<HTMLElement>()
-watch(playingFile, async () => {
-  await nextTick()
-  const tree = treeEl.value
-  const row = tree?.querySelector<HTMLElement>('.is-playing')
-  if (tree && row && tree.scrollWidth > tree.clientWidth)
-    tree.scrollTo({ left: row.offsetLeft - 12, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+const activeLines = computed(() => litLines.value[shownFile.value ?? ''])
+
+// On phones a choice can change the script below the player in the same
+// frame. Show its first rows immediately, then fill the reserved space as
+// the existing choice pulse ends. Never collapse a file already on screen.
+const previewBeat = ref<number>()
+const previewRows = 12
+watch(fileTokens, (lines) => {
+  const playing = following.value && inView.value && !aiRun.value
+  previewBeat.value = playing && pulseRole.value === 'choice' && lines.length > previewRows && window.matchMedia('(max-width: 639px)').matches
+    ? beat.value
+    : undefined
 })
+const visibleLines = computed(() => previewBeat.value === beat.value && pulseRole.value === 'choice'
+  ? sourceLines.value.slice(0, previewRows)
+  : sourceLines.value)
+
+// Let the browser lay out a changed file before measuring its tab position.
+const treeEl = useTemplateRef('treeEl')
+watch([shownFile, following], (_, __, cleanup) => {
+  if (!window.matchMedia('(max-width: 639px)').matches)
+    return
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      const tree = treeEl.value
+      const row = tree?.querySelector<HTMLElement>('.is-open')
+      if (tree && row)
+        tree.scrollTo({ left: row.offsetLeft - 12, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    })
+  })
+  cleanup(() => cancelAnimationFrame(frame))
+}, { flush: 'post' })
 
 async function jumpToLine(key: string) {
   const [chapterId, nodeId] = key.split('#')
@@ -220,12 +297,20 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
     </header>
 
     <div class="demo" :style="paletteVars">
-      <div class="source h-ink h-skinned">
+      <div ref="sourcePane" class="source h-ink h-skinned">
         <div class="pane-bar">
           <span class="file">
             <span class="i-vscode-icons-default-root-folder-opened" aria-hidden="true" />
-            <span class="crumbs">{{ story.id }}/<b>{{ shownFile }}</b></span>
+            <span v-if="loadSource" class="crumbs" :title="shownFile"><b>{{ shownFile }}</b></span>
+            <span v-else class="crumbs">{{ story.id }}/<b>{{ shownFile }}</b></span>
           </span>
+          <button
+            class="source-toggle" type="button" :aria-pressed="showImplementation"
+            :title="t.script.implementation" :aria-label="t.script.implementation" @click="toggleImplementation"
+          >
+            <span class="i-ri-code-s-slash-line" aria-hidden="true" />
+            <span class="toggle-label">Vue / TS</span>
+          </button>
           <button v-if="!following" type="button" class="follow" @click="following = true">
             {{ t.script.follow }}
           </button>
@@ -244,12 +329,15 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
                 v-else
                 type="button"
                 class="row is-file"
+                :title="row.name"
                 :class="{ 'is-open': row.path === shownFile, 'is-playing': row.path === playingFile, 'is-writing': row.path === aiWriting?.path }"
                 :style="{ '--depth': row.depth }"
                 :aria-current="row.path === shownFile ? 'page' : undefined"
                 @click="open(row.path)"
               >
-                <span v-if="row.path.endsWith('.json')" class="i-vscode-icons-file-type-json" aria-hidden="true" />
+                <span v-if="row.path.endsWith('.vue')" class="i-vscode-icons-file-type-vue" aria-hidden="true" />
+                <span v-else-if="row.path.endsWith('.ts')" class="i-vscode-icons-file-type-typescript" aria-hidden="true" />
+                <span v-else-if="row.path.endsWith('.json')" class="i-vscode-icons-file-type-json" aria-hidden="true" />
                 <span v-else class="i-vscode-icons-file-type-markdown" aria-hidden="true" />
                 <span class="name">{{ row.name }}</span>
                 <span v-if="row.path === aiWriting?.path" class="writing" aria-hidden="true" />
@@ -257,25 +345,29 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
               </button>
             </template>
           </nav>
-          <div :key="`${story.id}/${shownFile}`" class="code" :aria-label="`${t.script.source}: ${shownFile}`">
+          <HomeImplementation v-if="loadSource" :key="shownFile" :load="loadSource" :path="shownFile!" :aria-label="shownFile" />
+          <HomeSourceLoading v-else-if="!sourceTokens && !aiRun" :failed="sourceFailed" @retry="loadTokens" />
+          <div v-else :key="`${story.id}/${shownFile}`" class="code" :aria-label="`${t.script.source}: ${shownFile}`">
             <component
               :is="line.starts ? 'button' : 'div'"
-              v-for="line in sourceLines"
+              v-for="line in visibleLines"
               :key="line.no"
+              v-memo="[line, activeLines?.has(line.no)]"
               class="code-line"
-              :class="{ 'is-active': line.lit, 'is-node': !!line.node }"
+              :class="{ 'is-active': activeLines?.has(line.no), 'is-node': !!line.node }"
               :type="line.starts ? 'button' : undefined"
-              :aria-current="line.starts && line.lit ? 'step' : undefined"
+              :aria-current="line.starts && activeLines?.has(line.no) ? 'step' : undefined"
               @click="line.node && jumpToLine(line.node)"
             >
               <span class="no" aria-hidden="true">{{ line.no }}</span>
-              <span class="text"><span v-for="(tok, i) in line.tokens" :key="i" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span></span>
+              <span class="text"><span v-for="(tok, i) in line.tokens" :key="i" :class="tok.role && `t-${tok.role}`">{{ tok.text }}</span></span>
             </component>
+            <div v-if="visibleLines.length < sourceLines.length" aria-hidden="true" :style="{ height: `${sourceLines.length - visibleLines.length}lh` }" />
           </div>
         </div>
       </div>
 
-      <div id="play" ref="playerEl" class="player" tabindex="-1" :aria-label="t.skins[skin].name" role="region">
+      <div id="play" ref="playerEl" class="player" tabindex="-1" :aria-label="t.skins[skin].name" role="region" @keydown.self="onPlayKey">
         <div class="pane-bar">
           <div class="h-seg" role="tablist" :aria-label="t.script.preview">
             <button
@@ -307,7 +399,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
             :title="t.ui.aiContinueHint"
             @pointerenter="preloadAi"
             @focus="preloadAi"
-            @click="ai.enter('continuation', stories[skin].id)"
+            @click="ai.enter('continuation', script.id)"
           >
             {{ t.ui.aiContinue }}
           </button>
@@ -322,7 +414,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           role="tabpanel"
           aria-labelledby="script-tab-stage"
         >
-          <component :is="skinComponents[skin].stage" class="h-skinned h-stage" :still="!inView" />
+          <component :is="skinComponents[skin].stage" class="h-skinned h-stage" :still="!inView" @souvenir="souvenir?.open()" />
           <ContinuationAiLayer v-if="ai.on.value && ai.mode.value === 'continuation'" />
           <span v-if="pulseRole" :key="beat" class="beat-ring" :style="{ color: `var(--adv-${pulseRole})` }" aria-hidden="true" />
           <div class="stage-notes">
@@ -345,7 +437,13 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           role="tabpanel"
           aria-labelledby="script-tab-json"
         >
-          <div class="json-body">
+          <div v-if="tab === 'json'" class="json-body">
+            <details class="trace">
+              <summary>runtime.trace()</summary>
+              <div v-for="entry in player.trace().slice(-10).reverse()" :key="entry.sequence">
+                {{ entry.sequence }} · {{ entry.command }} → {{ entry.to.chapterId }}#{{ entry.to.nodeId }}
+              </div>
+            </details>
             <p class="json-path">
               chapters.{{ chapterId }}.nodes["{{ currentId }}"]
             </p>
@@ -370,6 +468,8 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           </button>
         </div>
 
+        <HomeSouvenir v-if="!ai.on.value && tab === 'stage'" ref="souvenir" :key="skin" @pause="paused = $event" />
+        <HomeTicket v-if="!ai.on.value" v-show="tab === 'stage'" />
         <ul class="notes">
           <li class="feature">
             <HomeRich :text="t.script.feature[skin]" />
@@ -467,6 +567,34 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   color: var(--h-mist);
 }
 
+.source-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0 6px;
+  color: var(--h-mist-2);
+  cursor: pointer;
+  font: 12px var(--h-mono);
+}
+
+.source-toggle:hover,
+.source-toggle[aria-pressed='true'] {
+  color: var(--h-lamp);
+}
+
+.source-toggle > span:first-child {
+  font-size: 18px;
+}
+
+@media (max-width: 520px) {
+  .source-toggle[aria-pressed='true'] .toggle-label {
+    display: none;
+  }
+}
+
 .follow {
   flex: none;
   padding: 2px 10px;
@@ -492,6 +620,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 
 .explorer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
 }
 
@@ -868,6 +997,17 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   padding: 16px 20px;
   overflow: auto;
   scrollbar-color: rgba(160, 190, 240, 0.3) transparent;
+}
+
+.trace {
+  margin-bottom: 14px;
+  font: 12px/1.7 var(--h-mono);
+  overflow-wrap: anywhere;
+}
+
+.trace summary {
+  color: var(--h-lamp);
+  cursor: pointer;
 }
 
 .json-path {

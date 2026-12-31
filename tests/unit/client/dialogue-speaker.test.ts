@@ -1,6 +1,7 @@
 import type { AdvCharacter, RuntimeNode } from '@advjs/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { dialogueSpeaker, projectDialogueTachies } from '../../../packages/client/runtime/dialogue-speaker'
+import { createProgramView } from '../../../packages/client/runtime/program-view'
 import { compileMarkdownProgram } from '../../../packages/core/src/compiler'
 import { createAdvRuntime } from '../../../packages/core/src/runtime'
 
@@ -14,9 +15,10 @@ async function story(content: string) {
   const { program, diagnostics } = await compileMarkdownProgram({ id: 'voices', chapters: [{ id: 'port', content }] })
   expect(diagnostics.filter(issue => issue.severity === 'error')).toEqual([])
   const runtime = createAdvRuntime({ program: program! })
-  const sprites = () => Object.fromEntries(projectDialogueTachies(runtime.state, cast, runtime.current, program))
+  const view = createProgramView(program!)
+  const sprites = () => Object.fromEntries(projectDialogueTachies(runtime.state, cast, runtime.current, view))
   await runtime.start()
-  return { runtime, sprites }
+  return { runtime, sprites, view, program: program! }
 }
 
 describe('speaker projection', () => {
@@ -48,6 +50,20 @@ describe('speaker projection', () => {
     runtime.restore(saved)
     expect(sprites()).toEqual(first)
     expect(runtime.state.stage.tachies).toEqual({})
+  })
+
+  it('skips history for immutable chapters without stage commands and still respects mutable edits', async () => {
+    const { runtime, view, program } = await story('@小云\n你好。')
+    const visited = ['port#pose']
+    const scan = vi.spyOn(visited, 'some')
+    const state = { ...runtime.state, visited }
+    const project = (source: typeof program) => projectDialogueTachies(state, cast, runtime.current, source)
+    expect(project(view).has('post')).toBe(true)
+    expect(scan).not.toHaveBeenCalled()
+    expect(project(program).has('post')).toBe(true)
+    program.chapters.port.nodes.pose = { id: 'pose', kind: 'effects', data: { operations: [{ type: 'tachie', exit: ['post'] }] } }
+    expect(project(program).has('post')).toBe(false)
+    expect(project(view).has('post')).toBe(true)
   })
 
   it('honors staged expressions and transforms, using a dialogue expression only for an unpinned slot', async () => {

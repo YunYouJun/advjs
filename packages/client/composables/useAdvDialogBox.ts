@@ -20,9 +20,10 @@ export function useAdvDialogBox() {
   watch(curDialog, (dialog) => {
     if (!settings.storage.speech || !dialog?.text)
       return
-    const lang = settings.storage.speechOptions.lang
-    speechSynthesis.cancel()
-    speak(dialog.text, unref((typeof lang === 'function' ? lang() : lang)) || 'zh-CN')
+    const { lang, voiceURI } = settings.storage.speechOptions
+    if (typeof speechSynthesis !== 'undefined')
+      speechSynthesis.cancel()
+    speak(dialog.text, unref((typeof lang === 'function' ? lang() : lang)) || 'zh-CN', voiceURI)
   })
 
   const printed = shallowRef(false)

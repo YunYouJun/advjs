@@ -88,7 +88,7 @@ const cast = computed(() => {
               :href="item.link"
               :target="item.link.startsWith('http') ? '_blank' : undefined"
               :rel="item.link.startsWith('http') ? 'noreferrer' : undefined"
-            >{{ item.text }}<FeatureStatus v-if="item.feature" :id="item.feature" class="link-status" /></a>
+            >{{ item.text }}<FeatureStatus v-if="'feature' in item && item.feature" :id="item.feature" class="link-status" /></a>
           </p>
         </div>
 

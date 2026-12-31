@@ -9,6 +9,8 @@ import { componentsDir } from '../packages/gui/node'
 import { homeChunkGuard } from './.vitepress/config/home-chunk-guard.ts'
 
 const viteConfig = getViteConfig({
+  // Markdown files under the component directories are story inputs, not Vue components.
+  componentsOptions: { extensions: ['vue'] },
   componentsDirs: [
     componentsDir,
   ],
@@ -26,7 +28,10 @@ export default defineConfig({
     alias: [
       { find: '@advjs/gui/', replacement: `${path.resolve(__dirname, '../packages/gui')}/` },
       { find: '@advjs/gui', replacement: `${path.resolve(__dirname, '../packages/gui/client/index.ts')}` },
+      { find: /^@advjs\/client\//, replacement: `${path.resolve(__dirname, '../packages/client')}/` },
+      { find: /^@advjs\/plugin-three$/, replacement: path.resolve(__dirname, '../plugins/plugin-three/src/index.ts') },
       // The home page plays its stories on the headless runtime from source; docs builds don't build packages first.
+      { find: /^@advjs\/core\/runtime$/, replacement: `${path.resolve(__dirname, '../packages/core/src/runtime/headless.ts')}` },
       { find: /^@advjs\/runtime\/internal$/, replacement: `${path.resolve(__dirname, '../packages/runtime/src/internal.ts')}` },
       { find: /^@advjs\/runtime$/, replacement: `${path.resolve(__dirname, '../packages/runtime/src/index.ts')}` },
       { find: /^@advjs\/types$/, replacement: `${path.resolve(__dirname, '../packages/types/src/index.ts')}` },

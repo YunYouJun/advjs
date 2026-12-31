@@ -57,6 +57,16 @@ export async function migrateMarkdownSnapshotLineEndings(
   previousProgram: RuntimeProgram,
   currentProgram: RuntimeProgram,
 ): Promise<RuntimeSnapshot> {
+  return migrateDisplay(snapshot, previousProgram, currentProgram, normalizeDisplay, 'Markdown text line endings')
+}
+
+async function migrateDisplay(
+  snapshot: unknown,
+  previousProgram: RuntimeProgram,
+  currentProgram: RuntimeProgram,
+  apply: (node: RuntimeNode, target?: RuntimeNode) => void,
+  allowed: string,
+) {
   const saved = validateRuntimeSnapshot(snapshot, previousProgram)
   const { hash: previousHash, ...previous } = structuredClone(previousProgram)
   const current = structuredClone(currentProgram)
@@ -66,11 +76,42 @@ export async function migrateMarkdownSnapshotLineEndings(
 
   for (const chapter of Object.values(previous.chapters)) {
     for (const node of Object.values(chapter.nodes))
-      normalizeDisplay(node)
+      apply(node, target.chapters[chapter.id]?.nodes[node.id])
   }
   if (await hashRuntimeProgram(previous) !== currentHash)
-    throw new RuntimeSnapshotError('ADV_RUNTIME_SNAPSHOT_MISMATCH', 'Programs differ beyond Markdown text line endings')
+    throw new RuntimeSnapshotError('ADV_RUNTIME_SNAPSHOT_MISMATCH', `Programs differ beyond ${allowed}`)
 
   saved.program.hash = currentHash
   return validateRuntimeSnapshot(saved, current)
+}
+
+/**
+ * Opt-in migration for editorial corrections only. Keep the backup until the
+ * new slot has been read back successfully. Glossary offsets and plugin data
+ * are intentionally outside this policy.
+ */
+export async function migrateStoryText(
+  snapshot: unknown,
+  previous: RuntimeProgram,
+  current: RuntimeProgram,
+) {
+  const backup = structuredClone(snapshot)
+  const migrated = await migrateDisplay(backup, previous, current, (node, target) => {
+    const data = node.data
+    if (!data || !target?.data)
+      return
+    if (node.kind === 'choices') {
+      const labels = records(target.data.options)
+      for (const [i, option] of records(data.options).entries()) {
+        const next = labels[i]
+        if (typeof option.label === 'string' && typeof next?.label === 'string')
+          option.label = next.label
+      }
+    }
+    if (['dialog', 'text', 'narration'].includes(node.kind) && !data.glossary
+      && typeof data.text === 'string' && typeof target.data.text === 'string') {
+      data.text = target.data.text
+    }
+  }, 'dialogue and choice labels')
+  return { backup: backup as RuntimeSnapshot, migrated }
 }

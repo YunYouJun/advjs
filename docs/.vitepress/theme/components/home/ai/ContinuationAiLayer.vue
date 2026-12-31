@@ -74,7 +74,7 @@ function openSettings() {
       <AiFreeInput
         :placeholder="t.freeInput.placeholder"
         :submit-label="t.freeInput.submit"
-        :aria-label="t.freeInput.label"
+        :input-label="t.freeInput.label"
         :max-length="run!.freeInputLimit"
         @submit="text => run?.submitFreeInput(text)"
       />

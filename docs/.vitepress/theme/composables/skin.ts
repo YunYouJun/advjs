@@ -1,8 +1,10 @@
 import type { InjectionKey, Ref } from 'vue'
 import type { SkinId } from '../components/home/data/skin-ids'
-import { inject, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import type { Story } from '../components/home/data/skins'
+import { inject, onBeforeUnmount, onMounted, provide, ref, shallowRef } from 'vue'
 import { preloadSkin } from '../components/home/data/skin-components'
 import { DEFAULT_SKIN, isSkin, SKIN_STORAGE_KEY, SKIN_TRANSITIONS } from '../components/home/data/skin-ids'
+import { tramStory } from '../components/home/data/skins'
 import { prefersReducedMotion } from './home'
 
 /** Short fade used for reduced motion, and when a new pick interrupts a transition. */
@@ -12,6 +14,9 @@ export type SkinPhase = 'idle' | 'exit' | 'enter'
 
 export interface HomeSkin {
   skin: Ref<SkinId>
+  script: Ref<Story>
+  failed: Ref<SkinId | undefined>
+  vintage: Ref<boolean>
   /** False until hydration, while SSR markup still shows the default skin. */
   ready: Ref<boolean>
   /** Where a switch is: the old skin leaving, or the new one arriving. */
@@ -20,7 +25,7 @@ export interface HomeSkin {
   incoming: Ref<SkinId | undefined>
   /** Length of the current phase, for CSS. */
   duration: Ref<number>
-  set: (id: SkinId) => void
+  set: (id: SkinId) => Promise<void>
   preload: (id: SkinId) => void
 }
 
@@ -34,6 +39,8 @@ const key: InjectionKey<HomeSkin> = Symbol('home-skin')
  */
 export function provideHomeSkin(): HomeSkin {
   const skin = ref<SkinId>(DEFAULT_SKIN)
+  const script = shallowRef(tramStory)
+  const failed = ref<SkinId>()
   const ready = ref(false)
   const phase = ref<SkinPhase>('idle')
   const incoming = ref<SkinId>()
@@ -44,60 +51,67 @@ export function provideHomeSkin(): HomeSkin {
 
   onMounted(() => {
     const picked = document.documentElement.dataset.advSkin
-    if (isSkin(picked))
-      skin.value = picked
-    else
+    if (isSkin(picked) && picked !== DEFAULT_SKIN) {
+      void switchTo(picked, true)
+    }
+    else {
       document.documentElement.dataset.advSkin = DEFAULT_SKIN
-    ready.value = true
+      ready.value = true
+    }
   })
 
-  onBeforeUnmount(() => clearTimeout(timer))
+  onBeforeUnmount(() => {
+    token++
+    clearTimeout(timer)
+  })
 
-  function apply(id: SkinId) {
-    skin.value = id
-    document.documentElement.dataset.advSkin = id
-  }
-
-  function enter(id: SkinId, ms: number) {
-    apply(id)
-    incoming.value = undefined
-    duration.value = ms
-    phase.value = 'enter'
-    timer = setTimeout(() => {
-      phase.value = 'idle'
-    }, ms)
-  }
-
-  function set(id: SkinId) {
-    try {
-      localStorage.setItem(SKIN_STORAGE_KEY, id)
-    }
-    catch {}
-
+  // Load the program alongside the three Vue components. Keep the old player intact
+  // until the complete selection is ready, even if another pick wins the race.
+  async function switchTo(id: SkinId, initial = false) {
     const mine = ++token
     clearTimeout(timer)
-
-    // Reduced motion, or a pick while a switch is still playing: go straight to the latest
-    // pick with a short fade.
-    if (prefersReducedMotion() || phase.value !== 'idle') {
-      void preloadSkin(id).then(() => {
-        if (mine === token)
-          enter(id, QUICK_ENTER)
-      })
-      return
-    }
-
+    failed.value = undefined
+    const quick = initial || prefersReducedMotion() || phase.value !== 'idle'
     incoming.value = id
-    duration.value = SKIN_TRANSITIONS[skin.value].exit
-    phase.value = 'exit'
-    const exited = new Promise(resolve => timer = setTimeout(resolve, duration.value))
-    void Promise.all([exited, preloadSkin(id)]).then(() => {
-      if (mine === token)
-        enter(id, SKIN_TRANSITIONS[id].enter.duration)
-    })
+    duration.value = quick ? 0 : SKIN_TRANSITIONS[skin.value].exit
+    phase.value = quick ? 'idle' : 'exit'
+    const exited = quick ? undefined : new Promise(resolve => setTimeout(resolve, duration.value))
+    try {
+      const [story] = await Promise.all([preloadSkin(id), exited])
+      if (mine !== token)
+        return
+      script.value = story
+      skin.value = id
+      if (!initial) {
+        try {
+          localStorage.setItem(SKIN_STORAGE_KEY, id)
+        }
+        catch {}
+        duration.value = quick ? QUICK_ENTER : SKIN_TRANSITIONS[id].enter.duration
+        phase.value = 'enter'
+        timer = setTimeout(() => {
+          phase.value = 'idle'
+        }, duration.value)
+      }
+    }
+    catch {
+      if (mine === token) {
+        failed.value = id
+        phase.value = 'idle'
+      }
+    }
+    finally {
+      if (mine === token) {
+        document.documentElement.dataset.advSkin = skin.value
+        incoming.value = undefined
+        ready.value = true
+      }
+    }
   }
 
-  const value = { skin, ready, phase, incoming, duration, set, preload: (id: SkinId) => void preloadSkin(id) }
+  const set = (id: SkinId) => switchTo(id)
+  const preload = (id: SkinId) => void preloadSkin(id).catch(() => {})
+  const value = { skin, script, failed, vintage: ref(false), ready, phase, incoming, duration, set, preload }
   provide(key, value)
   return value
 }

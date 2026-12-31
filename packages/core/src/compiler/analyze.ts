@@ -54,13 +54,8 @@ function condition(value: string | RuntimeExpression | undefined): boolean | und
   }
 }
 
-/**
- * Analyze the same input the linker consumes, even when a target is broken.
- * Edges over-approximate execution; unknown exits can always reach an ending.
- * No path to an ending in this graph therefore proves a trapped flow region.
- */
-export function analyzeRuntimeProgram(input: RuntimeProgramInput): CompileDiagnostic[] {
-  const diagnostics: CompileDiagnostic[] = []
+/** The compiler and route reports share a conservative graph, including opaque host exits. */
+export function runtimeNavigation(input: RuntimeProgramInput) {
   const nodes = new Map<string, RuntimeNodeInput>()
   const chapters = new Map(input.chapters.map(chapter => [chapter.id, chapter]))
   const key = (chapter: string, node: string) => `${chapter}#${node}`
@@ -69,6 +64,87 @@ export function analyzeRuntimeProgram(input: RuntimeProgramInput): CompileDiagno
       nodes.set(key(chapter.id, node.id), node)
   }
 
+  const edges = new Map<string, Set<string>>()
+  const exits = new Set<string>()
+  const opaque = new Set<string>()
+  const host = new Set<string>()
+  const disabled = new Set<string>()
+  for (const chapter of input.chapters) {
+    for (const node of chapter.nodes) {
+      const address = key(chapter.id, node.id)
+      const successors = new Set<string>()
+      edges.set(address, successors)
+      const add = (target?: RuntimeTargetInput) => {
+        if (!target) {
+          exits.add(address)
+          return
+        }
+        if (isDynamicRuntimeTarget(target)) {
+          opaque.add(address)
+          exits.add(address)
+          return
+        }
+        const parsed = typeof target === 'string' ? parseRuntimeTarget(target, chapter.id) : { ok: true as const, target }
+        const destination = parsed.ok ? key(parsed.target.chapterId, parsed.target.nodeId ?? chapters.get(parsed.target.chapterId)?.entry ?? '') : ''
+        if (nodes.has(destination))
+          successors.add(destination)
+        else
+          exits.add(address) // Broken target is already reported by the linker.
+      }
+      if (node.kind === '$dynamic' || node.kind.includes('/') || node.actions?.some(action => !action.type.startsWith('variables/'))
+        || node.choices?.some(choice => choice.actions?.some(action => !action.type.startsWith('variables/')))) {
+        opaque.add(address)
+        exits.add(address)
+        host.add(address)
+      }
+
+      const enabled = condition(node.when)
+      if (enabled !== true)
+        add(node.next)
+      if (enabled === false) {
+        disabled.add(address)
+        continue
+      }
+      if (node.kind === 'end') {
+        exits.add(address)
+      }
+      else if (node.kind === 'choices') {
+        const choices = node.choices ?? []
+        for (const choice of choices) {
+          if (condition(choice.when) !== false)
+            add(choice.target ?? node.next)
+        }
+        // Runtime skips a choice group when no choices are visible.
+        if (!choices.some(choice => condition(choice.when) === true))
+          add(node.next)
+      }
+      else {
+        add(node.next)
+      }
+    }
+  }
+
+  const reachable = new Set<string>()
+  const pending = [key(input.entry.chapterId, input.entry.nodeId)]
+  while (pending.length) {
+    const address = pending.pop()!
+    if (reachable.has(address) || !nodes.has(address))
+      continue
+    reachable.add(address)
+    pending.push(...edges.get(address) ?? [])
+  }
+  const unknownNavigation = [...opaque].some(address => reachable.has(address))
+  return { nodes, edges, exits, reachable, host, disabled, unknownNavigation, key }
+}
+
+/**
+ * Analyze the same input the linker consumes, even when a target is broken.
+ * Edges over-approximate execution; unknown exits can always reach an ending.
+ * No path to an ending in this graph therefore proves a trapped flow region.
+ */
+export function analyzeRuntimeProgram(input: RuntimeProgramInput): CompileDiagnostic[] {
+  const diagnostics: CompileDiagnostic[] = []
+  const { nodes, edges, exits, reachable, host, unknownNavigation, key } = runtimeNavigation(input)
   const report = (
     code: string,
     message: string,
@@ -133,78 +209,15 @@ export function analyzeRuntimeProgram(input: RuntimeProgramInput): CompileDiagno
     }
   }
 
-  const edges = new Map<string, Set<string>>()
-  const exits = new Set<string>()
-  const opaque = new Set<string>()
-  for (const chapter of input.chapters) {
-    for (const node of chapter.nodes) {
-      const address = key(chapter.id, node.id)
-      const successors = new Set<string>()
-      edges.set(address, successors)
-      const add = (target?: RuntimeTargetInput) => {
-        if (!target) {
-          exits.add(address)
-          return
-        }
-        if (isDynamicRuntimeTarget(target)) {
-          opaque.add(address)
-          exits.add(address)
-          return
-        }
-        const parsed = typeof target === 'string' ? parseRuntimeTarget(target, chapter.id) : { ok: true as const, target }
-        const destination = parsed.ok ? key(parsed.target.chapterId, parsed.target.nodeId ?? chapters.get(parsed.target.chapterId)?.entry ?? '') : ''
-        if (nodes.has(destination))
-          successors.add(destination)
-        else
-          exits.add(address) // Broken target is already reported by the linker.
-      }
-      checkCondition(node.when, node.whenSource ?? node.source)
-      for (const choice of node.choices ?? [])
-        checkCondition(choice.when, choice.source ?? node.source)
-
-      if (node.kind === '$dynamic' || node.kind.includes('/') || node.actions?.some(action => !action.type.startsWith('variables/'))
-        || node.choices?.some(choice => choice.actions?.some(action => !action.type.startsWith('variables/')))) {
-        opaque.add(address)
-        exits.add(address)
-        if (node.kind !== '$dynamic') {
-          report('ADV_STATIC_FLOW_UNCERTAIN', `Flow at ${address} depends on host/plugin code.`, 'Verify the plugin action/activity result and its possible navigation during play.', node.source, 'warning', 'uncertain')
-        }
-      }
-
-      const enabled = condition(node.when)
-      if (enabled !== true)
-        add(node.next)
-      if (enabled === false)
-        continue
-      if (node.kind === 'end') {
-        exits.add(address)
-      }
-      else if (node.kind === 'choices') {
-        const choices = node.choices ?? []
-        for (const choice of choices) {
-          if (condition(choice.when) !== false)
-            add(choice.target ?? node.next)
-        }
-        // Runtime skips a choice group when no choices are visible.
-        if (!choices.some(choice => condition(choice.when) === true))
-          add(node.next)
-      }
-      else {
-        add(node.next)
-      }
+  for (const [address, node] of nodes) {
+    checkCondition(node.when, node.whenSource ?? node.source)
+    for (const choice of node.choices ?? [])
+      checkCondition(choice.when, choice.source ?? node.source)
+    if (host.has(address) && node.kind !== '$dynamic') {
+      report('ADV_STATIC_FLOW_UNCERTAIN', `Flow at ${address} depends on host/plugin code.`, 'Verify the plugin action/activity result and its possible navigation during play.', node.source, 'warning', 'uncertain')
     }
   }
 
-  const reachable = new Set<string>()
-  const pending = [key(input.entry.chapterId, input.entry.nodeId)]
-  while (pending.length) {
-    const address = pending.pop()!
-    if (reachable.has(address) || !nodes.has(address))
-      continue
-    reachable.add(address)
-    pending.push(...edges.get(address) ?? [])
-  }
-  const unknownNavigation = [...opaque].some(address => reachable.has(address))
   const reverse = new Map<string, Set<string>>()
   for (const [from, destinations] of edges) {
     for (const destination of destinations) {

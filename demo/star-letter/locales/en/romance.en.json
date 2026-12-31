@@ -1,0 +1,17 @@
+{
+  "hash": "e5c00e30e8dbe30c2ed127ff1715a083aea5eefc1325c56b7911bbf389ba4df5",
+  "lines": {
+    "library#node-2": "Shadows of bookshelves stretch to your feet in the evening sun. Lin Xia pulls the ticket from a book and opens it where the ticket was.",
+    "library#node-3": "This ticket makes a good bookmark. Before they close at six… will you stay for one more page?",
+    "library#node-4/choice-1": "Read one more page with her",
+    "library#node-4/choice-2": "Slip the bookmark in and leave",
+    "library#node-6": "I’ve read this bit three times. Even at the very end, the hero never says it.",
+    "library#node-7/choice-1": "I’d say it",
+    "library#node-7/choice-2": "Maybe it’s better left unsaid",
+    "library#node-9": "The door swings shut behind you. Suddenly you remember. The bookmark is on the wrong page.",
+    "library#node-10/choice-1": "Go back to the library",
+    "closing#node-2": "…Then let’s pick up here tomorrow after school.",
+    "closing#node-4": "It’s six. Get home safe.",
+    "closing#node-5": "She hands back your ticket. In one corner, a tiny pencil-drawn hamster races round the rim of the stamp."
+  }
+}

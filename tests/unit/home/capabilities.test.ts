@@ -25,6 +25,15 @@ describe('home capability index', () => {
     }
   })
 
+  it('explains line-based voice playback in the correct language', () => {
+    const zhVoice = zh.capabilities.items.voice.note
+    const enVoice = en.capabilities.items.voice.note
+    expect(zhVoice).toContain('`lineId`')
+    expect(zhVoice).toContain('小云')
+    expect(enVoice).toContain('`lineId`')
+    expect(enVoice).not.toMatch(/\p{Script=Han}/u)
+  })
+
   it('avoids retired source and recording URLs', () => {
     for (const href of [SOURCE, ...links]) {
       expect(href).not.toContain('blob/dev/')

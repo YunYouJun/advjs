@@ -1,0 +1,342 @@
+{
+  "schemaVersion": 2,
+  "id": "star-letter-post-book",
+  "entry": {
+    "chapterId": "post-book",
+    "nodeId": "binding"
+  },
+  "chapters": {
+    "post-book": {
+      "id": "post-book",
+      "entry": "binding",
+      "nodes": {
+        "binding": {
+          "id": "binding",
+          "kind": "scene",
+          "data": {
+            "place": "绘本装订处",
+            "time": "夏夜",
+            "inOrOut": "内景"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-1"
+          }
+        },
+        "node-1": {
+          "id": "node-1",
+          "kind": "narration",
+          "data": {
+            "text": "一颗瓜子从书脊里滚出来。沿着它滚过的地方，你发现一条比订书钉还窄的路。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-3"
+          }
+        },
+        "node-3": {
+          "id": "node-3",
+          "kind": "narration",
+          "data": {
+            "text": "刚才画的窗开着。风吹动纸角，一张一合，像在教谁呼吸。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "opened"
+            ]
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-4"
+          }
+        },
+        "node-4": {
+          "id": "node-4",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "嘘。它好像有话要说。"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-6"
+          }
+        },
+        "node-6": {
+          "id": "node-6",
+          "kind": "narration",
+          "data": {
+            "text": "笃，笃。你照着刚才的节奏敲回去。这次，小爪子从纸缝里伸了出来。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "memory"
+            ]
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-8"
+          }
+        },
+        "node-8": {
+          "id": "node-8",
+          "kind": "narration",
+          "data": {
+            "text": "你把那颗瓜子放回笼边。小家伙却把它推到你的指尖底下。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "memory"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-9"
+          }
+        },
+        "node-9": {
+          "id": "node-9",
+          "kind": "narration",
+          "data": {
+            "text": "它在空白处排了七颗瓜子。你拿走一颗，它补一颗。你把第七颗移到另一页，它就安静地趴下了。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-10"
+          }
+        },
+        "node-10": {
+          "id": "node-10",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "我每天数六个站。它为什么总数到七？"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-11"
+          }
+        },
+        "node-11": {
+          "id": "node-11",
+          "kind": "narration",
+          "data": {
+            "text": "你翻回扉页。作者栏里，除了云游君的签字，还有一行小小的爪印。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-12"
+          }
+        },
+        "node-12": {
+          "id": "node-12",
+          "kind": "choices",
+          "data": {
+            "options": [
+              {
+                "id": "choice-1",
+                "label": "把第七颗种在下一页",
+                "target": {
+                  "chapterId": "post-book",
+                  "nodeId": "sprout"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "choice-2",
+                "label": "把七颗瓜子串成一只响铃",
+                "target": {
+                  "chapterId": "post-book",
+                  "nodeId": "bell"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "sprout"
+          }
+        },
+        "sprout": {
+          "id": "sprout",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "发芽"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-14"
+          }
+        },
+        "node-14": {
+          "id": "node-14",
+          "kind": "narration",
+          "data": {
+            "text": "种子埋下去的地方，纸面慢慢鼓起。背页上，一个六岁的小孩正蹲在院子里，等一棵向日葵发芽。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-15"
+          }
+        },
+        "node-15": {
+          "id": "node-15",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "原来还没画出来的地方，也算一站。"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-16"
+          }
+        },
+        "node-16": {
+          "id": "node-16",
+          "kind": "narration",
+          "data": {
+            "text": "小爪子拍了拍你的指甲，像盖下一枚很轻的章。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-17"
+          }
+        },
+        "node-17": {
+          "id": "node-17",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "bell"
+          }
+        },
+        "bell": {
+          "id": "bell",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "响铃"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-19"
+          }
+        },
+        "node-19": {
+          "id": "node-19",
+          "kind": "narration",
+          "data": {
+            "text": "你试着摇了一下。六颗瓜子碰在一起，第七颗过了一会儿才响。像有人跑得太慢，气喘吁吁地赶上来。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-20"
+          }
+        },
+        "node-20": {
+          "id": "node-20",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "以后发车前，我就等到最后一声。"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-21"
+          }
+        },
+        "node-21": {
+          "id": "node-21",
+          "kind": "narration",
+          "data": {
+            "text": "小家伙用鼻尖抵住铃铛。它似乎对这个约定很满意。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "node-22"
+          }
+        },
+        "node-22": {
+          "id": "node-22",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-book",
+            "nodeId": "end"
+          }
+        },
+        "end": {
+          "id": "end",
+          "kind": "end"
+        }
+      },
+      "order": [
+        "binding",
+        "node-1",
+        "node-3",
+        "node-4",
+        "node-6",
+        "node-8",
+        "node-9",
+        "node-10",
+        "node-11",
+        "node-12",
+        "sprout",
+        "node-14",
+        "node-15",
+        "node-16",
+        "node-17",
+        "bell",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-22",
+        "end"
+      ]
+    }
+  },
+  "requiredPlugins": {},
+  "hash": "5e4a2e9c6eb14eecf23563a2edc18ac67a1d5718bb8aeef6fc7d81b5cca7d8b1"
+}

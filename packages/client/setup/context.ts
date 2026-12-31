@@ -4,7 +4,7 @@ import type { Pinia } from 'pinia'
 import type { CompileClientRuntimeProgramOptions } from '../runtime'
 import type { AdvClientRuntimePlugin, AdvContext } from '../types'
 import { createRuntimeRouteGraph, extrasUnlockKey } from '@advjs/core'
-import { shallowRef, watch } from 'vue'
+import { effectScope, onScopeDispose, shallowRef, watch } from 'vue'
 import { followingVoiceLineIds } from '../audio/prefetch'
 import { useAdvAudio, useAdvAuto, useAdvTachies } from '../composables'
 import { useAdvCharacters } from '../composables/useAdvCharacters'
@@ -25,6 +25,7 @@ import {
   validateSpritesheetDeclarations,
   validateSpritesheetImages,
 } from '../runtime'
+import { createChapterMedia } from '../runtime/chapter-media'
 import { useAdvStore, useAudioStore, useGameStore, useSettingsStore } from '../stores'
 import { createGameSettings } from '../stores/settings/game'
 import { createPlayerSettings } from '../stores/settings/player'
@@ -87,7 +88,7 @@ function progressionController(gameConfig: AdvGameConfig, storage: Storage) {
   return createBrowserRuntimeProgression(gameConfig.progression, { storage, unlockKeys })
 }
 
-export function setupAdvContext(ctx: {
+export interface SetupAdvContextOptions {
   config: AdvContext['config']
   gameConfig: AdvContext['gameConfig']
   themeConfig: AdvContext['themeConfig']
@@ -100,7 +101,22 @@ export function setupAdvContext(ctx: {
   galleryStorage?: Storage | false
   extrasStorage?: Storage | false
   readLogStorage?: Storage | false
-}) {
+}
+
+export function setupAdvContext(ctx: SetupAdvContextOptions) {
+  // A component owns its child scope. Non-component hosts can release the same resources explicitly.
+  const scope = effectScope()
+  try {
+    const context = scope.run(() => createContext(ctx))!
+    return Object.assign(context, { dispose: () => scope.stop() })
+  }
+  catch (cause) {
+    scope.stop()
+    throw cause
+  }
+}
+
+function createContext(ctx: SetupAdvContextOptions) {
   const store = useAdvStore(ctx.pinia)
   const game = useGameStore(ctx.pinia)
   const plugins = runtimePlugins(ctx.runtimePlugins)
@@ -125,12 +141,14 @@ export function setupAdvContext(ctx: {
   /** Isolated sessions (scene replay) read but never write host-owned records. */
   let recording = true
   let initializationGeneration = 0
+  let disposed = false
   let advContext: AdvContext
   const audio = useAudioStore(ctx.pinia)
   const syncAudioSettings = () => advContext.$audio.replaceUserSettings(JSON.parse(JSON.stringify(audio.settings)))
 
   const runtime = createAdvRuntimeHost({
     program: BOOTSTRAP_PROGRAM,
+    shareProgram: true,
     plugins,
     onState(state, current, program, effects) {
       const previous = store.state.variables
@@ -195,7 +213,10 @@ export function setupAdvContext(ctx: {
 
   const identity = () => ctx.config.value.id ?? `${import.meta.env.BASE_URL}:${ctx.gameConfig.value.title}`
   const preferencesStorage = ctx.gameSettingsStorage === false ? undefined : ctx.gameSettingsStorage ?? progressionStorage
+  const preload = ctx.config.value.preload
+  const chapterMedia = typeof preload === 'object' && preload?.type === 'chapter' ? createChapterMedia(preload.budgetBytes) : undefined
   advContext = {
+    chapterMedia,
     store,
     config: ctx.config,
     gameConfig: ctx.gameConfig,
@@ -218,7 +239,7 @@ export function setupAdvContext(ctx: {
 
     async init(options = {}) {
       const generation = ++initializationGeneration
-      const isCurrent = () => generation === initializationGeneration && (options.isCurrent?.() ?? true)
+      const isCurrent = () => !disposed && generation === initializationGeneration && (options.isCurrent?.() ?? true)
       if (!isCurrent())
         return
       advContext.$auto.stop()
@@ -237,7 +258,8 @@ export function setupAdvContext(ctx: {
         return
       const spritesheetDiagnostics = [
         ...validateSpritesheetDeclarations(gameConfig),
-        ...await validateSpritesheetImages(gameConfig),
+        // Chapter mode checks the decoded sheet on first use in TachieCharacter.
+        ...(chapterMedia ? [] : await validateSpritesheetImages(gameConfig)),
       ]
       // A page left during loading must not overwrite a newer game session.
       if (!isCurrent())
@@ -279,6 +301,7 @@ export function setupAdvContext(ctx: {
       extrasNotices.value = []
       try {
         runtime.install(result.program, {
+          maxCheckpoints: ctx.config.value.maxCheckpoints,
           initialVariables,
         })
       }
@@ -286,9 +309,13 @@ export function setupAdvContext(ctx: {
         installing = false
       }
       syncAudioSettings()
-      const pixiGame = await initPixi(advContext)
+      advContext.pixiGame?.destroy()
+      advContext.pixiGame = undefined
+      const pixiGame = await initPixi(advContext, isCurrent)
       if (isCurrent())
         advContext.pixiGame = pixiGame
+      else
+        pixiGame?.destroy()
     },
 
     loadProgram() {
@@ -318,6 +345,7 @@ export function setupAdvContext(ctx: {
   advContext.$tachies = useAdvTachies(advContext)
   advContext.$characters = useAdvCharacters(advContext)
   advContext.$audio = useAdvAudio({
+    chapterMedia,
     gameConfig: () => ctx.gameConfig.value,
     isSkipping: () => advContext.$auto?.skipEnabled.value ?? false,
     onDiagnostic: (code, message) => { compileDiagnostics.value = [...compileDiagnostics.value, { code, severity: 'warning', message }] },
@@ -359,5 +387,21 @@ export function setupAdvContext(ctx: {
     window.dispatchEvent(new CustomEvent('advjs:devtools:runtime', { detail: devtoolsContext }))
   }
 
+  onScopeDispose(() => {
+    disposed = true
+    advContext.$auto.stop()
+    advContext.pixiGame?.destroy()
+    advContext.pixiGame = undefined
+    advContext.$audio.dispose()
+    chapterMedia?.dispose()
+    runtime.dispose()
+    if (typeof window !== 'undefined') {
+      const host = window as Window & { $adv?: AdvContext, __ADV_DEVTOOLS_CONTEXT__?: { runtime: AdvContext['runtime'] } }
+      if (host.$adv === advContext)
+        delete host.$adv
+      if (host.__ADV_DEVTOOLS_CONTEXT__?.runtime === runtime)
+        delete host.__ADV_DEVTOOLS_CONTEXT__
+    }
+  })
   return advContext
 }

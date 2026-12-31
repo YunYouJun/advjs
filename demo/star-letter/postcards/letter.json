@@ -1,0 +1,563 @@
+{
+  "schemaVersion": 2,
+  "id": "star-letter-post-letter",
+  "entry": {
+    "chapterId": "post-letter",
+    "nodeId": "proof"
+  },
+  "chapters": {
+    "post-letter": {
+      "id": "post-letter",
+      "entry": "proof",
+      "nodes": {
+        "proof": {
+          "id": "proof",
+          "kind": "scene",
+          "data": {
+            "place": "印刷铺",
+            "time": "第一班车之前",
+            "inOrOut": "内景"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-1"
+          }
+        },
+        "node-1": {
+          "id": "node-1",
+          "kind": "narration",
+          "data": {
+            "text": "你以为印刷机已经停了。可滚筒底下，还有一张薄薄的蓝纸，正一寸一寸往外送。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-2"
+          }
+        },
+        "node-2": {
+          "id": "node-2",
+          "kind": "dialog",
+          "data": {
+            "character": "云游君",
+            "speakerId": "云游君",
+            "status": "",
+            "text": "这是 ADV.JS 最早的一张校样。每次有人在票背上写字，云乐坊就会多印一行。"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-4"
+          }
+        },
+        "node-4": {
+          "id": "node-4",
+          "kind": "narration",
+          "data": {
+            "text": "第一行，是你签下的名字。旁边落着一弯从袖口剪下来的月亮。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "signed"
+            ]
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-6"
+          }
+        },
+        "node-6": {
+          "id": "node-6",
+          "kind": "narration",
+          "data": {
+            "text": "第一行空了十分钟。你把纸凑到鼻尖，还有淡淡的橘子味。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "signed"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-8"
+          }
+        },
+        "node-8": {
+          "id": "node-8",
+          "kind": "narration",
+          "data": {
+            "text": "第二行开着一扇窗。林夏的声音从窗里传出来，刚刚读到故事最好听的地方。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "opened"
+            ]
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-10"
+          }
+        },
+        "node-10": {
+          "id": "node-10",
+          "kind": "narration",
+          "data": {
+            "text": "第二行是一盏借期只有一晚的灯。灯下的借阅卡已经续到了明年。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "opened"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-12"
+          }
+        },
+        "node-12": {
+          "id": "node-12",
+          "kind": "narration",
+          "data": {
+            "text": "第三行长着一棵小小的向日葵。第七颗种子，终于等到了天亮。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "sprouted"
+            ]
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-14"
+          }
+        },
+        "node-14": {
+          "id": "node-14",
+          "kind": "narration",
+          "data": {
+            "text": "第三行响了六下。小云举起一根手指。你们一起等来迟到的第七声。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "sprouted"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-16"
+          }
+        },
+        "node-16": {
+          "id": "node-16",
+          "kind": "narration",
+          "data": {
+            "text": "第四行贴着一张合影。十二岁的你，和现在的你，正从两边扶住笑弯了腰的小云。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "together"
+            ]
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-18"
+          }
+        },
+        "node-18": {
+          "id": "node-18",
+          "kind": "narration",
+          "data": {
+            "text": "第四行是那张歪帽檐的照片。地点一栏终于填好了。云乐坊，七号站台。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "together"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-20"
+          }
+        },
+        "node-20": {
+          "id": "node-20",
+          "kind": "narration",
+          "data": {
+            "text": "第五行并排放着两张椅子。摆渡人坐了一会儿，给你们腾了位置。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "near"
+            ]
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-22"
+          }
+        },
+        "node-22": {
+          "id": "node-22",
+          "kind": "narration",
+          "data": {
+            "text": "第五行是一块刚露出水面的路牌。上面有一道长划，两道短划。那是河底的人写的「来坐坐」。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "near"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-24"
+          }
+        },
+        "node-24": {
+          "id": "node-24",
+          "kind": "narration",
+          "data": {
+            "text": "第六行只有五个字。今天辛苦了。墨迹湿了一小块，小云拿袖口挡住了它。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "spoke"
+            ]
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-26"
+          }
+        },
+        "node-26": {
+          "id": "node-26",
+          "kind": "narration",
+          "data": {
+            "text": "第六行，小云睡着了。你轻轻碰了碰她的肩膀。到站啦。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "spoke"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-28"
+          }
+        },
+        "node-28": {
+          "id": "node-28",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "这是我第一次以乘客的身份签收东西。原来还要在这里写日期。"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "memory"
+            ]
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-30"
+          }
+        },
+        "node-30": {
+          "id": "node-30",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "开往明日的第一班车，还有三分钟才到。我能把这三分钟留给自己吗？"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "memory"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-31"
+          }
+        },
+        "node-31": {
+          "id": "node-31",
+          "kind": "narration",
+          "data": {
+            "text": "纸的最底下一行，那个写了六次的单人旁，旁边终于有了一棵树。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-32"
+          }
+        },
+        "node-32": {
+          "id": "node-32",
+          "kind": "dialog",
+          "data": {
+            "character": "云游君",
+            "speakerId": "云游君",
+            "status": "",
+            "text": "印好了。今天谁来念最后一句？"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-33"
+          }
+        },
+        "node-33": {
+          "id": "node-33",
+          "kind": "choices",
+          "data": {
+            "options": [
+              {
+                "id": "choice-1",
+                "label": "把这页夹回书里，请下一位读者念",
+                "target": {
+                  "chapterId": "post-letter",
+                  "nodeId": "reader"
+                }
+              },
+              {
+                "id": "choice-2",
+                "label": "和小云一人一个字，慢慢念完",
+                "target": {
+                  "chapterId": "post-letter",
+                  "nodeId": "two"
+                }
+              }
+            ]
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "reader"
+          }
+        },
+        "reader": {
+          "id": "reader",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "下一位读者"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-35"
+          }
+        },
+        "node-35": {
+          "id": "node-35",
+          "kind": "narration",
+          "data": {
+            "text": "很久以后，另一个雨夜。一个孩子在旧书店翻开这本书，念出了最后一行。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-36"
+          }
+        },
+        "node-36": {
+          "id": "node-36",
+          "kind": "dialog",
+          "data": {
+            "character": "孩子",
+            "speakerId": "孩子",
+            "status": "",
+            "text": "七号车的乘务员，今天休息。"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-37"
+          }
+        },
+        "node-37": {
+          "id": "node-37",
+          "kind": "narration",
+          "data": {
+            "text": "书架后面传来一声响亮的「好」。有人正把一只橘子，仔仔细细地剥成一整圈。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-38"
+          }
+        },
+        "node-38": {
+          "id": "node-38",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "two"
+          }
+        },
+        "two": {
+          "id": "two",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "交班"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-40"
+          }
+        },
+        "node-40": {
+          "id": "node-40",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "七。"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-41"
+          }
+        },
+        "node-41": {
+          "id": "node-41",
+          "kind": "narration",
+          "data": {
+            "text": "你接上「号」。轮到「车」的时候，你们都笑了。短短一句话，念到太阳爬上站台才念完。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-42"
+          }
+        },
+        "node-42": {
+          "id": "node-42",
+          "kind": "narration",
+          "data": {
+            "text": "七号车的乘务员，今天休息。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-43"
+          }
+        },
+        "node-43": {
+          "id": "node-43",
+          "kind": "dialog",
+          "data": {
+            "character": "小云",
+            "speakerId": "小云",
+            "status": "",
+            "text": "走吧。今天的海，从最后一排看。"
+          },
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "node-44"
+          }
+        },
+        "node-44": {
+          "id": "node-44",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-letter",
+            "nodeId": "end"
+          }
+        },
+        "end": {
+          "id": "end",
+          "kind": "end"
+        }
+      },
+      "order": [
+        "proof",
+        "node-1",
+        "node-2",
+        "node-4",
+        "node-6",
+        "node-8",
+        "node-10",
+        "node-12",
+        "node-14",
+        "node-16",
+        "node-18",
+        "node-20",
+        "node-22",
+        "node-24",
+        "node-26",
+        "node-28",
+        "node-30",
+        "node-31",
+        "node-32",
+        "node-33",
+        "reader",
+        "node-35",
+        "node-36",
+        "node-37",
+        "node-38",
+        "two",
+        "node-40",
+        "node-41",
+        "node-42",
+        "node-43",
+        "node-44",
+        "end"
+      ]
+    }
+  },
+  "requiredPlugins": {},
+  "hash": "ea05670054c8d0cf68aca93d0b3e3b4796d8f944be78afe11baa4d85c4e009ff"
+}

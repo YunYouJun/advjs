@@ -8,6 +8,8 @@ export interface AdvFeatureFlags {
    * enable babylon for 3d scenes
    */
   babylon: boolean
+  /** Keep the Pixi canvas and renderer out of DOM-only projects. Enabled unless explicitly false. */
+  pixi?: boolean
 }
 
 /**

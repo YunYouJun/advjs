@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useHero } from '../../../../composables/hero'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 
@@ -6,9 +7,6 @@ const {
   t,
   lines,
   choices,
-  stage,
-  logButton,
-  logClose,
   inView,
   index,
   advances,
@@ -24,7 +22,11 @@ const {
   closeLog,
   HEAD_SPEED,
   LINE_SPEED,
-} = useHero()
+} = useHero({
+  stage: useTemplateRef('stage'),
+  logButton: useTemplateRef('logButton'),
+  logClose: useTemplateRef('logClose'),
+})
 
 const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
 </script>
@@ -295,8 +297,8 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
   color: var(--ft-ink);
   text-decoration: none;
   background: rgba(236, 226, 203, 0.95);
-  animation: post-in 0.8s var(--h-ease) both;
-  animation-delay: calc(var(--n) * 140ms);
+  animation: post-in 360ms var(--h-ease) backwards;
+  animation-delay: calc(var(--n) * 55ms);
 }
 
 .post:first-of-type {

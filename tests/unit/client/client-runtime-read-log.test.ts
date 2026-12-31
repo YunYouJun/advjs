@@ -5,10 +5,12 @@ import type { AdvConfig, AdvGameConfig, RuntimeState } from '@advjs/types'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, shallowRef } from 'vue'
+import { defaultAdvConfig, defaultGameConfig } from '../../../packages/advjs/shared/config'
 import { createFakeAudioBackend } from '../../../packages/audio/src/testing'
 import { createBrowserReadLog } from '../../../packages/client/runtime/read-log'
 import { setupAdvContext } from '../../../packages/client/setup/context'
 import { useSettingsStore } from '../../../packages/client/stores/settings'
+import { useGameStore } from '../../../packages/client/stores/useGameStore'
 
 const audioBackend = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('../../../packages/client/audio', async importOriginal => ({
@@ -78,6 +80,26 @@ describe('browser read log', () => {
     expect(persisted.isChoiceTaken('main#a', 'right')).toBe(true)
   })
 
+  it('skips reparsing unchanged local writes while merging another reader’s additions', () => {
+    const program = { id: 'game', hash: 'v1' }
+    const a = createBrowserReadLog(program, { storage: localStorage })
+    const b = createBrowserReadLog(program, { storage: localStorage })
+    a.capture(state('main#a', ['main#a']))
+    const raw = localStorage.getItem(a.storageKey!)!
+    const parse = vi.spyOn(JSON, 'parse')
+    try {
+      a.capture(state('main#b', ['main#b']))
+      expect(parse.mock.calls.some(([text]) => text === raw)).toBe(false)
+    }
+    finally {
+      parse.mockRestore()
+    }
+    b.capture(state('main#c', ['main#c']))
+    a.capture(state('main#d', ['main#d']))
+    const next = createBrowserReadLog(program, { storage: localStorage })
+    expect(['a', 'b', 'c', 'd'].every(id => next.isRead(`main#${id}`))).toBe(true)
+  })
+
   it('starts fresh when the program hash changes or the record is malformed', () => {
     createBrowserReadLog({ id: 'game', hash: 'v1' }, { storage: localStorage }).capture(state('main#a', ['main#a']))
     expect(createBrowserReadLog({ id: 'game', hash: 'v2' }, { storage: localStorage }).isRead('main#a')).toBe(false)
@@ -130,6 +152,7 @@ function setup() {
   setActivePinia(pinia)
   const scope = effectScope()
   const gameConfig = shallowRef<AdvGameConfig>({
+    ...defaultGameConfig,
     title: 'Read log',
     description: '',
     favicon: '',
@@ -138,7 +161,7 @@ function setup() {
     chapters: [chapter as unknown as AdvGameConfig['chapters'][number]],
   })
   const context = scope.run(() => setupAdvContext({
-    config: computed<AdvConfig>(() => ({ gameConfig: gameConfig.value })),
+    config: computed<AdvConfig>(() => ({ ...defaultAdvConfig, gameConfig: gameConfig.value })),
     gameConfig: computed(() => gameConfig.value),
     themeConfig: computed(() => ({})),
     pinia,
@@ -150,6 +173,25 @@ function setup() {
   })
   return { context }
 }
+
+it('allows recovery on either side of a choice within the same chapter', async () => {
+  const { context } = setup()
+  const game = useGameStore()
+  await context.init()
+  await context.runtime.start()
+  await context.runtime.next()
+  await context.runtime.next()
+  await context.runtime.choose('left')
+  await vi.waitFor(async () => {
+    const saves = await game.list('auto')
+    expect(saves.map(record => record.snapshot.state.cursor.nodeId)).toEqual(expect.arrayContaining(['decision', 'left-line']))
+  }, { timeout: 500 })
+  const selected = (await game.list('auto')).find(record => record.snapshot.state.cursor.nodeId === 'left-line')!
+  await context.init()
+  const restored = context.runtime.restore(selected.snapshot)
+  expect(restored.state.cursor.nodeId).toBe('left-line')
+  expect(restored.state.choices).toEqual(selected.snapshot.state.choices)
+})
 
 describe('skip read text only', () => {
   it('skips lines read in an earlier playthrough and stops at the first unread one', async () => {

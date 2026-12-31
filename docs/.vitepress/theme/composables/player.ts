@@ -2,6 +2,7 @@ import type { JsonObject, JsonValue, RuntimeActionCall, RuntimeAddress, RuntimeC
 import type { InjectionKey, Ref } from 'vue'
 import type { Story } from '../components/home/data/skins'
 import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { observatory } from '../../../../demo/shared-stories/observatory'
 import { createAdvRuntime, runtimeConditionMatches } from '../../../../packages/core/src/runtime/headless'
 import { prefersReducedMotion, useTimer } from './home'
 
@@ -93,7 +94,7 @@ export const addressKey = (address: RuntimeAddress) => `${address.chapterId}#${a
  * scene heading it passed as its own beat, and remembers which nodes it went through so the
  * project explorer can light up the file and lines that ran, across files and chapters.
  */
-export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: Ref<HTMLElement | undefined>) {
+export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: Readonly<Ref<HTMLElement | null | undefined>>) {
   const timer = useTimer()
   const pulseTimer = useTimer()
   const changeTimer = useTimer()
@@ -146,7 +147,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
     .map(chapter => chapter.nodes[id])
     .find(Boolean)
 
-  const create = () => createAdvRuntime({ program: story.value.program, initialVariables: story.value.variables })
+  const create = () => createAdvRuntime({ program: story.value.program, plugins: [observatory], initialVariables: story.value.variables })
   let runtime = create()
   const state = shallowRef<RuntimeState>(runtime.state)
   const started = ref(false)
@@ -165,6 +166,12 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
   const typed = ref(false)
   const instant = ref(false)
   const auto = ref(true)
+  const instantText = ref(false)
+  const skipping = ref(false)
+  watch(instantText, (enabled) => {
+    if (enabled)
+      instant.value = true
+  })
   /** Counts beats, so a scene heading and the stop behind it count as two. */
   const beat = ref(0)
   let seq = 0
@@ -176,6 +183,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
   const chapterId = computed(() => address.value.chapterId)
   const currentKey = computed(() => addressKey(address.value))
   const current = computed(() => nodeAt(address.value)!)
+  const activity = computed(() => state.value.pendingActivity)
   const ended = computed(() => !scene.value && state.value.status === 'ended')
   const variables = computed(() => state.value.variables)
   /** What the story's stage blocks (`type: background` and the like) have set. */
@@ -219,6 +227,8 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
   })
 
   function show(record = true) {
+    if (ended.value || activity.value || current.value?.kind === 'choices')
+      skipping.value = false
     beat.value++
     const node = current.value
     if (!prefersReducedMotion()) {
@@ -231,7 +241,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
     }
     if (node?.kind === 'dialog' || node?.kind === 'narration') {
       typed.value = false
-      instant.value = false
+      instant.value = instantText.value || skipping.value
       said.value = {
         speaker: node.kind === 'dialog' ? node.data!.character as string : undefined,
         text: node.data!.text as string,
@@ -311,13 +321,19 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
       return show()
     }
     const node = current.value
-    if (ended.value || !node || node.kind === 'choices')
+    if (ended.value || activity.value || !node || node.kind === 'choices')
       return
     if (!typed.value) {
       instant.value = true
       return
     }
     await run(node.next, () => runtime.next())
+  }
+
+  async function calibrate(reading: number) {
+    if (activity.value?.type !== 'observatory/calibrate')
+      return
+    await run(current.value?.next, () => runtime.completeActivity(reading))
   }
 
   function choiceClass(choice: PlayerChoice) {
@@ -358,6 +374,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
   /** Jumps to any node, the way `go()` does: variables stay, the cursor moves. */
   async function jump(to: RuntimeAddress) {
     cancelSelection()
+    skipping.value = false
     if (!started.value)
       await start()
     await run(to, () => runtime.go(to))
@@ -371,13 +388,35 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
   /** Restores a snapshot; the runtime checks it belongs to this story before it accepts it. */
   function load(snapshot: RuntimeSnapshot) {
     cancelSelection()
+    skipping.value = false
     timer.clear()
     try {
       runtime.restore(snapshot)
+      started.value = true
+      const stops = runtime.timeline()
+      history.value = stops.flatMap(({ cursor }): PlayerLine[] => {
+        const node = nodeAt(cursor)
+        if (node?.kind !== 'dialog' && node?.kind !== 'narration')
+          return []
+        return [{ key: ++seq, text: String(node.data!.text), speaker: node.data!.character as string | undefined }]
+      }).slice(-50)
+      said.value = history.value.at(-1)
+      instant.value = true
+      typed.value = true
+      lastChoice.value = undefined
+      const routes = [...stops.flatMap(stop => stop.routes), ...('routes' in snapshot ? snapshot.routes ?? [] : [])]
+      trail.value = routes.flatMap((key) => {
+        const [chapterId, nodeId] = key.split('#')
+        return nodeAt({ chapterId, nodeId })?.kind === 'anchor' ? [nodeId] : []
+      })
       land(undefined, false)
+      if (said.value && said.value !== history.value.at(-1))
+        history.value = [...history.value.slice(-49), said.value]
+      return true
     }
     catch (error) {
       console.warn('[home] snapshot rejected', error)
+      return false
     }
   }
 
@@ -387,14 +426,16 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
    */
   async function continueAt(to: RuntimeAddress, variables: JsonObject) {
     cancelSelection()
+    skipping.value = false
     timer.clear()
-    runtime = createAdvRuntime({ program: story.value.program, initialVariables: variables })
+    runtime = createAdvRuntime({ program: story.value.program, plugins: [observatory], initialVariables: variables })
     started.value = true
     await run(to, () => runtime.go(to))
   }
 
   function reset() {
     cancelSelection()
+    skipping.value = false
     timer.clear()
     pulseTimer.clear()
     changeTimer.clear()
@@ -429,16 +470,23 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
 
   // Start once the stage is on screen, then keep playing while it is.
   watch(active, (on) => {
-    if (!on)
+    if (!on) {
+      skipping.value = false
       releaseAlt()
+    }
     if (on && !started.value)
       start()
   })
 
-  watch([beat, typed, auto, active, started], () => {
+  watch([beat, typed, auto, active, started, skipping], () => {
     timer.clear()
-    if (ended.value || !started.value || !active.value)
+    if (ended.value || activity.value || !started.value || !active.value)
       return
+    if (skipping.value) {
+      instant.value = true
+      timer.start(next, 100)
+      return
+    }
     // Scene titles are transient, even when dialogue is advanced manually.
     if (scene.value)
       timer.start(next, SCENE_HOLD)
@@ -452,6 +500,8 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
     pulseRole,
     selectingId,
     choiceClass,
+    activity,
+    calibrate,
     recentChanges,
     xray,
     altHeld,
@@ -459,6 +509,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
     toggleXray,
     program,
     state,
+    trace: () => runtime.trace(),
     started,
     ended,
     replay,
@@ -479,6 +530,8 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
     typed,
     instant,
     auto,
+    instantText,
+    skipping,
     findNode,
     next,
     choose,

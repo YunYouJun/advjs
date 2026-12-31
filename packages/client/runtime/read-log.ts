@@ -34,13 +34,15 @@ interface StoredReadLog {
   choices: Record<string, string[]>
 }
 
-function readStored(storage: Storage | undefined, key: string, hash: string): Omit<StoredReadLog, 'schemaVersion' | 'hash'> {
+function readStored(storage: Storage | undefined, key: string, hash: string, lastWritten?: string): Omit<StoredReadLog, 'schemaVersion' | 'hash'> {
   const empty = { nodes: [], choices: {} }
   if (!storage)
     return empty
   try {
     const raw = storage.getItem(key)
-    if (!raw)
+    // Always read back for changes from other players. An exact match is
+    // already in our sets and needs no second parse or merge.
+    if (!raw || raw === lastWritten)
       return empty
     const parsed = JSON.parse(raw) as Partial<StoredReadLog>
     // A changed script may reuse node IDs for different lines; start a fresh log.
@@ -72,6 +74,7 @@ export function createBrowserReadLog(
   const revision = shallowRef(0)
   const currentWasRead = shallowRef(false)
   let currentAddress: string | undefined
+  let lastWritten: string | undefined
 
   function persist() {
     if (!storage || !storageKey) {
@@ -79,7 +82,7 @@ export function createBrowserReadLog(
       return
     }
     // Another tab or player instance may have seen a different branch.
-    const latest = readStored(storage, storageKey, program.hash)
+    const latest = readStored(storage, storageKey, program.hash, lastWritten)
     for (const address of latest.nodes)
       nodes.add(address)
     for (const [address, ids] of Object.entries(latest.choices)) {
@@ -96,7 +99,9 @@ export function createBrowserReadLog(
       choices: Object.fromEntries([...choices].map(([address, ids]) => [address, [...ids]])),
     }
     try {
-      storage.setItem(storageKey, JSON.stringify(record))
+      const raw = JSON.stringify(record)
+      storage.setItem(storageKey, raw)
+      lastWritten = raw
     }
     catch (error) {
       console.warn('[advjs] Failed to persist read log', error)
@@ -144,6 +149,7 @@ export function createBrowserReadLog(
     clear() {
       nodes.clear()
       choices.clear()
+      lastWritten = undefined
       currentWasRead.value = false
       revision.value++
       if (storage && storageKey) {

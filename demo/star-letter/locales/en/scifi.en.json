@@ -1,0 +1,19 @@
+{
+  "hash": "4514809fce009666f9fcf47bc933efe15026050ee046a1cb15592f1b9a316562",
+  "lines": {
+    "watch#node-2": "You slide the ticket into the reader at OBS-01. The planet in the Petri dish has made another turn today.",
+    "watch#node-3": "Subject — hamster civilisation. They’ve just discovered fire.",
+    "watch#node-5/choice-1": "Keep watching",
+    "watch#node-5/choice-2": "Speed up time",
+    "watch#node-5/choice-3": "Meet their gaze",
+    "watch#node-7": "They’ve painted the night sky on the walls of a cave.",
+    "watch#node-8/choice-1": "Resume observation",
+    "watch#node-12": "Through the static you hear Xiaoyun calling out a stop. You write the star’s coordinates on your ticket.",
+    "watch#node-14": "Their first observatory stands on the summit.",
+    "watch#node-16": "A thousand years pass. They learn to farm.",
+    "watch#node-17/choice-1": "Resume observation",
+    "contact#node-1": "The first time they looked up at the stars, I happened to be looking at them.",
+    "contact#node-3": "The telescope on the summit turns towards you.",
+    "contact#node-4": "A fresh ticket slips out of the telegraph. “Last tram on Route 7. Save me a window seat. — Xiaoyun”"
+  }
+}

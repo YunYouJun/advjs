@@ -189,6 +189,28 @@ pnpm exec adv config --studio ../harbor-ios
 
 将生成的新文件夹传到 iPhone 或 iPad，在 Studio 中打开该文件夹。构建端把声明写入 `adv.config.json`，设备无需运行 TypeScript。导出目录必须尚不存在。此流程沿用 Studio 项目包的内容范围，自定义 Vue 组件和任意 Node 插件不会被打包到 iOS。
 
+## 长篇游戏的媒体预算与回退深度 {#chapter-media}
+
+默认 Vue 客户端可以按场景需要加载媒体。CLI 默认使用章节模式，独立嵌入时可以在配置中显式指定。以下 `adv.config.ts` 示例保留最近 32 步供玩家回退。
+
+```ts
+import { defineAdvConfig } from 'advjs'
+
+export default defineAdvConfig({
+  features: { babylon: false, pixi: false },
+  preload: { type: 'chapter', budgetBytes: 64 * 1024 * 1024 },
+  maxCheckpoints: 32,
+})
+```
+
+- 《仓鼠》使用 DOM 舞台，设置 `features.pixi: false` 可以跳过 Pixi 画布、渲染器和 WebGL 初始化。已有项目省略该开关时保持原行为。需要 Pixi 纹理的项目请保留画布。
+- `budgetBytes` 以字节计，章节模式默认 64 MiB。背景、CG、立绘、Pixi 纹理和预取的语音共享预算。先加载当前画面，尺寸已知且有余量时才预测下一条明确的语音。过渡期间保留正在显示的资源。画面本身超过预算时仍优先显示，预算不会限制浏览器进程或显卡的全部内存。
+- `maxCheckpoints` 可设为非负整数。省略时保留完整历史，设为 0 则关闭回退。这个限制不会清除已访问节点或已经做出的选择。自动存档会记录选择前后、等待与完成活动、跨章和结局等恢复点。
+- `preload: false` 关闭章节缓存，沿用原来的资源加载方式。章节模式管理媒体，一个 RuntimeProgram 的脚本仍整体加载。大型项目可以参考[多份剧本的编排与加载](../runtime/embedding#多份剧本的编排与加载)，让相互独立的故事按需导入。
+- 使用 `setupAdvContext()` 的组件会在作用域结束时取消请求和释放资源。组件外创建的宿主在退出时调用 `context.dispose()`。
+
+可用 `pnpm bench:story --browser` 比较不同检查点数量的存读档代价。选择预算时，请结合[本地基准与限制](/reports/2026-12-31-engine-production)并在目标设备实测。
+
 ## 视口适配
 
 `viewportFit` 决定运行时舞台如何使用浏览器空间：

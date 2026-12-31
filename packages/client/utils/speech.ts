@@ -1,13 +1,10 @@
-// useSpeechSynthesis
-// https://github.com/vueuse/vueuse/pull/837
-
-/**
- * 语音合成
- * @param text
- * @param lang
- */
-export function speak(text: string, lang: string): void {
-  const speechInstance = new SpeechSynthesisUtterance(text)
-  speechInstance.lang = lang
-  speechSynthesis.speak(speechInstance)
+/** Keep the device-local voice identifier out of exported story state. */
+export function speak(text: string, lang: string, voiceURI?: string): void {
+  if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined')
+    return
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = lang
+  if (voiceURI)
+    utterance.voice = speechSynthesis.getVoices().find(voice => voice.lang === lang && voice.voiceURI === voiceURI) ?? null
+  speechSynthesis.speak(utterance)
 }

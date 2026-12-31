@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { TachieState } from '@advjs/client'
+import type { AdvTachie } from '@advjs/types'
 import { useAdvContext } from '@advjs/client'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
 import { dialogueSpeaker } from '../../runtime/dialogue-speaker'
+import { spritesheetDimensionDiagnostic } from '../../runtime/resource-diagnostics'
 
 const props = withDefaults(defineProps<{
   tachie: TachieState
@@ -30,10 +32,52 @@ const status = computed(() => {
   const selected = variants.value?.[props.tachie.status]
   return selected?.src && !failed.value.includes(selected.src) ? props.tachie.status : 'default'
 })
-const curTachie = computed(() => {
+const candidate = computed(() => {
   const variant = variants.value?.[status.value]
   return variant?.src && !failed.value.includes(variant.src) ? variant : undefined
 })
+const layer = $adv.chapterMedia?.imageLayer()
+const visible = shallowRef<AdvTachie>()
+const curTachie = computed(() => layer ? visible.value : candidate.value)
+if (layer) {
+  watch([candidate, status], async ([next, variant], _, cleanup) => {
+    if (!next) {
+      layer.clear()
+      visible.value = undefined
+      return
+    }
+    let stale = false
+    cleanup(() => {
+      stale = true
+    })
+    try {
+      const image = await layer.show(next.src, visible.value?.src)
+      if (!image || stale)
+        return
+      const mismatch = next.sprite && spritesheetDimensionDiagnostic(props.characterId, variant, next.sprite, {
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+      })
+      if (mismatch) {
+        if (!$adv.compileDiagnostics.value.some(item => item.message === mismatch.message))
+          $adv.compileDiagnostics.value = [...$adv.compileDiagnostics.value, mismatch]
+        failed.value = [...failed.value, next.src]
+        return
+      }
+      visible.value = next
+    }
+    catch {
+      if (!stale)
+        failed.value = [...failed.value, next.src]
+    }
+  }, { immediate: true })
+  onBeforeUnmount(layer.clear)
+}
+function afterLeave() {
+  if (visible.value)
+    layer?.settled(visible.value.src)
+}
+
 function imageError(event: Event) {
   const src = (event.target as HTMLImageElement).getAttribute('src')
   if (src && src === curTachie.value?.src)
@@ -96,7 +140,7 @@ const spriteStyle = computed(() => {
     :class="[motionClass, { 'has-sprite': Boolean(curTachie?.sprite), 'is-leaving': leaving, 'is-instant': instant }]"
     :style="wrapperStyle"
   >
-    <Transition name="adv-tachie-status" mode="out-in" :css="!instant && motion === 'full'">
+    <Transition name="adv-tachie-status" mode="out-in" :css="!instant && motion === 'full'" @after-leave="afterLeave">
       <div
         v-if="curTachie?.sprite"
         :key="curTachie.src"

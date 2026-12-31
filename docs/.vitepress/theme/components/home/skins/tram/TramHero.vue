@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useHero } from '../../../../composables/hero'
 import { useParallax } from '../../../../composables/home'
 import { useHomeSkin } from '../../../../composables/skin'
@@ -14,8 +14,6 @@ const {
   lines,
   choices,
   stage,
-  logButton,
-  logClose,
   inView,
   index,
   advances,
@@ -31,7 +29,11 @@ const {
   closeLog,
   HEAD_SPEED,
   LINE_SPEED,
-} = useHero()
+} = useHero({
+  stage: useTemplateRef('stage'),
+  logButton: useTemplateRef('logButton'),
+  logClose: useTemplateRef('logClose'),
+})
 
 // Depth through the glass: the far skyline barely moves, the lamps and the straps move most.
 useParallax(stage)
@@ -475,8 +477,8 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
 }
 
 .choice {
-  animation: choice-in 0.6s var(--h-ease) both;
-  animation-delay: calc(var(--n) * 90ms);
+  animation: choice-in 360ms var(--h-ease) backwards;
+  animation-delay: calc(var(--n) * 55ms);
 }
 
 .choice:hover,

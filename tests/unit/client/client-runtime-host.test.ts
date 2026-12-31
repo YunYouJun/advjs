@@ -40,6 +40,45 @@ const program: RuntimeProgram = {
 }
 
 describe('client runtime host', () => {
+  it('shares a deeply immutable view only within the current installation', async () => {
+    const source = structuredClone(program)
+    const views: RuntimeProgram[] = []
+    const host = createAdvRuntimeHost({
+      program: source,
+      shareProgram: true,
+      onState: (_, __, view) => views.push(view),
+    })
+    await host.start()
+    const saved = host.snapshot()
+    await host.next()
+    host.restore(saved)
+    expect(views).toHaveLength(4)
+    expect(new Set(views).size).toBe(1)
+    expect(views[0]).not.toBe(source)
+    expect(Object.isFrozen(views[0].chapters['chapter-1'].nodes.line.data)).toBe(true)
+    expect(Object.isFrozen(source.chapters['chapter-1'].nodes.line)).toBe(false)
+    host.install(source)
+    expect(views.at(-1)).not.toBe(views[0])
+    expect(views.at(-1)).toEqual(views[0])
+    host.dispose()
+  })
+
+  it('isolates mutable program copies passed to existing callbacks', async () => {
+    const entries: string[] = []
+    const host = createAdvRuntimeHost({
+      program,
+      onState(_, __, copy) {
+        entries.push(copy.entry.nodeId)
+        copy.entry.nodeId = 'modified'
+      },
+    })
+    await host.start()
+    expect(entries).toEqual(['stage', 'stage'])
+    expect(host.program.value?.entry.nodeId).toBe('stage')
+    expect(program.entry.nodeId).toBe('stage')
+    host.dispose()
+  })
+
   it('mirrors immutable runtime state through shallow refs', async () => {
     const effects: string[] = []
     const host = createAdvRuntimeHost({

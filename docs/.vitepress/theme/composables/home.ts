@@ -13,6 +13,11 @@ export function useHomeCopy() {
   return computed(() => localeIndex.value === 'en' ? en : zh)
 }
 
+export function useHomeEnglish() {
+  const copy = useHomeCopy()
+  return computed(() => copy.value.locale === 'en')
+}
+
 export function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia(REDUCED_MOTION_QUERY).matches
 }
@@ -40,7 +45,7 @@ export function useReducedMotion() {
 /**
  * Whether the element is on screen, so demos only play while someone can see them.
  */
-export function useInView(target: Ref<HTMLElement | undefined>, threshold = 0.25) {
+export function useInView(target: Readonly<Ref<HTMLElement | null | undefined>>, threshold = 0.25, rootMargin = '0px') {
   const inView = ref(false)
   let observer: IntersectionObserver | undefined
 
@@ -49,7 +54,7 @@ export function useInView(target: Ref<HTMLElement | undefined>, threshold = 0.25
       return
     observer = new IntersectionObserver(([entry]) => {
       inView.value = entry.isIntersecting
-    }, { threshold })
+    }, { threshold, rootMargin })
     observer.observe(target.value)
   })
   onBeforeUnmount(() => observer?.disconnect())
@@ -97,7 +102,7 @@ export function createRandom(seed: number) {
  * `translate: calc(var(--px, 0) * -Npx) …`, with a larger N the nearer they are.
  * Mouse only: touch and pens leave the scene still, and so does reduced motion.
  */
-export function useParallax(target: Ref<HTMLElement | undefined>) {
+export function useParallax(target: Readonly<Ref<HTMLElement | null | undefined>>) {
   const reduced = useReducedMotion()
   let frame = 0
   let x = 0

@@ -1,0 +1,1555 @@
+{
+  "environment": {
+    "node": "v26.13.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "chapters": 100,
+    "nodes": 50000,
+    "samples": 32,
+    "histories": [
+      [
+        32,
+        49301,
+        1000,
+        5000,
+        10000,
+        49301
+      ],
+      [
+        "default",
+        49301,
+        1000,
+        5000,
+        10000,
+        49301
+      ]
+    ],
+    "chromium": "159.0.8154.113"
+  },
+  "ms": {
+    "browser.32.every1.longestTask": 0,
+    "browser.32.every1.writes.p95": 25.3,
+    "browser.32.every1.writes.total": 172.6,
+    "browser.32.every4.longestTask": 0,
+    "browser.32.every4.writes.p95": 11.3,
+    "browser.32.every4.writes.total": 33.4,
+    "browser.49301.every1.longestTask": 186,
+    "browser.49301.every1.writes.p95": 185.3,
+    "browser.49301.every1.writes.total": 2136.9,
+    "browser.49301.every4.longestTask": 184,
+    "browser.49301.every4.writes.p95": 184.7,
+    "browser.49301.every4.writes.total": 542.9,
+    "client.construct": 181.203,
+    "client.median": 0.064,
+    "client.p95": 0.162,
+    "compile": 1944.191,
+    "hash": 104.137,
+    "history.32.1000.advanceTotal": 36.405,
+    "history.32.1000.fileRead": 0.771,
+    "history.32.1000.fileWrite": 3.284,
+    "history.32.1000.restore": 0.671,
+    "history.32.1000.snapshot": 1.032,
+    "history.32.1000.stringify": 0.025,
+    "history.32.10000.advanceTotal": 1413.576,
+    "history.32.10000.fileRead": 1.277,
+    "history.32.10000.fileWrite": 2.619,
+    "history.32.10000.restore": 1.431,
+    "history.32.10000.snapshot": 1.485,
+    "history.32.10000.stringify": 0.12,
+    "history.32.49301.advanceTotal": 22607.812,
+    "history.32.49301.fileRead": 7.502,
+    "history.32.49301.fileWrite": 10.65,
+    "history.32.49301.restore": 10.499,
+    "history.32.49301.snapshot": 6.684,
+    "history.32.49301.stringify": 0.58,
+    "history.32.5000.advanceTotal": 423.198,
+    "history.32.5000.fileRead": 0.901,
+    "history.32.5000.fileWrite": 1.993,
+    "history.32.5000.restore": 0.835,
+    "history.32.5000.snapshot": 0.656,
+    "history.32.5000.stringify": 0.057,
+    "history.32.advance.median": 0.412,
+    "history.32.advance.p95": 0.882,
+    "history.32.construct": 81.72,
+    "history.default.1000.advanceTotal": 26.438,
+    "history.default.1000.fileRead": 3.269,
+    "history.default.1000.fileWrite": 6.869,
+    "history.default.1000.restore": 3.021,
+    "history.default.1000.snapshot": 2.878,
+    "history.default.1000.stringify": 0.153,
+    "history.default.10000.advanceTotal": 807.314,
+    "history.default.10000.fileRead": 28.912,
+    "history.default.10000.fileWrite": 30.35,
+    "history.default.10000.restore": 31.824,
+    "history.default.10000.snapshot": 23.306,
+    "history.default.10000.stringify": 1.627,
+    "history.default.49301.advanceTotal": 20736.355,
+    "history.default.49301.fileRead": 150.788,
+    "history.default.49301.fileWrite": 158.439,
+    "history.default.49301.restore": 144.096,
+    "history.default.49301.snapshot": 126.846,
+    "history.default.49301.stringify": 8.595,
+    "history.default.5000.advanceTotal": 268.919,
+    "history.default.5000.fileRead": 15.032,
+    "history.default.5000.fileWrite": 15.49,
+    "history.default.5000.restore": 19.555,
+    "history.default.5000.snapshot": 11.665,
+    "history.default.5000.stringify": 0.799,
+    "history.default.advance.median": 0.365,
+    "history.default.advance.p95": 0.883,
+    "history.default.construct": 75.344
+  },
+  "review": [],
+  "runs": [
+    {
+      "node": "v26.13.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "chapters": 100,
+      "nodes": 50000,
+      "compileMs": 1971.166,
+      "hashMs": 98.811,
+      "client": {
+        "constructMs": 186.833,
+        "publications": 1,
+        "samples": 32,
+        "medianMs": 0.064,
+        "p95Ms": 0.162
+      },
+      "histories": [
+        {
+          "maxCheckpoints": 32,
+          "constructMs": 83.816,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.416,
+            "p95": 0.941,
+            "max": 25.791
+          },
+          "saveMs": {
+            "median": 1.298,
+            "p95": 7.82,
+            "max": 7.82
+          },
+          "restoreMs": {
+            "median": 0.936,
+            "p95": 6.629,
+            "max": 6.629
+          },
+          "snapshotBytes": 740831,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 32,
+              "snapshotBytes": 19500,
+              "snapshotMs": 1.263,
+              "stringifyMs": 0.035,
+              "fileWriteMs": 3.478,
+              "fileReadMs": 0.801,
+              "restoreMs": 0.763,
+              "advanceTotalMs": 35.555
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 32,
+              "snapshotBytes": 75506,
+              "snapshotMs": 0.741,
+              "stringifyMs": 0.059,
+              "fileWriteMs": 2.366,
+              "fileReadMs": 0.901,
+              "restoreMs": 0.936,
+              "advanceTotalMs": 403.785
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 32,
+              "snapshotBytes": 150616,
+              "snapshotMs": 1.485,
+              "stringifyMs": 0.121,
+              "fileWriteMs": 2.903,
+              "fileReadMs": 1.277,
+              "restoreMs": 1.604,
+              "advanceTotalMs": 1383.216
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 32,
+              "snapshotBytes": 740831,
+              "snapshotMs": 7.24,
+              "stringifyMs": 0.58,
+              "fileWriteMs": 14.458,
+              "fileReadMs": 13.635,
+              "restoreMs": 6.629,
+              "advanceTotalMs": 23559.526
+            }
+          ]
+        },
+        {
+          "maxCheckpoints": "default",
+          "constructMs": 71.758,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.365,
+            "p95": 0.895,
+            "max": 25.548
+          },
+          "saveMs": {
+            "median": 12.535,
+            "p95": 138.701,
+            "max": 138.701
+          },
+          "restoreMs": {
+            "median": 23.388,
+            "p95": 140.007,
+            "max": 140.007
+          },
+          "snapshotBytes": 8629605,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 1000,
+              "snapshotBytes": 169017,
+              "snapshotMs": 2.981,
+              "stringifyMs": 0.153,
+              "fileWriteMs": 4.164,
+              "fileReadMs": 3.111,
+              "restoreMs": 2.9,
+              "advanceTotalMs": 34.854
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 5000,
+              "snapshotBytes": 852014,
+              "snapshotMs": 11.707,
+              "stringifyMs": 0.828,
+              "fileWriteMs": 16.53,
+              "fileReadMs": 15.032,
+              "restoreMs": 23.388,
+              "advanceTotalMs": 268.919
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 10000,
+              "snapshotBytes": 1720965,
+              "snapshotMs": 22.473,
+              "stringifyMs": 1.551,
+              "fileWriteMs": 28.31,
+              "fileReadMs": 29.691,
+              "restoreMs": 32.354,
+              "advanceTotalMs": 807.314
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 49301,
+              "snapshotBytes": 8629605,
+              "snapshotMs": 130.189,
+              "stringifyMs": 8.512,
+              "fileWriteMs": 154.51,
+              "fileReadMs": 148.471,
+              "restoreMs": 140.007,
+              "advanceTotalMs": 20911.09
+            }
+          ]
+        }
+      ],
+      "branching": {
+        "nodes": 1000,
+        "endings": 100,
+        "choices": 199
+      },
+      "simulated": [
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0,
+          "budget": 268435456,
+          "estimatedPeak": 268416000,
+          "peakBytes": 243532800,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": -0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268410240,
+          "peakBytes": 253382400,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268346880,
+          "peakBytes": 235872000,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        }
+      ],
+      "heapUsed": 216217752,
+      "browser": {
+        "chromium": "159.0.8154.113",
+        "reports": [
+          {
+            "checkpoints": 32,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 174.10000014305115,
+                "p95Ms": 25,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 34.39999997615814,
+                "p95Ms": 12.399999976158142,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              }
+            ],
+            "usedChars": 4501639,
+            "backupCopies": 32,
+            "quotaExceeded": false,
+            "retryVerified": true
+          },
+          {
+            "checkpoints": 49301,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 2159.299999833107,
+                "p95Ms": 192.60000002384186,
+                "longTasks": 15,
+                "longestTaskMs": 193
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 542.9000000953674,
+                "p95Ms": 184.70000004768372,
+                "longTasks": 6,
+                "longestTaskMs": 184
+              }
+            ],
+            "usedChars": 5190415,
+            "backupCopies": 6,
+            "quotaExceeded": true,
+            "retryVerified": true
+          }
+        ]
+      }
+    },
+    {
+      "node": "v26.13.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "chapters": 100,
+      "nodes": 50000,
+      "compileMs": 1933.902,
+      "hashMs": 98.665,
+      "client": {
+        "constructMs": 178.152,
+        "publications": 1,
+        "samples": 32,
+        "medianMs": 0.06,
+        "p95Ms": 0.106
+      },
+      "histories": [
+        {
+          "maxCheckpoints": 32,
+          "constructMs": 81.141,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.412,
+            "p95": 0.853,
+            "max": 21.424
+          },
+          "saveMs": {
+            "median": 0.99,
+            "p95": 7.282,
+            "max": 7.282
+          },
+          "restoreMs": {
+            "median": 0.835,
+            "p95": 10.499,
+            "max": 10.499
+          },
+          "snapshotBytes": 740831,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 32,
+              "snapshotBytes": 19500,
+              "snapshotMs": 0.965,
+              "stringifyMs": 0.025,
+              "fileWriteMs": 3.187,
+              "fileReadMs": 0.771,
+              "restoreMs": 0.633,
+              "advanceTotalMs": 36.346
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 32,
+              "snapshotBytes": 75506,
+              "snapshotMs": 0.668,
+              "stringifyMs": 0.057,
+              "fileWriteMs": 1.866,
+              "fileReadMs": 0.902,
+              "restoreMs": 0.835,
+              "advanceTotalMs": 425.123
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 32,
+              "snapshotBytes": 150616,
+              "snapshotMs": 1.651,
+              "stringifyMs": 0.117,
+              "fileWriteMs": 2.689,
+              "fileReadMs": 1.39,
+              "restoreMs": 8.133,
+              "advanceTotalMs": 1427.141
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 32,
+              "snapshotBytes": 740831,
+              "snapshotMs": 6.684,
+              "stringifyMs": 0.598,
+              "fileWriteMs": 9.946,
+              "fileReadMs": 7.368,
+              "restoreMs": 10.499,
+              "advanceTotalMs": 22607.812
+            }
+          ]
+        },
+        {
+          "maxCheckpoints": "default",
+          "constructMs": 75.442,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.368,
+            "p95": 0.875,
+            "max": 62.272
+          },
+          "saveMs": {
+            "median": 12.617,
+            "p95": 130.617,
+            "max": 130.617
+          },
+          "restoreMs": {
+            "median": 22.576,
+            "p95": 142.061,
+            "max": 142.061
+          },
+          "snapshotBytes": 8629605,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 1000,
+              "snapshotBytes": 169017,
+              "snapshotMs": 2.873,
+              "stringifyMs": 0.153,
+              "fileWriteMs": 9.222,
+              "fileReadMs": 5.107,
+              "restoreMs": 3.509,
+              "advanceTotalMs": 26.438
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 5000,
+              "snapshotBytes": 852014,
+              "snapshotMs": 11.823,
+              "stringifyMs": 0.794,
+              "fileWriteMs": 15.441,
+              "fileReadMs": 15.469,
+              "restoreMs": 22.576,
+              "advanceTotalMs": 326.252
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 10000,
+              "snapshotBytes": 1720965,
+              "snapshotMs": 23.306,
+              "stringifyMs": 1.627,
+              "fileWriteMs": 28.279,
+              "fileReadMs": 28.912,
+              "restoreMs": 34.015,
+              "advanceTotalMs": 1055.482
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 49301,
+              "snapshotBytes": 8629605,
+              "snapshotMs": 122.022,
+              "stringifyMs": 8.595,
+              "fileWriteMs": 158.439,
+              "fileReadMs": 153.341,
+              "restoreMs": 142.061,
+              "advanceTotalMs": 21579.504
+            }
+          ]
+        }
+      ],
+      "branching": {
+        "nodes": 1000,
+        "endings": 100,
+        "choices": 199
+      },
+      "simulated": [
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0,
+          "budget": 268435456,
+          "estimatedPeak": 268416000,
+          "peakBytes": 243532800,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": -0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268410240,
+          "peakBytes": 253382400,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268346880,
+          "peakBytes": 235872000,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        }
+      ],
+      "heapUsed": 345800912,
+      "browser": {
+        "chromium": "159.0.8154.113",
+        "reports": [
+          {
+            "checkpoints": 32,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 174.0000001192093,
+                "p95Ms": 27.399999976158142,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 33.40000021457672,
+                "p95Ms": 11.300000071525574,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              }
+            ],
+            "usedChars": 4501677,
+            "backupCopies": 32,
+            "quotaExceeded": false,
+            "retryVerified": true
+          },
+          {
+            "checkpoints": 49301,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 2122.200000166893,
+                "p95Ms": 185.30000007152557,
+                "longTasks": 15,
+                "longestTaskMs": 186
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 545.1999999284744,
+                "p95Ms": 187.5,
+                "longTasks": 6,
+                "longestTaskMs": 190
+              }
+            ],
+            "usedChars": 5190417,
+            "backupCopies": 6,
+            "quotaExceeded": true,
+            "retryVerified": true
+          }
+        ]
+      }
+    },
+    {
+      "node": "v26.13.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "chapters": 100,
+      "nodes": 50000,
+      "compileMs": 1906.524,
+      "hashMs": 121.807,
+      "client": {
+        "constructMs": 177.307,
+        "publications": 1,
+        "samples": 32,
+        "medianMs": 0.062,
+        "p95Ms": 0.105
+      },
+      "histories": [
+        {
+          "maxCheckpoints": 32,
+          "constructMs": 78.684,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.4,
+            "p95": 0.837,
+            "max": 24.164
+          },
+          "saveMs": {
+            "median": 1.066,
+            "p95": 7.119,
+            "max": 7.119
+          },
+          "restoreMs": {
+            "median": 0.82,
+            "p95": 10.436,
+            "max": 10.436
+          },
+          "snapshotBytes": 740831,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 32,
+              "snapshotBytes": 19500,
+              "snapshotMs": 1.041,
+              "stringifyMs": 0.024,
+              "fileWriteMs": 2.744,
+              "fileReadMs": 0.736,
+              "restoreMs": 0.671,
+              "advanceTotalMs": 38.786
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 32,
+              "snapshotBytes": 75506,
+              "snapshotMs": 0.638,
+              "stringifyMs": 0.057,
+              "fileWriteMs": 2.038,
+              "fileReadMs": 0.959,
+              "restoreMs": 0.82,
+              "advanceTotalMs": 423.198
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 32,
+              "snapshotBytes": 150616,
+              "snapshotMs": 1.291,
+              "stringifyMs": 0.107,
+              "fileWriteMs": 2.456,
+              "fileReadMs": 1.376,
+              "restoreMs": 1.364,
+              "advanceTotalMs": 1413.576
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 32,
+              "snapshotBytes": 740831,
+              "snapshotMs": 6.563,
+              "stringifyMs": 0.557,
+              "fileWriteMs": 9.871,
+              "fileReadMs": 8.51,
+              "restoreMs": 10.436,
+              "advanceTotalMs": 21912.425
+            }
+          ]
+        },
+        {
+          "maxCheckpoints": "default",
+          "constructMs": 75.2,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.361,
+            "p95": 0.883,
+            "max": 23.662
+          },
+          "saveMs": {
+            "median": 12.464,
+            "p95": 129.221,
+            "max": 129.221
+          },
+          "restoreMs": {
+            "median": 19.274,
+            "p95": 146.187,
+            "max": 146.187
+          },
+          "snapshotBytes": 8629605,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 1000,
+              "snapshotBytes": 169017,
+              "snapshotMs": 2.878,
+              "stringifyMs": 0.167,
+              "fileWriteMs": 6.79,
+              "fileReadMs": 3.269,
+              "restoreMs": 3.142,
+              "advanceTotalMs": 27.496
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 5000,
+              "snapshotBytes": 852014,
+              "snapshotMs": 11.665,
+              "stringifyMs": 0.799,
+              "fileWriteMs": 15.08,
+              "fileReadMs": 13.803,
+              "restoreMs": 19.274,
+              "advanceTotalMs": 253.034
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 10000,
+              "snapshotBytes": 1720965,
+              "snapshotMs": 24.096,
+              "stringifyMs": 1.558,
+              "fileWriteMs": 30.35,
+              "fileReadMs": 28.405,
+              "restoreMs": 29.365,
+              "advanceTotalMs": 789.91
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 49301,
+              "snapshotBytes": 8629605,
+              "snapshotMs": 120.53,
+              "stringifyMs": 8.69,
+              "fileWriteMs": 193.681,
+              "fileReadMs": 150.788,
+              "restoreMs": 146.187,
+              "advanceTotalMs": 20338.594
+            }
+          ]
+        }
+      ],
+      "branching": {
+        "nodes": 1000,
+        "endings": 100,
+        "choices": 199
+      },
+      "simulated": [
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0,
+          "budget": 268435456,
+          "estimatedPeak": 268416000,
+          "peakBytes": 243532800,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": -0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268410240,
+          "peakBytes": 253382400,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268346880,
+          "peakBytes": 235872000,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        }
+      ],
+      "heapUsed": 564604656,
+      "browser": {
+        "chromium": "159.0.8154.113",
+        "reports": [
+          {
+            "checkpoints": 32,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 169.19999992847443,
+                "p95Ms": 24.5,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 33.800000071525574,
+                "p95Ms": 11.5,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              }
+            ],
+            "usedChars": 4501677,
+            "backupCopies": 32,
+            "quotaExceeded": false,
+            "retryVerified": true
+          },
+          {
+            "checkpoints": 49301,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 2136.9000002145767,
+                "p95Ms": 184,
+                "longTasks": 15,
+                "longestTaskMs": 184
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 535,
+                "p95Ms": 179.10000002384186,
+                "longTasks": 6,
+                "longestTaskMs": 179
+              }
+            ],
+            "usedChars": 5190419,
+            "backupCopies": 6,
+            "quotaExceeded": true,
+            "retryVerified": true
+          }
+        ]
+      }
+    },
+    {
+      "node": "v26.13.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "chapters": 100,
+      "nodes": 50000,
+      "compileMs": 1964.849,
+      "hashMs": 104.137,
+      "client": {
+        "constructMs": 182.665,
+        "publications": 1,
+        "samples": 32,
+        "medianMs": 0.066,
+        "p95Ms": 0.184
+      },
+      "histories": [
+        {
+          "maxCheckpoints": 32,
+          "constructMs": 81.72,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.401,
+            "p95": 0.882,
+            "max": 87.982
+          },
+          "saveMs": {
+            "median": 1.055,
+            "p95": 6.967,
+            "max": 6.967
+          },
+          "restoreMs": {
+            "median": 1.057,
+            "p95": 12.723,
+            "max": 12.723
+          },
+          "snapshotBytes": 740831,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 32,
+              "snapshotBytes": 19500,
+              "snapshotMs": 1.021,
+              "stringifyMs": 0.034,
+              "fileWriteMs": 3.313,
+              "fileReadMs": 0.705,
+              "restoreMs": 1.057,
+              "advanceTotalMs": 36.405
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 32,
+              "snapshotBytes": 75506,
+              "snapshotMs": 0.656,
+              "stringifyMs": 0.056,
+              "fileWriteMs": 1.874,
+              "fileReadMs": 0.852,
+              "restoreMs": 0.939,
+              "advanceTotalMs": 419.317
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 32,
+              "snapshotBytes": 150616,
+              "snapshotMs": 1.577,
+              "stringifyMs": 0.152,
+              "fileWriteMs": 2.619,
+              "fileReadMs": 1.221,
+              "restoreMs": 1.431,
+              "advanceTotalMs": 1402.538
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 32,
+              "snapshotBytes": 740831,
+              "snapshotMs": 6.294,
+              "stringifyMs": 0.673,
+              "fileWriteMs": 12.223,
+              "fileReadMs": 5.257,
+              "restoreMs": 12.723,
+              "advanceTotalMs": 22457.005
+            }
+          ]
+        },
+        {
+          "maxCheckpoints": "default",
+          "constructMs": 77.923,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.376,
+            "p95": 0.88,
+            "max": 26.522
+          },
+          "saveMs": {
+            "median": 12.017,
+            "p95": 135.116,
+            "max": 135.116
+          },
+          "restoreMs": {
+            "median": 17.913,
+            "p95": 144.096,
+            "max": 144.096
+          },
+          "snapshotBytes": 8629605,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 1000,
+              "snapshotBytes": 169017,
+              "snapshotMs": 3.353,
+              "stringifyMs": 0.151,
+              "fileWriteMs": 6.869,
+              "fileReadMs": 3.259,
+              "restoreMs": 3.021,
+              "advanceTotalMs": 25.802
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 5000,
+              "snapshotBytes": 852014,
+              "snapshotMs": 11.258,
+              "stringifyMs": 0.759,
+              "fileWriteMs": 17.125,
+              "fileReadMs": 14.821,
+              "restoreMs": 17.913,
+              "advanceTotalMs": 260.873
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 10000,
+              "snapshotBytes": 1720965,
+              "snapshotMs": 23.377,
+              "stringifyMs": 1.674,
+              "fileWriteMs": 37.285,
+              "fileReadMs": 29.278,
+              "restoreMs": 31.824,
+              "advanceTotalMs": 791.471
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 49301,
+              "snapshotBytes": 8629605,
+              "snapshotMs": 126.846,
+              "stringifyMs": 8.27,
+              "fileWriteMs": 170.746,
+              "fileReadMs": 144.722,
+              "restoreMs": 144.096,
+              "advanceTotalMs": 20736.355
+            }
+          ]
+        }
+      ],
+      "branching": {
+        "nodes": 1000,
+        "endings": 100,
+        "choices": 199
+      },
+      "simulated": [
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0,
+          "budget": 268435456,
+          "estimatedPeak": 268416000,
+          "peakBytes": 243532800,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": -0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268410240,
+          "peakBytes": 253382400,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268346880,
+          "peakBytes": 235872000,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        }
+      ],
+      "heapUsed": 225190296,
+      "browser": {
+        "chromium": "159.0.8154.113",
+        "reports": [
+          {
+            "checkpoints": 32,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 171.0000001192093,
+                "p95Ms": 25.299999952316284,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 33.40000009536743,
+                "p95Ms": 11.200000047683716,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              }
+            ],
+            "usedChars": 4501679,
+            "backupCopies": 32,
+            "quotaExceeded": false,
+            "retryVerified": true
+          },
+          {
+            "checkpoints": 49301,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 2093.1999999284744,
+                "p95Ms": 179.89999997615814,
+                "longTasks": 15,
+                "longestTaskMs": 180
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 536.9000000953674,
+                "p95Ms": 180.60000002384186,
+                "longTasks": 6,
+                "longestTaskMs": 180
+              }
+            ],
+            "usedChars": 5190423,
+            "backupCopies": 6,
+            "quotaExceeded": true,
+            "retryVerified": true
+          }
+        ]
+      }
+    },
+    {
+      "node": "v26.13.0",
+      "platform": "darwin",
+      "arch": "arm64",
+      "chapters": 100,
+      "nodes": 50000,
+      "compileMs": 1944.191,
+      "hashMs": 121.417,
+      "client": {
+        "constructMs": 181.203,
+        "publications": 1,
+        "samples": 32,
+        "medianMs": 0.067,
+        "p95Ms": 0.197
+      },
+      "histories": [
+        {
+          "maxCheckpoints": 32,
+          "constructMs": 82.819,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.417,
+            "p95": 0.906,
+            "max": 22.42
+          },
+          "saveMs": {
+            "median": 1.057,
+            "p95": 7.269,
+            "max": 7.269
+          },
+          "restoreMs": {
+            "median": 0.819,
+            "p95": 11.817,
+            "max": 11.817
+          },
+          "snapshotBytes": 740831,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 32,
+              "snapshotBytes": 19500,
+              "snapshotMs": 1.032,
+              "stringifyMs": 0.025,
+              "fileWriteMs": 3.284,
+              "fileReadMs": 0.88,
+              "restoreMs": 0.637,
+              "advanceTotalMs": 42.605
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 32,
+              "snapshotBytes": 75506,
+              "snapshotMs": 0.625,
+              "stringifyMs": 0.056,
+              "fileWriteMs": 1.993,
+              "fileReadMs": 0.749,
+              "restoreMs": 0.819,
+              "advanceTotalMs": 427.408
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 32,
+              "snapshotBytes": 150616,
+              "snapshotMs": 1.322,
+              "stringifyMs": 0.12,
+              "fileWriteMs": 2.526,
+              "fileReadMs": 1.232,
+              "restoreMs": 1.286,
+              "advanceTotalMs": 1423.299
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 32,
+              "snapshotBytes": 740831,
+              "snapshotMs": 6.71,
+              "stringifyMs": 0.559,
+              "fileWriteMs": 10.65,
+              "fileReadMs": 7.502,
+              "restoreMs": 11.817,
+              "advanceTotalMs": 23181.942
+            }
+          ]
+        },
+        {
+          "maxCheckpoints": "default",
+          "constructMs": 75.344,
+          "steps": 49301,
+          "advanceMs": {
+            "median": 0.359,
+            "p95": 0.91,
+            "max": 27.438
+          },
+          "saveMs": {
+            "median": 12.111,
+            "p95": 136.625,
+            "max": 136.625
+          },
+          "restoreMs": {
+            "median": 19.555,
+            "p95": 145.986,
+            "max": 145.986
+          },
+          "snapshotBytes": 8629605,
+          "history": [
+            {
+              "steps": 1000,
+              "visited": 1010,
+              "choices": 2,
+              "checkpoints": 1000,
+              "snapshotBytes": 169017,
+              "snapshotMs": 2.835,
+              "stringifyMs": 0.15,
+              "fileWriteMs": 7.07,
+              "fileReadMs": 3.568,
+              "restoreMs": 2.796,
+              "advanceTotalMs": 26.253
+            },
+            {
+              "steps": 5000,
+              "visited": 5034,
+              "choices": 10,
+              "checkpoints": 5000,
+              "snapshotBytes": 852014,
+              "snapshotMs": 11.291,
+              "stringifyMs": 0.82,
+              "fileWriteMs": 15.49,
+              "fileReadMs": 16.298,
+              "restoreMs": 19.555,
+              "advanceTotalMs": 279.718
+            },
+            {
+              "steps": 10000,
+              "visited": 10064,
+              "choices": 20,
+              "checkpoints": 10000,
+              "snapshotBytes": 1720965,
+              "snapshotMs": 22.417,
+              "stringifyMs": 1.644,
+              "fileWriteMs": 32.128,
+              "fileReadMs": 28.343,
+              "restoreMs": 28.941,
+              "advanceTotalMs": 821.879
+            },
+            {
+              "steps": 49301,
+              "visited": 49603,
+              "choices": 100,
+              "checkpoints": 49301,
+              "snapshotBytes": 8629605,
+              "snapshotMs": 127.941,
+              "stringifyMs": 8.685,
+              "fileWriteMs": 151.002,
+              "fileReadMs": 175.639,
+              "restoreMs": 145.986,
+              "advanceTotalMs": 20648.062
+            }
+          ]
+        }
+      ],
+      "branching": {
+        "nodes": 1000,
+        "endings": 100,
+        "choices": 199
+      },
+      "simulated": [
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0,
+          "budget": 268435456,
+          "estimatedPeak": 268416000,
+          "peakBytes": 243532800,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": -0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268410240,
+          "peakBytes": 253382400,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        },
+        {
+          "images": 1000,
+          "voices": 10000,
+          "samples": 1000,
+          "estimateError": 0.3,
+          "budget": 268435456,
+          "estimatedPeak": 268346880,
+          "peakBytes": 235872000,
+          "afterDispose": 0,
+          "predictions": 3254,
+          "cancelled": 4,
+          "skipped": 0
+        }
+      ],
+      "heapUsed": 584125504,
+      "browser": {
+        "chromium": "159.0.8154.113",
+        "reports": [
+          {
+            "checkpoints": 32,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 172.59999990463257,
+                "p95Ms": 25.399999976158142,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 33.09999990463257,
+                "p95Ms": 11.100000023841858,
+                "longTasks": 0,
+                "longestTaskMs": 0
+              }
+            ],
+            "usedChars": 4501669,
+            "backupCopies": 32,
+            "quotaExceeded": false,
+            "retryVerified": true
+          },
+          {
+            "checkpoints": 49301,
+            "results": [
+              {
+                "every": 1,
+                "writes": 12,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 2187.7999999523163,
+                "p95Ms": 193.30000007152557,
+                "longTasks": 15,
+                "longestTaskMs": 193
+              },
+              {
+                "every": 4,
+                "writes": 3,
+                "recovered": [
+                  4,
+                  8,
+                  12
+                ],
+                "totalMs": 566.0999997854233,
+                "p95Ms": 191.69999992847443,
+                "longTasks": 6,
+                "longestTaskMs": 191
+              }
+            ],
+            "usedChars": 5190417,
+            "backupCopies": 6,
+            "quotaExceeded": true,
+            "retryVerified": true
+          }
+        ]
+      }
+    }
+  ]
+}

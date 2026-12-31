@@ -1,0 +1,344 @@
+{
+  "schemaVersion": 2,
+  "id": "star-letter-post-romance",
+  "entry": {
+    "chapterId": "post-romance",
+    "nodeId": "drawer"
+  },
+  "chapters": {
+    "post-romance": {
+      "id": "post-romance",
+      "entry": "drawer",
+      "nodes": {
+        "drawer": {
+          "id": "drawer",
+          "kind": "scene",
+          "data": {
+            "place": "图书室的抽屉",
+            "time": "放课后",
+            "inOrOut": "内景"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-1"
+          }
+        },
+        "node-1": {
+          "id": "node-1",
+          "kind": "narration",
+          "data": {
+            "text": "林夏拉开借阅台最底下的抽屉。小云寄来的还书单，整整齐齐码了半抽屉。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-2"
+          }
+        },
+        "node-2": {
+          "id": "node-2",
+          "kind": "dialog",
+          "data": {
+            "character": "林夏",
+            "speakerId": "林夏",
+            "status": "",
+            "text": "她每个月都写信来问，书能不能再借一天。可这本书，早就还了呀。"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-4"
+          }
+        },
+        "node-4": {
+          "id": "node-4",
+          "kind": "narration",
+          "data": {
+            "text": "你们明天要坐的那张桌子上，多了一把刚擦过的椅子。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "memory"
+            ]
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-6"
+          }
+        },
+        "node-6": {
+          "id": "node-6",
+          "kind": "narration",
+          "data": {
+            "text": "放学铃已经停了。林夏仍把靠窗的那把椅子留在原处。",
+            "speakerId": "narrator"
+          },
+          "when": {
+            "type": "unary",
+            "operator": "!",
+            "argument": {
+              "type": "variable",
+              "path": [
+                "memory"
+              ]
+            }
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-8"
+          }
+        },
+        "node-8": {
+          "id": "node-8",
+          "kind": "dialog",
+          "data": {
+            "character": "林夏",
+            "speakerId": "林夏",
+            "status": "",
+            "text": "咦，袖口那弯月亮……今天终于有人替她开车了？"
+          },
+          "when": {
+            "type": "variable",
+            "path": [
+              "signed"
+            ]
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-9"
+          }
+        },
+        "node-9": {
+          "id": "node-9",
+          "kind": "narration",
+          "data": {
+            "text": "书的末页粘着一张很薄的描图纸。纸上画了一扇窗，窗外是图书室里的人。没人往窗外看。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-10"
+          }
+        },
+        "node-10": {
+          "id": "node-10",
+          "kind": "dialog",
+          "data": {
+            "character": "林夏",
+            "speakerId": "林夏",
+            "status": "",
+            "text": "她借的是这个位置吧。隔着玻璃也能一起读完一页的位置。"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-11"
+          }
+        },
+        "node-11": {
+          "id": "node-11",
+          "kind": "narration",
+          "data": {
+            "text": "林夏把纸反过来，递给你一支铅笔。这一次，窗里的人可以做点什么？",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-12"
+          }
+        },
+        "node-12": {
+          "id": "node-12",
+          "kind": "choices",
+          "data": {
+            "options": [
+              {
+                "id": "choice-1",
+                "label": "画一只从里面推开窗的手",
+                "target": {
+                  "chapterId": "post-romance",
+                  "nodeId": "window"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": true
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "choice-2",
+                "label": "写下每周三留灯的时间",
+                "target": {
+                  "chapterId": "post-romance",
+                  "nodeId": "light"
+                },
+                "actions": [
+                  {
+                    "type": "variables/set",
+                    "args": {
+                      "key": "reply",
+                      "value": false
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "window"
+          }
+        },
+        "window": {
+          "id": "window",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "开窗"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-14"
+          }
+        },
+        "node-14": {
+          "id": "node-14",
+          "kind": "narration",
+          "data": {
+            "text": "画完最后一根手指，窗栓忽然啪嗒一声弹开。漫天的铅笔屑落在书页里。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-15"
+          }
+        },
+        "node-15": {
+          "id": "node-15",
+          "kind": "dialog",
+          "data": {
+            "character": "林夏",
+            "speakerId": "林夏",
+            "status": "",
+            "text": "要是她来不及下车，我就把书念给经过的电车听。"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-16"
+          }
+        },
+        "node-16": {
+          "id": "node-16",
+          "kind": "narration",
+          "data": {
+            "text": "楼下传来一短一长的车铃。林夏翻开第一页，清了清嗓子。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-17"
+          }
+        },
+        "node-17": {
+          "id": "node-17",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "light"
+          }
+        },
+        "light": {
+          "id": "light",
+          "kind": "anchor",
+          "data": {
+            "depth": 2,
+            "text": "留灯"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-19"
+          }
+        },
+        "node-19": {
+          "id": "node-19",
+          "kind": "narration",
+          "data": {
+            "text": "你写到「周三」时，林夏说，改成每个有雾的晚上吧。那时候，司机最需要看见一盏灯。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-20"
+          }
+        },
+        "node-20": {
+          "id": "node-20",
+          "kind": "dialog",
+          "data": {
+            "character": "林夏",
+            "speakerId": "林夏",
+            "status": "",
+            "text": "我也会有不在学校的时候。那就让下一位借书的人来点。"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-21"
+          }
+        },
+        "node-21": {
+          "id": "node-21",
+          "kind": "narration",
+          "data": {
+            "text": "她在灯座上贴了一张小小的借阅卡。借期一晚，欢迎续借。",
+            "speakerId": "narrator"
+          },
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "node-22"
+          }
+        },
+        "node-22": {
+          "id": "node-22",
+          "kind": "end",
+          "next": {
+            "chapterId": "post-romance",
+            "nodeId": "end"
+          }
+        },
+        "end": {
+          "id": "end",
+          "kind": "end"
+        }
+      },
+      "order": [
+        "drawer",
+        "node-1",
+        "node-2",
+        "node-4",
+        "node-6",
+        "node-8",
+        "node-9",
+        "node-10",
+        "node-11",
+        "node-12",
+        "window",
+        "node-14",
+        "node-15",
+        "node-16",
+        "node-17",
+        "light",
+        "node-19",
+        "node-20",
+        "node-21",
+        "node-22",
+        "end"
+      ]
+    }
+  },
+  "requiredPlugins": {},
+  "hash": "091898b4151264b3303e3f4db51684ec5d66948bb14c77fbfa283cc688b089b9"
+}

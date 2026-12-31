@@ -4,6 +4,7 @@ import type { AdvProjectDiagnostic } from '@advjs/types'
 import type { EditorProjectModel } from '../../../adapters/browser/project'
 import type { ProjectFlowSource } from '../../../utils/project-flow'
 import type { ProjectFlowViewEdge, ProjectFlowViewNode, ProjectFlowViewSelection } from '../../../utils/project-flow-view'
+import type { CoverageMark } from '../../../utils/story-coverage'
 import type { ProjectWorkspace } from '../../../workspaces/project'
 import { useAdvContext } from '@advjs/client'
 import {
@@ -22,7 +23,9 @@ import { useProjectSourceNavigation } from '../../../composables/useProjectSourc
 import { useStoryNodeContext } from '../../../composables/useStoryNodeContext'
 import { useStoryNodePlaytest } from '../../../composables/useStoryNodePlaytest'
 import { projectFlowNodeSelection } from '../../../utils/project-flow-view'
+import { nodeCoverage } from '../../../utils/story-coverage'
 import ProjectFlowAudioInspector from './ProjectFlowAudioInspector.vue'
+import ProjectFlowCoverage from './ProjectFlowCoverage.vue'
 import ProjectFlowDiagnostics from './ProjectFlowDiagnostics.vue'
 import ProjectFlowNode from './ProjectFlowNode.vue'
 import ProjectFlowProposalDrawer from './ProjectFlowProposalDrawer.vue'
@@ -45,6 +48,7 @@ const navigation = useProjectSourceNavigation()
 const { locale } = useEditorLocale()
 const zh = computed(() => locale.value === 'zh-CN')
 const refreshError = shallowRef('')
+const coverage = shallowRef<ReadonlyMap<string, CoverageMark>>()
 const selectedRoutes = shallowRef<ProjectFlowViewEdge>()
 const selectedAudio = shallowRef<ProjectFlowSource>()
 const selectedQuickEdit = shallowRef<ProjectFlowViewNode>()
@@ -564,12 +568,13 @@ const displayEdges = computed(() => flowStore.visibleEdges.map((edge) => {
         </template>
       </Controls>
       <template #node-project-story="{ data }">
-        <ProjectFlowNode :data="data" :source-position="sourcePosition" :target-position="targetPosition" :zh="zh" :busy="busy" :active="isNodeActive(data)" :diff-status="nodeDiffStatus(data)" :can-playtest="!storyPreview.reasonFor(data)" :playtest-reason="storyPreview.reasonFor(data)" @open="openSource(data.source)" @expand="flowStore.expandNode(data)" @inspect="inspectNode(data)" @audio="selectedQuickEdit = undefined; selectedAudio = data.source" @quick-edit="selectedAudio = undefined; selectedQuickEdit = data" @playtest="storyPreview.playtestNode(data)" @copy-context="copyNodeContext(data)" />
+        <ProjectFlowNode :data="data" :coverage="nodeCoverage(data, coverage)" :source-position="sourcePosition" :target-position="targetPosition" :zh="zh" :busy="busy" :active="isNodeActive(data)" :diff-status="nodeDiffStatus(data)" :can-playtest="!storyPreview.reasonFor(data)" :playtest-reason="storyPreview.reasonFor(data)" @open="openSource(data.source)" @expand="flowStore.expandNode(data)" @inspect="inspectNode(data)" @audio="selectedQuickEdit = undefined; selectedAudio = data.source" @quick-edit="selectedAudio = undefined; selectedQuickEdit = data" @playtest="storyPreview.playtestNode(data)" @copy-context="copyNodeContext(data)" />
       </template>
     </VueFlow>
     <ProjectFlowAudioInspector :source="selectedAudio" :zh="zh" :busy="busy" @close="selectedAudio = undefined; fitResizedCanvas()" />
     <ProjectFlowQuickEdit :node="selectedQuickEdit" :zh="zh" :write-blocked="proposalApplying || flowStore.loading" @saving-change="quickEditSaving = $event" @close="selectedQuickEdit = undefined; fitResizedCanvas()" />
     <ProjectFlowRoutes :edge="selectedRoutes" :zh="zh" :busy="busy" @open="openSource" @navigate="navigateTo" @close="selectedRoutes = undefined; fitResizedCanvas()" @toggle="fitResizedCanvas" />
+    <ProjectFlowCoverage v-if="project.project" :compilation="project.project.compilation" :graph="flowStore.graph" :zh="zh" :busy="busy" @highlight="coverage = $event" @open="openSource" @toggle="fitResizedCanvas" />
     <ProjectFlowDiagnostics :diagnostics="flowStore.graph?.diagnostics ?? []" :zh="zh" :busy="busy" @open="openDiagnostic" @toggle="fitResizedCanvas" />
     <ProjectFlowProposalDrawer :zh="zh" :busy="busy" :available="!!project.project" :review="proposalReview" :applying="proposalApplying" :error="proposalError" @copy-template="copyProposalTemplate" @review="runProposalReview" @apply="applyProposalReview" @clear="clearProposalReview" @input-change="invalidateProposalReview" @locate="locateDiffEntry" @toggle="fitResizedCanvas" />
   </section>

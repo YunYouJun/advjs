@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useAiMode } from '../../../../composables/ai-mode'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
 import HomeChoiceHint from '../../HomeChoiceHint.vue'
@@ -8,7 +9,9 @@ import RomanceRoom from './RomanceRoom.vue'
 
 defineProps<{ still?: boolean }>()
 
+const emit = defineEmits<{ souvenir: [] }>()
 const t = useHomeCopy()
+const ai = useAiMode()
 const { current, currentId, choices, choiceClass, ended, said, typed, instant, auto, variables, changes, next, choose } = usePlayer()
 
 const TILT = [-1.8, 1.4, -0.6]
@@ -76,12 +79,15 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
     <div v-if="said" class="box" :class="{ 'is-narration': !said.speaker }" @click="next">
       <span v-if="said.speaker" class="name">{{ said.speaker }}</span>
 
+      <button v-if="!ai?.on.value && said.text.includes('[ticket]')" type="button" class="bookmark" @click.stop="emit('souvenir')">
+        {{ t.souvenir.romance }} ↗
+      </button>
       <HomeTypewriter
         :key="said.key"
         cadence="default"
         as="p"
         class="said"
-        :text="said.text"
+        :text="said.text.replace('[ticket]', '')"
         :speed="40"
         :instant="instant"
         @done="typed = true"
@@ -308,8 +314,8 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
   background: var(--rm-note);
   box-shadow: 0 6px 12px -4px rgba(120, 70, 40, 0.3);
   transform: rotate(var(--tilt));
-  animation: note-in 0.45s var(--h-ease) both;
-  animation-delay: calc(var(--n) * 90ms);
+  animation: note-in 280ms var(--h-ease) backwards;
+  animation-delay: calc(var(--n) * 55ms);
   transition: transform 0.25s var(--h-ease);
 }
 
@@ -366,6 +372,18 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
   color: #fff;
   background: var(--rm-rose);
   box-shadow: 0 0 0 3px #fff;
+  transform: translateY(-50%);
+}
+
+.bookmark {
+  position: absolute;
+  top: 0;
+  right: 16px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  color: #81354b;
+  background: var(--rm-note);
+  font-size: 13px;
   transform: translateY(-50%);
 }
 

@@ -1,6 +1,7 @@
 import type { AudioBackend, AudioEngine } from '@advjs/audio'
 import type { AdvGameConfig, AudioBus, AudioUserSettings, RuntimeEffect, RuntimeState, VoiceAlignment, VoiceAlignmentUnit } from '@advjs/types'
 import type { BrowserAudioBusCapture } from '../audio'
+import type { ChapterMedia } from '../runtime/chapter-media'
 import { createAudioEngine, normalizeAudioLocale, parseAudioUserSettings, parseVoiceAlignment, resolveVoiceTake, voiceAlignmentUnitAt } from '@advjs/audio'
 import { readonly, shallowRef } from 'vue'
 import { createBrowserAudioBackend, getBrowserAudioCapabilities, resolveBrowserAudioAsset } from '../audio'
@@ -9,6 +10,7 @@ import { createBrowserAudioBackend, getBrowserAudioCapabilities, resolveBrowserA
 export function useAdvAudio(options: {
   gameConfig: () => Readonly<AdvGameConfig>
   backend?: AudioBackend
+  chapterMedia?: ChapterMedia
   isSkipping?: () => boolean
   onDiagnostic?: (code: string, message: string) => void
   onUserSettings?: (settings: AudioUserSettings) => void
@@ -53,6 +55,7 @@ export function useAdvAudio(options: {
     prefetchController?.abort()
     prefetchController = undefined
     prefetchState = undefined
+    options.chapterMedia?.predict()
   }
   function prefetchVoice(state: Readonly<RuntimeState>) {
     prefetchState = state
@@ -69,8 +72,14 @@ export function useAdvAudio(options: {
       try {
         const resolution = resolveVoiceTake(config.voiceLedger, lineId, language, config.assets)
         const asset = resolution.take && config.assets[resolution.take.assetId]
-        if (asset?.kind === 'voice')
-          void backend.prefetch(resolveBrowserAudioAsset(resolution.take!.assetId, asset, 'voice', capabilities), controller.signal).catch(() => {})
+        if (asset?.kind === 'voice') {
+          const source = resolveBrowserAudioAsset(resolution.take!.assetId, asset, 'voice', capabilities)
+          if (options.chapterMedia) {
+            options.chapterMedia.predict({ backend, asset: source })
+            return
+          }
+          void backend.prefetch(source, controller.signal).catch(() => {})
+        }
       }
       catch { /* An invalid or absent future binding stays silent until reached. */ }
     }
@@ -219,6 +228,7 @@ export function useAdvAudio(options: {
       if (disposed)
         return
       effectGeneration += 1
+      cancelPrefetch()
       stopVoice()
       await engine?.syncState({ bgm: null, ambience: {} }, { reason: 'restore', fadeOutMs: 0 })
       await engine?.resume()

@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useFinale } from '../../../../composables/hero'
 import HomeTypewriter from '../../HomeTypewriter.vue'
 
-const { t, choices, root, plays } = useFinale()
+const { t, choices, plays } = useFinale(useTemplateRef('root'))
 
 const TILT = [-1.6, 1.2, -0.6]
 </script>

@@ -6,6 +6,7 @@ import type {
 } from '@advjs/core'
 import type {
   JsonObject,
+  JsonPrimitive,
   JsonValue,
   RuntimeAddress,
   RuntimeEffect,
@@ -16,9 +17,10 @@ import type {
   RuntimeTraceEntry,
   RuntimeUpdate,
 } from '@advjs/types'
-import type { DeepReadonly, Ref } from 'vue'
+import type { Ref } from 'vue'
 import { createAdvRuntime } from '@advjs/core'
 import { readonly, shallowRef } from 'vue'
+import { createProgramView } from '../runtime/program-view'
 
 export interface AdvRuntimeHostInstallOptions {
   initialVariables?: JsonObject
@@ -30,6 +32,8 @@ export interface AdvRuntimeHostInstallOptions {
 
 export interface CreateAdvRuntimeHostOptions extends AdvRuntimeHostInstallOptions {
   program: RuntimeProgram
+  /** Publish the same deeply frozen program to onState until the next install. Defaults to a fresh copy. */
+  shareProgram?: boolean
   onEffects?: (effects: readonly RuntimeEffect[], state: Readonly<RuntimeState>) => void
   onState?: (
     state: Readonly<RuntimeState>,
@@ -39,10 +43,22 @@ export interface CreateAdvRuntimeHostOptions extends AdvRuntimeHostInstallOption
   ) => void
 }
 
+// Stop at JSON values. Recursively expanding Vue's DeepReadonly through the
+// arrays in JsonValue otherwise exhausts TypeScript when reading variables.
+type ReadonlyJsonValue = JsonPrimitive | readonly ReadonlyJsonValue[] | { readonly [key: string]: ReadonlyJsonValue }
+type RuntimeView<T> = JsonValue extends T
+  ? ReadonlyJsonValue | Extract<T, undefined>
+  : { readonly [K in keyof T]: RuntimeView<T[K]> }
+type RuntimeRef<T> = Readonly<Ref<RuntimeView<T>>>
+
+function readonlyRuntimeRef<T extends RuntimeState | RuntimeNode | RuntimeProgram | undefined>(value: Ref<T>): RuntimeRef<T> {
+  return readonly(value) as RuntimeRef<T>
+}
+
 export interface AdvRuntimeHost {
-  readonly state: DeepReadonly<Ref<RuntimeState>>
-  readonly current: DeepReadonly<Ref<RuntimeNode | undefined>>
-  readonly program: DeepReadonly<Ref<RuntimeProgram | undefined>>
+  readonly state: RuntimeRef<RuntimeState>
+  readonly current: RuntimeRef<RuntimeNode | undefined>
+  readonly program: RuntimeRef<RuntimeProgram | undefined>
   install: (program: RuntimeProgram, options?: AdvRuntimeHostInstallOptions) => void
   start: () => Promise<RuntimeUpdate>
   next: () => Promise<RuntimeUpdate>
@@ -83,9 +99,9 @@ export function createAdvRuntimeHost(options: CreateAdvRuntimeHostOptions): AdvR
   const sync = (effects: readonly RuntimeEffect[] = []) => {
     if (!runtime || !program.value)
       return
-    state.value = structuredClone(runtime.state)
+    state.value = runtime.state
     current.value = runtime.current
-    options.onState?.(state.value, current.value, structuredClone(program.value), effects)
+    options.onState?.(state.value, current.value, options.shareProgram ? program.value : structuredClone(program.value), effects)
   }
 
   const requireRuntime = (): AdvRuntime => {
@@ -100,7 +116,7 @@ export function createAdvRuntimeHost(options: CreateAdvRuntimeHostOptions): AdvR
   ) => {
     unsubscribe?.()
     unsubscribeTrace?.()
-    program.value = structuredClone(installedProgram)
+    program.value = options.shareProgram ? createProgramView(installedProgram) : structuredClone(installedProgram)
     const runtimeOptions: AdvRuntimeOptions = {
       program: installedProgram,
       initialVariables: installOptions.initialVariables ?? options.initialVariables,
@@ -124,9 +140,9 @@ export function createAdvRuntimeHost(options: CreateAdvRuntimeHostOptions): AdvR
   install(options.program)
 
   return {
-    state: readonly(state),
-    current: readonly(current),
-    program: readonly(program),
+    state: readonlyRuntimeRef(state),
+    current: readonlyRuntimeRef(current),
+    program: readonlyRuntimeRef(program),
     install,
     start: () => requireRuntime().start(),
     next: () => requireRuntime().next(),

@@ -136,6 +136,47 @@ test('fits an embedded canvas independently of host typography and follows its l
   await expect(page.locator('html')).toHaveCSS('font-size', '32px')
 })
 
+test('loads language and voice controls only when narration is enabled', async ({ page }, info) => {
+  const duplicates: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('Duplicate keys'))
+      duplicates.push(message.text())
+  })
+  await page.addInitScript(() => {
+    const a = { name: '晨光', lang: 'zh-CN', voiceURI: 'local-1' }
+    const b = { name: '晚风', lang: 'zh-CN', voiceURI: 'local-2' }
+    const c = { name: 'Lin', lang: 'en-US', voiceURI: 'local-3' }
+    Object.defineProperty(speechSynthesis, 'getVoices', { value: () => [a, b, a, c] })
+  })
+  await page.setViewportSize({ width: 1200, height: 720 })
+  await page.goto(`${gameUrl}/#/start`)
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '设置', exact: true })
+  await dialog.getByRole('tab', { name: '语音', exact: true }).click()
+  const toggle = dialog.getByRole('checkbox', { name: '语音合成', exact: true })
+  const language = dialog.getByRole('combobox', { name: '语音语言' })
+  const voice = dialog.getByRole('combobox', { name: '朗读声音' })
+  await expect(language).toHaveCount(0)
+  await toggle.click()
+  await language.selectOption('zh-CN')
+  await voice.selectOption('local-2')
+  await page.evaluate(() => speechSynthesis.dispatchEvent(new Event('voiceschanged')))
+  await expect(language.locator('option[value="zh-CN"]')).toHaveCount(1)
+  await expect(voice.locator('option')).toHaveText(['系统默认', '晨光', '晚风'])
+  await expect(voice).toHaveValue('local-2')
+  for (const width of [1200, 390]) {
+    await page.setViewportSize({ width, height: 720 })
+    await expect(voice).toBeInViewport({ ratio: 0.99 })
+    if (process.env.ADVJS_PLAYER_SCREENSHOTS)
+      await page.screenshot({ path: join(process.env.ADVJS_PLAYER_SCREENSHOTS, `speech-${width}-${info.project.name}.png`) })
+  }
+  await language.selectOption('en-US')
+  await expect(voice).toHaveCount(0)
+  await toggle.click()
+  await expect(language).toHaveCount(0)
+  expect(duplicates).toEqual([])
+})
+
 test('keeps settings and menu controls compact in embedded and narrow previews', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 720 })
   await page.goto(`${gameUrl}/#/start`)

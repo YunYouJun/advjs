@@ -171,7 +171,7 @@ $in: cubic-bezier(0.6, 0, 0.8, 0.3);
   transform-origin: 50% 50%;
   animation: sf-power-on var(--skin-phase) $out both;
 
-  :is(.hud, .chart, .menu, .log-box, .tele, .options) {
+  :is(.hud, .chart, .log-box, .tele) {
     animation: sf-boot var(--skin-phase) steps(1) both;
   }
 
@@ -183,8 +183,9 @@ $in: cubic-bezier(0.6, 0, 0.8, 0.3);
     --boot: 0.58;
   }
 
+  // Start the command wipes once the screen has opened vertically.
   :is(.menu, .options) {
-    --boot: 0.68;
+    --sf-command-delay: calc(var(--skin-phase) * 0.45);
   }
 
   .log-box {
@@ -243,7 +244,7 @@ $in: cubic-bezier(0.6, 0, 0.8, 0.3);
 }
 
 @include phase('enter', 'scifi') {
-  :is(.hud, .chart, .menu, .log-box, .tele, .options) {
+  :is(.hud, .chart, .log-box, .tele) {
     animation-duration: calc(var(--skin-phase) * var(--boot, 0.6));
   }
 }

@@ -61,7 +61,8 @@ test.beforeEach(async ({ page }) => {
   bridge = await createEditorBridge({ host: '127.0.0.1', port: 0, projectRoot, publicRoot })
   editorUrl = (await bridge.start()).url
   await page.addInitScript(() => {
-    localStorage.setItem('advjs:editor:locale', 'zh-CN')
+    if (!localStorage.getItem('advjs:editor:locale'))
+      localStorage.setItem('advjs:editor:locale', 'zh-CN')
     localStorage.setItem('advjs:editor:onboarded', 'true')
     if (!localStorage.getItem('nuxt-color-mode'))
       localStorage.setItem('nuxt-color-mode', 'dark')
@@ -295,8 +296,10 @@ test('reports a missing target at its source line and recovers the graph after r
   await expect(diagnostic).toBeVisible()
   await expect(diagnostic).toContainText(`${startPath}:6`)
   await expect(flow.locator('[data-flow-kind="chapter"]')).toHaveCount(2)
-  await expect(flow.locator('.vue-flow__node').first()).toBeInViewport({ ratio: 1 })
-  await expect(flow.locator('.vue-flow__node').last()).toBeInViewport({ ratio: 1 })
+  // A scaled Vue Flow node can report 0.99999994 even when fully inside the viewport.
+  const fullyVisible = { ratio: 0.999999 }
+  await expect(flow.locator('.vue-flow__node').first()).toBeInViewport(fullyVisible)
+  await expect(flow.locator('.vue-flow__node').last()).toBeInViewport(fullyVisible)
   await screenshot(page, info, 'project-flow-missing-target')
   await diagnostic.click()
   await expectSource(page, startPath, 6)
@@ -410,6 +413,9 @@ test('reloads the same browser source after an external edit and navigates to th
   await flow.getByRole('button', { name: '全部剧情详情', exact: true }).click()
   await flow.locator('[data-flow-kind="story"]').filter({ hasText: '浏览器原稿' }).getByRole('button', { name: /^定位源码：/ }).click()
   await expectSource(page, path, 1)
+  const canvas = page.locator('#advjs-pixi-canvas')
+  await expect(canvas).toBeAttached()
+  const previousCanvas = await canvas.elementHandle()
   await page.evaluate(async (content) => {
     const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('browser-source-flow')
     const chapters = await (await directory.getDirectoryHandle('adv')).getDirectoryHandle('chapters')
@@ -420,6 +426,11 @@ test('reloads the same browser source after an external edit and navigates to th
     const project = root.__vue_app__.config.globalProperties.$pinia._s.get('@advjs/editor:project') as { refreshProject: () => Promise<unknown> }
     await project.refreshProject()
   }, updated)
+  // A lost WebGL context cannot be reused on the next preview. Verify the
+  // replacement even if the browser silently accepts the old canvas.
+  await expect(canvas).toBeAttached()
+  expect(await previousCanvas.evaluate(element => element.isConnected)).toBe(false)
+  await previousCanvas.dispose()
   // OPFS has no project watcher: the open Monaco draft still holds the saved
   // prior text until source navigation explicitly reloads this same file.
   expect((await editorState(page)).draft).toBe(original)
@@ -880,4 +891,53 @@ test('reviews a Markdown proposal, blocks stale revisions, applies valid changes
   await expect(flow.locator('[data-flow-kind="story"]').filter({ hasText: '提案修订' })).toHaveCount(1)
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test('runs bounded playthrough coverage on demand, highlights real choices and retains static analysis', async ({ page }, info) => {
+  const workers: string[] = []
+  page.on('worker', worker => workers.push(worker.url()))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { main, flow } = await openFlow(page)
+  const panel = flow.locator('.flow-coverage')
+  const summary = panel.locator('summary')
+  const start = panel.getByRole('button', { name: '探索路线' })
+  const marks = flow.locator('[data-flow-kind="choice"] [data-flow-coverage="hit"]')
+  await expect(panel).not.toHaveAttribute('open', '')
+  expect(workers.filter(url => url.includes('story-coverage'))).toHaveLength(0)
+  await summary.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(start).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(panel.getByRole('status')).toContainText('选项 2/2 · 结局 2/2')
+  await expect(marks).toHaveCount(2)
+  await expect(flow.locator('[data-flow-summary]')).toContainText('静态可达')
+  await expectSeparatedNodes(flow)
+  await screenshot(page, info, 'project-coverage-desktop')
+  const pane = main.locator('xpath=ancestor::div[contains(@class, "splitpanes__pane")][1]')
+  await pane.evaluate(element => Object.assign((element as HTMLElement).style, { width: '320px', flex: '0 0 320px' }))
+  await expect.poll(async () => Math.round((await flow.boundingBox())!.width)).toBe(320)
+  await expect.poll(() => panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await expectSeparatedNodes(flow)
+  await flow.getByRole('button', { name: '垂直布局', exact: true }).click()
+  await expectFittedNodes(flow)
+  await screenshot(page, info, 'project-coverage-320', true)
+  await summary.click()
+  await expect(marks).toHaveCount(0)
+  await summary.click()
+  await expect(marks).toHaveCount(2)
+  expect(await readFile(join(projectRoot, startPath), 'utf8')).toBe(startContent)
+  await page.evaluate(() => {
+    localStorage.setItem('nuxt-color-mode', 'light')
+    localStorage.setItem('advjs:editor:locale', 'en')
+  })
+  await page.reload()
+  await expect(page.locator('html')).toHaveClass(/editor-light/)
+  await main.getByRole('tab', { name: 'Story Map', exact: true }).click()
+  await pane.evaluate(element => Object.assign((element as HTMLElement).style, { width: '320px', flex: '0 0 320px' }))
+  await summary.click()
+  await panel.getByRole('button', { name: 'Explore routes' }).click()
+  await expect(panel.getByRole('status')).toContainText('Choices 2/2 · Endings 2/2')
+  await expect.poll(() => panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await screenshot(page, info, 'project-coverage-320-en-light', true)
 })

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useHomeSkin } from '../../composables/skin'
 import { SKIN_TRANSITIONS } from './data/skin-ids'
-import { stories } from './data/skins'
+import { storyIds } from './data/skins'
 
 /**
  * While a skin switch plays, shows the `.adv.md` block that would stage the same entrance:
@@ -30,7 +30,7 @@ const cue = computed(() => SKIN_TRANSITIONS[target.value].enter)
 <template>
   <Transition name="cue">
     <pre v-if="shown" class="cue" aria-hidden="true"><span class="k">type</span>: <span class="v">background</span>
-<span class="k">name</span>: <span class="v">{{ stories[target].id }}</span>
+<span class="k">name</span>: <span class="v">{{ storyIds[target] }}</span>
 <span class="k">transition</span>:
   <span class="k">name</span>: <span class="s">{{ cue.name }}</span>
   <span class="k">duration</span>: <span class="n">{{ cue.duration }}</span></pre>

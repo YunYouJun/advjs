@@ -1,76 +1,100 @@
 <script setup lang="ts">
 import type { AdvMenuItemProps } from '@advjs/theme-default'
-import { useSpeechSynthesis } from '@vueuse/core'
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
-
+import { computed, shallowRef, toValue, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '../../../stores'
 
 const settings = useSettingsStore()
-const sOptions = reactive(settings.storage.speechOptions)
-const speech = useSpeechSynthesis('', sOptions)
-
-const { t } = useI18n()
-const speechItem = computed(
-  () => ({
-    label: t('settings.speech_synthesis'),
-    type: 'Checkbox',
-    props: {
-      checked: settings.storage.speech,
-      onClick: () => {
-        settings.storage.speech = !settings.storage.speech
-      },
+const { t, locale } = useI18n()
+const speechItem = computed<AdvMenuItemProps>(() => ({
+  label: t('settings.speech_synthesis'),
+  type: 'Checkbox',
+  props: {
+    checked: settings.storage.speech,
+    onClick: () => {
+      settings.storage.speech = !settings.storage.speech
     },
-  } as AdvMenuItemProps),
-)
+  },
+}))
 
-const voiceOptions = ref([
-  {
-    name: '普通话（中国大陆）',
-    lang: 'zh-CN',
-  },
-  {
-    name: '粤语（中国香港）',
-    lang: 'zh-HK',
-  },
-  {
-    name: '國語（中國臺灣）',
-    lang: 'zh-TW',
-  },
-])
+const languages = shallowRef(new Map<string, Map<string, string>>())
+const selected = computed(() => toValue(settings.storage.speechOptions.lang) || 'zh-HK')
+const available = computed(() => languages.value.get(selected.value))
+
+watch(() => settings.storage.speech, (enabled, _, cleanup) => {
+  if (!enabled || typeof window === 'undefined' || !window.speechSynthesis)
+    return
+  const synthesis = window.speechSynthesis
+  function refresh() {
+    const groups = new Map<string, Map<string, string>>()
+    for (const voice of synthesis.getVoices()) {
+      if (!voice.lang)
+        continue
+      const voices = groups.get(voice.lang) ?? new Map<string, string>()
+      if (voice.voiceURI)
+        voices.set(voice.voiceURI, voice.name)
+      groups.set(voice.lang, voices)
+    }
+    languages.value = groups
+  }
+  synthesis.addEventListener('voiceschanged', refresh)
+  refresh()
+  cleanup(() => synthesis.removeEventListener('voiceschanged', refresh))
+}, { immediate: true })
+
+const options = computed(() => {
+  const codes = languages.value.size ? [...languages.value.keys()] : ['zh-CN', 'zh-HK', 'zh-TW']
+  if (!codes.includes(selected.value))
+    codes.unshift(selected.value)
+  const names = new Intl.DisplayNames([locale.value], { type: 'language' })
+  return codes.map((value) => {
+    try {
+      return { value, label: names.of(value.replaceAll('_', '-')) || value }
+    }
+    catch {
+      return { value, label: value }
+    }
+  })
+})
 
 const speechLanguageItem = computed<AdvMenuItemProps>(() => ({
   type: 'Select',
   label: t('settings.speech_language'),
   props: {
-    selected: sOptions.lang as string || 'zh-HK',
-    options: voiceOptions.value.map(item => ({
-      label: item.name,
-      value: item.lang,
-    })),
-    change: (options) => {
-      settings.speechContent = options.value
-      sOptions.lang = options.value
-      speech.speak()
+    selected: selected.value,
+    options: options.value,
+    change: ({ value }) => {
+      settings.storage.speechOptions.lang = value
+      delete settings.storage.speechOptions.voiceURI
     },
   },
 }))
 
-let voicesTimer: ReturnType<typeof setTimeout> | undefined
-onMounted(() => {
-  voicesTimer = setTimeout(() => {
-    const voices = window.speechSynthesis?.getVoices()
-    if (voices?.length)
-      voiceOptions.value = voices
-  }, 1000)
+const speechVoiceItem = computed<AdvMenuItemProps>(() => {
+  const voices = available.value
+  const id = settings.storage.speechOptions.voiceURI
+  return {
+    type: 'Select',
+    label: t('settings.speech_voice'),
+    props: {
+      selected: id && voices?.has(id) ? id : '',
+      options: [
+        { value: '', label: t('settings.speech_default') },
+        ...Array.from(voices ?? [], ([value, label]) => ({ value, label })),
+      ],
+      change: ({ value }) => {
+        settings.storage.speechOptions.voiceURI = value
+      },
+    },
+  }
 })
-onUnmounted(() => clearTimeout(voicesTimer))
 </script>
 
 <template>
   <MenuItem :item="speechItem" />
 
-  <template v-if="settings.speech">
+  <template v-if="settings.storage.speech">
     <MenuItem :item="speechLanguageItem" />
+    <MenuItem v-if="available && available.size > 1" :item="speechVoiceItem" />
   </template>
 </template>

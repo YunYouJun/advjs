@@ -1,5 +1,5 @@
 import type { AdvGameProgressionConfig, JsonObject } from '@advjs/types'
-import { diffRuntimeVariables } from '@advjs/core'
+import { diffRuntimeVariables } from '@advjs/core/runtime'
 
 export interface BrowserRuntimeProgressionOptions {
   storage?: Storage

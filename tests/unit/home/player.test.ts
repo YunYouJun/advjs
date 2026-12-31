@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref, shallowRef } from 'vue'
-import { nextStory, stories } from '../../../docs/.vitepress/theme/components/home/data/skins'
+import { loadStory, nextStory } from '../../../docs/.vitepress/theme/components/home/data/skins'
 import { useStoryPlayer } from '../../../docs/.vitepress/theme/composables/player'
 
 let unmount: () => void
@@ -9,7 +9,7 @@ let unmount: () => void
 async function observatory(reduced = false) {
   vi.useFakeTimers()
   vi.stubGlobal('matchMedia', () => ({ matches: reduced }))
-  const story = shallowRef(stories.scifi)
+  const story = shallowRef(await loadStory('scifi'))
   const active = ref(false)
   let player!: ReturnType<typeof useStoryPlayer>
   const app = createApp({
@@ -34,7 +34,7 @@ afterEach(() => {
 describe('script demo feedback', () => {
   it('holds the ending, offers a related story and resets state on replay', async () => {
     const { player, active, story } = await observatory(true)
-    story.value = stories.tram
+    story.value = await loadStory('tram')
     await nextTick()
     active.value = true
     await vi.advanceTimersByTimeAsync(1800)
@@ -52,6 +52,56 @@ describe('script demo feedback', () => {
     expect(player.ended.value).toBe(false)
     expect(player.history.value).toEqual([])
     expect(player.currentId.value).toBe('start')
+  })
+
+  it('restores the choice, dialogue and visited anchors without keeping later actions', async () => {
+    const { player } = await observatory(true)
+    await player.choose(player.choices.value[0])
+    const line = player.said.value!.text
+    player.typed.value = true
+    await player.next()
+    const snapshot = player.save()
+    await player.choose(player.choices.value[0])
+    await player.replay()
+    expect(player.load(snapshot)).toBe(true)
+    expect(player.variables.value.observationCount).toBe(1)
+    expect(player.said.value?.text).toBe(line)
+    expect(player.trail.value.at(-1)).toBe('record')
+    expect(player.choices.value).toHaveLength(1)
+    expect(player.trace().at(-1)?.command).toBe('restore')
+  })
+
+  it('stops fast-forward at the next choice without selecting it', async () => {
+    const { player, active } = await observatory(true)
+    active.value = true
+    await player.choose(player.choices.value[0])
+    player.skipping.value = true
+    player.typed.value = true
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(player.skipping.value).toBe(false)
+    expect(player.choices.value).toHaveLength(1)
+    expect(player.variables.value.observationCount).toBe(1)
+  })
+
+  it('restores a pending dial and branches on the channel submitted to the plugin', async () => {
+    const { player } = await observatory(true)
+    await player.choose(player.choices.value[1])
+    player.typed.value = true
+    await player.next()
+    await player.choose(player.choices.value[0])
+    await player.choose(player.choices.value[1])
+    expect(player.activity.value?.type).toBe('observatory/calibrate')
+    const snapshot = player.save()
+    await player.next()
+    expect(player.activity.value).toBeTruthy()
+    await player.calibrate(3)
+    expect(player.variables.value.aligned).toBe(false)
+    expect(player.said.value?.text).toContain('天文台')
+    player.load(snapshot)
+    expect(player.activity.value?.type).toBe('observatory/calibrate')
+    await player.calibrate(7)
+    expect(player.variables.value.aligned).toBe(true)
+    expect(player.said.value?.text).toContain('小云的报站声')
   })
 
   it('clears acquired attributes when replaying a story', async () => {
@@ -88,7 +138,7 @@ describe('script demo feedback', () => {
   it('cancels a pending choice when switching stories', async () => {
     const { player, story } = await observatory()
     const result = player.choose(player.choices.value[0])
-    story.value = stories.book
+    story.value = await loadStory('book')
     await nextTick()
     await result
     expect(player.selectingId.value).toBeNull()

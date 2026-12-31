@@ -7,6 +7,7 @@ import type { useAdvCharacters } from '../composables/useAdvCharacters'
 import type { AdvRuntimeHost } from '../composables/useAdvRuntime'
 import type { AdvTranslation } from '../modules/i18n'
 import type { PixiGame } from '../pixi/game'
+import type { ChapterMedia } from '../runtime/chapter-media'
 import type { RuntimeExtrasController } from '../runtime/extras'
 import type { RuntimeGalleryController } from '../runtime/gallery'
 import type { RuntimeProgressionController } from '../runtime/progression'
@@ -32,6 +33,9 @@ export interface AdvContext {
   $tachies: ReturnType<typeof useAdvTachies>
   $characters: ReturnType<typeof useAdvCharacters>
   $audio: ReturnType<typeof useAdvAudio>
+  chapterMedia?: ChapterMedia
+  /** Release the host when it lives outside a Vue component scope. */
+  dispose?: () => void
   $auto: ReturnType<typeof useAdvAuto>
 
   /**
@@ -72,6 +76,8 @@ export interface AdvContext {
   readLog?: RuntimeReadLogController
   /** Advance the active text view using the same action as a click. */
   advanceHandler?: () => unknown
+  /** A destroyed WebGL renderer cannot reuse the same canvas on project reload. */
+  acquirePixiCanvas?: () => Promise<HTMLCanvasElement | undefined>
   pixiGame?: PixiGame
 }
 

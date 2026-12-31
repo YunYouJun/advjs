@@ -30,6 +30,17 @@ function decodeRecord(record: RuntimeSaveRecord | (Omit<RuntimeSaveRecord, 'snap
 export interface BrowserRuntimeStorageOptions {
   storage?: Storage
   prefix?: string
+  /** Also persist host-critical metadata in the recoverable body at save time. */
+  backupMetadata?: boolean
+  /** Opt into partial index listings. Reads and writes of invalid slots still fail. */
+  onIndexError?: (id: string, error: unknown) => void
+}
+
+/** A lossless, read-only copy for an incompatible or ambiguous slot. Never passed to restore. */
+export interface BrowserSlotBackup {
+  id: string
+  header: string | null
+  bodies: { version: string, raw: string }[]
 }
 
 interface SlotHeader extends RuntimeSaveSummary {
@@ -70,7 +81,7 @@ function decodeId(encoded: string): string | undefined {
 
 export function createBrowserRuntimeStorage(
   options: BrowserRuntimeStorageOptions = {},
-): RuntimeStorage & { index: RuntimeSaveIndex } {
+): RuntimeStorage & { index: RuntimeSaveIndex, backup: (id: string) => BrowserSlotBackup } {
   const storage = options.storage ?? globalThis.localStorage
   const prefix = options.prefix ?? 'advjs:runtime-save:'
   const keyForId = (id: string) => `${prefix}${encodeURIComponent(id)}`
@@ -196,7 +207,7 @@ export function createBrowserRuntimeStorage(
     const header: SlotHeader = { ...validateRuntimeSaveSummary(summary(valid)), storageVersion: 1, body }
     const key = bodyKey(id, body)
     // The old slot remains authoritative until this single pointer swap.
-    storage.setItem(key, encodeRecord({ id, updatedAt, snapshot }))
+    storage.setItem(key, encodeRecord(options.backupMetadata ? valid : { id, updatedAt, snapshot }))
     try {
       storage.setItem(keyForId(id), JSON.stringify(header))
     }
@@ -210,14 +221,34 @@ export function createBrowserRuntimeStorage(
   }
 
   return {
+    backup(id) {
+      // Reading raw bytes must not repair a broken header or choose a generation.
+      const start = bodyPrefix(id)
+      const header = storage.getItem(keyForId(id))
+      const bodies = keys().filter(key => key.startsWith(start)).map(key => ({
+        version: key.slice(start.length),
+        raw: storage.getItem(key)!,
+      }))
+      if (header === null && !bodies.length)
+        throw new RuntimeSaveRecordError('missing slot')
+      return { id, header, bodies }
+    },
     index: {
       async get(id) {
         return readSummary(id)
       },
       async list(idPrefix) {
         return ids(idPrefix).flatMap((id) => {
-          const item = readSummary(id)
-          return item ? [item] : []
+          try {
+            const item = readSummary(id)
+            return item ? [item] : []
+          }
+          catch (error) {
+            if (!options.onIndexError)
+              throw error
+            options.onIndexError(id, error)
+            return []
+          }
         }).sort(compareRecords)
       },
       async updateMetadata(id, patch, expectedUpdatedAt) {

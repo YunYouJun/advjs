@@ -2,7 +2,7 @@ import type { EnhanceAppContext } from 'vitepress'
 import { inBrowser } from 'vitepress'
 import Theme from 'vitepress/theme'
 
-import { h } from 'vue'
+import { defineAsyncComponent, h } from 'vue'
 import { mountCssVarsRootStyle } from '../../../packages/gui/client/styles/icons'
 import AdvNotFound from './components/AdvNotFound.vue'
 import FeatureStatus from './components/FeatureStatus.vue'
@@ -27,6 +27,7 @@ export default {
   ...Theme,
   enhanceApp(ctx: EnhanceAppContext) {
     Theme.enhanceApp?.(ctx)
+    ctx.app.component('Mermaid', defineAsyncComponent(() => import('vitepress-plugin-mermaid/Mermaid.vue')))
     if (inBrowser)
       mountCssVarsRootStyle()
 

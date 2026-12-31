@@ -18,7 +18,7 @@ const tramSampleFiles = import.meta.glob('./samples/endless-tram/*/**/*', { quer
 const lifeSeedFiles = import.meta.glob('./seeds/life-sim/*/**/*', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const lifeSampleFiles = import.meta.glob('./samples/life-sim/*/**/*', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 // Hand-written home stories loaded raw ONLY inside the lazy AI chunk for P2 continuation.
-const handWrittenFiles = import.meta.glob(['../data/stories/*/**/*', '!../data/stories/compiled/**/*'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const handWrittenFiles = import.meta.glob(['../../../../../../demo/shared-stories/stories/*/**/*', '!../../../../../../demo/shared-stories/stories/compiled/**/*'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 function filesUnder(all: Record<string, string>, prefix: string): Record<string, string> {
   return Object.fromEntries(Object.entries(all)
@@ -50,5 +50,5 @@ export function lifeSimSample(locale: StoryLocale): Record<string, string> | und
 
 /** Raw project files of a hand-written home story (used for P2 AI continuation). */
 export function handWrittenStoryFiles(storyId: string): Record<string, string> {
-  return filesUnder(handWrittenFiles, `../data/stories/${storyId}/`)
+  return filesUnder(handWrittenFiles, `../../../../../../demo/shared-stories/stories/${storyId}/`)
 }
