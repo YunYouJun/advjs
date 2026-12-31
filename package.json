@@ -31,6 +31,8 @@
     "build:play": "pnpm build:advjs && pnpm run play:build",
     "build:plugins": "turbo run build --filter=./plugins/*",
     "clean": "tsx scripts/clean.ts",
+    "bench:story": "tsx scripts/benchmark-story.ts",
+    "bench:story:report": "tsx scripts/benchmark-report.ts",
     "demo": "pnpm -C demo/starter run dev",
     "demo:hamster": "pnpm -C demo/hamster run dev",
     "demo:love": "pnpm -C demo/love run dev",
