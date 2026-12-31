@@ -33,11 +33,18 @@ onMounted(read)
 <style scoped>
 .implementation {
   min-width: 0;
-  max-height: 70vh;
+  max-height: 70svh;
   padding: 12px 16px;
   overflow: auto;
   scrollbar-width: thin;
   font: 13px/22px var(--h-mono);
+}
+
+@media (min-width: 640px) {
+  .implementation {
+    min-height: 0;
+    max-height: none;
+  }
 }
 
 .implementation :deep(pre),

@@ -23,6 +23,58 @@ test('keeps implementation files opt-in and highlights Vue and TypeScript', asyn
   await expect(files.getByText('player.ts')).toHaveCount(0)
 })
 
+test('fills the explorer height with Vue source across viewports without collapsing short files', async ({ page }) => {
+  const measure = () => page.evaluate(() => {
+    const rect = (selector: string) => {
+      const el = document.querySelector<HTMLElement>(selector)
+      if (!el)
+        return null
+      const r = el.getBoundingClientRect()
+      return { height: r.height, bottom: r.bottom, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }
+    }
+    return { explorer: rect('#script .explorer'), tree: rect('#script .tree'), impl: rect('#script .implementation') }
+  })
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/?skin=scifi')
+  const demo = page.locator('#script')
+  await demo.scrollIntoViewIfNeeded()
+  await demo.getByRole('button', { name: '组件与逻辑' }).click()
+  await demo.locator('.tree').getByText('ScifiFinale.vue', { exact: true }).click()
+  await expect(demo.locator('.implementation .shiki')).toContainText('class="finale sf"')
+
+  const desktop = await measure()
+  expect(Math.abs(desktop.impl!.height - desktop.explorer!.height)).toBeLessThanOrEqual(2)
+  expect(Math.abs(desktop.impl!.bottom - desktop.explorer!.bottom)).toBeLessThanOrEqual(2)
+  expect(Math.abs(desktop.impl!.height - desktop.tree!.height)).toBeLessThanOrEqual(2)
+  expect(desktop.impl!.scrollHeight).toBeGreaterThan(desktop.impl!.clientHeight)
+
+  await page.setViewportSize({ width: 820, height: 760 })
+  await expect.poll(async () => {
+    const tablet = await measure()
+    return tablet.impl && tablet.explorer && tablet.tree
+      && Math.abs(tablet.impl.height - tablet.explorer.height) <= 2
+      && Math.abs(tablet.impl.height - tablet.tree.height) <= 2
+      && tablet.impl.scrollHeight > tablet.impl.clientHeight
+  }).toBe(true)
+
+  await demo.locator('.tree').getByText('adv.config.json', { exact: true }).click()
+  await expect(demo.locator('.code-line').first()).toBeVisible()
+  const shortExplorer = await demo.locator('.explorer').boundingBox()
+  expect(shortExplorer!.height).toBeGreaterThan(150)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await demo.locator('.tree').getByText('ScifiFinale.vue', { exact: true }).click()
+  await expect(demo.locator('.implementation .shiki')).toContainText('class="finale sf"')
+  await expect.poll(async () => {
+    const mobile = await measure()
+    return mobile.impl && mobile.explorer
+      && mobile.impl.height <= Math.ceil(844 * 0.72)
+      && mobile.impl.scrollHeight > mobile.impl.clientHeight
+      && Math.abs(mobile.impl.bottom - mobile.explorer.bottom) <= 2
+  }).toBe(true)
+})
+
 test('restores a decision and keeps a single stamp across reloads', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: /^开始试玩/ }).click()

@@ -248,10 +248,10 @@ const sourceLines = computed(() => fileTokens.value.map((tokens, i) => {
 
 const activeLines = computed(() => litLines.value[shownFile.value ?? ''])
 
-// Auto-scroll the desktop source pane internally to the current playing node.
+// Auto-scroll the side-by-side source pane internally to the current playing node.
 const codeEl = useTemplateRef<HTMLElement>('codeEl')
 watch([() => player.currentKey.value, shownFile, following, inView, () => sourceLines.value.length], (_, __, cleanup) => {
-  if (!following.value || !inView.value || !window.matchMedia('(min-width: 960px)').matches)
+  if (!following.value || !inView.value || !window.matchMedia('(min-width: 640px)').matches)
     return
   const frame = requestAnimationFrame(() => {
     const container = codeEl.value
@@ -618,12 +618,18 @@ const stateJson = computed(() => {
   scroll-margin-top: 12px;
 }
 
+@media (min-width: 640px) {
+  .source {
+    display: flex;
+    flex-direction: column;
+    max-height: clamp(320px, calc(100svh - var(--vp-nav-height) - 96px), 780px);
+  }
+}
+
 @media (min-width: 960px) {
   .source {
     order: 0;
     align-self: stretch;
-    display: flex;
-    flex-direction: column;
     max-height: clamp(560px, calc(100svh - var(--vp-nav-height) - 96px), 780px);
   }
 
@@ -645,6 +651,7 @@ const stateJson = computed(() => {
 }
 
 .source .pane-bar {
+  flex: none;
   padding: 0 16px;
   border-bottom: 1px solid rgba(160, 190, 240, 0.12);
 }
@@ -744,18 +751,14 @@ const stateJson = computed(() => {
 .explorer {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
 }
 
 @media (min-width: 640px) {
   .explorer {
     grid-template-columns: 208px minmax(0, 1fr);
-  }
-}
-
-@media (min-width: 960px) {
-  .explorer {
+    grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
   }
 }
@@ -774,17 +777,12 @@ const stateJson = computed(() => {
 @media (min-width: 640px) {
   .tree {
     flex-direction: column;
+    min-height: 0;
     padding: 12px 0;
-    overflow: visible;
+    overflow-x: hidden;
+    overflow-y: auto;
     border-right: 1px solid rgba(160, 190, 240, 0.12);
     border-bottom: 0;
-  }
-}
-
-@media (min-width: 960px) {
-  .tree {
-    min-height: 0;
-    overflow-y: auto;
   }
 }
 
@@ -939,7 +937,7 @@ const stateJson = computed(() => {
   line-height: 22px;
 }
 
-@media (min-width: 960px) {
+@media (min-width: 640px) {
   .code {
     min-height: 0;
     overflow-y: auto;
