@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, useTemplateRef } from 'vue'
-import { useHomeCopy, useInView } from '../../composables/home'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { useHomeCopy, useInView, useTimer } from '../../composables/home'
 import HomeRich from './HomeRich.vue'
+import HomeSegmented from './HomeSegmented.vue'
 
 const LostAndFoundDemo = defineAsyncComponent(() => import('./LostAndFoundDemo.vue'))
 const nearExhibit = useInView(useTemplateRef<HTMLElement>('exhibit'), 0, '300px')
@@ -9,6 +10,7 @@ const nearExhibit = useInView(useTemplateRef<HTMLElement>('exhibit'), 0, '300px'
 const activated = computed<boolean>(previous => previous || nearExhibit.value)
 
 type Mode = 'game' | 'embed'
+type PipelineNode = 'source' | 'compiler' | 'program' | 'runtime' | 'target'
 
 interface Token {
   text: string
@@ -17,12 +19,55 @@ interface Token {
 
 const t = useHomeCopy()
 
-const modes = computed<{ id: Mode, label: string }[]>(() => [
-  { id: 'game', label: t.value.modular.game },
-  { id: 'embed', label: t.value.modular.embed },
+const modes = computed(() => [
+  { value: 'game', label: t.value.modular.game, id: 'modular-tab-game', controls: 'modular-panel' },
+  { value: 'embed', label: t.value.modular.embed, id: 'modular-tab-embed', controls: 'modular-panel' },
 ])
 
 const mode = ref<Mode>('game')
+const hoveredNode = ref<PipelineNode | null>(null)
+const pulsing = ref(false)
+const pulseTimer = useTimer()
+let pulseFrame = 0
+
+function triggerPulse() {
+  cancelAnimationFrame(pulseFrame)
+  pulsing.value = false
+  pulseTimer.clear()
+  pulseFrame = requestAnimationFrame(() => {
+    pulsing.value = true
+    pulseTimer.start(() => {
+      pulsing.value = false
+    }, 600)
+  })
+}
+
+onBeforeUnmount(() => cancelAnimationFrame(pulseFrame))
+
+watch(mode, triggerPulse)
+
+// Map each pipeline node to the line indices that genuinely appear in the snippet below.
+const GAME_LINES: Record<PipelineNode, number[]> = {
+  source: [4, 6, 7],
+  compiler: [],
+  program: [],
+  runtime: [],
+  target: [],
+}
+const EMBED_LINES: Record<PipelineNode, number[]> = {
+  source: [],
+  compiler: [],
+  program: [2, 4],
+  runtime: [1, 4, 6],
+  target: [5],
+}
+
+function isLineLit(index: number) {
+  if (!hoveredNode.value)
+    return false
+  const map = mode.value === 'game' ? GAME_LINES : EMBED_LINES
+  return map[hoveredNode.value].includes(index)
+}
 
 const tree = `last-tram/
 ├── adv.config.json
@@ -76,25 +121,21 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 
     <div ref="exhibit" class="example">
       <h3>{{ t.locale === 'en' ? 'Lost and Found' : '失物招领处' }}</h3>
-      <LostAndFoundDemo v-if="activated" />
+      <p class="example-lead">
+        {{ t.modular.exhibitLead }}
+      </p>
+      <LostAndFoundDemo v-if="activated" @step="triggerPulse" />
       <div v-else class="exhibit-placeholder" aria-hidden="true" />
       <a class="h-link" href="/resources/showcases">{{ t.locale === 'en' ? 'Visit the exhibition' : '前往互动个展查看更多案例' }} →</a>
     </div>
 
-    <div class="modes h-seg" role="tablist" :aria-label="t.modular.modes">
-      <button
-        v-for="item in modes"
-        :id="`modular-tab-${item.id}`"
-        :key="item.id"
-        type="button"
-        role="tab"
-        :aria-selected="mode === item.id"
-        aria-controls="modular-panel"
-        @click="mode = item.id"
-      >
-        {{ item.label }}
-      </button>
-    </div>
+    <HomeSegmented
+      class="modes"
+      :model-value="mode"
+      :label="t.modular.modes"
+      :options="modes"
+      @update:model-value="value => mode = value as Mode"
+    />
 
     <div
       id="modular-panel"
@@ -103,16 +144,30 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
       role="tabpanel"
       :aria-labelledby="`modular-tab-${mode}`"
     >
-      <div class="pipeline h-card">
+      <div class="pipeline h-card" :class="{ 'is-pulsing': pulsing }">
         <div class="group">
           <span class="group-label">{{ t.modular.build }}</span>
           <div class="group-row">
-            <div class="node">
+            <div
+              class="node"
+              tabindex="0"
+              @pointerenter="hoveredNode = 'source'"
+              @pointerleave="hoveredNode = null"
+              @focus="hoveredNode = 'source'"
+              @blur="hoveredNode = null"
+            >
               <span class="node-name">.adv.md</span>
               <span class="node-note">{{ t.modular.source }}</span>
             </div>
             <i class="wire" aria-hidden="true" />
-            <div class="node">
+            <div
+              class="node"
+              tabindex="0"
+              @pointerenter="hoveredNode = 'compiler'"
+              @pointerleave="hoveredNode = null"
+              @focus="hoveredNode = 'compiler'"
+              @blur="hoveredNode = null"
+            >
               <span class="node-name">@advjs/core/compiler</span>
               <span class="node-note">{{ t.modular.compiler }}</span>
             </div>
@@ -121,7 +176,14 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 
         <i class="wire" aria-hidden="true" />
 
-        <div class="node is-data">
+        <div
+          class="node is-data"
+          tabindex="0"
+          @pointerenter="hoveredNode = 'program'"
+          @pointerleave="hoveredNode = null"
+          @focus="hoveredNode = 'program'"
+          @blur="hoveredNode = null"
+        >
           <span class="node-name">RuntimeProgram</span>
           <span class="node-note">{{ t.modular.program }}</span>
         </div>
@@ -131,7 +193,14 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
         <div class="group">
           <span class="group-label">{{ t.modular.player }}</span>
           <div class="group-row">
-            <div class="node">
+            <div
+              class="node"
+              tabindex="0"
+              @pointerenter="hoveredNode = 'runtime'"
+              @pointerleave="hoveredNode = null"
+              @focus="hoveredNode = 'runtime'"
+              @blur="hoveredNode = null"
+            >
               <span class="node-name">@advjs/core/runtime</span>
               <span class="node-note">{{ t.modular.runtime }}</span>
             </div>
@@ -141,11 +210,25 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
               <path class="fork-path to-embed" d="M0 80 C24 80 24 128 48 128" />
             </svg>
             <div class="targets">
-              <div class="node target is-game">
+              <div
+                class="node target is-game"
+                tabindex="0"
+                @pointerenter="hoveredNode = 'target'"
+                @pointerleave="hoveredNode = null"
+                @focus="hoveredNode = 'target'"
+                @blur="hoveredNode = null"
+              >
                 <span class="node-name">advjs + @advjs/client</span>
                 <span class="node-note">{{ t.modular.client }}</span>
               </div>
-              <div class="node target is-embed">
+              <div
+                class="node target is-embed"
+                tabindex="0"
+                @pointerenter="hoveredNode = 'target'"
+                @pointerleave="hoveredNode = null"
+                @focus="hoveredNode = 'target'"
+                @blur="hoveredNode = null"
+              >
                 <span class="node-name">{{ t.modular.host }}</span>
                 <span class="node-note">{{ t.modular.hostNote }}</span>
               </div>
@@ -154,22 +237,24 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
         </div>
       </div>
 
-      <div class="detail">
-        <pre class="code h-ink"><code><span v-for="(line, i) in code" :key="`${mode}-${i}`" class="code-line"><span v-for="(tok, j) in line" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span>
+      <Transition name="detail-fade" mode="out-in">
+        <div :key="mode" class="detail">
+          <pre class="code h-ink"><code><span v-for="(line, i) in code" :key="`${mode}-${i}`" class="code-line" :class="{ 'is-lit': isLineLit(i) }"><span v-for="(tok, j) in line" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span>
 </span></code></pre>
-        <div v-if="mode === 'game'" class="copy">
-          <p v-for="text in t.modular.gameCopy" :key="text">
-            <HomeRich :text="text" />
-          </p>
-          <a class="h-link" href="/guide/project-structure">{{ t.modular.gameLink }}</a>
+          <div v-if="mode === 'game'" class="copy">
+            <p v-for="text in t.modular.gameCopy" :key="text">
+              <HomeRich :text="text" />
+            </p>
+            <a class="h-link" href="/guide/project-structure">{{ t.modular.gameLink }}</a>
+          </div>
+          <div v-else class="copy">
+            <p v-for="text in t.modular.embedCopy" :key="text">
+              <HomeRich :text="text" />
+            </p>
+            <a class="h-link" href="/guide/runtime/embedding">{{ t.modular.embedLink }}</a>
+          </div>
         </div>
-        <div v-else class="copy">
-          <p v-for="text in t.modular.embedCopy" :key="text">
-            <HomeRich :text="text" />
-          </p>
-          <a class="h-link" href="/guide/runtime/embedding">{{ t.modular.embedLink }}</a>
-        </div>
-      </div>
+      </Transition>
     </div>
   </section>
 </template>
@@ -194,6 +279,13 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
   font: 600 24px/1.5 var(--h-story);
 }
 
+.example-lead {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--vp-c-text-2);
+}
+
 .example .h-link {
   margin-top: 12px;
 }
@@ -203,7 +295,7 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 }
 
 .panel {
-  --wire: var(--vp-c-divider);
+  --wire: color-mix(in srgb, var(--vp-c-text-3) 42%, transparent);
   --flow: var(--vp-c-brand-1);
 }
 
@@ -261,9 +353,14 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
   border-radius: 10px;
   background: var(--vp-c-bg);
   transition:
-    opacity 0.3s,
-    border-color 0.3s,
-    box-shadow 0.3s;
+    opacity 0.25s,
+    border-color 0.25s,
+    background-color 0.25s;
+}
+
+.node:hover,
+.node:focus-visible {
+  border-color: var(--vp-c-brand-1);
 }
 
 @media (min-width: 1100px) {
@@ -293,22 +390,19 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 }
 
 .node.is-data {
-  border-color: transparent;
-  background:
-    linear-gradient(var(--vp-c-bg), var(--vp-c-bg)) padding-box,
-    var(--h-accent) border-box;
+  border: 1.5px solid var(--vp-c-brand-1);
+  background: color-mix(in srgb, var(--vp-c-brand-soft) 45%, var(--vp-c-bg));
 }
 
-/* Wires carry a moving dash to show which way data flows. */
+/* Calm static wires with a single event-driven pulse on mode switch or exhibit step. */
 .wire {
   flex: none;
   align-self: center;
-  width: 2px;
+  width: 1.5px;
   height: 28px;
-  background: repeating-linear-gradient(180deg, var(--flow) 0 6px, transparent 6px 12px);
-  background-size: 2px 12px;
-  opacity: 0.7;
-  animation: flow-y 0.8s linear infinite;
+  background: var(--wire);
+  position: relative;
+  overflow: hidden;
 }
 
 @media (min-width: 1100px) {
@@ -316,10 +410,21 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
     flex: 1 1 24px;
     min-width: 20px;
     width: auto;
-    height: 2px;
-    background: repeating-linear-gradient(90deg, var(--flow) 0 6px, transparent 6px 12px);
-    background-size: 12px 2px;
-    animation-name: flow-x;
+    height: 1.5px;
+  }
+}
+
+.is-pulsing .wire::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--flow);
+  animation: wire-pulse-y 550ms var(--h-ease) both;
+}
+
+@media (min-width: 1100px) {
+  .is-pulsing .wire::after {
+    animation-name: wire-pulse-x;
   }
 }
 
@@ -334,16 +439,20 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 .fork-path {
   fill: none;
   stroke: var(--wire);
-  stroke-width: 2;
+  stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
-  transition: stroke 0.3s;
+  transition: stroke 0.25s;
 }
 
 .is-game .to-game,
 .is-embed .to-embed {
   stroke: var(--flow);
-  stroke-dasharray: 6 6;
-  animation: flow-dash 0.8s linear infinite;
+}
+
+.is-game .is-pulsing .to-game,
+.is-embed .is-pulsing .to-embed {
+  stroke-dasharray: 120;
+  animation: fork-pulse 550ms var(--h-ease) both;
 }
 
 @media (min-width: 1100px) {
@@ -383,7 +492,7 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 .is-embed .target.is-embed {
   opacity: 1;
   border-color: var(--vp-c-brand-1);
-  box-shadow: 0 0 0 3px var(--vp-c-brand-soft);
+  background: color-mix(in srgb, var(--vp-c-brand-soft) 35%, var(--vp-c-bg));
 }
 
 /* Detail */
@@ -415,6 +524,27 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
   display: block;
   padding: 0 22px;
   overflow-x: auto;
+}
+
+.code-line {
+  border-radius: 3px;
+  transition: background-color 0.18s;
+}
+
+.code-line.is-lit {
+  padding-inline: 4px;
+  margin-inline: -4px;
+  background: rgba(255, 196, 107, 0.16);
+}
+
+.detail-fade-enter-active,
+.detail-fade-leave-active {
+  transition: opacity 150ms ease;
+}
+
+.detail-fade-enter-from,
+.detail-fade-leave-to {
+  opacity: 0;
 }
 
 .t-comment,
@@ -453,29 +583,48 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
   background: var(--vp-c-default-soft);
 }
 
-@keyframes flow-x {
+@keyframes wire-pulse-x {
+  from {
+    transform: translateX(-100%);
+    opacity: 0.9;
+  }
   to {
-    background-position: 12px 0;
+    transform: translateX(100%);
+    opacity: 0;
   }
 }
 
-@keyframes flow-y {
+@keyframes wire-pulse-y {
+  from {
+    transform: translateY(-100%);
+    opacity: 0.9;
+  }
   to {
-    background-position: 0 12px;
+    transform: translateY(100%);
+    opacity: 0;
   }
 }
 
-@keyframes flow-dash {
+@keyframes fork-pulse {
+  from {
+    stroke-dashoffset: 120;
+  }
   to {
-    stroke-dashoffset: -12;
+    stroke-dashoffset: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wire,
-  .is-game .to-game,
-  .is-embed .to-embed {
+  .is-pulsing .wire::after,
+  .is-game .is-pulsing .to-game,
+  .is-embed .is-pulsing .to-embed {
     animation: none;
+    opacity: 0;
+  }
+
+  .detail-fade-enter-active,
+  .detail-fade-leave-active {
+    transition: none;
   }
 }
 </style>

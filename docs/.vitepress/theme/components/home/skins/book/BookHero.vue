@@ -21,6 +21,7 @@ const {
   logOpen,
   backlog,
   advance,
+  selectLine,
   openLog,
   closeLog,
   HEAD_SPEED,
@@ -86,6 +87,22 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
             @done="lineDone = true"
           />
         </Transition>
+        <div class="pitch-dots">
+          <button
+            v-for="(_, i) in lines"
+            :key="i"
+            type="button"
+            class="pitch-dot"
+            :class="{ 'is-here': i === index }"
+            :aria-current="i === index ? 'step' : undefined"
+            :aria-label="t.hero.pitchTabs[i]"
+            :title="t.hero.pitchTabs[i]"
+            @click.stop="selectLine(i)"
+          >
+            <i aria-hidden="true" />
+            <span class="pitch-label">{{ t.hero.pitchTabs[i] }}</span>
+          </button>
+        </div>
         <span class="folio">{{ t.hero.book.page(index * 2 + 3) }}</span>
         <button
           type="button"
@@ -288,6 +305,60 @@ const TABS = ['#e86a4f', '#7fb3a6', '#f2b45a']
 .plate-enter-from,
 .plate-leave-to {
   opacity: 0;
+}
+
+.pitch-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.pitch-dot {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 3px;
+  color: var(--bk-mute);
+  font-family: var(--h-system);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.18s;
+}
+
+.pitch-dot:hover,
+.pitch-dot:focus-visible {
+  color: var(--bk-ink);
+}
+
+.pitch-dot i {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--bk-mute);
+  border-radius: 50%;
+}
+
+.pitch-dot.is-here {
+  color: #c4502f;
+  font-weight: 600;
+}
+
+.pitch-dot.is-here i {
+  border-color: #e86a4f;
+  background: #e86a4f;
+}
+
+.pitch-label {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .pitch-label {
+    display: inline;
+  }
 }
 
 .folio {

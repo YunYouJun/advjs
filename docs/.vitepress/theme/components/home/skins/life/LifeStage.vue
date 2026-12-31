@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from 'vue'
-import { preloadAi, useAiMode } from '../../../../composables/ai-mode'
+import { useAiMode } from '../../../../composables/ai-mode'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
 import HomeChoiceHint from '../../HomeChoiceHint.vue'
@@ -36,13 +36,6 @@ const traits = computed(() => Array.isArray(variables.value.traits) ? variables.
 
 const SKETCH_MARKS = [0, 6, 12, 18]
 const DECADES = [0, 20, 40, 60, 80, 100]
-
-function toggleAi() {
-  if (aiOn.value)
-    ai?.leave()
-  else
-    ai?.enter('life-sim')
-}
 const { style: albumStyle } = useAlbum()
 </script>
 
@@ -62,20 +55,6 @@ const { style: albumStyle } = useAlbum()
     </div>
 
     <div class="screen-tools">
-      <button
-        v-if="ai"
-        type="button"
-        class="lf-chip"
-        :aria-pressed="aiOn"
-        :aria-busy="ai.loading.value"
-        :aria-label="t.ui.ai"
-        :title="t.ui.ai"
-        @pointerenter="preloadAi"
-        @focus="preloadAi"
-        @click="toggleAi"
-      >
-        AI
-      </button>
       <button type="button" class="lf-chip" :aria-pressed="auto" @click="auto = !auto">
         {{ t.ui.auto }}
       </button>

@@ -12,6 +12,8 @@ const props = withDefaults(defineProps<{
   locale?: 'zh' | 'en'
 }>(), { mode: 'compact' })
 
+const emit = defineEmits<{ step: [] }>()
+
 const t = useHomeCopy()
 const en = computed(() => (props.locale ?? t.value.locale) === 'en')
 const { memory, hasAnyMemory, markUmbrellaReturned, clearExhibitMemory } = useExhibitMemory()
@@ -74,7 +76,13 @@ function selectView(showLedger: boolean) {
 
 function replay() {
   ledger.value = false
+  emit('step')
   return reset()
+}
+
+function pickChoice(choice: (typeof choices.value)[number]) {
+  emit('step')
+  return choose(choice)
 }
 
 // Only follow the stamp once. Replay, switching views or leaving cancels the cut back to the tram.
@@ -126,7 +134,7 @@ watch([returned, ledger, both], ([done, inLedger, comparing], [wasDone], onClean
           <div>
             <button
               v-if="stamp" type="button" class="seal" :disabled="busy"
-              :aria-label="en ? 'Stamp as returned' : '盖章归还'" @click="choose(stamp)"
+              :aria-label="en ? 'Stamp as returned' : '盖章归还'" @click="pickChoice(stamp)"
             >
               {{ en ? 'Stamp' : '盖章' }}
             </button>
@@ -153,7 +161,7 @@ watch([returned, ledger, both], ([done, inLedger, comparing], [wasDone], onClean
       <span :lang="en ? 'en' : 'zh-CN'">{{ en ? englishLines[lineKey] ?? line : line }}</span>
     </div>
     <div class="actions">
-      <button v-for="action in actions" :key="action.id" type="button" :disabled="busy" @click="choose(action)">
+      <button v-for="action in actions" :key="action.id" type="button" :disabled="busy" @click="pickChoice(action)">
         {{ en ? englishActions[action.target.nodeId] ?? action.label : action.label }}
       </button>
       <button v-if="stamp" type="button" class="to-ledger" @click="selectView(true)">

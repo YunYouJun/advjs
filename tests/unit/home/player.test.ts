@@ -153,6 +153,37 @@ describe('script demo feedback', () => {
     expect(player.pulseRole.value).toBeNull()
   })
 
+  it('advances past unfinished text via step() and pauses skipping when autoPaused', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const story = shallowRef(await loadStory('tram'))
+    const active = ref(true)
+    const autoPaused = ref(false)
+    let player!: ReturnType<typeof useStoryPlayer>
+    const app = createApp({
+      setup() {
+        player = useStoryPlayer(story, active, undefined, { autoPaused })
+        player.auto.value = false
+        return () => h('div')
+      },
+    })
+    app.mount(document.createElement('div'))
+    unmount = () => app.unmount()
+    await player.jump({ chapterId: 'tram', nodeId: 'node-1' })
+    expect(player.typed.value).toBe(false)
+    await player.step()
+    expect(player.currentId.value).not.toBe('node-1')
+    player.typed.value = true
+    autoPaused.value = true
+    const pausedAt = player.currentId.value
+    player.skipping.value = true
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(player.currentId.value).toBe(pausedAt)
+    autoPaused.value = false
+    await vi.advanceTimersByTimeAsync(300)
+    expect(player.currentId.value).not.toBe(pausedAt)
+  })
+
   it('distinguishes a scoped Alt preview from pinned X-Ray and releases on blur', async () => {
     const { player, active } = await observatory()
     const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt' }))

@@ -25,6 +25,7 @@ const {
   logOpen,
   backlog,
   advance,
+  selectLine,
   openLog,
   closeLog,
   HEAD_SPEED,
@@ -129,9 +130,22 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
           @done="lineDone = true"
         />
         <div class="box-foot">
-          <span class="stops" aria-hidden="true">
-            <i v-for="(_, i) in lines" :key="i" :class="{ 'is-passed': i < index, 'is-here': i === index }" />
-          </span>
+          <div class="stops">
+            <button
+              v-for="(_, i) in lines"
+              :key="i"
+              type="button"
+              class="stop-btn"
+              :class="{ 'is-passed': i < index, 'is-here': i === index }"
+              :aria-current="i === index ? 'step' : undefined"
+              :aria-label="t.hero.pitchTabs[i]"
+              :title="t.hero.pitchTabs[i]"
+              @click.stop="selectLine(i)"
+            >
+              <i aria-hidden="true" />
+              <span class="stop-label">{{ t.hero.pitchTabs[i] }}</span>
+            </button>
+          </div>
           <button
             type="button"
             class="next"
@@ -558,25 +572,39 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
   margin-top: 6px;
 }
 
-/* Progress, drawn as stops on the line */
+/* Progress, drawn as interactive stops on the line */
 .stops {
   position: relative;
   display: flex;
-  gap: 22px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   align-items: center;
 }
 
-.stops::before {
-  content: '';
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  height: 2px;
-  background: rgba(255, 177, 59, 0.3);
+.stop-btn {
+  position: relative;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  color: rgba(243, 220, 180, 0.56);
+  font-family: var(--h-system);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.18s;
 }
 
-.stops i {
+.stop-btn:hover,
+.stop-btn:focus-visible {
+  color: #f3dcb4;
+}
+
+.stop-btn i {
   position: relative;
+  flex: none;
   width: 8px;
   height: 8px;
   box-sizing: border-box;
@@ -585,14 +613,29 @@ const destination = computed(() => phase.value === 'exit' && incoming.value
   background: var(--h-led-off);
 }
 
-.stops i.is-passed {
+.stop-btn.is-passed i {
   background: rgba(255, 177, 59, 0.55);
 }
 
-.stops i.is-here {
+.stop-btn.is-here {
+  color: var(--h-led);
+  font-weight: 600;
+}
+
+.stop-btn.is-here i {
   border-color: var(--h-led);
   background: var(--h-led);
   box-shadow: 0 0 8px var(--h-led);
+}
+
+.stop-label {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .stop-label {
+    display: inline;
+  }
 }
 
 .next {

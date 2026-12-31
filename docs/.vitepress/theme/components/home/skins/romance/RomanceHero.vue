@@ -21,6 +21,7 @@ const {
   logOpen,
   backlog,
   advance,
+  selectLine,
   openLog,
   closeLog,
   HEAD_SPEED,
@@ -101,9 +102,22 @@ const TILT = [-2.2, 1.6, -0.8]
           @done="lineDone = true"
         />
         <div class="box-foot">
-          <span class="pages" aria-hidden="true">
-            <i v-for="(_, i) in lines" :key="i" :class="{ 'is-read': i < index, 'is-here': i === index }" />
-          </span>
+          <div class="pages">
+            <button
+              v-for="(_, i) in lines"
+              :key="i"
+              type="button"
+              class="page-btn"
+              :class="{ 'is-read': i < index, 'is-here': i === index }"
+              :aria-current="i === index ? 'step' : undefined"
+              :aria-label="t.hero.pitchTabs[i]"
+              :title="t.hero.pitchTabs[i]"
+              @click.stop="selectLine(i)"
+            >
+              <i aria-hidden="true" />
+              <span class="page-label">{{ t.hero.pitchTabs[i] }}</span>
+            </button>
+          </div>
           <button
             type="button"
             class="next"
@@ -461,24 +475,62 @@ const TILT = [-2.2, 1.6, -0.8]
 
 .pages {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
 }
 
-.pages i {
+.page-btn {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  color: #9a7a6a;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s;
+}
+
+.page-btn:hover,
+.page-btn:focus-visible {
+  color: var(--rm-ink);
+}
+
+.page-btn i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--rm-line);
+  transition:
+    width 0.2s var(--h-ease),
+    background-color 0.2s;
 }
 
-.pages i.is-read {
+.page-btn.is-read i {
   background: #e7a3a3;
 }
 
-.pages i.is-here {
-  width: 22px;
+.page-btn.is-here {
+  color: var(--rm-rose);
+}
+
+.page-btn.is-here i {
+  width: 20px;
   border-radius: 999px;
   background: var(--rm-rose);
+}
+
+.page-label {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .page-label {
+    display: inline;
+  }
 }
 
 .next {

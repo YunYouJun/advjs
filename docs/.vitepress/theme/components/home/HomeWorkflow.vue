@@ -4,7 +4,7 @@ import { useHomeCopy, useInView, useReducedMotion, useTimer } from '../../compos
 import HomeTypewriter from './HomeTypewriter.vue'
 
 interface Line {
-  type: 'cmd' | 'agent'
+  type: 'cmd' | 'out' | 'agent'
   text: string
 }
 
@@ -25,9 +25,27 @@ const commands = [
   ],
 ]
 
+const outputs = [
+  [
+    '✔ Project created (16 files)',
+    '✔ Installed skills & MCP server',
+  ],
+  [
+    '✔ Script syntax (4 files, 0 errors)',
+    '➜ ADV.JS Editor ready at http://127.0.0.1:3000/#<session>',
+  ],
+  [
+    '✓ built in 3.22s',
+    '✔ Live at https://last-tram.pages.dev',
+  ],
+]
+
 const t = useHomeCopy()
 const steps = computed(() => t.value.workflow.steps.map((step, i) => {
-  const lines: Line[] = commands[i].map(text => ({ type: 'cmd', text }))
+  const lines: Line[] = [
+    ...commands[i].map(text => ({ type: 'cmd' as const, text })),
+    ...outputs[i].map(text => ({ type: 'out' as const, text })),
+  ]
   if (step.prompt)
     lines.push({ type: 'agent', text: step.prompt })
   return { ...step, lines }
@@ -40,8 +58,8 @@ const skills = [
   { name: 'adv-review', link: '/ai/skills/adv-review' },
 ]
 
-const SPEED = 22
-const GAP = 380
+const SPEED = 16
+const GAP = 220
 const HOLD = 3600
 
 const root = ref<HTMLElement>()
@@ -55,24 +73,57 @@ const typed = ref(false)
 const pinned = ref(false)
 const copied = ref(false)
 const copyTimer = useTimer()
+const doneTimer = useTimer()
 
 const lines = computed(() => {
   let delay = 0
-  return steps.value[active.value].lines.map((line) => {
-    const item = { ...line, delay }
-    delay += Array.from(line.text).length * SPEED + GAP
+  return steps.value[active.value].lines.map((line, i) => {
+    const item = { ...line, delay: pinned.value ? i * 45 : delay }
+    if (!pinned.value) {
+      if (line.type === 'out')
+        delay += 90
+      else
+        delay += Array.from(line.text).length * SPEED + GAP
+    }
     return item
   })
 })
 
+const lastTypedIndex = computed(() => {
+  const list = lines.value
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].type !== 'out')
+      return i
+  }
+  return -1
+})
+
+function onLineDone(index: number) {
+  if (index !== lastTypedIndex.value)
+    return
+  const current = lines.value[index]
+  const typedEnd = (current?.delay ?? 0) + Array.from(current?.text ?? '').length * SPEED
+  const tail = Math.max(0, (lines.value.at(-1)?.delay ?? 0) - typedEnd)
+  if (tail === 0 || pinned.value || reduced.value) {
+    typed.value = true
+    return
+  }
+  doneTimer.start(() => {
+    typed.value = true
+  }, tail)
+}
+
 const autoplay = computed(() => !pinned.value && !reduced.value && inView.value)
 
 function select(index: number) {
+  doneTimer.clear()
   pinned.value = true
   show(index)
+  typed.value = true
 }
 
 function show(index: number) {
+  doneTimer.clear()
   active.value = index
   typed.value = false
   plays.value++
@@ -154,14 +205,16 @@ async function copy() {
             :class="`is-${line.type}`"
             :style="{ '--d': `${line.delay}ms` }"
           >
-            <span class="prompt" aria-hidden="true">{{ line.type === 'cmd' ? '$' : '›' }}</span>
+            <span v-if="line.type !== 'out'" class="prompt" aria-hidden="true">{{ line.type === 'cmd' ? '$' : '›' }}</span>
             <span v-if="line.type === 'agent'" class="agent-tag">{{ t.workflow.promptTag }}</span>
+            <span v-if="line.type === 'out'" class="out-text">{{ line.text }}</span>
             <HomeTypewriter
+              v-else
               :text="line.text"
               :speed="SPEED"
-              :delay="line.delay"
-              :instant="plays === 0"
-              @done="i === lines.length - 1 && (typed = true)"
+              :delay="pinned ? 0 : line.delay"
+              :instant="plays === 0 || pinned"
+              @done="onLineDone(i)"
             />
           </p>
           <span v-if="typed" class="cursor" aria-hidden="true" />
@@ -216,8 +269,8 @@ async function copy() {
 
 .step {
   --line: transparent;
-  --edge: transparent;
   --fill: transparent;
+  position: relative;
   display: flex;
   gap: 18px;
   width: 100%;
@@ -225,6 +278,21 @@ async function copy() {
   overflow: hidden;
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.step::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--vp-c-brand-1);
+  opacity: 0;
+  transition: opacity 0.2s;
 }
 
 .step:hover {
@@ -233,8 +301,11 @@ async function copy() {
 
 .step.is-active {
   --line: var(--vp-c-divider);
-  --edge: var(--vp-c-brand-3);
   --fill: var(--vp-c-bg-soft);
+}
+
+.step.is-active::before {
+  opacity: 1;
 }
 
 .step-no {
@@ -289,7 +360,8 @@ async function copy() {
   bottom: 0;
   height: 2px;
   border-radius: 2px;
-  background: var(--h-accent);
+  background: var(--vp-c-brand-1);
+  opacity: 0.65;
   transform-origin: left;
   animation: progress linear both;
 }
@@ -349,8 +421,18 @@ async function copy() {
 }
 
 .is-typing .term-line {
-  animation: line-in 1ms linear both;
+  animation: line-in 180ms var(--h-ease) both;
   animation-delay: var(--d);
+}
+
+.is-out {
+  margin-bottom: 6px;
+  color: #8fd19e;
+  font-size: 13px;
+}
+
+.out-text {
+  opacity: 0.92;
 }
 
 .prompt {
@@ -465,6 +547,7 @@ async function copy() {
 @keyframes line-in {
   from {
     opacity: 0;
+    transform: translateY(4px);
   }
 }
 

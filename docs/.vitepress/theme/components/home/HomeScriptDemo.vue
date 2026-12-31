@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PlayOptions } from '../../composables/hero'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import advPalette from '../../../../../packages/parser/syntaxes/adv.palette.json'
 import { aiModeKey, createAiMode, preloadAi } from '../../composables/ai-mode'
@@ -10,6 +11,7 @@ import { skinComponents } from './data/skin-components'
 import { nextStory } from './data/skins'
 import HomeImplementation from './HomeImplementation.vue'
 import HomeRich from './HomeRich.vue'
+import HomeSegmented from './HomeSegmented.vue'
 import HomeSourceLoading from './HomeSourceLoading.vue'
 import HomeSouvenir from './HomeSouvenir.vue'
 import HomeTicket from './HomeTicket.vue'
@@ -61,11 +63,38 @@ const inView = useInView(playerEl, 0.35)
 const tab = ref<'stage' | 'json'>('stage')
 const souvenir = useTemplateRef('souvenir')
 const paused = ref(false)
-const player = useStoryPlayer(story, computed(() => !paused.value && inView.value && tab.value === 'stage'), playerEl)
+const sourceHovered = ref(false)
+const player = useStoryPlayer(
+  story,
+  computed(() => !paused.value && inView.value),
+  playerEl,
+  { autoPaused: computed(() => sourceHovered.value || tab.value !== 'stage') },
+)
 const { currentId, chapterId, current, variables, file: playingFile, lines: litLines, jump } = player
 const { xrayActive, xray, toggleXray, pulseRole, beat, recentChanges, stage, when } = player
 provide(playerKey, player)
 ai.attach(player)
+
+watch(tab, (next) => {
+  if (next !== 'stage')
+    player.skipping.value = false
+})
+
+const previewTabs = computed(() => [
+  { value: 'stage', label: t.value.script.stage, id: 'script-tab-stage', controls: 'script-panel-stage' },
+  { value: 'json', label: 'RuntimeProgram', id: 'script-tab-json', controls: 'script-panel-json' },
+])
+const hasInlineAi = computed(() => skin.value === 'tram' || skin.value === 'life')
+const inlineAiActive = computed(() => ai.on.value && (skin.value === 'tram' ? ai.mode.value === 'endless-tram' : ai.mode.value === 'life-sim'))
+function toggleInlineAi() {
+  if (inlineAiActive.value) {
+    ai.leave()
+  }
+  else {
+    tab.value = 'stage'
+    ai.enter(skin.value === 'life' ? 'life-sim' : undefined)
+  }
+}
 
 const nextSkin = computed(() => nextStory(skin.value, player.trail.value.at(-1)))
 
@@ -163,10 +192,12 @@ function onPlayKey(event: KeyboardEvent) {
   }
 }
 
-async function play() {
-  tab.value = 'stage'
+async function play(options?: PlayOptions) {
+  tab.value = options?.tab ?? 'stage'
+  if (options?.xray !== undefined)
+    xray.value = options.xray
   following.value = true
-  if (player.ended.value && !ai.on.value)
+  if (player.ended.value && !ai.on.value && options?.tab !== 'json')
     await player.replay()
   await nextTick()
   playerEl.value?.focus({ preventScroll: true })
@@ -216,6 +247,26 @@ const sourceLines = computed(() => fileTokens.value.map((tokens, i) => {
 }))
 
 const activeLines = computed(() => litLines.value[shownFile.value ?? ''])
+
+// Auto-scroll the desktop source pane internally to the current playing node.
+const codeEl = useTemplateRef<HTMLElement>('codeEl')
+watch([() => player.currentKey.value, shownFile, following, inView, () => sourceLines.value.length], (_, __, cleanup) => {
+  if (!following.value || !inView.value || !window.matchMedia('(min-width: 960px)').matches)
+    return
+  const frame = requestAnimationFrame(() => {
+    const container = codeEl.value
+    if (!container)
+      return
+    const targetLine = story.value.nodes[player.currentKey.value]?.lines[0]
+    const target = (targetLine ? container.querySelector<HTMLElement>(`.code-line[data-line="${targetLine}"]`) : null)
+      ?? container.querySelector<HTMLElement>('.code-line.is-active')
+    if (!target)
+      return
+    const top = Math.max(0, target.offsetTop - container.clientHeight * 0.35)
+    container.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  })
+  cleanup(() => cancelAnimationFrame(frame))
+}, { flush: 'post' })
 
 // On phones a choice can change the script below the player in the same
 // frame. Show its first rows immediately, then fill the reserved space as
@@ -281,7 +332,16 @@ function tokenize(text: string): Token[][] {
 }
 
 const json = computed(() => tokenize(JSON.stringify(current.value, null, 2)))
-const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(JSON.stringify(variables.value, null, 2)) : [])
+const changedKeys = computed(() => new Set(player.changes.value.map(change => change.key)))
+const stateJson = computed(() => {
+  if (!Object.keys(variables.value).length)
+    return []
+  return tokenize(JSON.stringify(variables.value, null, 2)).map((tokens) => {
+    const isTopKey = tokens[0]?.text === '  ' && tokens[1]?.kind === 'key'
+    const key = isTopKey ? tokens[1].text.slice(1, -1) : ''
+    return { tokens, changed: !!key && changedKeys.value.has(key) }
+  })
+})
 </script>
 
 <template>
@@ -297,7 +357,12 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
     </header>
 
     <div class="demo" :style="paletteVars">
-      <div ref="sourcePane" class="source h-ink h-skinned">
+      <div
+        ref="sourcePane"
+        class="source h-ink h-skinned"
+        @pointerenter="event => event.pointerType === 'mouse' && (sourceHovered = true)"
+        @pointerleave="sourceHovered = false"
+      >
         <div class="pane-bar">
           <span class="file">
             <span class="i-vscode-icons-default-root-folder-opened" aria-hidden="true" />
@@ -347,7 +412,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
           </nav>
           <HomeImplementation v-if="loadSource" :key="shownFile" :load="loadSource" :path="shownFile!" :aria-label="shownFile" />
           <HomeSourceLoading v-else-if="!sourceTokens && !aiRun" :failed="sourceFailed" @retry="loadTokens" />
-          <div v-else :key="`${story.id}/${shownFile}`" class="code" :aria-label="`${t.script.source}: ${shownFile}`">
+          <div v-else :key="`${story.id}/${shownFile}`" ref="codeEl" class="code" :aria-label="`${t.script.source}: ${shownFile}`">
             <component
               :is="line.starts ? 'button' : 'div'"
               v-for="line in visibleLines"
@@ -355,7 +420,9 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
               v-memo="[line, activeLines?.has(line.no)]"
               class="code-line"
               :class="{ 'is-active': activeLines?.has(line.no), 'is-node': !!line.node }"
+              :data-line="line.no"
               :type="line.starts ? 'button' : undefined"
+              :title="line.starts ? t.script.jumpHint : undefined"
               :aria-current="line.starts && activeLines?.has(line.no) ? 'step' : undefined"
               @click="line.node && jumpToLine(line.node)"
             >
@@ -369,93 +436,135 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 
       <div id="play" ref="playerEl" class="player" tabindex="-1" :aria-label="t.skins[skin].name" role="region" @keydown.self="onPlayKey">
         <div class="pane-bar">
-          <div class="h-seg" role="tablist" :aria-label="t.script.preview">
+          <HomeSegmented
+            :model-value="tab"
+            :label="t.script.preview"
+            :options="previewTabs"
+            @update:model-value="value => tab = value as 'stage' | 'json'"
+          />
+          <div class="bar-tools">
             <button
-              id="script-tab-stage" type="button" role="tab"
-              :aria-selected="tab === 'stage'" aria-controls="script-panel-stage"
-              @click="tab = 'stage'"
+              v-show="tab === 'stage'"
+              type="button"
+              class="xray"
+              :aria-pressed="xray"
+              :title="t.ui.xrayHint"
+              @click="toggleXray"
             >
-              {{ t.script.stage }}
+              <span class="i-ri-eye-line" aria-hidden="true" />
+              {{ t.ui.xray }}
             </button>
             <button
-              id="script-tab-json" type="button" role="tab"
-              :aria-selected="tab === 'json'" aria-controls="script-panel-json"
-              @click="tab = 'json'"
+              v-if="hasInlineAi"
+              type="button"
+              class="xray ai-btn"
+              :aria-pressed="inlineAiActive"
+              :aria-busy="ai.loading.value"
+              :aria-label="t.ui.ai"
+              :title="t.ui.ai"
+              @pointerenter="preloadAi"
+              @focus="preloadAi"
+              @click="toggleInlineAi"
             >
-              RuntimeProgram
+              AI
             </button>
+            <button
+              v-else-if="tab === 'stage' && !ai.on.value"
+              type="button"
+              class="xray ai-btn"
+              :title="t.ui.aiContinueHint"
+              @pointerenter="preloadAi"
+              @focus="preloadAi"
+              @click="ai.enter('continuation', script.id)"
+            >
+              {{ t.ui.aiContinue }}
+            </button>
+            <span class="h-hud story-name">{{ t.skins[skin].name }}</span>
           </div>
-          <button
+        </div>
+
+        <div class="panels">
+          <div
             v-show="tab === 'stage'"
-            type="button" class="xray" :aria-pressed="xray" :title="t.ui.xrayHint"
-            @click="toggleXray"
+            id="script-panel-stage"
+            class="screen-slot"
+            :class="{ 'is-xray': xrayActive }"
+            role="tabpanel"
+            aria-labelledby="script-tab-stage"
           >
-            {{ t.ui.xray }}
-          </button>
-          <button
-            v-if="tab === 'stage' && !ai.on.value && skin !== 'tram' && skin !== 'life'"
-            type="button"
-            class="xray"
-            :title="t.ui.aiContinueHint"
-            @pointerenter="preloadAi"
-            @focus="preloadAi"
-            @click="ai.enter('continuation', script.id)"
-          >
-            {{ t.ui.aiContinue }}
-          </button>
-          <span class="h-hud story-name">{{ t.skins[skin].name }}</span>
-        </div>
-
-        <div
-          v-show="tab === 'stage'"
-          id="script-panel-stage"
-          class="screen-slot"
-          :class="{ 'is-xray': xrayActive }"
-          role="tabpanel"
-          aria-labelledby="script-tab-stage"
-        >
-          <component :is="skinComponents[skin].stage" class="h-skinned h-stage" :still="!inView" @souvenir="souvenir?.open()" />
-          <ContinuationAiLayer v-if="ai.on.value && ai.mode.value === 'continuation'" />
-          <span v-if="pulseRole" :key="beat" class="beat-ring" :style="{ color: `var(--adv-${pulseRole})` }" aria-hidden="true" />
-          <div class="stage-notes">
-            <template v-if="xrayActive">
-              <span class="h-insight">#{{ currentId }}</span>
-              <span v-if="when" class="h-insight">when {{ when }} ✓</span>
-              <span v-if="stage.background" class="h-insight">stage.background = "{{ stage.background }}"</span>
-            </template>
-            <span role="status" class="changes">
-              <span v-for="delta in recentChanges" :key="delta" class="h-insight">{{ delta }}</span>
-            </span>
+            <component :is="skinComponents[skin].stage" class="h-skinned h-stage" :still="!inView" @souvenir="souvenir?.open()" />
+            <ContinuationAiLayer v-if="ai.on.value && ai.mode.value === 'continuation'" />
+            <div class="stage-notes">
+              <template v-if="xrayActive">
+                <span class="h-insight">#{{ currentId }}</span>
+                <span v-if="when" class="h-insight">when {{ when }} ✓</span>
+                <span v-if="stage.background" class="h-insight">stage.background = "{{ stage.background }}"</span>
+              </template>
+              <span role="status" class="changes">
+                <span v-for="delta in recentChanges" :key="delta" class="h-insight">{{ delta }}</span>
+              </span>
+            </div>
+            <HomeTransitionCue v-if="xrayActive" />
           </div>
-          <HomeTransitionCue v-if="xrayActive" />
-        </div>
 
-        <div
-          v-show="tab === 'json'"
-          id="script-panel-json"
-          class="json h-ink"
-          role="tabpanel"
-          aria-labelledby="script-tab-json"
-        >
-          <div v-if="tab === 'json'" class="json-body">
-            <details class="trace">
-              <summary>runtime.trace()</summary>
-              <div v-for="entry in player.trace().slice(-10).reverse()" :key="entry.sequence">
-                {{ entry.sequence }} · {{ entry.command }} → {{ entry.to.chapterId }}#{{ entry.to.nodeId }}
+          <div
+            v-show="tab === 'json'"
+            id="script-panel-json"
+            class="json h-ink"
+            role="tabpanel"
+            aria-labelledby="script-tab-json"
+          >
+            <div v-if="tab === 'json'" class="json-body">
+              <details class="trace">
+                <summary>runtime.trace()</summary>
+                <div v-for="entry in player.trace().slice(-10).reverse()" :key="entry.sequence">
+                  {{ entry.sequence }} · {{ entry.command }} → {{ entry.to.chapterId }}#{{ entry.to.nodeId }}
+                </div>
+              </details>
+              <div class="json-head">
+                <p class="json-path">
+                  chapters.{{ chapterId }}.nodes["{{ currentId }}"]
+                </p>
+                <button
+                  v-if="player.ended.value && !ai.on.value"
+                  type="button"
+                  class="json-step"
+                  @click="player.replay()"
+                >
+                  {{ t.script.replay }}
+                </button>
+                <button
+                  v-else-if="!player.ended.value && !player.choices.value.length && !player.activity.value"
+                  type="button"
+                  class="json-step"
+                  @click="player.step()"
+                >
+                  {{ t.script.stepNext }} →
+                </button>
               </div>
-            </details>
-            <p class="json-path">
-              chapters.{{ chapterId }}.nodes["{{ currentId }}"]
-            </p>
-            <pre><code><span v-for="(line, i) in json" :key="i" class="json-line"><span v-for="(tok, j) in line" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span>
+              <div v-if="player.choices.value.length" class="json-choices">
+                <button
+                  v-for="choice in player.choices.value"
+                  :key="choice.id"
+                  type="button"
+                  class="json-choice"
+                  :disabled="choice.locked"
+                  @click="player.choose(choice)"
+                >
+                  {{ choice.label }}
+                  <span v-if="!choice.open" class="json-choice-to">→ {{ choice.target }}</span>
+                </button>
+              </div>
+              <pre><code><span v-for="(line, i) in json" :key="i" class="json-line"><span v-for="(tok, j) in line" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span>
 </span></code></pre>
-            <template v-if="stateJson.length">
-              <p class="json-path is-state">
-                runtime.state.variables
-              </p>
-              <pre><code><span v-for="(line, i) in stateJson" :key="i" class="json-line"><span v-for="(tok, j) in line" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span>
+              <template v-if="stateJson.length">
+                <p class="json-path is-state">
+                  runtime.state.variables
+                </p>
+                <pre><code><span v-for="(line, i) in stateJson" :key="i" class="json-line" :class="{ 'is-changed': line.changed }"><span v-for="(tok, j) in line.tokens" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span>
 </span></code></pre>
-            </template>
+              </template>
+            </div>
           </div>
         </div>
 
@@ -515,6 +624,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
     align-self: stretch;
     display: flex;
     flex-direction: column;
+    max-height: clamp(560px, calc(100svh - var(--vp-nav-height) - 96px), 780px);
   }
 
   .player {
@@ -540,8 +650,17 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 }
 
 .player .pane-bar {
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.bar-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .file {
@@ -605,10 +724,14 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   cursor: pointer;
 }
 
-@media (max-width: 520px) {
-  .player .h-seg > button {
-    padding-inline: 9px;
+@media (max-width: 560px) {
+  .player :deep(.h-seg > button) {
+    padding-inline: 10px;
     font-size: 13px;
+  }
+
+  .player .bar-tools {
+    margin-left: 0;
   }
 
   .player .story-name {
@@ -622,11 +745,18 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   flex: 1;
+  min-height: 0;
 }
 
 @media (min-width: 640px) {
   .explorer {
     grid-template-columns: 208px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 960px) {
+  .explorer {
+    overflow: hidden;
   }
 }
 
@@ -648,6 +778,13 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
     overflow: visible;
     border-right: 1px solid rgba(160, 190, 240, 0.12);
     border-bottom: 0;
+  }
+}
+
+@media (min-width: 960px) {
+  .tree {
+    min-height: 0;
+    overflow-y: auto;
   }
 }
 
@@ -736,10 +873,6 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .beat-ring {
-    display: none;
-  }
-
   .writing {
     animation: none;
   }
@@ -761,13 +894,22 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 }
 
 .xray {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: none;
-  margin-left: auto;
-  padding: 4px 8px;
+  min-height: 34px;
+  padding: 0 10px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 6px;
+  border-radius: 7px;
   font-size: 13px;
   color: var(--vp-c-text-2);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 0.18s,
+    color 0.18s,
+    background-color 0.18s;
 }
 
 .xray[aria-pressed='true'],
@@ -795,6 +937,14 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   font-family: var(--h-mono);
   font-size: 13.5px;
   line-height: 22px;
+}
+
+@media (min-width: 960px) {
+  .code {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
 }
 
 .code-line {
@@ -828,8 +978,28 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   outline-offset: -2px;
 }
 
-.code-line.is-node:hover {
-  background: rgba(160, 190, 240, 0.06);
+.code-line.is-node:hover,
+.code-line.is-node:focus-visible {
+  background: rgba(160, 190, 240, 0.1);
+}
+
+.code-line.is-node:hover::before,
+.code-line.is-node:focus-visible::before {
+  opacity: 0.45;
+}
+
+.code-line.is-node:hover .no,
+.code-line.is-node:focus-visible .no {
+  color: transparent;
+}
+
+.code-line.is-node:hover .no::after,
+.code-line.is-node:focus-visible .no::after {
+  content: '▶';
+  position: absolute;
+  right: 14px;
+  font-size: 10px;
+  color: var(--h-lamp);
 }
 
 .code-line.is-active {
@@ -841,6 +1011,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 }
 
 .no {
+  position: relative;
   flex: none;
   width: 44px;
   padding-right: 14px;
@@ -923,8 +1094,8 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   position: absolute;
   inset: 0;
   z-index: 3;
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 2px var(--vp-c-brand-1);
+  border: 1.5px dashed color-mix(in srgb, var(--vp-c-brand-1) 75%, transparent);
+  border-radius: var(--h-stage-radius, 14px);
   pointer-events: none;
 }
 
@@ -932,6 +1103,7 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 .json {
   box-sizing: border-box;
   height: 480px;
+  animation: panel-in 150ms ease;
 }
 
 @media (min-width: 640px) {
@@ -942,22 +1114,9 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   }
 }
 
-.beat-ring {
-  position: absolute;
-  inset: 1px;
-  z-index: 4;
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 2px currentColor;
-  animation: beat 320ms ease-out both;
-  pointer-events: none;
-}
-
-@keyframes beat {
+@keyframes panel-in {
   from {
-    opacity: 0.64;
-  }
-  to {
-    opacity: 0;
+    opacity: 0.4;
   }
 }
 
@@ -1010,15 +1169,81 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
   cursor: pointer;
 }
 
+.json-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
 .json-path {
-  margin: 0 0 12px;
+  margin: 0;
   font-family: var(--h-mono);
   font-size: 12px;
   color: var(--h-mist-3);
 }
 
+.json-step {
+  padding: 4px 10px;
+  border: 1px solid rgba(160, 190, 240, 0.28);
+  border-radius: 6px;
+  font-family: var(--h-system);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--h-mist);
+  cursor: pointer;
+  background: rgba(160, 190, 240, 0.08);
+  transition:
+    border-color 0.18s,
+    background-color 0.18s;
+}
+
+.json-step:hover {
+  border-color: var(--h-lamp);
+  background: rgba(255, 196, 107, 0.12);
+}
+
+.json-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.json-choice {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 196, 107, 0.35);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--h-mist);
+  cursor: pointer;
+  background: rgba(255, 196, 107, 0.08);
+}
+
+.json-choice:hover:not(:disabled) {
+  border-color: var(--h-lamp);
+  background: rgba(255, 196, 107, 0.16);
+}
+
+.json-choice:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.json-choice-to {
+  font-family: var(--h-mono);
+  font-size: 11px;
+  color: var(--h-mist-3);
+}
+
 .json-path.is-state {
   margin-top: 20px;
+  margin-bottom: 12px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
@@ -1032,6 +1257,14 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 
 .json-line {
   white-space: pre-wrap;
+  border-radius: 3px;
+  transition: background-color 0.35s ease;
+}
+
+.json-line.is-changed {
+  padding-inline: 4px;
+  margin-inline: -4px;
+  background: rgba(255, 196, 107, 0.16);
 }
 
 .ending {
@@ -1094,8 +1327,9 @@ const stateJson = computed(() => Object.keys(variables.value).length ? tokenize(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .beat-ring {
-    display: none;
+  .screen-slot,
+  .json {
+    animation: none;
   }
 
   .code-line,

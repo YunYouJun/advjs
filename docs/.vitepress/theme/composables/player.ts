@@ -94,7 +94,12 @@ export const addressKey = (address: RuntimeAddress) => `${address.chapterId}#${a
  * scene heading it passed as its own beat, and remembers which nodes it went through so the
  * project explorer can light up the file and lines that ran, across files and chapters.
  */
-export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: Readonly<Ref<HTMLElement | null | undefined>>) {
+export function useStoryPlayer(
+  story: Ref<Story>,
+  active: Ref<boolean>,
+  scope?: Readonly<Ref<HTMLElement | null | undefined>>,
+  options?: { autoPaused?: Readonly<Ref<boolean>> },
+) {
   const timer = useTimer()
   const pulseTimer = useTimer()
   const changeTimer = useTimer()
@@ -330,6 +335,18 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
     await run(node.next, () => runtime.next())
   }
 
+  /** Advances directly to the next runtime node without waiting for a text-reveal step. */
+  async function step() {
+    if (scene.value) {
+      scene.value = undefined
+      return show()
+    }
+    const node = current.value
+    if (ended.value || activity.value || !node || node.kind === 'choices')
+      return
+    await run(node.next, () => runtime.next())
+  }
+
   async function calibrate(reading: number) {
     if (activity.value?.type !== 'observatory/calibrate')
       return
@@ -478,9 +495,9 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
       start()
   })
 
-  watch([beat, typed, auto, active, started, skipping], () => {
+  watch([beat, typed, auto, active, started, skipping, () => options?.autoPaused?.value], () => {
     timer.clear()
-    if (ended.value || activity.value || !started.value || !active.value)
+    if (ended.value || activity.value || !started.value || !active.value || options?.autoPaused?.value)
       return
     if (skipping.value) {
       instant.value = true
@@ -534,6 +551,7 @@ export function useStoryPlayer(story: Ref<Story>, active: Ref<boolean>, scope?: 
     skipping,
     findNode,
     next,
+    step,
     choose,
     jump,
     continueAt,

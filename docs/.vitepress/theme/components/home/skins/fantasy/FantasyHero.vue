@@ -18,6 +18,7 @@ const {
   logOpen,
   backlog,
   advance,
+  selectLine,
   openLog,
   closeLog,
   HEAD_SPEED,
@@ -96,9 +97,22 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
           @done="lineDone = true"
         />
         <div class="box-foot">
-          <span class="leaves" aria-hidden="true">
-            <i v-for="(_, i) in lines" :key="i" :class="{ 'is-read': i < index, 'is-here': i === index }">❧</i>
-          </span>
+          <div class="leaves">
+            <button
+              v-for="(_, i) in lines"
+              :key="i"
+              type="button"
+              class="leaf-btn"
+              :class="{ 'is-read': i < index, 'is-here': i === index }"
+              :aria-current="i === index ? 'step' : undefined"
+              :aria-label="t.hero.pitchTabs[i]"
+              :title="t.hero.pitchTabs[i]"
+              @click.stop="selectLine(i)"
+            >
+              <i aria-hidden="true">❧</i>
+              <span class="leaf-label">{{ t.hero.pitchTabs[i] }}</span>
+            </button>
+          </div>
           <button
             type="button"
             class="next"
@@ -426,21 +440,56 @@ const NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
 
 .leaves {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
   font-style: normal;
 }
 
-.leaves i {
+.leaf-btn {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 3px;
+  color: rgba(42, 31, 22, 0.5);
+  font-family: var(--h-story);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.18s;
+}
+
+.leaf-btn:hover,
+.leaf-btn:focus-visible {
+  color: var(--ft-ink);
+}
+
+.leaf-btn i {
   font-style: normal;
   color: rgba(42, 31, 22, 0.25);
 }
 
-.leaves i.is-read {
+.leaf-btn.is-read i {
   color: var(--ft-ink);
 }
 
-.leaves i.is-here {
+.leaf-btn.is-here {
   color: var(--ft-rubric);
+  font-weight: 700;
+}
+
+.leaf-btn.is-here i {
+  color: var(--ft-rubric);
+}
+
+.leaf-label {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .leaf-label {
+    display: inline;
+  }
 }
 
 .next {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from 'vue'
-import { preloadAi, useAiMode } from '../../../../composables/ai-mode'
+import { useAiMode } from '../../../../composables/ai-mode'
 import { useHomeCopy } from '../../../../composables/home'
 import { usePlayer } from '../../../../composables/player'
 import { stationOf, stations } from '../../data/last-tram'
@@ -19,13 +19,6 @@ const t = useHomeCopy()
 const { current, currentId, currentKey, stage, choices, choiceClass, ended, said, typed, instant, auto, trail, next, choose } = usePlayer()
 const ai = useAiMode()
 const aiOn = computed(() => !!ai?.on.value)
-
-function toggleAi() {
-  if (ai?.on.value)
-    ai.leave()
-  else
-    ai?.enter()
-}
 
 // The route map: anchors laid out as a tram line that forks after 钟楼.
 const STOPS: Record<string, { x: number, y: number }> = {
@@ -73,20 +66,6 @@ const cast = computed(() => stage.value.tachies.小云)
     </div>
 
     <div class="screen-tools">
-      <button
-        v-if="ai"
-        type="button"
-        class="h-chip"
-        :aria-pressed="aiOn"
-        :aria-busy="ai.loading.value"
-        :aria-label="t.ui.ai"
-        :title="t.ui.ai"
-        @pointerenter="preloadAi"
-        @focus="preloadAi"
-        @click="toggleAi"
-      >
-        AI
-      </button>
       <button type="button" class="h-chip" :aria-pressed="auto" @click="auto = !auto">
         {{ t.ui.auto }}
       </button>

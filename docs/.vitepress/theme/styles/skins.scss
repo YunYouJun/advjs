@@ -30,6 +30,7 @@
   --h-link: #ff8a5c;
   --h-ink: #0c0d0e;
   --h-story: var(--h-system);
+  --h-stage-radius: 6px;
 
   .h-title {
     font-weight: 800;
@@ -53,22 +54,17 @@
   }
 
   .h-ink {
-    --edge: var(--sf-signal);
     --line: #2a2b2c;
     border-radius: 6px;
   }
 
   .h-card {
-    --edge: var(--sf-signal);
     border-radius: 6px;
   }
 
   .h-seg {
-    border-radius: 4px;
-
-    > button {
-      border-radius: 2px;
-    }
+    --seg-radius: 4px;
+    --seg-btn-radius: 2px;
   }
 }
 
@@ -90,6 +86,7 @@
   --h-link: #f5a6b8;
   --h-ink: #2b2431;
   --h-story: 'Hiragino Maru Gothic ProN', 'Yuanti SC', 'YuanTi SC', 'Arial Rounded MT Bold', var(--h-system);
+  --h-stage-radius: 20px;
 
   .h-title {
     font-weight: 800;
@@ -112,22 +109,17 @@
   }
 
   .h-ink {
-    --edge: var(--rm-rose);
     --line: rgba(242, 155, 176, 0.18);
     border-radius: 20px;
   }
 
   .h-card {
-    --edge: var(--rm-rose);
     border-radius: 20px;
   }
 
   .h-seg {
-    border-radius: 999px;
-
-    > button {
-      border-radius: 999px;
-    }
+    --seg-radius: 999px;
+    --seg-btn-radius: 999px;
   }
 }
 
@@ -148,6 +140,7 @@
   --h-lamp: #e0904f;
   --h-link: #e8a07a;
   --h-ink: #241b14;
+  --h-stage-radius: 4px;
 
   .h-title {
     font-weight: 900;
@@ -164,22 +157,17 @@
   }
 
   .h-ink {
-    --edge: var(--ft-rubric);
     --line: rgba(236, 226, 203, 0.14);
     border-radius: 3px;
   }
 
   .h-card {
-    --edge: var(--ft-rubric);
     border-radius: 3px;
   }
 
   .h-seg {
-    border-radius: 3px;
-
-    > button {
-      border-radius: 2px;
-    }
+    --seg-radius: 3px;
+    --seg-btn-radius: 2px;
   }
 }
 
@@ -201,6 +189,7 @@
   --h-link: #f2b45a;
   --h-ink: #33281e;
   --h-story: 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', var(--adv-font-story);
+  --h-stage-radius: 16px;
 
   &[data-locale='en'] {
     --h-story: var(--adv-font-story-latin);
@@ -219,22 +208,17 @@
   }
 
   .h-ink {
-    --edge: var(--bk-coral);
     --line: rgba(242, 180, 90, 0.16);
     border-radius: 16px;
   }
 
   .h-card {
-    --edge: var(--bk-coral);
     border-radius: 16px;
   }
 
   .h-seg {
-    border-radius: 999px;
-
-    > button {
-      border-radius: 999px;
-    }
+    --seg-radius: 999px;
+    --seg-btn-radius: 999px;
   }
 }
 
@@ -256,6 +240,7 @@
   --h-lamp: var(--lf-ochre);
   --h-link: #d4a35a;
   --h-ink: #1e2421;
+  --h-stage-radius: 14px;
 
   .h-title {
     font-weight: 800;
@@ -270,22 +255,17 @@
   }
 
   .h-ink {
-    --edge: var(--lf-sage);
     --line: rgba(127, 167, 152, 0.2);
     border-radius: 10px;
   }
 
   .h-card {
-    --edge: var(--lf-sage);
     border-radius: 10px;
   }
 
   .h-seg {
-    border-radius: 6px;
-
-    > button {
-      border-radius: 4px;
-    }
+    --seg-radius: 6px;
+    --seg-btn-radius: 4px;
   }
 }
 

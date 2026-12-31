@@ -21,7 +21,7 @@ export const zh = {
     nextStop: '下一站',
   },
   skins: {
-    label: '选择故事',
+    label: '同一 Runtime · 切换世界',
     more: '更多故事',
     less: '收起',
     switched: (name: string) => `已切换到《${name}》`,
@@ -34,6 +34,7 @@ export const zh = {
   },
   hero: {
     headline: '像写小说一样，做一部文字冒险游戏。',
+    pitchTabs: ['AI 工作流', '剧本与代码分层', '完整或嵌入'],
     lines: [
       'ADV.JS 是面向 AI 时代的 Markdown 文字冒险游戏引擎。让 Agent 生成项目，在 Editor 里精修、试玩，再部署成可以分享的 Web 游戏。',
       '对白、选择、条件与跳转写在 .adv.md 里；界面、规则与扩展交给 JavaScript / TypeScript。',
@@ -144,10 +145,14 @@ export const zh = {
     source: '剧本源码',
     preview: '预览方式',
     stage: '舞台',
+    stepNext: '单步推进',
+    jumpHint: '点此行跳转播放',
     syntax: '阅读剧本语法',
   },
   capabilities: {
     tour: '六站路线与其他演示入口',
+    tryJson: '查看 RuntimeProgram',
+    tryXray: '开启幕后视图',
     title: '一部视觉小说要的，ADV.JS 做到哪了',
     lead: '从剧本、播放器到六站互动，每项都可以在上面的故事里体验。点击功能名查看文档，点击故事名回到试玩。',
     groups: {
@@ -213,6 +218,7 @@ export const zh = {
   modular: {
     title: '按需组装，也可以只取一段剧情',
     lead: '编译器留在构建阶段，玩家端只加载运行时和剧本 JSON。用 ADV.JS 做一部完整的游戏，或者把剧情接进你已有的 Web 游戏。',
+    exhibitLead: '零默认 UI —— 同一个无头 Runtime 同时驱动左侧电车 SVG 与右侧失物登记簿。',
     modes: '使用方式',
     game: '完整游戏',
     embed: '嵌入已有游戏',
@@ -308,7 +314,7 @@ export const en: HomeCopy = {
     nextStop: 'Next stop',
   },
   skins: {
-    label: 'Choose a story',
+    label: 'One runtime · 6 worlds',
     more: 'More stories',
     less: 'Show less',
     switched: (name: string) => `Now playing: ${name}`,
@@ -321,6 +327,7 @@ export const en: HomeCopy = {
   },
   hero: {
     headline: 'Write a game the way you’d write a novel.',
+    pitchTabs: ['AI workflow', 'Script + TS', 'Full or embed'],
     lines: [
       'ADV.JS is a Markdown visual novel engine for the AI era. Have an agent draft the project, refine and playtest it in the Editor, then deploy it as a web game anyone can play.',
       'Dialogue, choices, conditions and jumps live in .adv.md files. UI, rules and extensions stay in JavaScript or TypeScript.',
@@ -431,11 +438,15 @@ export const en: HomeCopy = {
     source: 'Script source',
     preview: 'Preview',
     stage: 'Stage',
+    stepNext: 'Step next',
+    jumpHint: 'Jump to this line',
     syntax: 'Read the script syntax',
   },
   capabilities: {
     title: 'What a visual novel needs, and where ADV.JS stands',
     tour: 'Six-stop route and other examples',
+    tryJson: 'Inspect RuntimeProgram',
+    tryXray: 'Open X-Ray',
     lead: 'Choose a feature for its guide in Chinese, or a story to try it on stage.',
     groups: {
       shown: { title: 'Script and player', note: 'In the demos above, on the real runtime' },
@@ -500,6 +511,7 @@ export const en: HomeCopy = {
   modular: {
     title: 'A whole game, or just one scene',
     lead: 'The compiler stays at build time; players only download the runtime and the story JSON. Build a complete game with ADV.JS, or wire the story into a web game you already have.',
+    exhibitLead: 'No default UI — one headless runtime drives both the SVG tram and the paper ledger.',
     modes: 'Ways to use it',
     game: 'Full game',
     embed: 'Embed in your game',

@@ -6,15 +6,12 @@
 // enamel signs for names and choices, an amber LED board for the dialogue.
 // Other skins draw their own stages (components/home/skins/) and retint the sections (skins.scss).
 
-// Framed panel: a hairline border and a top edge that glows at the start and fades out,
-// like the top line of a dialogue box.
+// Framed panel: a clean hairline border without decorative glow edges.
 @mixin framed($radius) {
   position: relative;
   border: 1px solid var(--line);
   border-radius: var(--h-radius, $radius);
-  background:
-    linear-gradient(90deg, var(--edge, transparent), transparent 62%) left top / 100% 1px no-repeat border-box,
-    var(--fill) padding-box;
+  background: var(--fill);
 }
 
 .adv-home {
@@ -49,6 +46,7 @@
   --h-max: 1200px;
   // Height the skin switcher takes above the hero stage
   --h-switcher: 56px;
+  --h-stage-radius: 18px;
 
   overflow-x: clip;
   color: var(--vp-c-text-1);
@@ -178,8 +176,7 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
 .adv-home .h-ink {
   @include framed(16px);
 
-  --line: rgba(190, 215, 200, 0.12);
-  --edge: rgba(255, 177, 59, 0.65);
+  --line: rgba(190, 215, 200, 0.14);
   --fill: var(--h-ink);
   overflow: hidden;
   color: var(--h-mist);
@@ -190,7 +187,6 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
   @include framed(16px);
 
   --line: var(--vp-c-divider);
-  --edge: var(--vp-c-brand-3);
   --fill: var(--vp-c-bg-soft);
 }
 
@@ -414,25 +410,48 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
 // Segmented switch on page surfaces (舞台 / RuntimeProgram, 完整游戏 / 嵌入)
 
 .adv-home .h-seg {
+  --seg-radius: 10px;
+  --seg-btn-radius: 7px;
+  position: relative;
   display: inline-flex;
+  align-items: center;
   gap: 2px;
+  max-width: 100%;
   padding: 3px;
   border: 1px solid var(--vp-c-divider);
-  border-radius: 10px;
+  border-radius: var(--seg-radius);
   background: var(--vp-c-bg-soft);
 
+  .h-seg-thumb {
+    box-sizing: border-box;
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 0;
+    z-index: 0;
+    border: 1px solid color-mix(in srgb, var(--vp-c-divider) 90%, transparent);
+    border-radius: var(--seg-btn-radius);
+    background: var(--vp-c-bg);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    pointer-events: none;
+    transition:
+      transform 220ms var(--h-ease),
+      width 220ms var(--h-ease);
+  }
+
   > button {
-    height: 34px;
-    padding: 0 16px;
-    border-radius: 7px;
+    position: relative;
+    z-index: 1;
+    height: 32px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: var(--seg-btn-radius);
     font-size: 14px;
     font-weight: 500;
     color: var(--vp-c-text-2);
     cursor: pointer;
-    transition:
-      color 0.2s,
-      background-color 0.2s,
-      box-shadow 0.2s;
+    background: transparent;
+    transition: color 0.2s;
 
     &:hover {
       color: var(--vp-c-text-1);
@@ -440,12 +459,27 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
 
     &[aria-selected='true'] {
       color: var(--vp-c-text-1);
-      background: var(--vp-c-bg);
-      box-shadow:
-        0 1px 2px rgba(0, 0, 0, 0.12),
-        inset 0 -2px 0 var(--vp-c-brand-3);
+      font-weight: 600;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--vp-c-brand-1);
+      outline-offset: -2px;
     }
   }
+
+  &:not(.has-thumb) > button[aria-selected='true'] {
+    border-color: color-mix(in srgb, var(--vp-c-divider) 90%, transparent);
+    background: var(--vp-c-bg);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+}
+
+:root.dark .adv-home .h-seg .h-seg-thumb,
+:root.dark .adv-home .h-seg:not(.has-thumb) > button[aria-selected='true'] {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--vp-c-bg-elv, #131a2d) 88%, #fff 12%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 .adv-home :is(.h-chip, button, a):focus-visible {
@@ -469,7 +503,7 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
 }
 
 .adv-home .h-char {
-  animation: h-char-in 0.18s linear both;
+  animation: h-char-in 0.1s linear both;
   animation-delay: var(--d, calc(var(--i) * var(--h-type-speed, 36ms) + var(--h-type-delay, 0ms)));
 }
 
@@ -492,11 +526,9 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
 @keyframes h-char-in {
   from {
     opacity: 0;
-    filter: blur(3px);
   }
   to {
     opacity: 1;
-    filter: blur(0);
   }
 }
 
@@ -515,6 +547,7 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
     animation: none;
   }
 
+  .adv-home .h-seg .h-seg-thumb,
   .adv-home .h-sign,
   .adv-home .h-sign .h-sign-arrow {
     transition: none;

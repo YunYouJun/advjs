@@ -21,6 +21,7 @@ const {
   logOpen,
   backlog,
   advance,
+  selectLine,
   openLog,
   closeLog,
   HEAD_SPEED,
@@ -108,14 +109,32 @@ const { vintage, style: albumStyle } = useAlbum()
         </a>
       </nav>
 
-      <button
-        type="button"
-        class="next"
-        :aria-label="lineDone ? t.ui.next : t.ui.reveal"
-        @click.stop="advance"
-      >
-        <span v-show="lineDone" class="h-next" />
-      </button>
+      <div class="box-foot">
+        <div class="pitch-tabs">
+          <button
+            v-for="(_, i) in lines"
+            :key="i"
+            type="button"
+            class="pitch-tab"
+            :class="{ 'is-here': i === index }"
+            :aria-current="i === index ? 'step' : undefined"
+            :aria-label="t.hero.pitchTabs[i]"
+            :title="t.hero.pitchTabs[i]"
+            @click.stop="selectLine(i)"
+          >
+            <i aria-hidden="true" />
+            <span class="pitch-label">{{ t.hero.pitchTabs[i] }}</span>
+          </button>
+        </div>
+        <button
+          type="button"
+          class="next"
+          :aria-label="lineDone ? t.ui.next : t.ui.reveal"
+          @click.stop="advance"
+        >
+          <span v-show="lineDone" class="h-next" />
+        </button>
+      </div>
     </div>
 
     <div
@@ -329,8 +348,67 @@ const { vintage, style: albumStyle } = useAlbum()
   color: var(--lf-mute);
 }
 
+.box-foot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pitch-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+
+.pitch-tab {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 3px;
+  border: 0;
+  background: none;
+  color: var(--lf-mute);
+  font-family: var(--h-system);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.18s;
+}
+
+.pitch-tab:hover,
+.pitch-tab:focus-visible {
+  color: var(--lf-ink);
+}
+
+.pitch-tab i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(47, 94, 78, 0.25);
+}
+
+.pitch-tab.is-here {
+  color: var(--lf-sage);
+  font-weight: 600;
+}
+
+.pitch-tab.is-here i {
+  background: var(--lf-ochre);
+}
+
+.pitch-label {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .pitch-label {
+    display: inline;
+  }
+}
+
 .next {
-  justify-self: end;
   width: 32px;
   height: 24px;
   display: grid;

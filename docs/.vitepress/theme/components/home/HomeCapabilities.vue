@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PlayOptions } from '../../composables/hero'
 import type { CapabilityStatus } from './data/capabilities'
 import type { SkinId } from './data/skin-ids'
 import { computed, inject } from 'vue'
@@ -13,11 +14,29 @@ const t = useHomeCopy()
 const { set, skin } = useHomeSkin()
 const play = inject(playKey)!
 
+const INSPECT_ACTIONS: Record<string, { labelKey: 'tryJson' | 'tryXray', options: PlayOptions, skin?: SkinId }> = {
+  program: { labelKey: 'tryJson', options: { tab: 'json' } },
+  devtools: { labelKey: 'tryJson', options: { tab: 'json' } },
+  conditions: { labelKey: 'tryXray', options: { tab: 'stage', xray: true }, skin: 'scifi' },
+  choiceActions: { labelKey: 'tryXray', options: { tab: 'stage', xray: true }, skin: 'scifi' },
+  jumps: { labelKey: 'tryXray', options: { tab: 'stage', xray: true } },
+}
+
 async function visit(id: SkinId) {
   if (skin.value !== id)
     await set(id)
   if (skin.value === id)
     play()
+}
+
+async function inspect(id: string) {
+  const action = INSPECT_ACTIONS[id]
+  if (!action)
+    return
+  if (action.skin && skin.value !== action.skin)
+    await set(action.skin)
+  if (!action.skin || skin.value === action.skin)
+    play(action.options)
 }
 
 const STATUSES: CapabilityStatus[] = ['shown', 'station']
@@ -49,17 +68,6 @@ const total = capabilities.length
         <a class="h-link" href="/guide/demos#home-tour">{{ t.capabilities.tour }} →</a>
       </p>
     </header>
-
-    <!-- The column headings below give the same counts to screen readers. -->
-    <div class="tally" aria-hidden="true">
-      <span
-        v-for="group in groups"
-        :key="group.status"
-        class="tally-part"
-        :class="`is-${group.status}`"
-        :style="{ flexGrow: group.items.length }"
-      />
-    </div>
 
     <div class="ledger">
       <section
@@ -93,6 +101,14 @@ const total = capabilities.length
             <button v-if="item.skin" type="button" class="item-example" @click="visit(item.skin)">
               ▶ {{ t.skins[item.skin].name }}
             </button>
+            <button
+              v-else-if="INSPECT_ACTIONS[item.id]"
+              type="button"
+              class="item-example"
+              @click="inspect(item.id)"
+            >
+              ▶ {{ t.capabilities[INSPECT_ACTIONS[item.id].labelKey] }}
+            </button>
             <a v-if="item.exampleHref && item.example" class="item-example" :href="item.exampleHref">
               {{ item.example }}
             </a>
@@ -108,23 +124,6 @@ const total = capabilities.length
 .capabilities {
   --shown: var(--vp-c-brand-1);
   --station: var(--vp-c-text-1);
-}
-
-.tally {
-  display: flex;
-  gap: 3px;
-  height: 8px;
-  margin-bottom: 32px;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.tally-part.is-shown {
-  background: var(--shown);
-}
-
-.tally-part.is-station {
-  background: color-mix(in srgb, var(--station) 20%, var(--vp-c-bg-soft));
 }
 
 .ledger {

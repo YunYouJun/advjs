@@ -2,9 +2,13 @@ import type { InjectionKey, TemplateRef } from 'vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useHomeCopy, useInView, useReducedMotion, useTimer } from './home'
 import { useHomeSkin } from './skin'
-import { computeTypewriterSchedule } from './typewriter'
 
-export const playKey: InjectionKey<() => void> = Symbol('home-play')
+export interface PlayOptions {
+  tab?: 'stage' | 'json'
+  xray?: boolean
+}
+
+export const playKey: InjectionKey<(options?: PlayOptions) => void> = Symbol('home-play')
 
 export interface HeroChoice {
   label: string
@@ -16,7 +20,7 @@ export interface HeroChoice {
 }
 
 const HEAD_SPEED = 64
-const LINE_SPEED = 30
+const LINE_SPEED = 22
 const AUTO_DELAY = 5200
 
 /**
@@ -50,23 +54,28 @@ export function useHero({ stage, logButton, logClose }: {
     { label: t.value.hero.editor, sub: 'editor.advjs.org', link: 'https://editor.advjs.org', external: true },
   ])
 
-  const headDuration = computed(() => computeTypewriterSchedule(t.value.hero.headline, HEAD_SPEED).totalDuration)
-
   const inView = useInView(stage)
   const reduced = useReducedMotion()
   const timer = useTimer()
 
   const index = ref(0)
   const advances = ref(0)
-  const seen = ref(1)
-  const headInstant = ref(false)
+  const visited = ref<number[]>([0])
+  const headInstant = ref(true)
   const lineInstant = ref(false)
   const lineDone = ref(false)
   const auto = ref(true)
   const logOpen = ref(false)
 
-  const lineDelay = computed(() => advances.value === 0 && !headInstant.value ? headDuration.value + 300 : 0)
-  const backlog = computed(() => lines.value.slice(0, seen.value))
+  const lineDelay = computed(() => 0)
+  const backlog = computed(() => visited.value
+    .map(i => lines.value[i])
+    .filter((line): line is string => line !== undefined))
+
+  function recordVisited(target: number) {
+    if (!visited.value.includes(target))
+      visited.value = [...visited.value, target]
+  }
 
   function complete() {
     headInstant.value = true
@@ -77,7 +86,20 @@ export function useHero({ stage, logButton, logClose }: {
     if (!lineDone.value)
       return complete()
     index.value = (index.value + 1) % lines.value.length
-    seen.value = Math.max(seen.value, index.value + 1)
+    recordVisited(index.value)
+    advances.value++
+    lineInstant.value = false
+    lineDone.value = false
+  }
+
+  function selectLine(target: number) {
+    if (target < 0 || target >= lines.value.length)
+      return
+    auto.value = false
+    if (target === index.value && lineDone.value)
+      return
+    index.value = target
+    recordVisited(target)
     advances.value++
     lineInstant.value = false
     lineDone.value = false
@@ -129,6 +151,7 @@ export function useHero({ stage, logButton, logClose }: {
     logOpen,
     backlog,
     advance,
+    selectLine,
     openLog,
     closeLog,
     HEAD_SPEED,

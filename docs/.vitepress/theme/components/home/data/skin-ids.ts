@@ -28,10 +28,10 @@ export const skinHeadScript = `;(function(){try{var s=new URLSearchParams(locati
  * story uses in `type: background` / `type: transition`. Durations are milliseconds.
  */
 export const SKIN_TRANSITIONS: Record<SkinId, { exit: number, enter: { name: string, duration: number } }> = {
-  tram: { exit: 760, enter: { name: 'wipe-left', duration: 820 } },
-  life: { exit: 440, enter: { name: 'fade', duration: 580 } },
-  scifi: { exit: 680, enter: { name: 'fade', duration: 900 } },
-  romance: { exit: 420, enter: { name: 'crossfade', duration: 560 } },
-  fantasy: { exit: 420, enter: { name: 'dissolve', duration: 560 } },
-  book: { exit: 420, enter: { name: 'crossfade', duration: 560 } },
+  tram: { exit: 300, enter: { name: 'wipe-left', duration: 380 } },
+  life: { exit: 180, enter: { name: 'fade', duration: 280 } },
+  scifi: { exit: 280, enter: { name: 'fade', duration: 400 } },
+  romance: { exit: 180, enter: { name: 'crossfade', duration: 280 } },
+  fantasy: { exit: 180, enter: { name: 'dissolve', duration: 280 } },
+  book: { exit: 180, enter: { name: 'crossfade', duration: 280 } },
 }

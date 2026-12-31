@@ -21,6 +21,7 @@ const {
   logOpen,
   backlog,
   advance,
+  selectLine,
   openLog,
   closeLog,
   HEAD_SPEED,
@@ -129,9 +130,22 @@ const pad = (n: number) => String(n).padStart(2, '0')
           @done="lineDone = true"
         />
         <div class="box-foot">
-          <span class="progress" aria-hidden="true">
-            <i v-for="(_, i) in lines" :key="i" :class="{ 'is-done': i < index, 'is-here': i === index }" />
-          </span>
+          <div class="progress">
+            <button
+              v-for="(_, i) in lines"
+              :key="i"
+              type="button"
+              class="prog-btn"
+              :class="{ 'is-done': i < index, 'is-here': i === index }"
+              :aria-current="i === index ? 'step' : undefined"
+              :aria-label="t.hero.pitchTabs[i]"
+              :title="t.hero.pitchTabs[i]"
+              @click.stop="selectLine(i)"
+            >
+              <i aria-hidden="true" />
+              <span class="prog-label">{{ t.hero.pitchTabs[i] }}</span>
+            </button>
+          </div>
           <button
             type="button"
             class="next"
@@ -599,21 +613,56 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 .progress {
   display: flex;
-  gap: 3px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
 }
 
-.progress i {
-  width: 28px;
+.prog-btn {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 2px;
+  color: var(--sf-mute);
+  font-family: var(--sf-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.prog-btn:hover,
+.prog-btn:focus-visible {
+  color: var(--sf-ink);
+}
+
+.prog-btn i {
+  width: 24px;
   height: 4px;
   background: var(--sf-rule);
 }
 
-.progress i.is-done {
+.prog-btn.is-done i {
   background: var(--sf-ink);
 }
 
-.progress i.is-here {
+.prog-btn.is-here {
+  color: var(--sf-ink);
+}
+
+.prog-btn.is-here i {
   background: var(--sf-signal);
+}
+
+.prog-label {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .prog-label {
+    display: inline;
+  }
 }
 
 .next {

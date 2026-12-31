@@ -29,7 +29,7 @@ $in: cubic-bezier(0.6, 0, 0.8, 0.3);
 @keyframes skin-out {
   to {
     opacity: 0;
-    filter: blur(6px);
+    transform: scale(0.99);
   }
 }
 
