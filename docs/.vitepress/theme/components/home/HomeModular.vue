@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, h, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useHomeCopy, useInView, useTimer } from '../../composables/home'
 import HomeRich from './HomeRich.vue'
 import HomeSegmented from './HomeSegmented.vue'
 
-const LostAndFoundDemo = defineAsyncComponent(() => import('./LostAndFoundDemo.vue'))
+const LostAndFoundDemo = defineAsyncComponent({
+  loader: () => import('./LostAndFoundDemo.vue'),
+  delay: 0,
+  loadingComponent: {
+    render: () => h('div', { 'class': 'exhibit-placeholder', 'aria-hidden': 'true' }),
+  },
+})
 const nearExhibit = useInView(useTemplateRef<HTMLElement>('exhibit'), 0, '300px')
 // Once visited, keep the player's choices when scrolling away and back.
 const activated = computed<boolean>(previous => previous || nearExhibit.value)
@@ -280,7 +286,7 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 </template>
 
 <style scoped>
-.exhibit-placeholder {
+:deep(.exhibit-placeholder) {
   aspect-ratio: 45 / 32;
   margin-block: 54px 104px;
 }

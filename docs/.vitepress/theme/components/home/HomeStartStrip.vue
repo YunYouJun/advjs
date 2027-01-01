@@ -24,7 +24,7 @@ async function visit(event: MouseEvent, id: string) {
 </script>
 
 <template>
-  <nav class="start" :aria-label="t.start.label">
+  <nav class="start vp-raw" :aria-label="t.start.label">
     <ol>
       <li v-for="(id, i) in routes" :key="id">
         <a :href="`#${id}`" @click="visit($event, id)">
