@@ -473,3 +473,99 @@ for (const locale of ['/', '/en/']) {
     }
   })
 }
+
+test('lazy-loads route map, recovers from failed chunk, syncs source and stage', async ({ page }) => {
+  const flowRequests: string[] = []
+  let failOnce = true
+  await page.route(/HomeFlowPreview.*\.js/, async (route) => {
+    flowRequests.push(route.request().url())
+    if (failOnce) {
+      failOnce = false
+      await route.abort('failed')
+      return
+    }
+    await route.continue()
+  })
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const demo = page.locator('#script')
+  await demo.scrollIntoViewIfNeeded()
+  expect(flowRequests).toHaveLength(0)
+
+  await demo.getByRole('tab', { name: '路线图' }).click()
+  const panel = demo.locator('#script-panel-flow')
+  await expect(panel.getByRole('button', { name: /重试/ })).toBeVisible()
+  expect(flowRequests).toHaveLength(1)
+
+  await panel.getByRole('button', { name: /重试/ }).click()
+  await expect(panel.locator('.hf-node').first()).toBeVisible()
+  await expect(panel.locator('.hf-edge').first()).toBeAttached()
+
+  // Inspect another station and jump to it without switching away from Route Map; focus moves cleanly.
+  const clockStation = panel.locator('[data-station-id="clock#clock"]')
+  await clockStation.click()
+  await panel.getByRole('button', { name: '跳至此处' }).click()
+  await expect(demo.locator('.code-line.is-active').first()).toBeVisible()
+  await expect(clockStation).toHaveAttribute('aria-current', 'location')
+  await expect(clockStation).toBeFocused()
+
+  // Step to the choice node, execute a live choice, and return to stage with focus.
+  await panel.getByRole('button', { name: /单步推进/ }).click()
+  const seaChoice = panel.locator('.hf-edge-chip.is-live').filter({ hasText: '去海边' })
+  await expect(seaChoice).toBeVisible()
+  await seaChoice.click()
+  await expect(panel.locator('[data-station-id="clock#sea"]')).toHaveAttribute('aria-current', 'location')
+
+  await panel.getByRole('button', { name: /回到舞台/ }).click()
+  await expect(demo.locator('#script-panel-stage')).toBeVisible()
+  await expect(demo.locator('#play')).toBeFocused()
+})
+
+test('renders route map cleanly across all six skins on desktop and phone', async ({ page }) => {
+  for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(vp)
+    for (const skin of ['tram', 'scifi', 'romance', 'fantasy', 'book', 'life']) {
+      await page.goto(`/?skin=${skin}`)
+      await expect(page.locator('.adv-home.is-ready')).toHaveAttribute('data-skin', skin)
+      const demo = page.locator('#script')
+      await demo.getByRole('tab', { name: '路线图' }).click()
+      const panel = demo.locator('#script-panel-flow')
+      await expect(panel.locator('.hf-node').first()).toBeVisible()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+      expect(overflow, `${skin}@${vp.width}`).toBe(0)
+
+      if (vp.width < 560) {
+        await expect(panel.locator('.hf')).toHaveAttribute('data-direction', 'TB')
+        // Fit button must keep every station inside the horizontal viewport bounds on phone.
+        await panel.getByRole('button', { name: '总览居中' }).click()
+        const vpBox = await panel.locator('.hf-viewport').boundingBox()
+        for (const node of await panel.locator('.hf-node').all()) {
+          const box = await node.boundingBox()
+          expect(box!.x, `${skin}@phone left`).toBeGreaterThanOrEqual(vpBox!.x - 2)
+          expect(box!.x + box!.width, `${skin}@phone right`).toBeLessThanOrEqual(vpBox!.x + vpBox!.width + 2)
+        }
+      }
+
+      const panelBox = await panel.boundingBox()
+      const inspectorBox = await panel.locator('.hf-inspector').boundingBox()
+      expect(panelBox!.height).toBeGreaterThanOrEqual(400)
+      expect(inspectorBox!.y + inspectorBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height + 2)
+      const snippet = panel.locator('.hf-ins-snippet')
+      if (await snippet.count()) {
+        const snipBox = await snippet.boundingBox()
+        expect(snipBox!.y + snipBox!.height, `${skin}@${vp.width} snippet`).toBeLessThanOrEqual(inspectorBox!.y + inspectorBox!.height + 1)
+      }
+    }
+  }
+})
+
+test('renders English route map labels on /en/', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/en/')
+  const demo = page.locator('#script')
+  await demo.getByRole('tab', { name: 'Route Map' }).click()
+  const panel = demo.locator('#script-panel-flow')
+  await expect(panel.locator('.hf-node').first()).toBeVisible()
+  await expect(panel.getByRole('button', { name: /Back to stage/ })).toBeVisible()
+})

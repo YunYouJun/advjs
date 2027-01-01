@@ -4,7 +4,7 @@ import { useHomeCopy, useInView, useReducedMotion, useTimer } from './home'
 import { useHomeSkin } from './skin'
 
 export interface PlayOptions {
-  tab?: 'stage' | 'json'
+  tab?: 'stage' | 'flow' | 'json'
   xray?: boolean
 }
 

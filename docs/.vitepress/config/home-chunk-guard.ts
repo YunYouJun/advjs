@@ -26,6 +26,8 @@ const FORBIDDEN = [
   '/packages/parser/src/',
   '/packages/core/src/project/',
   '/components/home/ai/',
+  '/components/home/HomeFlowPreview.vue',
+  '/theme/utils/home-flow.ts',
   '/components/home/data/stories.data.ts',
   '/components/home/data/highlight-implementation.ts',
   '/components/showcase/',

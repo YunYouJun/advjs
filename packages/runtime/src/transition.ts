@@ -277,6 +277,9 @@ export function transitionRuntime(
     return enterUntilPause(program, state, registry, routes)
 
   if (command.type === 'go') {
+    state.status = 'playing'
+    delete state.pendingActivity
+    delete state.error
     state.cursor = structuredClone(command.target)
     return enterUntilPause(program, state, registry, routes)
   }

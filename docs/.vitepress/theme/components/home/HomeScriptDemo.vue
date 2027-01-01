@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { RuntimeAddress } from '@advjs/types'
+import type { Component } from 'vue'
 import type { PlayOptions } from '../../composables/hero'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import advPalette from '../../../../../packages/parser/syntaxes/adv.palette.json'
@@ -57,7 +59,48 @@ const paletteVars = Object.fromEntries(
 const playerEl = useTemplateRef('playerEl')
 // Watch the stage, not the section: stacked on narrow screens, the section is taller than the viewport.
 const inView = useInView(playerEl, 0.35)
-const tab = ref<'stage' | 'json'>('stage')
+const tab = ref<'stage' | 'flow' | 'json'>('stage')
+const flowComponent = shallowRef<Component>()
+const flowFailed = ref(false)
+const flowNeedsReload = ref(false)
+let flowLoading = false
+function hasBrokenFlowStylesheet(): boolean {
+  if (typeof document === 'undefined')
+    return false
+  const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
+  const flowLinks = links.filter(link => link.href.includes('HomeFlowPreview'))
+  return flowLinks.length > 0 && flowLinks.every(link => !link.sheet)
+}
+async function loadFlow(explicit = false) {
+  if (flowNeedsReload.value) {
+    if (explicit)
+      window.location.reload()
+    return
+  }
+  if (flowComponent.value || flowLoading)
+    return
+  flowFailed.value = false
+  flowLoading = true
+  try {
+    const mod = await import('./HomeFlowPreview.vue')
+    if (hasBrokenFlowStylesheet()) {
+      flowFailed.value = true
+      flowNeedsReload.value = true
+      return
+    }
+    flowComponent.value = mod.default
+  }
+  catch {
+    flowFailed.value = true
+  }
+  finally {
+    flowLoading = false
+  }
+}
+watch(tab, (next) => {
+  if (next === 'flow' && !flowComponent.value && !flowNeedsReload.value)
+    void loadFlow()
+})
 const souvenir = useTemplateRef('souvenir')
 const paused = ref(false)
 const sourceHovered = ref(false)
@@ -84,6 +127,7 @@ watch(tab, (next) => {
 
 const previewTabs = computed(() => [
   { value: 'stage', label: t.value.script.stage, id: 'script-tab-stage', controls: 'script-panel-stage' },
+  { value: 'flow', label: t.value.script.flow, id: 'script-tab-flow', controls: 'script-panel-flow' },
   { value: 'json', label: 'RuntimeProgram', id: 'script-tab-json', controls: 'script-panel-json' },
 ])
 const hasInlineAi = computed(() => skin.value === 'tram' || skin.value === 'life')
@@ -199,11 +243,27 @@ async function play(options?: PlayOptions) {
   if (options?.xray !== undefined)
     xray.value = options.xray
   following.value = true
-  if (player.ended.value && !ai.on.value && options?.tab !== 'json')
+  if (player.ended.value && !ai.on.value && options?.tab !== 'json' && options?.tab !== 'flow')
     await player.replay()
   await nextTick()
   playerEl.value?.focus({ preventScroll: true })
   playerEl.value?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
+}
+
+async function onFlowJump(address: RuntimeAddress) {
+  if (ai.on.value)
+    return
+  following.value = true
+  await jump(address)
+  guide.value?.mark(1)
+}
+
+async function onFlowPlayStage(address?: RuntimeAddress) {
+  if (address && !ai.on.value)
+    await onFlowJump(address)
+  tab.value = 'stage'
+  await nextTick()
+  playerEl.value?.focus({ preventScroll: true })
 }
 
 defineExpose({ play })
@@ -424,8 +484,8 @@ const stateJson = computed(() => {
             :label="t.script.preview"
             :options="previewTabs"
             @update:model-value="value => {
-              tab = value as 'stage' | 'json'
-              if (value === 'json')
+              tab = value as 'stage' | 'flow' | 'json'
+              if (value === 'flow' || value === 'json')
                 guide?.mark(2)
             }"
           />
@@ -492,6 +552,44 @@ const stateJson = computed(() => {
               </span>
             </div>
             <HomeTransitionCue v-if="xrayActive" />
+          </div>
+
+          <div
+            v-show="tab === 'flow'"
+            id="script-panel-flow"
+            class="flow h-ink"
+            role="tabpanel"
+            aria-labelledby="script-tab-flow"
+          >
+            <HomeSourceLoading
+              v-if="tab === 'flow' && !flowComponent"
+              :active="true"
+              :failed="flowFailed"
+              :loading-text="t.script.flowUi.loading"
+              :retry-text="flowNeedsReload ? t.script.flowUi.reloadRetry : t.script.flowUi.retry"
+              @retry="loadFlow(true)"
+            />
+            <component
+              :is="flowComponent"
+              v-else-if="tab === 'flow'"
+              :program="story.program"
+              :source-nodes="story.nodes"
+              :skin="skin"
+              :current-key="player.currentKey.value"
+              :visited="player.state.value.visited"
+              :chosen-records="player.state.value.choices"
+              :variables="variables"
+              :live-choices="player.choices.value"
+              :can-step="!player.ended.value && !player.choices.value.length && !player.activity.value"
+              :ended="player.ended.value"
+              :has-activity="!!player.activity.value"
+              :ai-active="ai.on.value"
+              @jump="onFlowJump"
+              @choose="player.choose"
+              @step="player.step"
+              @replay="player.replay"
+              @play-stage="onFlowPlayStage"
+            />
           </div>
 
           <div
@@ -1106,6 +1204,7 @@ const stateJson = computed(() => {
 }
 
 .screen-slot,
+.flow,
 .json {
   box-sizing: border-box;
   height: clamp(440px, 64svh, 520px);
@@ -1114,6 +1213,7 @@ const stateJson = computed(() => {
 
 @media (min-width: 640px) {
   .screen-slot,
+  .flow,
   .json {
     height: auto;
     aspect-ratio: 4 / 3;
@@ -1334,6 +1434,7 @@ const stateJson = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .screen-slot,
+  .flow,
   .json {
     animation: none;
   }

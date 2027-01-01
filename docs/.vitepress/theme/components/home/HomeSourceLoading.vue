@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { useHomeCopy } from '../../composables/home'
 
-withDefaults(defineProps<{ failed: boolean, active?: boolean }>(), { active: true })
+withDefaults(defineProps<{
+  failed: boolean
+  active?: boolean
+  loadingText?: string
+  retryText?: string
+}>(), { active: true })
 defineEmits<{ retry: [] }>()
 const t = useHomeCopy()
 </script>
@@ -9,9 +14,9 @@ const t = useHomeCopy()
 <template>
   <div class="loading" :class="{ 'is-paused': !active }" role="status">
     <button v-if="failed" type="button" class="h-link" @click="$emit('retry')">
-      {{ t.script.retrySource }}
+      {{ retryText ?? t.script.retrySource }}
     </button>
-    <span v-else>{{ t.script.loadingSource }}</span>
+    <span v-else>{{ loadingText ?? t.script.loadingSource }}</span>
   </div>
 </template>
 

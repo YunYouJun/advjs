@@ -14,12 +14,13 @@ const t = useHomeCopy()
 const { set, skin } = useHomeSkin()
 const play = inject(playKey)!
 
-const INSPECT_ACTIONS: Record<string, { labelKey: 'tryJson' | 'tryXray', options: PlayOptions, skin?: SkinId }> = {
+const INSPECT_ACTIONS: Record<string, { labelKey: 'tryJson' | 'tryXray' | 'tryFlow', options: PlayOptions, skin?: SkinId }> = {
   program: { labelKey: 'tryJson', options: { tab: 'json' } },
   devtools: { labelKey: 'tryJson', options: { tab: 'json' } },
   conditions: { labelKey: 'tryXray', options: { tab: 'stage', xray: true }, skin: 'scifi' },
   choiceActions: { labelKey: 'tryXray', options: { tab: 'stage', xray: true }, skin: 'scifi' },
-  jumps: { labelKey: 'tryXray', options: { tab: 'stage', xray: true } },
+  jumps: { labelKey: 'tryFlow', options: { tab: 'flow' } },
+  chapters: { labelKey: 'tryFlow', options: { tab: 'flow' } },
 }
 
 async function visit(id: SkinId) {

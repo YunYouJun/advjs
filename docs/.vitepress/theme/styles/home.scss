@@ -501,8 +501,8 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
   outline-offset: 3px;
 }
 
-// Night panels: the source pane and the terminal
-.adv-home :is(.source, .terminal) :is(.h-chip, button, a):focus-visible {
+// Night panels: the source pane, the terminal and the flow map
+.adv-home :is(.source, .terminal, .flow) :is(.h-chip, button, a):focus-visible {
   outline-color: var(--h-cyan);
 }
 

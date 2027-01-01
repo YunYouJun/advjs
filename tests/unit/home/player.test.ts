@@ -198,4 +198,37 @@ describe('script demo feedback', () => {
     window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }))
     expect(player.xrayActive.value).toBe(true)
   })
+
+  it('clears ended status when jumping back into a finished story', async () => {
+    const { player, story, active } = await observatory(true)
+    story.value = await loadStory('tram')
+    await nextTick()
+    active.value = true
+    await player.jump({ chapterId: 'clock', nodeId: 'observatory' })
+    player.typed.value = true
+    player.auto.value = true
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(player.ended.value).toBe(true)
+
+    await player.jump({ chapterId: 'clock', nodeId: 'clock' })
+    expect(player.ended.value).toBe(false)
+    expect(player.currentId.value).not.toBe('observatory')
+    const landed = player.currentId.value
+    await player.step()
+    expect(player.currentId.value).not.toBe(landed)
+  })
+
+  it('clears pending activity when jumping away from an active plugin prompt', async () => {
+    const { player } = await observatory(true)
+    await player.choose(player.choices.value[1])
+    player.typed.value = true
+    await player.next()
+    await player.choose(player.choices.value[0])
+    await player.choose(player.choices.value[1])
+    expect(player.activity.value?.type).toBe('observatory/calibrate')
+
+    await player.jump({ chapterId: 'watch', nodeId: 'observe' })
+    expect(player.activity.value).toBeUndefined()
+    expect(player.choices.value.length).toBeGreaterThan(0)
+  })
 })
