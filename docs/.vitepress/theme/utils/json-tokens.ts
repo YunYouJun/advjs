@@ -44,3 +44,12 @@ export function formatJsonTokens(value: unknown, space = 2): JsonToken[][] {
   const serialized = JSON.stringify(value, null, space)
   return serialized ? tokenizeJson(serialized) : []
 }
+
+/** Returns the unquoted key name if the token line starts a top-level object property. */
+export function topLevelJsonKey(tokens: JsonToken[], indent = '  '): string | undefined {
+  if (!indent)
+    return undefined
+  return tokens[0]?.text === indent && tokens[1]?.kind === 'key'
+    ? tokens[1].text.slice(1, -1)
+    : undefined
+}

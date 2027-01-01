@@ -1,29 +1,39 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatJsonTokens } from '../utils/json-tokens'
+import { formatJsonTokens, topLevelJsonKey } from '../utils/json-tokens'
 
 const props = withDefaults(defineProps<{
   value: unknown
   space?: number
+  plain?: boolean
+  highlightKeys?: ReadonlySet<string> | readonly string[]
 }>(), {
   space: 2,
+  plain: false,
 })
 
-const lines = computed(() => formatJsonTokens(props.value, props.space))
+const changedKeys = computed(() => {
+  if (!props.highlightKeys)
+    return undefined
+  return props.highlightKeys instanceof Set ? props.highlightKeys : new Set(props.highlightKeys)
+})
+
+const lines = computed(() => {
+  const indent = ' '.repeat(props.space)
+  const keys = changedKeys.value
+  return formatJsonTokens(props.value, props.space).map((tokens) => {
+    const key = keys?.size ? topLevelJsonKey(tokens, indent) : undefined
+    return { tokens, changed: !!key && keys!.has(key) }
+  })
+})
 </script>
 
 <template>
-  <pre class="adv-json-code"><code><span v-for="(line, i) in lines" :key="i" class="adv-json-line"><span v-for="(tok, j) in line" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span><template v-if="i < lines.length - 1">{{ '\n' }}</template></span></code></pre>
+  <pre class="adv-json-code" :class="{ 'is-plain': plain }"><code><span v-for="(line, i) in lines" :key="i" class="adv-json-line" :class="{ 'is-changed': line.changed }"><span v-for="(tok, j) in line.tokens" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span><template v-if="i < lines.length - 1">{{ '\n' }}</template></span></code></pre>
 </template>
 
 <style scoped>
 .adv-json-code {
-  --json-punct: #5a687c;
-  --json-key: #0550ae;
-  --json-str: #0f6d5c;
-  --json-num: #b45309;
-  --json-bool: #7c3aed;
-  --json-null: #5a687c;
   margin: 0;
   padding: 16px 18px;
   border: 1px solid var(--vp-c-divider);
@@ -35,13 +45,12 @@ const lines = computed(() => formatJsonTokens(props.value, props.space))
   overflow-wrap: anywhere;
 }
 
-.dark .adv-json-code {
-  --json-punct: #8b9ec4;
-  --json-key: #7cc4ff;
-  --json-str: #8ee3c8;
-  --json-num: #ffc46b;
-  --json-bool: #c4b5fd;
-  --json-null: #94a3b8;
+.adv-json-code.is-plain {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
 }
 
 .adv-json-code code {
@@ -52,28 +61,39 @@ const lines = computed(() => formatJsonTokens(props.value, props.space))
   font: inherit;
 }
 
+.adv-json-line {
+  border-radius: 3px;
+  transition: background-color 0.35s ease;
+}
+
+.adv-json-line.is-changed {
+  padding-inline: 4px;
+  margin-inline: -4px;
+  background: var(--adv-json-changed-bg, rgba(255, 196, 107, 0.16));
+}
+
 .t-muted {
-  color: var(--json-punct);
+  color: var(--adv-json-punct, #5a687c);
 }
 
 .t-key {
-  color: var(--json-key);
+  color: var(--adv-json-key, #0550ae);
 }
 
 .t-str {
-  color: var(--json-str);
+  color: var(--adv-json-str, #0f6d5c);
 }
 
 .t-num {
-  color: var(--json-num);
+  color: var(--adv-json-num, #b45309);
 }
 
 .t-bool {
-  color: var(--json-bool);
+  color: var(--adv-json-bool, #7c3aed);
 }
 
 .t-null {
-  color: var(--json-null);
+  color: var(--adv-json-null, #5a687c);
   font-style: italic;
 }
 </style>

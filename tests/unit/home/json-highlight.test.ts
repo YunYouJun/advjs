@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import JsonCode from '../../../docs/.vitepress/theme/components/JsonCode.vue'
-import { formatJsonTokens, tokenizeJson } from '../../../docs/.vitepress/theme/utils/json-tokens'
+import { formatJsonTokens, tokenizeJson, topLevelJsonKey } from '../../../docs/.vitepress/theme/utils/json-tokens'
 
 const showcasePayload = {
   cursor: {
@@ -68,6 +68,24 @@ describe('json highlighting utility', () => {
       .toBe(JSON.stringify(showcasePayload, null, 2))
     expect(formatJsonTokens(undefined)).toEqual([])
   })
+
+  it('extracts only top-level object property keys matching the indent', () => {
+    const lines = formatJsonTokens({
+      cursor: {
+        cursor: 'nested',
+      },
+      count: 1,
+    })
+    expect(lines.map(line => topLevelJsonKey(line))).toEqual([
+      undefined,
+      'cursor',
+      undefined,
+      undefined,
+      'count',
+      undefined,
+    ])
+    expect(topLevelJsonKey(lines[1], '')).toBeUndefined()
+  })
 })
 
 describe('json-code component', () => {
@@ -101,5 +119,36 @@ describe('json-code component', () => {
     expect(wrapper.text()).toBe(JSON.stringify({ waterRing: true, claimant: '1997-07' }, null, 2))
     expect(wrapper.find('.t-bool').text()).toBe('true')
     expect(wrapper.find('.t-str').text()).toBe('"1997-07"')
+  })
+
+  it('supports plain mode without changing rendered text', () => {
+    const wrapper = mount(JsonCode, {
+      props: { value: { ok: true }, plain: true },
+    })
+    expect(wrapper.classes()).toContain('is-plain')
+    expect(wrapper.text()).toBe(JSON.stringify({ ok: true }, null, 2))
+  })
+
+  it('highlights only matching top-level keys for Set and array highlightKeys', async () => {
+    const value = {
+      status: 'updated',
+      nested: {
+        status: 'inner',
+      },
+      count: 2,
+    }
+    const wrapper = mount(JsonCode, {
+      props: { value, highlightKeys: new Set(['status']) },
+    })
+
+    expect(wrapper.text()).toBe(JSON.stringify(value, null, 2))
+    const changed = wrapper.findAll('.adv-json-line.is-changed')
+    expect(changed).toHaveLength(1)
+    expect(changed[0].element.textContent).toBe('  "status": "updated",\n')
+
+    await wrapper.setProps({ highlightKeys: ['count'] })
+    const changedArray = wrapper.findAll('.adv-json-line.is-changed')
+    expect(changedArray).toHaveLength(1)
+    expect(changedArray[0].element.textContent).toBe('  "count": 2\n')
   })
 })

@@ -22,5 +22,18 @@ withDefaults(defineProps<{ cast?: boolean }>(), { cast: true })
   bottom: 0;
   object-fit: contain;
   object-position: bottom;
+  transition:
+    left 0.36s var(--h-ease),
+    right 0.36s var(--h-ease),
+    bottom 0.36s var(--h-ease),
+    width 0.36s var(--h-ease),
+    height 0.36s var(--h-ease),
+    transform 0.36s var(--h-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lin {
+    transition: none;
+  }
 }
 </style>

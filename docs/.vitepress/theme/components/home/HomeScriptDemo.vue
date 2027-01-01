@@ -9,7 +9,7 @@ import { prefersReducedMotion, useHomeCopy, useInView } from '../../composables/
 import { playerKey, useStoryPlayer } from '../../composables/player'
 import { useHomeSkin } from '../../composables/skin'
 import { demoSources } from '../../data/demo-sources'
-import { tokenizeJson } from '../../utils/json-tokens'
+import JsonCode from '../JsonCode.vue'
 import { skinComponents } from './data/skin-components'
 import { nextStory } from './data/skins'
 import HomeDemoGuide from './HomeDemoGuide.vue'
@@ -57,8 +57,9 @@ const paletteVars = Object.fromEntries(
 
 // Player
 const playerEl = useTemplateRef('playerEl')
-// Watch the stage, not the section: stacked on narrow screens, the section is taller than the viewport.
-const inView = useInView(playerEl, 0.35)
+// Watch the player wrapper with a low threshold so mobile autoplay starts early
+// and scrolling down to `.ticket` below the stage never cancels skipping.
+const inView = useInView(playerEl, 0.15)
 const tab = ref<'stage' | 'flow' | 'json'>('stage')
 const flowComponent = shallowRef<Component>()
 const flowFailed = ref(false)
@@ -373,17 +374,8 @@ async function jumpToLine(key: string) {
 }
 
 // RuntimeProgram pane: the node on stage, then the variables the runtime holds.
-const json = computed(() => tokenizeJson(JSON.stringify(current.value, null, 2)))
 const changedKeys = computed(() => new Set(player.changes.value.map(change => change.key)))
-const stateJson = computed(() => {
-  if (!Object.keys(variables.value).length)
-    return []
-  return tokenizeJson(JSON.stringify(variables.value, null, 2)).map((tokens) => {
-    const isTopKey = tokens[0]?.text === '  ' && tokens[1]?.kind === 'key'
-    const key = isTopKey ? tokens[1].text.slice(1, -1) : ''
-    return { tokens, changed: !!key && changedKeys.value.has(key) }
-  })
-})
+const hasVariables = computed(() => Object.keys(variables.value).length > 0)
 </script>
 
 <template>
@@ -640,14 +632,12 @@ const stateJson = computed(() => {
                   <span v-if="!choice.open" class="json-choice-to">→ {{ choice.target }}</span>
                 </button>
               </div>
-              <pre><code><span v-for="(line, i) in json" :key="i" class="json-line"><span v-for="(tok, j) in line" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span>
-</span></code></pre>
-              <template v-if="stateJson.length">
+              <JsonCode class="json-code" :value="current" plain />
+              <template v-if="hasVariables">
                 <p class="json-path is-state">
                   runtime.state.variables
                 </p>
-                <pre><code><span v-for="(line, i) in stateJson" :key="i" class="json-line" :class="{ 'is-changed': line.changed }"><span v-for="(tok, j) in line.tokens" :key="j" :class="tok.kind && `t-${tok.kind}`">{{ tok.text }}</span>
-</span></code></pre>
+                <JsonCode class="json-code" :value="variables" :highlight-keys="changedKeys" plain />
               </template>
             </div>
           </div>
@@ -1132,23 +1122,23 @@ const stateJson = computed(() => {
 }
 
 .t-key {
-  color: var(--h-mist-2);
+  color: var(--adv-json-key);
 }
 
 .t-str {
-  color: var(--h-mist);
+  color: var(--adv-json-str);
 }
 
 .t-num {
-  color: var(--h-lamp);
+  color: var(--adv-json-num);
 }
 
 .t-bool {
-  color: var(--adv-choice);
+  color: var(--adv-json-bool);
 }
 
 .t-null {
-  color: var(--adv-muted);
+  color: var(--adv-json-null);
   font-style: italic;
 }
 
@@ -1354,23 +1344,10 @@ const stateJson = computed(() => {
   border-top: 1px solid var(--line);
 }
 
-.json pre {
-  margin: 0;
+.json-code {
   font-family: var(--h-mono);
   font-size: 13px;
   line-height: 21px;
-}
-
-.json-line {
-  white-space: pre-wrap;
-  border-radius: 3px;
-  transition: background-color 0.35s ease;
-}
-
-.json-line.is-changed {
-  padding-inline: 4px;
-  margin-inline: -4px;
-  background: rgba(255, 196, 107, 0.16);
 }
 
 .ending {

@@ -282,6 +282,8 @@ const cast = computed(() => stage.value.tachies.小云)
   transform-origin: bottom;
   transition:
     right 0.36s var(--h-ease),
+    bottom 0.36s var(--h-ease),
+    height 0.36s var(--h-ease),
     translate 0.36s var(--h-ease),
     scale 0.36s var(--h-ease);
   max-width: 55%;
@@ -462,7 +464,13 @@ const cast = computed(() => stage.value.tachies.小云)
 }
 
 @container (width < 460px) {
+  .screen {
+    padding: 12px;
+  }
+
   .route-map {
+    top: 10px;
+    height: 58px;
     overflow: hidden;
   }
 
@@ -474,9 +482,53 @@ const cast = computed(() => stage.value.tachies.小云)
     margin: -8px 0 0 9px;
   }
 
+  .car-window {
+    top: 74px;
+    bottom: 96px;
+  }
+
+  .screen-tools {
+    top: 84px;
+    right: 20px;
+  }
+
+  .sprite {
+    right: 50%;
+    bottom: 98px;
+    height: calc(100% - 186px);
+    max-width: 78%;
+    translate: 50% 0;
+  }
+
+  .screen:has(.options) .sprite {
+    bottom: 140px;
+    height: clamp(200px, calc(100% - 220px), 270px);
+    max-width: 72%;
+  }
+
   .options {
-    right: 28%;
-    padding: 0 8px 0 14px;
+    position: relative;
+    inset: auto;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 0;
+  }
+
+  .options .h-sign {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+
+  .box {
+    min-height: 88px;
+    padding: 20px 14px 12px;
+  }
+
+  .said {
+    font-size: 15.5px;
+    line-height: 1.65;
   }
 }
 
@@ -484,6 +536,10 @@ const cast = computed(() => stage.value.tachies.小云)
   .car-window {
     top: 78px;
     bottom: 92px;
+  }
+
+  .screen-tools {
+    top: 86px;
   }
 
   .sprite {
@@ -500,6 +556,11 @@ const cast = computed(() => stage.value.tachies.小云)
   .options {
     top: 78px;
     bottom: 104px;
+  }
+
+  .options .h-sign {
+    min-height: 44px;
+    padding: 8px 12px;
   }
 }
 </style>

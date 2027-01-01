@@ -469,9 +469,72 @@ const cast = computed(() => current.value?.kind !== 'scene' && !!said.value)
 }
 
 @container (width < 460px) {
+  .rm {
+    padding: 12px;
+  }
+
+  .scenery :deep(.lin) {
+    left: 50%;
+    right: auto;
+    bottom: 0;
+    width: 78%;
+    height: calc(100% - 34px);
+    transform: translateX(-50%);
+  }
+
+  .rm:has(.options) .scenery :deep(.lin) {
+    bottom: 72px;
+    width: 70%;
+    height: calc(100% - 114px);
+  }
+
   .options {
-    right: 26%;
-    padding: 0 12px;
+    position: relative;
+    inset: auto;
+    gap: 8px;
+    margin-bottom: 18px;
+    padding: 0 4px;
+  }
+
+  .note {
+    width: min(100%, 290px);
+    padding: 10px 14px 8px;
+  }
+
+  .box {
+    min-height: 88px;
+    padding: 22px 14px 12px;
+  }
+
+  .said {
+    font-size: 15px;
+    line-height: 1.65;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .scenery {
+    inset: 0 0 76px;
+  }
+
+  .box {
+    min-height: 76px;
+    padding: 20px 16px 10px;
+  }
+
+  .said {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .options {
+    top: 48px;
+    bottom: 86px;
+    gap: 10px;
+  }
+
+  .note {
+    padding: 10px 14px 8px;
   }
 }
 

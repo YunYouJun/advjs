@@ -187,6 +187,13 @@ html[data-adv-skin]:not([data-adv-skin='tram']) .adv-home:not(.is-ready) .h-skin
 
   --line: rgba(190, 215, 200, 0.14);
   --fill: var(--h-ink);
+  --adv-json-punct: #8b9ec4;
+  --adv-json-key: #7cc4ff;
+  --adv-json-str: #8ee3c8;
+  --adv-json-num: #ffc46b;
+  --adv-json-bool: #c4b5fd;
+  --adv-json-null: #94a3b8;
+  --adv-json-changed-bg: rgba(255, 196, 107, 0.16);
   overflow: hidden;
   color: var(--h-mist);
 }
