@@ -27,3 +27,9 @@
 <Technology title="GitHub" link="https://github.com/"><template #icon><div i-logos-github-icon /></template></Technology>
 <Technology title="Cloudflare" link="https://pages.cloudflare.com/"><template #icon><div i-logos-cloudflare /></template></Technology>
 <Technology title="Vercel" link="https://vercel.com/"><template #icon><div i-logos-vercel-icon /></template></Technology>
+
+## 技术选型备注
+
+- **工具函数**：使用支持 Tree Shaking 的 [VueUse](https://vueuse.org/) 实现全屏、亮暗切换等通用交互能力。
+- **样式与图标**：使用 [UnoCSS](https://github.com/unocss/unocss) 原子化样式，结合 [`@unocss/preset-icons`](https://github.com/unocss/unocss/tree/main/packages/preset-icons#readme)、[Iconify](https://github.com/iconify/iconify) 与 [Icones](https://icones.js.org/) 按需加载图标。
+- **状态管理**：基于 Vue 响应式特性维护全局状态。

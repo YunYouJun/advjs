@@ -228,3 +228,8 @@ file-based Agent context and its compiler without installing MCP.
 See [Web Game AI Integration](/ai/web-game-integration) for a host contract,
 an Agent prompt and a runtime NPC activity, and
 [Lightweight Embedding](/guide/runtime/embedding) for the player-side adapter.
+
+## References
+
+- [JSON-RPC](https://www.jsonrpc.org/)
+- [MCP](https://modelcontextprotocol.io/)

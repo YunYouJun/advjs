@@ -117,17 +117,8 @@ const nav: DefaultTheme.Config['nav'] = [
   },
   {
     text: '资源',
+    link: '/resources/',
     activeMatch: '^/resources/(?!showcases)',
-    items: [
-      {
-        text: '素材',
-        link: '/resources/',
-      },
-      {
-        text: '学习资源',
-        link: '/resources/learning',
-      },
-    ],
   },
   {
     text: '生态',
@@ -269,18 +260,9 @@ const enNav: DefaultTheme.Config['nav'] = [
     ],
   },
   {
-    text: 'Resources',
+    text: zhNav('Resources'),
+    link: '/resources/',
     activeMatch: '^/resources/(?!showcases)',
-    items: [
-      {
-        text: zhNav('Assets'),
-        link: '/resources/',
-      },
-      {
-        text: zhNav('Learning'),
-        link: '/resources/learning',
-      },
-    ],
   },
   {
     text: 'Ecosystem',
@@ -330,7 +312,6 @@ function sidebarAI(): DefaultTheme.SidebarItem[] {
         { text: 'AI 项目格式与创作文件', link: '/ai/formats' },
         { text: 'Web 游戏 AI 接入', link: '/ai/web-game-integration' },
         { text: 'MCP', link: '/ai/mcp' },
-        { text: '参考', link: '/ai/ref' },
         { text: 'FAQ', link: '/ai/faq' },
       ],
     },
@@ -354,10 +335,6 @@ function sidebarAI(): DefaultTheme.SidebarItem[] {
 function sidebarAGUI(): DefaultTheme.SidebarItem[] {
   const components = [
     {
-      key: 'layout',
-      name: 'Layout 布局',
-    },
-    {
       key: 'assets-explorer',
       name: 'Assets Explorer 资源管理器',
     },
@@ -380,10 +357,6 @@ function sidebarAGUI(): DefaultTheme.SidebarItem[] {
     {
       key: 'number-slider',
       name: 'NumberSlider 数字滑块',
-    },
-    {
-      key: 'radio',
-      name: 'Radio 单选框',
     },
     {
       key: 'select',
@@ -448,35 +421,38 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
         { text: '快速开始', link: '/guide/quick-start' },
         { text: 'Demo 与 Examples', link: '/guide/demos' },
         { text: '项目结构', link: '/guide/project-structure' },
-        { text: '运行与编译', link: '/guide/mode' },
         { text: 'CLI', link: '/guide/cli' },
         { text: '功能', link: '/guide/features' },
       ],
     },
     {
-      text: 'AdvScript 剧本',
+      text: 'AdvScript 与剧本',
       collapsed: true,
       items: [
         { text: '什么是 AdvScript?', link: '/guide/advscript/' },
         { text: '基础语法', link: '/guide/advscript/syntax' },
         { text: '对话术语', link: '/guide/advscript/glossary' },
         { text: '扩展语法', link: '/guide/advscript/code' },
-        { text: '常见问题', link: '/guide/advscript/faq' },
-        { text: '与 TypeScript 使用', link: '/guide/typescript/how' },
         { text: '序列化 Flow 项目', link: '/guide/flow-projects' },
       ],
     },
     {
-      text: '统一运行时',
+      text: '剧情运行时',
       collapsed: false,
       items: [
-        { text: '轻量运行时与 Web 游戏嵌入', link: '/guide/runtime/embedding' },
         { text: '导航与存档', link: '/guide/runtime/navigation-and-saves' },
         { text: '玩家操作与已读', link: '/guide/runtime/controls' },
         { text: '场景演出与素材', link: '/guide/runtime/presentation' },
         { text: '条件与动作', link: '/guide/runtime/conditions-and-actions' },
         { text: '跨周目进度', link: '/guide/runtime/meta-progression' },
         { text: '附录：结局、成就与回想', link: '/guide/runtime/extras' },
+      ],
+    },
+    {
+      text: '嵌入、扩展与调试',
+      collapsed: false,
+      items: [
+        { text: '轻量运行时与 Web 游戏嵌入', link: '/guide/runtime/embedding' },
         { text: '插件与活动', link: '/guide/runtime/plugins-and-activities' },
         { text: 'Three.js 与游戏地图', link: '/guide/runtime/three' },
         { text: '静态检查', link: '/guide/runtime/static-diagnostics' },
@@ -485,7 +461,7 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
       ],
     },
     {
-      text: '素材与音频',
+      text: '素材、音频与发布',
       collapsed: true,
       items: [
         { text: '资源目录协议', link: '/guide/assets/catalog' },
@@ -494,6 +470,7 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
         { text: '音频创作与 AI 配音', link: '/guide/audio' },
         { text: '作者语音与 TTS 插件', link: '/guide/authoring-voice' },
         { text: '背景音乐与主题曲创作', link: '/guide/authoring-music' },
+        { text: 'Cloudflare 外部源站代理', link: '/guide/deployment/cloudflare-origin-proxy' },
       ],
     },
     {
@@ -501,7 +478,7 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
       collapsed: true,
       items: [
         { text: '基础配置', link: '/guide/config/' },
-        { text: '动画', link: '/guide/config/animation' },
+        { text: '与 TypeScript 使用', link: '/guide/typescript/how' },
         { text: '自定义开始界面', link: '/guide/customization/start-screen' },
       ],
     },
@@ -535,14 +512,6 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
         { text: '开发路线', link: '/guide/studio/roadmap' },
         { text: 'Studio 托管 AI', link: '/guide/studio/ai-service' },
         { text: 'Studio 配音服务部署', link: '/guide/studio/audio-service' },
-      ],
-    },
-    {
-      text: '发布与录制',
-      collapsed: true,
-      items: [
-        { text: 'Cloudflare 外部源站代理', link: '/guide/deployment/cloudflare-origin-proxy' },
-        { text: '录制视频', link: '/guide/record' },
       ],
     },
   ]
@@ -648,20 +617,8 @@ function sidebarAbout(): DefaultTheme.SidebarItem[] {
           link: '/about/dev/standard',
         },
         {
-          text: '图标 Icons',
-          link: '/about/dev/icons',
-        },
-        {
           text: '解析器 Parser',
           link: '/about/dev/parser',
-        },
-        {
-          text: '状态管理 Stores',
-          link: '/about/dev/stores',
-        },
-        {
-          text: '依赖',
-          link: '/about/dev/dependencies',
         },
         {
           text: 'Pominis',
@@ -733,7 +690,6 @@ const sidebar: DefaultTheme.Config['sidebar'] = {
       items: [
         { text: '相关资源', link: '/resources/' },
         { text: '案例展示', link: '/resources/showcases' },
-        { text: '学习资源', link: '/resources/learning' },
       ],
     },
     {

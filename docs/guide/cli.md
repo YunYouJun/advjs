@@ -166,7 +166,16 @@ adv build --base /my-game/
 
 ## `adv export`
 
-把正在本机运行的游戏录成有声 WebM。命令在独立的 Chromium 标签页中运行玩家界面，使用游戏自带的自动播放，按路线处理分支与活动。实时录制需要等待剧情实际播完。
+把正在本机运行的游戏录成有声 WebM。命令在独立的 Chromium 标签页中运行玩家界面，使用游戏自带的自动播放，按路线处理分支与活动。实时录制需要等待剧情实际播完，实测证据见[有声视频导出验收](/reports/video-export)。
+
+| 场景                | 关键参数                                 | 说明                                                                                                    |
+| ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 实时有声录制        | 默认（`--mode realtime`）                | 在 Chromium 标签页内实时采集 VP9 + Opus，适合快速预览整条路线                                           |
+| 离线恒定帧率（CFR） | `--mode frames --fps 30`                 | 通过 CDP 逐帧采样 PNG 并经 FFmpeg 编码为 CFR WebM，减少机器负载波动影响                                 |
+| 确定性演出对齐      | `--mode frames --timeline deterministic` | 使用虚拟时钟与 Web Animations 步进，确保短闪光、震屏等演出不掉帧（不可与 `--stems` 或 `--record` 混用） |
+| 独立分轨音频        | `--stems <dir>`                          | 同步导出 `music.webm`、`ambience.webm`、`voice.webm`、`sfx.webm`、`ui.webm` 与 `stems.json` 清单        |
+| 执行记录与离线后期  | `--record <path>` / `adv export post`    | 保存完整 `trace`、`timeline` 与无选择器 `replayRoute`，可离线生成字幕、章节与剪辑标记                   |
+| 批量多路线导出      | `--routes <manifest.json>`               | 按清单依次导出多条分支路线及其同名配套产物（与 `--route` 互斥）                                         |
 
 ### 录制《仓鼠》
 
@@ -235,6 +244,8 @@ pnpm exec adv export --url http://localhost:3457/ \
 | `--delay`             | 2000                    | 文本和语音完成后的自动翻页等待毫秒数，可设 0 至 60000                                                                                                                                                                  |
 | `--until`             | 播到结局                | 进入指定章节后停下，保留约 1.2 秒尾帧                                                                                                                                                                                  |
 | `--timeout`           | 3600                    | 录制和封装超时秒数，上限 86400                                                                                                                                                                                         |
+| `--audio-offset`      | 0                       | 音频时间戳偏移毫秒数，范围 ±2000。若校准测得声音晚 95 毫秒，传 `--audio-offset=-95`                                                                                                                                    |
+| `--json`              | 关闭                    | 返回路径、尺寸、音频峰值（dBFS）、经过的章节、已执行步骤数和终点                                                                                                                                                     |
 
 ### 离线生成后期素材（`adv export post`）
 
@@ -249,9 +260,6 @@ adv export post --record dist/videos/game.record.json \
   --fcpxml dist/videos/markers.fcpxml \
   --fps 30 --width 1920 --height 1080
 ```
-
-| `--audio-offset` | 0 | 音频时间戳偏移毫秒数，范围 ±2000。若校准测得声音晚 95 毫秒，传 `--audio-offset=-95` |
-| `--json` | 关闭 | 返回路径、尺寸、音频峰值（dBFS）、经过的章节、已执行步骤数和终点 |
 
 自动播放保留分页和语音等待逻辑。页面操作等待上限为 20 秒，剧情节点连续 120 秒无进展会报错。不支持当前标签页采集、音频引擎报错、全黑、没有音轨或整段近乎静音时，命令失败并清理临时文件。请检查音乐和语音资源、浏览器版本与音量。命令不会调用配音服务。
 

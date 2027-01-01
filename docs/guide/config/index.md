@@ -1,11 +1,5 @@
 # 基础配置
 
-::: tip
-文档正在编写中……
-
-您可以先参考 [advjs/packages/types/src/config.ts](https://github.com/YunYouJun/advjs/blob/main/packages/types/src/config.ts)。
-:::
-
 在项目目录下创建 `adv.config.ts`。
 
 ```ts

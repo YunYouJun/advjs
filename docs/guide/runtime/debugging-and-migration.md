@@ -10,17 +10,7 @@ Parser Playground 现在提供六种视图：Markdown 预览、ADV AST、`Runtim
 
 ## `adv check`
 
-`adv check` 不再只逐文件解析语法，而会编译并链接完整项目，同时检查：
-
-- 重复稳定 ID、未知章节/节点和非法目标；
-- 非法条件表达式；
-- 格式无效或未知的 action、node 和 activity；
-- 必需插件缺失、版本不匹配和能力未注册；
-- 原有的角色、场景、地点和 frontmatter 完整性。
-
-诊断包含稳定错误码；编译期错误尽可能附带文件、行和列。`--fix` 仍只创建缺失的角色/场景桩，不会自动改写运行时逻辑。
-
-检查器优先读取 `gameConfig.chapters` 中声明的 fountain 源，因此 `/md/chapters/*.adv.md` 这类位于 `public/` 下的可运行脚本也会进入同一 Program 检查；配置指向不存在的文件会产生 `ADV_RUNTIME_CHAPTER_NOT_FOUND`，不会再以“0 个脚本”假通过。未配置章节时仍兼容扫描 `adv/chapters`。
+`adv check` 编译并链接完整项目，检查重复 ID、未知跳转目标、非法条件、未注册插件与能力、本地资源及 frontmatter 完整性；`--fix` 仅创建缺失的角色/场景桩文件。完整规则、错误码与 JSON 输出格式见[试玩前的剧情与资源检查](./static-diagnostics)。
 
 ## CLI trace
 
