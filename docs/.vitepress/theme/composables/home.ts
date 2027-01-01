@@ -45,7 +45,7 @@ export function useReducedMotion() {
 /**
  * Whether the element is on screen, so demos only play while someone can see them.
  */
-export function useInView(target: Readonly<Ref<HTMLElement | null | undefined>>, threshold = 0.25, rootMargin = '0px') {
+export function useInView(target: Readonly<Ref<HTMLElement | null | undefined>>, threshold = 0.25, rootMargin = '0px', requireThreshold = false) {
   const inView = ref(false)
   let observer: IntersectionObserver | undefined
 
@@ -53,7 +53,7 @@ export function useInView(target: Readonly<Ref<HTMLElement | null | undefined>>,
     if (!target.value)
       return
     observer = new IntersectionObserver(([entry]) => {
-      inView.value = entry.isIntersecting
+      inView.value = entry.isIntersecting && (!requireThreshold || entry.intersectionRatio >= threshold)
     }, { threshold, rootMargin })
     observer.observe(target.value)
   })

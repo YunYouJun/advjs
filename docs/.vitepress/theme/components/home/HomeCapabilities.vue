@@ -2,7 +2,7 @@
 import type { PlayOptions } from '../../composables/hero'
 import type { CapabilityStatus } from './data/capabilities'
 import type { SkinId } from './data/skin-ids'
-import { computed, inject } from 'vue'
+import { computed, inject, nextTick, ref, useTemplateRef } from 'vue'
 import { playKey } from '../../composables/hero'
 import { useHomeCopy } from '../../composables/home'
 import { useHomeSkin } from '../../composables/skin'
@@ -41,6 +41,21 @@ async function inspect(id: string) {
 
 const STATUSES: CapabilityStatus[] = ['shown', 'station']
 
+const featured = ['syntax', 'jumps', 'conditions', 'choiceActions', 'snapshots', 'hostUi', 'program', 'devtools', 'tachie', 'cg', 'glossary', 'check']
+const expanded = ref(false)
+const control = useTemplateRef('control')
+
+async function toggle() {
+  expanded.value = !expanded.value
+  await nextTick()
+  const button = control.value
+  if (!expanded.value && button) {
+    const rect = button.getBoundingClientRect()
+    if (rect.top < 64 || rect.bottom > window.innerHeight)
+      button.scrollIntoView({ block: 'nearest' })
+  }
+}
+
 const groups = computed(() => STATUSES.map(status => ({
   status,
   ...t.value.capabilities.groups[status],
@@ -48,9 +63,11 @@ const groups = computed(() => STATUSES.map(status => ({
     .filter(item => item.status === status)
     .map(item => ({
       ...item,
+      rank: featured.includes(item.id) ? featured.indexOf(item.id) : featured.length,
       ...t.value.capabilities.items[item.id],
       external: item.href.startsWith('http'),
-    })),
+    }))
+    .sort((a, b) => a.rank - b.rank),
 })))
 
 const total = capabilities.length
@@ -85,8 +102,8 @@ const total = capabilities.length
         <p class="column-note">
           {{ group.note }}
         </p>
-        <ul class="items">
-          <li v-for="item in group.items" :key="item.id">
+        <ul :id="`items-${group.status}`" class="items">
+          <li v-for="item in group.items" :key="item.id" :hidden="item.rank === featured.length && !expanded" :class="{ extra: item.rank === featured.length }">
             <a
               class="item"
               :href="item.href"
@@ -116,6 +133,12 @@ const total = capabilities.length
         </ul>
       </section>
     </div>
+    <div class="controls">
+      <span aria-live="polite">{{ t.capabilities.count(expanded, featured.length, total) }}</span>
+      <button ref="control" type="button" aria-controls="items-shown items-station" :aria-expanded="expanded" @click="toggle">
+        {{ t.capabilities.toggle(expanded, total - featured.length) }}
+      </button>
+    </div>
   </section>
 </template>
 
@@ -139,12 +162,46 @@ const total = capabilities.length
 
   /* The script list is the longer one: let it run in two columns of its own */
   .is-shown .items {
-    columns: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 32px;
   }
+}
 
-  .is-shown .items li {
-    break-inside: avoid;
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--vp-c-divider);
+  font: 12px var(--h-mono);
+  color: var(--vp-c-text-3);
+}
+
+.controls button {
+  scroll-margin-top: var(--vp-nav-height);
+  min-height: 44px;
+  font: 600 14px var(--h-system);
+  color: var(--vp-c-brand-1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .extra:not([hidden]) {
+    animation: reveal 240ms var(--h-ease);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (scripting: none) {
+  .items li[hidden] {
+    display: list-item !important;
+  }
+  .controls {
+    display: none;
   }
 }
 

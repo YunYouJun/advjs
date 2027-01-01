@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useExhibit } from '../../composables/exhibit'
 import { useExhibitMemory } from '../../composables/exhibit-memory'
 import { prefersReducedMotion, useHomeCopy } from '../../composables/home'
+import JsonCode from '../JsonCode.vue'
 import script from './data/stories/compiled/lost-and-found.json'
 import TramSeat from './TramSeat.vue'
 
@@ -170,7 +171,7 @@ watch([returned, ledger, both], ([done, inLedger, comparing], [wasDone], onClean
     </div>
     <details v-if="mode === 'compact'">
       <summary>{{ en ? 'Runtime state' : '幕后状态' }}</summary>
-      <pre>{{ JSON.stringify(inspectorState, null, 2) }}</pre>
+      <JsonCode class="state-json" :value="inspectorState" />
       <button v-if="hasAnyMemory" type="button" class="clear-memory" @click="clearExhibitMemory">
         {{ en ? 'Clear shared memory' : '清除跨作品记忆' }}
       </button>
@@ -483,9 +484,10 @@ summary {
   cursor: pointer;
 }
 
-pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.state-json {
+  margin-top: 8px;
+  padding: 12px 14px;
+  font-size: 12.5px;
 }
 
 @media (max-width: 639px) {

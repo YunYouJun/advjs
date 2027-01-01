@@ -7,8 +7,10 @@ import { prefersReducedMotion, useHomeCopy, useInView } from '../../composables/
 import { playerKey, useStoryPlayer } from '../../composables/player'
 import { useHomeSkin } from '../../composables/skin'
 import { demoSources } from '../../data/demo-sources'
+import { tokenizeJson } from '../../utils/json-tokens'
 import { skinComponents } from './data/skin-components'
 import { nextStory } from './data/skins'
+import HomeDemoGuide from './HomeDemoGuide.vue'
 import HomeImplementation from './HomeImplementation.vue'
 import HomeRich from './HomeRich.vue'
 import HomeSegmented from './HomeSegmented.vue'
@@ -16,11 +18,6 @@ import HomeSourceLoading from './HomeSourceLoading.vue'
 import HomeSouvenir from './HomeSouvenir.vue'
 import HomeTicket from './HomeTicket.vue'
 import HomeTransitionCue from './HomeTransitionCue.vue'
-
-interface Token {
-  text: string
-  kind?: string
-}
 
 const HomeAiSettings = defineAsyncComponent(() => import('./ai/HomeAiSettings.vue'))
 const ContinuationAiLayer = defineAsyncComponent(() => import('./ai/ContinuationAiLayer.vue'))
@@ -72,7 +69,12 @@ const player = useStoryPlayer(
 )
 const { currentId, chapterId, current, variables, file: playingFile, lines: litLines, jump } = player
 const { xrayActive, xray, toggleXray, pulseRole, beat, recentChanges, stage, when } = player
-provide(playerKey, player)
+const guide = useTemplateRef('guide')
+function advance() {
+  guide.value?.mark(0)
+  return player.next()
+}
+provide(playerKey, { ...player, next: advance })
 ai.attach(player)
 
 watch(tab, (next) => {
@@ -183,7 +185,7 @@ function onPlayKey(event: KeyboardEvent) {
     return
   if (event.key === ' ' || event.key === 'Enter') {
     event.preventDefault()
-    void player.next()
+    void advance()
   }
   else if (/^[1-9]$/.test(event.key)) {
     const choice = player.choices.value[Number(event.key) - 1]
@@ -303,6 +305,7 @@ async function jumpToLine(key: string) {
   const [chapterId, nodeId] = key.split('#')
   following.value = true
   await jump({ chapterId, nodeId })
+  guide.value?.mark(1)
   // On narrow screens the stage sits above the source; bring it back into view.
   const rect = playerEl.value?.getBoundingClientRect()
   if (rect && (rect.bottom < 80 || rect.top > window.innerHeight))
@@ -310,33 +313,12 @@ async function jumpToLine(key: string) {
 }
 
 // RuntimeProgram pane: the node on stage, then the variables the runtime holds.
-function tokenize(text: string): Token[][] {
-  return text.split('\n').map((line) => {
-    const tokens: Token[] = []
-    const re = /("(?:\\.|[^"\\])*")(\s*:)?|(-?\d+(?:\.\d+)?)|([{}[\],])|\b(true|false|null)\b/g
-    let last = 0
-    for (const m of line.matchAll(re)) {
-      if (m.index! > last)
-        tokens.push({ text: line.slice(last, m.index) })
-      if (m[1])
-        tokens.push({ text: m[1], kind: m[2] ? 'key' : 'str' }, ...(m[2] ? [{ text: m[2], kind: 'muted' }] : []))
-      else if (m[3] || m[5])
-        tokens.push({ text: m[0], kind: 'num' })
-      else
-        tokens.push({ text: m[4], kind: 'muted' })
-      last = m.index! + m[0].length
-    }
-    tokens.push({ text: line.slice(last) })
-    return tokens
-  })
-}
-
-const json = computed(() => tokenize(JSON.stringify(current.value, null, 2)))
+const json = computed(() => tokenizeJson(JSON.stringify(current.value, null, 2)))
 const changedKeys = computed(() => new Set(player.changes.value.map(change => change.key)))
 const stateJson = computed(() => {
   if (!Object.keys(variables.value).length)
     return []
-  return tokenize(JSON.stringify(variables.value, null, 2)).map((tokens) => {
+  return tokenizeJson(JSON.stringify(variables.value, null, 2)).map((tokens) => {
     const isTopKey = tokens[0]?.text === '  ' && tokens[1]?.kind === 'key'
     const key = isTopKey ? tokens[1].text.slice(1, -1) : ''
     return { tokens, changed: !!key && changedKeys.value.has(key) }
@@ -356,7 +338,8 @@ const stateJson = computed(() => {
       </p>
     </header>
 
-    <div class="demo" :style="paletteVars">
+    <HomeDemoGuide ref="guide" :in-view="inView" />
+    <div class="demo" :style="paletteVars" @pointerdown.capture="guide?.touch()" @keydown.capture="guide?.touch()">
       <div
         ref="sourcePane"
         class="source h-ink h-skinned"
@@ -440,7 +423,11 @@ const stateJson = computed(() => {
             :model-value="tab"
             :label="t.script.preview"
             :options="previewTabs"
-            @update:model-value="value => tab = value as 'stage' | 'json'"
+            @update:model-value="value => {
+              tab = value as 'stage' | 'json'
+              if (value === 'json')
+                guide?.mark(2)
+            }"
           />
           <div class="bar-tools">
             <button
@@ -449,7 +436,7 @@ const stateJson = computed(() => {
               class="xray"
               :aria-pressed="xray"
               :title="t.ui.xrayHint"
-              @click="toggleXray"
+              @click="guide?.mark(2); toggleXray()"
             >
               <span class="i-ri-eye-line" aria-hidden="true" />
               {{ t.ui.xray }}
@@ -464,7 +451,7 @@ const stateJson = computed(() => {
               :title="t.ui.ai"
               @pointerenter="preloadAi"
               @focus="preloadAi"
-              @click="toggleInlineAi"
+              @click="guide?.mark(2); toggleInlineAi()"
             >
               AI
             </button>
@@ -475,7 +462,7 @@ const stateJson = computed(() => {
               :title="t.ui.aiContinueHint"
               @pointerenter="preloadAi"
               @focus="preloadAi"
-              @click="ai.enter('continuation', script.id)"
+              @click="guide?.mark(2); ai.enter('continuation', script.id)"
             >
               {{ t.ui.aiContinue }}
             </button>
@@ -1056,6 +1043,15 @@ const stateJson = computed(() => {
 
 .t-num {
   color: var(--h-lamp);
+}
+
+.t-bool {
+  color: var(--adv-choice);
+}
+
+.t-null {
+  color: var(--adv-muted);
+  font-style: italic;
 }
 
 /* AdvScript roles, coloured by the shared palette (packages/parser/syntaxes/adv.palette.json) */

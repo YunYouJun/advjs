@@ -350,3 +350,126 @@ test('keeps mobile heroes framed, touch targets sized, offscreen animations paus
   await page.mouse.click(8, 8)
   await expect(dialog).toBeHidden()
 })
+
+test('routes newcomers to a complete workflow, focused player and embed tab', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/')
+  const start = page.getByRole('navigation', { name: '从这里开始' })
+  await start.getByText('AI 快速开发').click()
+  await expect(page.locator('#workflow-title')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#workflow .canvas')).toBeInViewport({ ratio: 1 })
+  await start.getByText('先试玩再看源码').click()
+  await expect(page.locator('#play')).toBeFocused()
+  await start.getByText('嵌入已有 Web 游戏').click()
+  await expect(page.locator('#modular-tab-embed')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#modular-panel')).toBeInViewport()
+})
+
+test('copies the selected client commands and shows four complete static scenes', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/#workflow')
+  const workflow = page.locator('#workflow')
+  await expect(workflow.locator('.canvas')).toBeInViewport({ ratio: 1 })
+  await workflow.getByRole('tab', { name: 'Codex' }).press('ArrowRight')
+  await workflow.locator('.copy').click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('adv doctor . --client claude-code')
+  await workflow.getByRole('tab', { name: '无 MCP' }).click()
+  await workflow.locator('.copy').click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('adv context --chapter 1')
+  for (const [i, text] of ['Markdown', '2 endings reachable', 'Hot Reload', 'https://rain-letter.pages.dev'].entries()) {
+    await workflow.locator('.step').nth(i).click()
+    await expect(workflow.locator(`[data-scene="${i + 1}"]`)).toContainText(text)
+    await expect(workflow.locator('.progress')).toHaveCount(0)
+  }
+})
+
+test('plays one round, freezes offscreen and waits for replay at the published game', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const workflow = page.locator('#workflow')
+  await page.locator('.start a[href="#workflow"]').click()
+  const progress = workflow.locator('.progress')
+  await expect(progress).toHaveCSS('animation-play-state', 'running')
+  await workflow.getByRole('button', { name: '暂停演示' }).click()
+  await expect(progress).toHaveCSS('animation-play-state', 'paused')
+  await workflow.getByRole('button', { name: '继续演示' }).click()
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await expect(progress).toHaveCSS('animation-play-state', 'paused')
+  await workflow.locator('.layout').scrollIntoViewIfNeeded()
+  for (let i = 2; i <= 4; i++)
+    await expect(workflow.locator(`[data-scene="${i}"]`)).toBeVisible({ timeout: 9000 })
+  const replay = workflow.getByRole('button', { name: '重播演示' })
+  await expect(replay).toBeVisible({ timeout: 8000 })
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await workflow.locator('.layout').scrollIntoViewIfNeeded()
+  await expect(workflow.locator('[data-scene="4"]')).toBeVisible()
+  await expect(progress).toHaveCount(0)
+  await replay.click()
+  await expect(workflow.locator('[data-scene="1"]')).toBeVisible()
+})
+
+test('checks off real player actions and dismisses the guide for this session', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.start a[href="#play"]').click()
+  const guide = page.locator('#script .guide')
+  await page.locator('#play').press('Space')
+  await expect(guide.locator('.done')).toHaveCount(1)
+  await page.locator('#script button.code-line').first().click()
+  await expect(guide.locator('.done')).toHaveCount(2)
+  await page.locator('#script-tab-json').click()
+  await expect(guide.locator('.done')).toHaveCount(3)
+  await expect(guide).toHaveCount(0)
+  await page.reload()
+  await expect(guide).toHaveCount(0)
+})
+
+test('dismisses the guide manually and expands the two ledgers without reordering', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#script .guide').getByRole('button', { name: '知道了', exact: true }).click()
+  await expect(page.locator('#script .guide')).toHaveCount(0)
+  const ledger = page.locator('#features')
+  const toggle = ledger.locator('[aria-controls="items-shown items-station"]')
+  await expect(ledger.locator('.items li')).toHaveCount(28)
+  await expect(ledger.locator('#items-shown li:visible')).toHaveCount(8)
+  await expect(ledger.locator('#items-station li:visible')).toHaveCount(4)
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await expect(toggle).toBeFocused()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(ledger.locator('.items li:visible')).toHaveCount(28)
+  await toggle.click()
+  await expect(ledger.locator('.items li:visible')).toHaveCount(12)
+  await expect(toggle).toBeInViewport()
+})
+
+for (const locale of ['/', '/en/']) {
+  test(`keeps the phone workflow stable across skins and color modes on ${locale}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const skin of ['tram', 'scifi', 'romance', 'fantasy', 'book', 'life']) {
+      await page.goto(`${locale}?skin=${skin}#workflow`)
+      await expect(page.locator('.adv-home.is-ready')).toHaveAttribute('data-skin', skin)
+      for (const dark of [false, true]) {
+        await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark)
+        const workflow = page.locator('#workflow')
+        const layout = workflow.locator('.layout')
+        await layout.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        await expect(layout).toBeInViewport({ ratio: 1 })
+        const top = await layout.evaluate(el => el.querySelector('.canvas')!.getBoundingClientRect().top - el.getBoundingClientRect().top)
+        for (const step of await workflow.locator('.step').all()) {
+          await step.click()
+          const metrics = await workflow.evaluate((el) => {
+            const canvas = el.querySelector('.canvas')!
+            const scene = el.querySelector('.scene')!
+            return {
+              overflow: document.documentElement.scrollWidth - innerWidth,
+              top: canvas.getBoundingClientRect().top - el.querySelector('.layout')!.getBoundingClientRect().top,
+              height: canvas.getBoundingClientRect().height,
+              clipped: scene.scrollHeight > scene.clientHeight || scene.scrollWidth > scene.clientWidth,
+            }
+          })
+          expect(metrics, skin).toEqual({ overflow: 0, top, height: 210, clipped: false })
+        }
+      }
+    }
+  })
+}

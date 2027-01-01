@@ -19,6 +19,7 @@
 
 // 星海观测站: an instrument print. Graphite, paper white and one signal orange; no gradients.
 @include skin('scifi') {
+  --h-radius-sm: 2px;
   --sf-signal: #ff5a1f;
   --vp-c-brand-1: #c2410c;
   --vp-c-brand-2: #9a3412;
@@ -75,6 +76,7 @@
 
 // 放课后: a galgame in the library at sunset. Rose, a rounded face, soft paper corners.
 @include skin('romance') {
+  --h-radius-sm: 12px;
   --rm-rose: #d94f6a;
   --vp-c-brand-1: #c2365a;
   --vp-c-brand-2: #a32b4b;
@@ -130,6 +132,7 @@
 
 // 地图之外: an atlas in iron-gall ink with vermilion rubrication. Song type, ruled lines, fleurons.
 @include skin('fantasy') {
+  --h-radius-sm: 2px;
   --ft-rubric: #a8321c;
   --vp-c-brand-1: #a8321c;
   --vp-c-brand-2: #8c2914;
@@ -178,6 +181,7 @@
 
 // 小仓鼠的夏天: a picture book. Kai type, coral and sage, soft hand-cut corners.
 @include skin('book') {
+  --h-radius-sm: 10px;
   --bk-coral: #e86a4f;
   --vp-c-brand-1: #c4502f;
   --vp-c-brand-2: #a8432a;
@@ -229,6 +233,7 @@
 
 // 人生模拟器: archival linen and sage ink, ruler ticks, understated serif type.
 @include skin('life') {
+  --h-radius-sm: 4px;
   --lf-sage: #2f5e4e;
   --lf-ochre: #b57c2c;
   --vp-c-brand-1: #2f5e4e;
@@ -241,6 +246,11 @@
   --h-link: #d4a35a;
   --h-ink: #1e2421;
   --h-stage-radius: 14px;
+
+  // The original ochre gives the small prompt label only 4.09:1 against #3b2400.
+  .workflow {
+    --h-lamp: color-mix(in srgb, var(--lf-ochre) 88%, white);
+  }
 
   .h-title {
     font-weight: 800;

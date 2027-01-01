@@ -4,6 +4,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallo
 import { EXHIBIT_MEMORY_KEY, useExhibitMemory } from '../../composables/exhibit-memory'
 import { useHomeCopy } from '../../composables/home'
 import LostAndFoundDemo from '../home/LostAndFoundDemo.vue'
+import JsonCode from '../JsonCode.vue'
 import DossierShowcase from './DossierShowcase.vue'
 import ExhibitSource from './ExhibitSource.vue'
 
@@ -129,7 +130,7 @@ function moveTab(event: KeyboardEvent) {
       </div>
       <div v-show="tab === 1" id="exhibit-panel-1" role="tabpanel" tabindex="0" aria-labelledby="exhibit-tab-1">
         <p>{{ active.note }}</p>
-        <pre v-if="inspectorPayload" class="inspector">{{ JSON.stringify(inspectorPayload, null, 2) }}</pre>
+        <JsonCode v-if="inspectorPayload" class="inspector" :value="inspectorPayload" />
         <div class="memory-bar">
           <span>跨作品记忆：<code>{{ EXHIBIT_MEMORY_KEY }}</code></span>
           <button v-if="hasAnyMemory" type="button" @click="clearExhibitMemory">
@@ -245,12 +246,10 @@ footer {
 }
 
 .inspector {
+  margin: 12px 0 0;
   padding: 18px;
-  color: var(--vp-c-text-1);
-  background: var(--vp-c-bg-soft);
-  font: 14px/1.6 var(--vp-font-family-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .memory-bar {

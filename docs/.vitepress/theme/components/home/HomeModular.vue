@@ -24,7 +24,7 @@ const modes = computed(() => [
   { value: 'embed', label: t.value.modular.embed, id: 'modular-tab-embed', controls: 'modular-panel' },
 ])
 
-const mode = ref<Mode>('game')
+const mode = defineModel<Mode>({ default: 'game' })
 const hoveredNode = ref<PipelineNode | null>(null)
 const pulsing = ref(false)
 const pulseTimer = useTimer()
@@ -122,7 +122,7 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
 </script>
 
 <template>
-  <section id="compose" class="h-section modular" aria-labelledby="modular-title">
+  <section id="compose" tabindex="-1" class="h-section modular" aria-labelledby="modular-title">
     <header class="h-head">
       <a class="h-anchor h-hud" href="#compose">{#compose}</a>
       <h2 id="modular-title" class="h-title">
