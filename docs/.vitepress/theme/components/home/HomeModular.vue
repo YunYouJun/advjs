@@ -314,6 +314,10 @@ const code = computed(() => highlight(mode.value === 'game' ? tree : embed.value
   margin-bottom: 20px;
 }
 
+.modes :deep(> button) {
+  scroll-margin-top: calc(var(--vp-nav-height) + 24px);
+}
+
 .panel {
   --wire: color-mix(in srgb, var(--vp-c-text-3) 42%, transparent);
   --flow: var(--vp-c-brand-1);

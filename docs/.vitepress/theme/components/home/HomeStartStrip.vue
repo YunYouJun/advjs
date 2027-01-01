@@ -17,9 +17,9 @@ async function visit(event: MouseEvent, id: string) {
   if (id === 'compose')
     emit('embed')
   await nextTick()
-  const target = document.getElementById(id)
+  const target = document.getElementById(id === 'compose' ? 'modular-tab-embed' : id)
   target?.focus({ preventScroll: true })
-  target?.scrollIntoView({ behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
+  target?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'instant' : 'smooth' })
 }
 </script>
 
