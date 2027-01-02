@@ -1,77 +1,10 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
 import { computed, onUnmounted, ref } from 'vue'
+import { pipelineStages } from '../data/resources'
+import PipelineStageVisual from './PipelineStageVisual.vue'
 
-interface PipelineStage {
-  id: string
-  step: string
-  title: string
-  subtitle: string
-  summary: string
-  artifacts: string[]
-  officialLabel: string
-  officialLink: string
-  anchor: string
-}
-
-const stages: PipelineStage[] = [
-  {
-    id: 'script',
-    step: '01',
-    title: '剧本与设定',
-    subtitle: '世界观 · 角色卡 · 分支',
-    summary: '用 Markdown 编写世界观、角色卡与 .adv.md 剧本，借助 MCP 与 Agent 辅助起草并自动校验语法与分支。',
-    artifacts: ['.adv.md', '*.character.md', 'world.md'],
-    officialLabel: 'MCP 与 AI 创作工作流',
-    officialLink: '/ai/mcp',
-    anchor: '#script-and-agents',
-  },
-  {
-    id: 'visual',
-    step: '02',
-    title: '立绘与场景',
-    subtitle: '角色差分 · 背景 · CG',
-    summary: '结合 AI 生图或传统素材库产出立绘、表情差分与背景，通过逻辑 ID 统一登记到资源目录。',
-    artifacts: ['adv/assets.json', '立绘 / 差分', '背景 / CG'],
-    officialLabel: '资源目录协议',
-    officialLink: '/guide/assets/catalog',
-    anchor: '#visual-assets',
-  },
-  {
-    id: 'voice',
-    step: '03',
-    title: '角色配音',
-    subtitle: '音色设计 · 对白绑定',
-    summary: '为角色建立版本化音色档案，生成对白候选并试听选用，可选生成逐字高亮时间轴。',
-    artifacts: ['voiceProfile', 'selectedTake', '逐字对齐'],
-    officialLabel: '作者语音模块',
-    officialLink: '/guide/authoring-voice',
-    anchor: '#voice-and-tts',
-  },
-  {
-    id: 'music',
-    step: '04',
-    title: '音乐与音效',
-    subtitle: 'BGM · 主题曲 · SFX',
-    summary: '用官方音乐适配器或外部 AI / 版权音库准备背景音乐与音效，试听采用后绑定到剧情节点。',
-    artifacts: ['bgm / sfx', '循环与淡入淡出', '来源与许可'],
-    officialLabel: '背景音乐与主题曲创作',
-    officialLink: '/guide/authoring-music',
-    anchor: '#music-and-sfx',
-  },
-  {
-    id: 'motion',
-    step: '05',
-    title: '3D 与动效',
-    subtitle: 'VRM · 演出 · 发布',
-    summary: '按需叠加 VRM 角色、Web 动效和主题定制，确认素材来源与授权后构建发布静态站点。',
-    artifacts: ['VRM 模型', '主题与动效', 'ASSETS.md'],
-    officialLabel: 'VRM 模型编辑器',
-    officialLink: '/guide/editor/vrm',
-    anchor: '#3d-and-motion',
-  },
-]
-
+const stages = pipelineStages
 const activeIndex = ref(0)
 const isPlaying = ref(false)
 const tabRefs = ref<(HTMLButtonElement | null)[]>([])
@@ -111,7 +44,7 @@ function togglePlayback() {
   isPlaying.value = true
   timer = setInterval(() => {
     activeIndex.value = (activeIndex.value + 1) % stages.length
-  }, 3600)
+  }, 3800)
 }
 
 function handleKeydown(event: KeyboardEvent, index: number) {
@@ -171,7 +104,8 @@ onUnmounted(() => {
           aria-label="上一步"
           @click="selectStage(activeIndex - 1)"
         >
-          上一步
+          <span class="i-ri-arrow-left-s-line btn-icon" aria-hidden="true" />
+          <span>上一步</span>
         </button>
         <button
           type="button"
@@ -179,7 +113,8 @@ onUnmounted(() => {
           aria-label="下一步"
           @click="selectStage(activeIndex + 1)"
         >
-          下一步
+          <span>下一步</span>
+          <span class="i-ri-arrow-right-s-line btn-icon" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -188,7 +123,12 @@ onUnmounted(() => {
           :aria-pressed="isPlaying"
           @click="togglePlayback"
         >
-          {{ isPlaying ? '暂停演示' : '自动演示' }}
+          <span
+            class="btn-icon"
+            :class="isPlaying ? 'i-ri-pause-fill' : 'i-ri-play-fill'"
+            aria-hidden="true"
+          />
+          <span>{{ isPlaying ? '暂停演示' : '自动演示' }}</span>
         </button>
       </div>
     </div>
@@ -239,27 +179,61 @@ onUnmounted(() => {
       <Transition name="stage-fade" mode="out-in">
         <div :key="activeStage.id" class="detail-body">
           <div class="detail-main">
+            <div class="detail-heading">
+              <span class="stage-icon-badge" aria-hidden="true">
+                <span :class="activeStage.icon" />
+              </span>
+              <span class="detail-stage-title">{{ activeStage.title }}</span>
+              <span class="detail-stage-step">{{ activeStage.step }}</span>
+            </div>
+
             <p class="detail-summary">
               {{ activeStage.summary }}
             </p>
-            <ul class="artifact-list" aria-label="阶段产物">
-              <li v-for="item in activeStage.artifacts" :key="item" class="artifact-pill">
-                {{ item }}
-              </li>
-            </ul>
+
+            <div class="detail-meta-row">
+              <ul class="artifact-list" aria-label="阶段产物">
+                <li v-for="item in activeStage.artifacts" :key="item" class="artifact-pill">
+                  {{ item }}
+                </li>
+              </ul>
+
+              <ul class="logo-strip" aria-label="常用生态工具">
+                <li
+                  v-for="logo in activeStage.logos"
+                  :key="logo.name"
+                  class="logo-chip"
+                  :title="logo.name"
+                  :style="logo.color ? { '--logo-color': logo.color } : undefined"
+                >
+                  <span :class="logo.icon" class="logo-glyph" aria-hidden="true" />
+                  <span class="sr-only">{{ logo.name }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="detail-actions">
+              <a class="action-primary" :href="withBase(activeStage.officialLink)">
+                <span>{{ activeStage.officialLabel }}</span>
+                <span class="i-ri-arrow-right-line" aria-hidden="true" />
+              </a>
+              <a
+                class="action-secondary"
+                :href="activeStage.anchor"
+                @click="jumpToSection($event, activeStage.anchor)"
+              >
+                <span>本阶段工具</span>
+                <span class="i-ri-arrow-down-line" aria-hidden="true" />
+              </a>
+            </div>
           </div>
-          <div class="detail-actions">
-            <a class="action-primary" :href="withBase(activeStage.officialLink)">
-              {{ activeStage.officialLabel }} →
-            </a>
-            <a
-              class="action-secondary"
-              :href="activeStage.anchor"
-              @click="jumpToSection($event, activeStage.anchor)"
-            >
-              查看本阶段工具与素材 ↓
-            </a>
-          </div>
+
+          <PipelineStageVisual
+            class="detail-visual"
+            :stage-id="activeStage.id"
+            :caption="activeStage.visualCaption"
+            :is-playing="isPlaying"
+          />
         </div>
       </Transition>
     </div>
@@ -269,11 +243,11 @@ onUnmounted(() => {
 <style scoped>
 .ai-pipeline {
   container-type: inline-size;
-  margin: 24px 0 32px;
+  margin: 20px 0 32px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 12px;
   background: var(--vp-c-bg-soft);
-  padding: 18px 20px 20px;
+  padding: 16px 18px 18px;
 }
 
 .pipeline-header {
@@ -281,8 +255,8 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 18px;
+  gap: 10px 12px;
+  margin-bottom: 12px;
 }
 
 .header-title {
@@ -314,7 +288,7 @@ onUnmounted(() => {
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
   color: var(--vp-c-text-3);
-  margin-left: 4px;
+  margin-left: 2px;
 }
 
 .header-controls {
@@ -325,18 +299,26 @@ onUnmounted(() => {
 
 .control-btn {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   border: 1px solid var(--vp-c-border);
   border-radius: 6px;
   background: var(--vp-c-bg);
   color: var(--vp-c-text-2);
   font-size: 12px;
   line-height: 1;
-  padding: 6px 10px;
+  padding: 6px 9px;
   cursor: pointer;
   transition:
     border-color 0.2s ease,
     color 0.2s ease,
     background-color 0.2s ease;
+}
+
+.btn-icon {
+  font-size: 14px;
+  flex-shrink: 0;
 }
 
 .control-btn:hover {
@@ -360,15 +342,20 @@ onUnmounted(() => {
 }
 
 .track-wrap {
+  --step-size: 36px;
+  --node-pad-top: 10px;
+  --stage-gap: 8px;
+
   position: relative;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .rail {
   position: absolute;
-  top: 15px;
-  left: 10%;
-  right: 10%;
+  z-index: 0;
+  top: calc(var(--node-pad-top) + var(--step-size) / 2 - 1px);
+  left: calc((100% - 4 * var(--stage-gap)) / 10);
+  right: calc((100% - 4 * var(--stage-gap)) / 10);
   height: 2px;
   pointer-events: none;
 }
@@ -392,7 +379,7 @@ onUnmounted(() => {
 .rail-pulse {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.7) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.72) 50%, transparent 100%);
   transform: translateX(-100%);
   animation: rail-flow 2.4s linear infinite;
 }
@@ -402,7 +389,7 @@ onUnmounted(() => {
   z-index: 1;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--stage-gap);
 }
 
 .stage-node {
@@ -412,22 +399,25 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   border: 0;
+  border-radius: 10px;
   background: transparent;
-  padding: 0 4px 6px;
+  padding: var(--node-pad-top) 6px 10px;
   cursor: pointer;
   text-align: center;
   color: var(--vp-c-text-2);
 }
 
 .node-step {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--step-size);
+  height: var(--step-size);
   border-radius: 999px;
   border: 1.5px solid var(--vp-c-border);
   background: var(--vp-c-bg);
+  box-shadow: 0 0 0 5px var(--vp-c-bg-soft);
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
   font-weight: 600;
@@ -445,18 +435,22 @@ onUnmounted(() => {
   color: var(--vp-c-brand-1);
 }
 
+/* Fully opaque fill so the rail behind never bleeds through step numbers. */
 .stage-node.completed .node-step {
   border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-soft);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 12%, var(--vp-c-bg));
   color: var(--vp-c-brand-1);
+  box-shadow: 0 0 0 5px var(--vp-c-bg-soft);
 }
 
 .stage-node.active .node-step {
   border-color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-1);
   color: var(--vp-c-bg);
-  box-shadow: 0 0 0 4px var(--vp-c-brand-soft);
-  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 4px var(--vp-c-bg-soft),
+    0 0 0 8px color-mix(in srgb, var(--vp-c-brand-1) 22%, transparent);
+  transform: scale(1.04);
 }
 
 .node-meta {
@@ -493,23 +487,63 @@ onUnmounted(() => {
 }
 
 .detail-body {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
 }
 
 .detail-main {
-  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
   min-width: 0;
 }
 
-.detail-summary {
-  margin: 0 0 10px;
-  font-size: 14px;
-  line-height: 1.65;
+.detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stage-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.detail-stage-title {
+  font-size: 15px;
+  font-weight: 600;
   color: var(--vp-c-text-1);
+}
+
+.detail-stage-step {
+  font-family: var(--vp-font-family-mono);
+  font-size: 11.5px;
+  color: var(--vp-c-text-3);
+}
+
+.detail-summary {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+
+.detail-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
 }
 
 .artifact-list {
@@ -528,28 +562,59 @@ onUnmounted(() => {
   border: 1px solid var(--vp-c-divider);
   background: var(--vp-c-bg-soft);
   font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 11.5px;
+  line-height: 1.45;
   color: var(--vp-c-text-2);
+}
+
+.logo-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.logo-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border-radius: 6px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg-soft);
+  color: var(--logo-color, var(--vp-c-text-2));
+}
+
+:global(.dark) .logo-chip {
+  color: color-mix(in srgb, var(--logo-color, var(--vp-c-text-2)) 80%, white);
+}
+
+.logo-glyph {
+  font-size: 13px;
 }
 
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  gap: 8px;
+  margin-top: 2px;
 }
 
 .action-primary,
 .action-secondary {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   border-radius: 7px;
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
-  padding: 9px 14px;
+  padding: 8px 13px;
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -567,6 +632,7 @@ onUnmounted(() => {
 .action-primary:hover {
   border-color: var(--vp-c-brand-1);
   background: color-mix(in srgb, var(--vp-c-brand-1) 18%, transparent);
+  color: var(--vp-c-brand-1);
 }
 
 .action-secondary {
@@ -578,6 +644,10 @@ onUnmounted(() => {
 .action-secondary:hover {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
+}
+
+.detail-visual {
+  width: 100%;
 }
 
 .stage-fade-enter-active,
@@ -620,7 +690,14 @@ onUnmounted(() => {
   }
 }
 
-@container (max-width: 640px) {
+@container (max-width: 559px) {
+  .detail-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@container (max-width: 499px) {
   .rail {
     display: none;
   }
@@ -644,15 +721,17 @@ onUnmounted(() => {
     background: var(--vp-c-brand-soft);
   }
 
-  .stage-node.active .node-step {
-    box-shadow: none;
-    transform: none;
-  }
-
-  .node-step {
+  .stage-node.completed .node-step,
+  .stage-node .node-step {
     width: 28px;
     height: 28px;
     flex-shrink: 0;
+    box-shadow: none;
+  }
+
+  .stage-node.active .node-step {
+    box-shadow: none;
+    transform: none;
   }
 
   .detail-actions {

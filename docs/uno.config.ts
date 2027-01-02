@@ -6,6 +6,7 @@ import {
   transformerDirectives,
   transformerVariantGroup,
 } from 'unocss'
+import { resourceIconSafelist } from './.vitepress/theme/data/resources'
 
 export default defineConfig({
   shortcuts: [
@@ -24,5 +25,5 @@ export default defineConfig({
     transformerDirectives(),
     transformerVariantGroup(),
   ],
-  safelist: [],
+  safelist: resourceIconSafelist,
 })
