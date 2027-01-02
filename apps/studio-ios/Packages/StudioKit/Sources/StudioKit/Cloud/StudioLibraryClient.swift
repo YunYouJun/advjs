@@ -45,6 +45,14 @@ public final class StudioLibraryClient: CloudAssetsService, Sendable {
     private let auth: YunleAuthClient
 
     public var isLocal: Bool { origin != Self.apiOrigin }
+    public var authConfig: YunleAuthConfig { auth.config }
+    public var accountClient: YunleAccountClient {
+        YunleAccountClient(
+            config: auth.config,
+            platformAPIOrigin: origin.absoluteString,
+            transport: { request in try await EphemeralURLTransport.shared.send(request) }
+        )
+    }
     private static let apiOrigin = URL(string: "https://api.yunle.fun")!
 
     public static func production(ephemeral: Bool = false) -> StudioLibraryClient {
@@ -87,7 +95,11 @@ public final class StudioLibraryClient: CloudAssetsService, Sendable {
 
     private func profile(_ snapshot: AuthSnapshot) throws -> AccountProfile {
         guard snapshot.status == .authenticated, let uid = snapshot.uid else { throw IdentityError.sessionExpired }
-        return AccountProfile(uid: uid, displayName: snapshot.displayName ?? uid)
+        return AccountProfile(
+            uid: uid,
+            displayName: snapshot.displayName ?? uid,
+            avatarURL: snapshot.avatarURL.flatMap(URL.init(string:))
+        )
     }
 
     static func resolveRestoreState(
@@ -100,7 +112,11 @@ public final class StudioLibraryClient: CloudAssetsService, Sendable {
         guard snapshot.status == .authenticated, let uid = snapshot.uid else {
             return .signedOut
         }
-        let cachedProfile = AccountProfile(uid: uid, displayName: snapshot.displayName ?? uid)
+        let cachedProfile = AccountProfile(
+            uid: uid,
+            displayName: snapshot.displayName ?? uid,
+            avatarURL: snapshot.avatarURL.flatMap(URL.init(string:))
+        )
         do {
             try await healthCheck()
             return .signedIn(cachedProfile)
@@ -136,18 +152,21 @@ public final class StudioLibraryClient: CloudAssetsService, Sendable {
 
     #if os(iOS)
     @MainActor
-    public func signIn() async throws -> AccountProfile {
+    public func signIn(switchAccount: Bool = false) async throws -> AccountProfile {
         guard let anchor = YunleWebAuthSession.defaultPresentationAnchor() else { throw StudioLibraryError.unavailable }
         let browser = YunleWebAuthSession()
-        return try await signIn { request in
+        return try await signIn(mode: switchAccount ? .switchAccount : .standard) { request in
             try await browser.authenticate(request: request, anchor: anchor, prefersEphemeralSession: true)
         }
     }
     #endif
 
     @MainActor
-    func signIn(authorize: (PendingSignInRequest) async throws -> URL) async throws -> AccountProfile {
-        let request = try await auth.beginSignIn()
+    func signIn(
+        mode: AuthSignInMode = .standard,
+        authorize: (PendingSignInRequest) async throws -> URL
+    ) async throws -> AccountProfile {
+        let request = try await auth.beginSignIn(mode: mode)
         do {
             let callback = try await authorize(request)
             let result = await auth.completeCallback(url: callback, attemptID: request.attemptID)
