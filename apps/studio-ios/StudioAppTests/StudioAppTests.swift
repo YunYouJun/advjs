@@ -204,4 +204,14 @@ struct StudioAppTests {
         let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
         #expect(seconds < 1.5, "50-chapter open took \(seconds)s")
     }
+
+    @Test("StudioAlert maps StudioLibraryError to readable localized copy")
+    func studioLibraryErrorAlertCopy() {
+        for error in [StudioLibraryError.conflict, .invalidSource, .quota, .integrity, .unavailable] {
+            let message = StudioAlert.describe(error)
+            #expect(!message.isEmpty)
+            #expect(!message.contains("StudioLibraryError"))
+            #expect(message == error.errorDescription)
+        }
+    }
 }

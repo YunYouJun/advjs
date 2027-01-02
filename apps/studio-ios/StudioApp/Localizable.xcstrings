@@ -1523,6 +1523,16 @@
         }
       }
     },
+    "Cloud storage is temporarily unavailable. Check your connection and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云存储暂时不可用，请检查网络连接后重试。"
+          }
+        }
+      }
+    },
     "Cloud upload failed: %@": {
       "localizations": {
         "zh-Hans": {
@@ -7083,6 +7093,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法为此项目准备试玩。"
+          }
+        }
+      }
+    },
+    "The file could not be verified. Please try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件校验失败，请重试。"
+          }
+        }
+      }
+    },
+    "The file path or content is invalid.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件路径或内容无效。"
+          }
+        }
+      }
+    },
+    "The item changed in the cloud. Refresh and check the latest version.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端内容已更新，请刷新并确认最新版本。"
           }
         }
       }
