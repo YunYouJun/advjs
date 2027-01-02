@@ -41,6 +41,7 @@
 
 ## 运行时、控件、诊断与首页 AI
 
+- [NVL 模式与长文本阅读表现层验收报告](./2027-01-02-nvl-and-long-text-presentation)：记录 `syntax: 2`、`stage.reading`、`AdvNvlBox` 与跨宿主验证结果及 1,000 检查点实测数据。
 - [AdvScript 解析器与章节缓存验证](./2026-12-30-markdown-parser-evaluation#p0)记录换行规范化、源码映射、编辑性能和旧存档迁移结果。
 - [《仓鼠》游戏界面与角色验收](./hamster-stage)记录多尺寸画面、图片下载量、剧情分支和存档验证。
 - [《仓鼠》存档历史去重验收](./runtime-checkpoint-history)：对应 #150，验证 v3 检查点历史前缀共享与存档体积缩减。

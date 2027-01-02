@@ -9,6 +9,7 @@
 
 ## 运行时、跨平台与音频
 
+- [NVL 模式与长文本阅读表现层技术规格](./2027-01-02-nvl-and-long-text-presentation)（已实现，[报告](/reports/2027-01-02-nvl-and-long-text-presentation)）：`syntax: 2`／`v3` 门禁、NVL 章节元数据与地址引用状态、可逆行内富文本、表面预设与跨宿主契约。
 - [跨平台游戏设置](./2026-12-23-player-settings)（第一至三阶段已实现）：Web 游戏客户端与 Studio iOS 离线播放器的统一设置协议。
 - [统一运行时与扩展体系](./2026-07-16-unified-runtime-design)（已实现）：纯数据 `RuntimeProgram`、`Snapshot`、确定性执行与插件活动协议。
 - [多轨音频与 AI 配音系统](./2026-08-12-audio-system-design)（分阶段实施中）：运行时与两端音频管理、版本化音色设计及 COS 发布链路已实现，部署验收单独记录。
