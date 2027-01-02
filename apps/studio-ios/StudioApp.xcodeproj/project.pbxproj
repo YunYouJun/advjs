@@ -9,6 +9,10 @@
 /* Begin PBXBuildFile section */
 		46D550C38B0F000B9D0A5A2F /* StudioKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7986DEE246C11A7BA8D82A32 /* StudioKit */; };
 		528E1AD178E9FCA00022C564 /* StudioUI in Frameworks */ = {isa = PBXBuildFile; productRef = 968EBAE10C394DF2090CAD7E /* StudioUI */; };
+		C1D2E3F405162738495A6B01 /* YunleAccountUI in Frameworks */ = {isa = PBXBuildFile; productRef = B1C2D3E4F5061728394A5B01 /* YunleAccountUI */; };
+		C1D2E3F405162738495A6B02 /* YunleSupportUI in Frameworks */ = {isa = PBXBuildFile; productRef = B1C2D3E4F5061728394A5B02 /* YunleSupportUI */; };
+		C1D2E3F405162738495A6B03 /* YunleFeedback in Frameworks */ = {isa = PBXBuildFile; productRef = B1C2D3E4F5061728394A5B03 /* YunleFeedback */; };
+		C1D2E3F405162738495A6B04 /* YunleDiagnostics in Frameworks */ = {isa = PBXBuildFile; productRef = B1C2D3E4F5061728394A5B04 /* YunleDiagnostics */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -48,6 +52,10 @@
 			files = (
 				46D550C38B0F000B9D0A5A2F /* StudioKit in Frameworks */,
 				528E1AD178E9FCA00022C564 /* StudioUI in Frameworks */,
+				C1D2E3F405162738495A6B01 /* YunleAccountUI in Frameworks */,
+				C1D2E3F405162738495A6B02 /* YunleSupportUI in Frameworks */,
+				C1D2E3F405162738495A6B03 /* YunleFeedback in Frameworks */,
+				C1D2E3F405162738495A6B04 /* YunleDiagnostics in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -122,6 +130,10 @@
 			packageProductDependencies = (
 				7986DEE246C11A7BA8D82A32 /* StudioKit */,
 				968EBAE10C394DF2090CAD7E /* StudioUI */,
+				B1C2D3E4F5061728394A5B01 /* YunleAccountUI */,
+				B1C2D3E4F5061728394A5B02 /* YunleSupportUI */,
+				B1C2D3E4F5061728394A5B03 /* YunleFeedback */,
+				B1C2D3E4F5061728394A5B04 /* YunleDiagnostics */,
 			);
 			productName = StudioApp;
 			productReference = CB049E85AB438414BFAEC2C8 /* StudioApp.app */;
@@ -212,6 +224,7 @@
 			packageReferences = (
 				A107933441A65E537910582E /* XCLocalSwiftPackageReference "Packages/StudioKit" */,
 				99972D91BC90E8B8798EF593 /* XCLocalSwiftPackageReference "Packages/StudioUI" */,
+				A2B3C4D5E6F708192A3B4C5D /* XCRemoteSwiftPackageReference "ylf" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 91A2D638FDC835EBB04CE001 /* Products */;
@@ -552,6 +565,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		A2B3C4D5E6F708192A3B4C5D /* XCRemoteSwiftPackageReference "ylf" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/YunLeFun/ylf.git";
+			requirement = {
+				kind = revision;
+				revision = 976787788ed6f3be4a51897e9bfd5ff98654d3bc;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		7986DEE246C11A7BA8D82A32 /* StudioKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -560,6 +584,26 @@
 		968EBAE10C394DF2090CAD7E /* StudioUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = StudioUI;
+		};
+		B1C2D3E4F5061728394A5B01 /* YunleAccountUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A2B3C4D5E6F708192A3B4C5D /* XCRemoteSwiftPackageReference "ylf" */;
+			productName = YunleAccountUI;
+		};
+		B1C2D3E4F5061728394A5B02 /* YunleSupportUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A2B3C4D5E6F708192A3B4C5D /* XCRemoteSwiftPackageReference "ylf" */;
+			productName = YunleSupportUI;
+		};
+		B1C2D3E4F5061728394A5B03 /* YunleFeedback */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A2B3C4D5E6F708192A3B4C5D /* XCRemoteSwiftPackageReference "ylf" */;
+			productName = YunleFeedback;
+		};
+		B1C2D3E4F5061728394A5B04 /* YunleDiagnostics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A2B3C4D5E6F708192A3B4C5D /* XCRemoteSwiftPackageReference "ylf" */;
+			productName = YunleDiagnostics;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

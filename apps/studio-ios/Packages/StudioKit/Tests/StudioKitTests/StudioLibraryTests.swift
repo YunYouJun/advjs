@@ -278,11 +278,21 @@ struct StudioLibraryTests {
         }
         #expect(reauth == .expired(IdentityError.sessionExpired.errorDescription))
 
-        let authenticated = AuthSnapshot(status: .authenticated, uid: "u1", sessionID: "s1", displayName: "Author")
+        let authenticated = AuthSnapshot(
+            status: .authenticated,
+            uid: "u1",
+            sessionID: "s1",
+            displayName: "Author",
+            avatarURL: "https://cdn.example.com/a.png"
+        )
         let offline = try await StudioLibraryClient.resolveRestoreState(snapshot: authenticated) { @Sendable in
             throw URLError(.notConnectedToInternet)
         }
-        #expect(offline == .signedIn(AccountProfile(uid: "u1", displayName: "Author")))
+        #expect(offline == .signedIn(AccountProfile(
+            uid: "u1",
+            displayName: "Author",
+            avatarURL: URL(string: "https://cdn.example.com/a.png")
+        )))
 
         let expired = try await StudioLibraryClient.resolveRestoreState(snapshot: authenticated) { @Sendable in
             throw IdentityError.sessionExpired

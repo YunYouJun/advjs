@@ -4,6 +4,7 @@ import Observation
 import os
 import StudioKit
 import UIKit
+import YunleAuth
 
 private let accountAuthLog = Logger(subsystem: "org.advjs.studio", category: "auth")
 
@@ -121,6 +122,10 @@ final class AccountController: AgentAccountContext {
         profile?.uid
     }
 
+    var accountClient: YunleAccountClient? {
+        studioLibrary?.accountClient
+    }
+
     var applicationID: String {
         account.configuration.aiApplicationID
     }
@@ -159,22 +164,22 @@ final class AccountController: AgentAccountContext {
         return try await account.restoreSession()
     }
 
-    private func authenticate() async throws -> AccountProfile {
-        if let studioLibrary { return try await studioLibrary.signIn() }
+    private func authenticate(switchAccount: Bool) async throws -> AccountProfile {
+        if let studioLibrary { return try await studioLibrary.signIn(switchAccount: switchAccount) }
         let transaction = try await account.beginSignIn()
         let callbackURL = try await webAuth.authenticate(transaction)
         accountAuthLog.info("sso.web_auth.callback")
         return try await account.completeSignIn(callbackURL: callbackURL, transaction: transaction)
     }
 
-    func signIn() async throws {
+    func signIn(switchAccount: Bool = false) async throws {
         guard state != .signingIn else { return }
         let previousUID = profile?.uid
         accountGeneration += 1
         let startGeneration = accountGeneration
         state = .signingIn
         do {
-            let profile = try await authenticate()
+            let profile = try await authenticate(switchAccount: switchAccount)
             guard startGeneration == accountGeneration else { return }
             state = .signedIn(profile)
             if previousUID != profile.uid {
