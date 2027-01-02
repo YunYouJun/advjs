@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+  <title id="title">如果电话亭与试卷网格背景</title>
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#e4dac2" stroke-width="1.5" />
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="#faf6ec" />
+  <rect width="1600" height="900" fill="url(#grid)" />
+
+  <!-- Binding margin line on left -->
+  <line x1="112" y1="0" x2="112" y2="900" stroke="#b91c1c" stroke-width="3" stroke-dasharray="14 10" opacity="0.6" />
+  <g fill="#b91c1c" font-family="Songti SC, serif" font-size="22" opacity="0.65">
+    <text x="68" y="180" transform="rotate(-90 68 180)">密封线内不要答题</text>
+    <text x="68" y="540" transform="rotate(-90 68 540)">密封线内不要答题</text>
+    <text x="68" y="840" transform="rotate(-90 68 840)">准考证号：2027-0102</text>
+  </g>
+
+  <!-- Subtle distant street sketch -->
+  <path d="M112 690 L1600 690" stroke="#475569" stroke-width="4" />
+  <path d="M180 690 L180 440 L370 440 L370 690 M1190 690 L1190 400 L1460 400 L1460 690" fill="#f1e9d8" stroke="#64748b" stroke-width="3" opacity="0.7" />
+  <g fill="none" stroke="#64748b" stroke-width="2" opacity="0.45">
+    <rect x="215" y="485" width="44" height="58" /><rect x="285" y="485" width="44" height="58" />
+    <rect x="1240" y="445" width="52" height="66" /><rect x="1340" y="445" width="52" height="66" />
+  </g>
+
+  <!-- Red "What-If Phone Booth" -->
+  <g transform="translate(650 110)">
+    <!-- Soft shadow -->
+    <ellipse cx="150" cy="602" rx="168" ry="26" fill="#1e2430" opacity="0.1" />
+    <!-- Booth roof -->
+    <path d="M12 72 Q150 -6 288 72 Z" fill="#dc2626" stroke="#1e2430" stroke-width="6" stroke-linejoin="round" />
+    <rect x="24" y="72" width="252" height="56" rx="4" fill="#fffdf7" stroke="#1e2430" stroke-width="5" />
+    <text x="150" y="110" text-anchor="middle" font-family="Songti SC, serif" font-size="30" font-weight="700" fill="#b91c1c">如果电话亭</text>
+    <!-- Booth frame -->
+    <rect x="28" y="128" width="244" height="466" fill="#fee2e2" stroke="#1e2430" stroke-width="6" />
+    <!-- Glass panes -->
+    <rect x="48" y="152" width="204" height="312" fill="#e0f2fe" stroke="#1e2430" stroke-width="4" />
+    <line x1="150" y1="152" x2="150" y2="464" stroke="#b91c1c" stroke-width="5" />
+    <line x1="48" y1="256" x2="252" y2="256" stroke="#b91c1c" stroke-width="5" />
+    <line x1="48" y1="360" x2="252" y2="360" stroke="#b91c1c" stroke-width="5" />
+    <!-- Phone silhouette inside -->
+    <rect x="118" y="294" width="64" height="72" rx="8" fill="#1e2430" opacity="0.65" />
+    <path d="M112 292 Q150 264 188 292" fill="none" stroke="#1e2430" stroke-width="8" stroke-linecap="round" opacity="0.7" />
+    <!-- Lower red panel -->
+    <rect x="48" y="484" width="204" height="90" fill="#b91c1c" stroke="#1e2430" stroke-width="4" />
+    <text x="150" y="538" text-anchor="middle" font-family="monospace" font-size="24" font-weight="700" fill="#fffdf7">IF-2027</text>
+  </g>
+
+  <!-- Floating formulas & red stamp -->
+  <g font-family="Songti SC, serif" fill="#1e2430" opacity="0.28" font-size="38">
+    <text x="310" y="230" transform="rotate(-12 310 230)">∫ f(x)dx = ?</text>
+    <text x="1080" y="210" transform="rotate(9 1080 210)">Δ = b² - 4ac</text>
+    <text x="1130" y="560" transform="rotate(-7 1130 560)">解：设全世界都是做题王</text>
+    <text x="270" y="590" transform="rotate(6 270 590)">∵ ∀x ∈ 人类</text>
+  </g>
+
+  <!-- Classified red seal -->
+  <g transform="translate(1260 120) rotate(12)">
+    <rect x="-150" y="-38" width="300" height="76" rx="8" fill="none" stroke="#b91c1c" stroke-width="6" opacity="0.82" />
+    <rect x="-140" y="-28" width="280" height="56" rx="4" fill="none" stroke="#b91c1c" stroke-width="2" opacity="0.82" />
+    <text x="0" y="12" text-anchor="middle" font-family="Songti SC, serif" font-size="34" font-weight="700" fill="#b91c1c" opacity="0.86">绝密 ★ 启用前</text>
+  </g>
+</svg>

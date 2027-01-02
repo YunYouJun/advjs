@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 2,
+  "id": "exam-world",
+  "defaultProfile": "local",
+  "profiles": {
+    "local": {
+      "provider": "project",
+      "root": "public"
+    }
+  },
+  "bundles": [
+    {
+      "id": "audio"
+    }
+  ],
+  "assets": [
+    {
+      "id": "bgm/exam-hall",
+      "kind": "bgm",
+      "type": "audio",
+      "bundle": "audio",
+      "title": "紧张考场节拍",
+      "path": "audio/bgm/exam-hall.mp3",
+      "objectKey": "audio/bgm/exam-hall.mp3",
+      "sha256": "18c336af246e80e58c538044a98dfda261839c6e6fe3e00f4d7e0ac652f0aadd",
+      "bytes": 128566,
+      "duration": 16,
+      "loop": true,
+      "mimeType": "audio/mpeg",
+      "license": "CC0-1.0",
+      "source": {
+        "type": "generated",
+        "model": "deterministic-pcm-synth",
+        "promptVersion": "exam-world-audio-v1",
+        "createdAt": "2027-01-03"
+      }
+    },
+    {
+      "id": "bgm/sunset-escape",
+      "kind": "bgm",
+      "type": "audio",
+      "bundle": "audio",
+      "title": "夕阳翻墙旋律",
+      "path": "audio/bgm/sunset-escape.mp3",
+      "objectKey": "audio/bgm/sunset-escape.mp3",
+      "sha256": "00cb4255f9fff3181d09018677aba12a551ccad34b394f2c25d41a4568e597c9",
+      "bytes": 128566,
+      "duration": 16,
+      "loop": true,
+      "mimeType": "audio/mpeg",
+      "license": "CC0-1.0",
+      "source": {
+        "type": "generated",
+        "model": "deterministic-pcm-synth",
+        "promptVersion": "exam-world-audio-v1",
+        "createdAt": "2027-01-03"
+      }
+    },
+    {
+      "id": "sfx/school-bell",
+      "kind": "sfx",
+      "type": "audio",
+      "bundle": "audio",
+      "title": "上下课钟声",
+      "path": "audio/sfx/school-bell.mp3",
+      "objectKey": "audio/sfx/school-bell.mp3",
+      "sha256": "e69a94c0794b5bd0f47dbc43aecb4ba61d283eff51b54fcb8457878b03f9c9b7",
+      "bytes": 24809,
+      "duration": 2,
+      "loop": false,
+      "mimeType": "audio/mpeg",
+      "license": "CC0-1.0",
+      "source": {
+        "type": "generated",
+        "model": "deterministic-pcm-synth",
+        "promptVersion": "exam-world-audio-v1",
+        "createdAt": "2027-01-03"
+      }
+    },
+    {
+      "id": "sfx/red-stamp",
+      "kind": "sfx",
+      "type": "audio",
+      "bundle": "audio",
+      "title": "红笔零分盖章",
+      "path": "audio/sfx/red-stamp.mp3",
+      "objectKey": "audio/sfx/red-stamp.mp3",
+      "sha256": "afa00114bbb6052c36e712e6c6d4bc4e807aa2044456245cf4d007e245f3df39",
+      "bytes": 8508,
+      "duration": 0.65,
+      "loop": false,
+      "mimeType": "audio/mpeg",
+      "license": "CC0-1.0",
+      "source": {
+        "type": "generated",
+        "model": "deterministic-pcm-synth",
+        "promptVersion": "exam-world-audio-v1",
+        "createdAt": "2027-01-03"
+      }
+    },
+    {
+      "id": "sfx/page-flip",
+      "kind": "sfx",
+      "type": "audio",
+      "bundle": "audio",
+      "title": "试卷翻页声",
+      "path": "audio/sfx/page-flip.mp3",
+      "objectKey": "audio/sfx/page-flip.mp3",
+      "sha256": "89faebbce684de1ae7f070984c1a1b88182a0680d61330fdc988559b92b0b739",
+      "bytes": 5060,
+      "duration": 0.35,
+      "loop": false,
+      "mimeType": "audio/mpeg",
+      "license": "CC0-1.0",
+      "source": {
+        "type": "generated",
+        "model": "deterministic-pcm-synth",
+        "promptVersion": "exam-world-audio-v1",
+        "createdAt": "2027-01-03"
+      }
+    },
+    {
+      "id": "sfx/shock-sting",
+      "kind": "sfx",
+      "type": "audio",
+      "bundle": "audio",
+      "title": "震惊名场面",
+      "path": "audio/sfx/shock-sting.mp3",
+      "objectKey": "audio/sfx/shock-sting.mp3",
+      "sha256": "534f57a3f1f78f665c5af292d2c50e155c306bdea1c14d2e80ac7055cd9955e9",
+      "bytes": 11643,
+      "duration": 0.9,
+      "loop": false,
+      "mimeType": "audio/mpeg",
+      "license": "CC0-1.0",
+      "source": {
+        "type": "generated",
+        "model": "deterministic-pcm-synth",
+        "promptVersion": "exam-world-audio-v1",
+        "createdAt": "2027-01-03"
+      }
+    },
+    {
+      "id": "sfx/cheer-ding",
+      "kind": "sfx",
+      "type": "audio",
+      "bundle": "audio",
+      "title": "满分叮咚",
+      "path": "audio/sfx/cheer-ding.mp3",
+      "objectKey": "audio/sfx/cheer-ding.mp3",
+      "sha256": "12507cdb334cdfc9cd091f14d786be02bd2d1d25430146d7ec76b7c4f18ac4c3",
+      "bytes": 9762,
+      "duration": 0.75,
+      "loop": false,
+      "mimeType": "audio/mpeg",
+      "license": "CC0-1.0",
+      "source": {
+        "type": "generated",
+        "model": "deterministic-pcm-synth",
+        "promptVersion": "exam-world-audio-v1",
+        "createdAt": "2027-01-03"
+      }
+    }
+  ]
+}

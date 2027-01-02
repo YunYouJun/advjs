@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+  <title id="title">教室黑板考场背景</title>
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#e4dac2" stroke-width="1.5" />
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="#faf6ec" />
+  <rect width="1600" height="900" fill="url(#grid)" />
+
+  <!-- Binding line -->
+  <line x1="112" y1="0" x2="112" y2="900" stroke="#b91c1c" stroke-width="3" stroke-dasharray="14 10" opacity="0.6" />
+
+  <!-- Windows on right -->
+  <g transform="translate(1240 120)">
+    <rect width="260" height="390" rx="8" fill="#dbeafe" stroke="#1e2430" stroke-width="6" />
+    <line x1="130" y1="0" x2="130" y2="390" stroke="#1e2430" stroke-width="6" />
+    <line x1="0" y1="195" x2="260" y2="195" stroke="#1e2430" stroke-width="6" />
+    <!-- Cute cloud drifting outside -->
+    <path d="M40 120 Q56 88 92 98 Q116 74 150 96 Q180 96 184 124 Q194 146 168 152 L54 152 Q26 146 40 120 Z" fill="#ffffff" opacity="0.92" />
+  </g>
+
+  <!-- Giant Blackboard -->
+  <rect x="210" y="130" width="940" height="400" rx="8" fill="#234237" stroke="#7c4a2d" stroke-width="14" />
+  <rect x="226" y="146" width="908" height="368" fill="none" stroke="#fef3c7" stroke-width="2" opacity="0.35" />
+
+  <!-- Chalk writings -->
+  <g font-family="Songti SC, serif" fill="#fffdf7">
+    <text x="680" y="218" text-anchor="middle" font-size="44" font-weight="700">距人生统一大考还有 0 天</text>
+    <line x1="310" y1="248" x2="1050" y2="248" stroke="#fef3c7" stroke-width="2" stroke-dasharray="10 8" opacity="0.6" />
+    <text x="290" y="318" font-size="34" fill="#fca5a5">★ 铁律：答题卡开头必写「解：」</text>
+    <text x="290" y="382" font-size="28" opacity="0.85">压轴题：已知小云在看云发呆，求最短解法</text>
+    <text x="290" y="446" font-size="26" fill="#bfdbfe" opacity="0.82">tip: 解法越简单，可能越容易让人懂？</text>
+  </g>
+
+  <!-- Banner above blackboard -->
+  <rect x="430" y="54" width="500" height="54" rx="4" fill="#b91c1c" stroke="#1e2430" stroke-width="4" />
+  <text x="680" y="92" text-anchor="middle" font-family="Songti SC, serif" font-size="30" font-weight="700" fill="#fffdf7">提高一分 · 干掉千人</text>
+
+  <!-- Desks foreground -->
+  <g transform="translate(0 600)">
+    <rect x="160" y="40" width="420" height="24" rx="4" fill="#e5d5b5" stroke="#1e2430" stroke-width="5" />
+    <rect x="196" y="64" width="348" height="236" fill="#f1e9d8" stroke="#1e2430" stroke-width="4" />
+    <!-- Stack of test papers -->
+    <rect x="240" y="-20" width="170" height="60" rx="2" fill="#fffdf7" stroke="#1e2430" stroke-width="4" />
+    <line x1="240" y1="-2" x2="410" y2="-2" stroke="#cbd5e1" stroke-width="3" />
+    <line x1="240" y1="16" x2="410" y2="16" stroke="#cbd5e1" stroke-width="3" />
+
+    <rect x="980" y="40" width="420" height="24" rx="4" fill="#e5d5b5" stroke="#1e2430" stroke-width="5" />
+    <rect x="1016" y="64" width="348" height="236" fill="#f1e9d8" stroke="#1e2430" stroke-width="4" />
+  </g>
+</svg>

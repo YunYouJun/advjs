@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-labelledby="title">
+  <title id="title">卷王同桌眼镜反光爆种立绘</title>
+  <defs>
+    <filter id="glare-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="4" dy="6" stdDeviation="4" flood-color="#1d4ed8" flood-opacity="0.22" />
+    </filter>
+  </defs>
+  <g filter="url(#glare-shadow)" font-family="Songti SC, serif">
+    <!-- Dramatic aura formulas -->
+    <g fill="#1d4ed8" opacity="0.65" font-weight="700">
+      <text x="48" y="160" font-size="44" transform="rotate(-14 48 160)">∫</text>
+      <text x="498" y="150" font-size="42" transform="rotate(12 498 150)">∮</text>
+      <text x="58" y="340" font-size="34" transform="rotate(-6 58 340)">∇²</text>
+      <text x="478" y="318" font-size="34" transform="rotate(8 478 318)">lim</text>
+    </g>
+    <text x="300" y="66" text-anchor="middle" font-size="32" font-weight="800" fill="#1d4ed8">三行拉格朗日 · 秒杀！</text>
+
+    <!-- Uniform body -->
+    <path d="M164 396 Q134 430 116 620 L130 885 L470 885 L484 620 Q466 430 436 396 L370 364 L230 364 Z" fill="#f8fafc" stroke="#1e2430" stroke-width="6" stroke-linejoin="round" />
+    <path d="M164 396 Q136 450 120 620 L192 628 L208 468 Z" fill="#dbeafe" stroke="#1e2430" stroke-width="5" stroke-linejoin="round" />
+    <path d="M436 396 Q464 450 480 620 L408 628 L392 468 Z" fill="#dbeafe" stroke="#1e2430" stroke-width="5" stroke-linejoin="round" />
+    <path d="M230 364 L300 442 L370 364" fill="#e2e8f0" stroke="#1e2430" stroke-width="5" />
+    <line x1="300" y1="442" x2="300" y2="885" stroke="#1e2430" stroke-width="4" />
+    <rect x="336" y="486" width="66" height="44" rx="4" fill="#fffdf7" stroke="#1d4ed8" stroke-width="3" />
+    <text x="369" y="514" text-anchor="middle" font-size="18" font-weight="800" fill="#1d4ed8">150分</text>
+
+    <!-- Neck & head -->
+    <rect x="268" y="318" width="64" height="62" rx="14" fill="#f6e7d3" stroke="#1e2430" stroke-width="5" />
+    <ellipse cx="300" cy="232" rx="92" ry="104" fill="#fff6ea" stroke="#1e2430" stroke-width="6" />
+    <ellipse cx="206" cy="242" rx="14" ry="22" fill="#fff6ea" stroke="#1e2430" stroke-width="5" />
+    <ellipse cx="394" cy="242" rx="14" ry="22" fill="#fff6ea" stroke="#1e2430" stroke-width="5" />
+    <path d="M208 214 Q212 122 300 116 Q388 122 392 214 Q366 168 300 166 Q234 168 208 214 Z" fill="#1e2430" stroke="#1e2430" stroke-width="4" />
+
+    <!-- Full blinding anime glasses glare -->
+    <rect x="220" y="210" width="68" height="46" rx="6" fill="#e0f2fe" stroke="#1e2430" stroke-width="7" />
+    <rect x="312" y="210" width="68" height="46" rx="6" fill="#e0f2fe" stroke="#1e2430" stroke-width="7" />
+    <line x1="288" y1="230" x2="312" y2="230" stroke="#1e2430" stroke-width="7" />
+    <!-- Giant white cross-star flares -->
+    <g fill="#ffffff" stroke="#1d4ed8" stroke-width="2">
+      <polygon points="254,174 262,224 312,232 262,240 254,290 246,240 196,232 246,224" />
+      <polygon points="346,184 352,224 392,232 352,240 346,280 340,240 300,232 340,224" />
+    </g>
+
+    <!-- Smug grin -->
+    <path d="M268 286 Q300 306 334 282" fill="none" stroke="#1e2430" stroke-width="5" stroke-linecap="round" />
+
+    <!-- Right hand holding up 3 fingers ("3 lines!") -->
+    <g transform="translate(426 488)">
+      <rect x="-18" y="-92" width="12" height="58" rx="6" fill="#fff6ea" stroke="#1e2430" stroke-width="4" />
+      <rect x="-2" y="-102" width="12" height="68" rx="6" fill="#fff6ea" stroke="#1e2430" stroke-width="4" />
+      <rect x="14" y="-88" width="12" height="54" rx="6" fill="#fff6ea" stroke="#1e2430" stroke-width="4" />
+      <circle cx="4" cy="-22" r="26" fill="#fff6ea" stroke="#1e2430" stroke-width="5" />
+    </g>
+
+    <!-- Left hand adjusting glasses edge -->
+    <rect x="166" y="458" width="160" height="206" rx="6" transform="rotate(-6 246 560)" fill="#fffdf7" stroke="#1e2430" stroke-width="5" />
+    <text x="246" y="546" text-anchor="middle" font-size="24" font-weight="800" fill="#1d4ed8" transform="rotate(-6 246 546)">满分范文</text>
+    <text x="246" y="588" text-anchor="middle" font-size="20" font-weight="700" fill="#b91c1c" transform="rotate(-6 246 588)">3 行证毕!</text>
+  </g>
+</svg>

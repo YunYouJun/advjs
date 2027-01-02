@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "buses": {
+    "master": {
+      "gain": 0.9
+    },
+    "music": {
+      "gain": 0.52
+    },
+    "sfx": {
+      "gain": 0.85
+    },
+    "ui": {
+      "gain": 0.7
+    }
+  }
+}

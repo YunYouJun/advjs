@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-labelledby="title">
+  <title id="title">答题卡考官立绘</title>
+  <defs>
+    <filter id="card-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="4" dy="6" stdDeviation="3" flood-color="#1e2430" flood-opacity="0.2" />
+    </filter>
+  </defs>
+  <g filter="url(#card-shadow)" font-family="Songti SC, serif">
+    <!-- Suit body -->
+    <path d="M160 400 L120 885 L480 885 L440 400 L360 366 L240 366 Z" fill="#1e2430" stroke="#0f172a" stroke-width="6" stroke-linejoin="round" />
+    <!-- White shirt & red tie -->
+    <polygon points="240,366 300,520 360,366" fill="#fffdf7" stroke="#1e2430" stroke-width="4" />
+    <polygon points="288,392 312,392 320,515 300,545 280,515" fill="#b91c1c" stroke="#1e2430" stroke-width="3" />
+    <!-- Red invigilator armband -->
+    <rect x="138" y="510" width="76" height="54" rx="4" transform="rotate(-6 176 537)" fill="#b91c1c" stroke="#fffdf7" stroke-width="3" />
+    <text x="176" y="544" text-anchor="middle" font-size="22" font-weight="700" fill="#fffdf7" transform="rotate(-6 176 537)">监考</text>
+
+    <!-- Optical answer sheet head -->
+    <rect x="192" y="96" width="216" height="276" rx="10" fill="#fffdf7" stroke="#1e2430" stroke-width="7" />
+    <!-- Timing marks on side -->
+    <g fill="#1e2430">
+      <rect x="204" y="114" width="12" height="8" />
+      <rect x="204" y="142" width="12" height="8" />
+      <rect x="204" y="170" width="12" height="8" />
+      <rect x="204" y="198" width="12" height="8" />
+      <rect x="204" y="226" width="12" height="8" />
+      <rect x="204" y="254" width="12" height="8" />
+      <rect x="204" y="282" width="12" height="8" />
+      <rect x="204" y="310" width="12" height="8" />
+    </g>
+    <!-- Header banner -->
+    <rect x="228" y="114" width="160" height="28" rx="3" fill="#b91c1c" />
+    <text x="308" y="135" text-anchor="middle" font-size="18" font-weight="700" fill="#fffdf7">2B 机读答题卡</text>
+
+    <!-- Bubbles as eyes -->
+    <g font-size="14" font-family="monospace" font-weight="700" text-anchor="middle">
+      <rect x="234" y="168" width="32" height="18" rx="2" fill="#1e2430" />
+      <rect x="272" y="168" width="32" height="18" rx="2" fill="none" stroke="#b91c1c" stroke-width="2" />
+      <rect x="310" y="168" width="32" height="18" rx="2" fill="none" stroke="#b91c1c" stroke-width="2" />
+      <rect x="348" y="168" width="32" height="18" rx="2" fill="#1e2430" />
+
+      <rect x="234" y="200" width="32" height="18" rx="2" fill="none" stroke="#b91c1c" stroke-width="2" />
+      <rect x="272" y="200" width="32" height="18" rx="2" fill="#1e2430" />
+      <rect x="310" y="200" width="32" height="18" rx="2" fill="#1e2430" />
+      <rect x="348" y="200" width="32" height="18" rx="2" fill="none" stroke="#b91c1c" stroke-width="2" />
+    </g>
+
+    <!-- Stern mouth made of unbubbled slots -->
+    <g stroke="#b91c1c" stroke-width="2.5">
+      <rect x="242" y="294" width="128" height="22" rx="3" fill="#fee2e2" />
+      <text x="306" y="311" text-anchor="middle" font-size="15" font-weight="700" fill="#b91c1c" stroke="none">缺漏“解：”</text>
+    </g>
+    <!-- Red stamp circle on cheek -->
+    <circle cx="352" cy="256" r="24" fill="none" stroke="#b91c1c" stroke-width="3" opacity="0.8" />
+    <text x="352" y="262" text-anchor="middle" font-size="16" font-weight="700" fill="#b91c1c" opacity="0.85">0分</text>
+
+    <!-- Right hand raising giant red X stamp -->
+    <g transform="translate(462 478) rotate(12)">
+      <rect x="-48" y="-110" width="96" height="96" rx="10" fill="#fffdf7" stroke="#b91c1c" stroke-width="6" />
+      <line x1="-26" y1="-88" x2="26" y2="-36" stroke="#b91c1c" stroke-width="10" stroke-linecap="round" />
+      <line x1="26" y1="-88" x2="-26" y2="-36" stroke="#b91c1c" stroke-width="10" stroke-linecap="round" />
+      <circle cx="0" cy="-6" r="24" fill="#fffdf7" stroke="#1e2430" stroke-width="5" />
+    </g>
+  </g>
+</svg>

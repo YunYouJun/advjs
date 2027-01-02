@@ -1,0 +1,118 @@
+[data-adv-ui='game'] {
+  .adv-game {
+    background: var(--adv-theme-paper, #faf6ec);
+    color: var(--adv-theme-ink, #1e2430);
+    font-family: var(--adv-font-serif, 'Songti SC', serif);
+  }
+
+  .adv-game::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 clamp(0.75rem, 3cqi, 2.2rem);
+    width: 0;
+    border-left: 2px dashed rgb(185 28 28 / 38%);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .adv-dialog-box {
+    border-top: 2px solid var(--adv-theme-ink, #1e2430);
+    box-shadow: 0 -6px 24px rgb(30 36 48 / 12%);
+  }
+
+  .dialog-name-wrap {
+    border-bottom: 2px solid var(--adv-theme-red, #b91c1c);
+    padding-bottom: 0.15em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .dialog-content,
+  .adv-dialog-reading {
+    color: var(--adv-theme-ink, #1e2430);
+    text-shadow: none;
+  }
+
+  .adv-game .adv-black {
+    background: linear-gradient(180deg, rgb(250 246 236 / 18%), rgb(250 246 236 / 92%) 56%, #faf6ec);
+    color: var(--adv-theme-ink, #1e2430);
+  }
+
+  .adv-game .adv-black .words-wrapper {
+    padding: 0.9rem 1.25rem;
+    border-left: 4px solid var(--adv-theme-red, #b91c1c);
+    background: rgb(255 253 247 / 90%);
+    box-shadow: 0 6px 20px rgb(30 36 48 / 10%);
+    color: var(--adv-theme-ink, #1e2430);
+    text-align: left;
+  }
+
+  .adv-choice {
+    background: linear-gradient(transparent 10%, rgb(250 246 236 / 82%) 62%, rgb(245 239 224 / 96%));
+  }
+
+  .adv-choice .adv-option {
+    border: 2px solid var(--adv-theme-ink, #1e2430);
+    border-radius: var(--adv-choice-radius, 4px);
+    background: var(--adv-choice-bg, #fffdf7);
+    color: var(--adv-choice-color, #1e2430);
+    box-shadow: 3px 3px 0 rgb(30 36 48 / 14%);
+    font-weight: 600;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      transform 120ms ease;
+  }
+
+  .adv-choice .adv-option:hover,
+  .adv-choice .adv-option:focus-visible {
+    border-color: var(--adv-theme-red, #b91c1c);
+    background: var(--adv-choice-hover-bg, #fee2e2);
+    color: var(--adv-theme-ink, #1e2430);
+  }
+
+  .adv-choice .adv-option:focus-visible {
+    outline: 2.5px solid var(--adv-theme-blue, #1d4ed8);
+    outline-offset: 2px;
+  }
+
+  .adv-achievement-toast .adv-achievement-toast__card {
+    border: 2px solid var(--adv-theme-red, #b91c1c);
+    border-radius: 4px;
+    background: #fffdf7;
+    color: var(--adv-theme-ink, #1e2430);
+    box-shadow: 0 8px 24px rgb(30 36 48 / 18%);
+  }
+
+  .exam-cast--xiaoyun {
+    filter: drop-shadow(0 6px 14px rgb(30 36 48 / 18%));
+  }
+
+  .exam-cast--xiaoyun-chibi {
+    max-height: 76%;
+    filter: drop-shadow(0 6px 12px rgb(30 36 48 / 18%));
+  }
+
+  .exam-cast--sketch {
+    max-height: 88%;
+  }
+
+  &.is-portrait-phone .adv-game::before {
+    display: none;
+  }
+
+  &.is-portrait-phone .adv-choice .adv-option {
+    width: calc(100% - 12px);
+    min-height: 48px;
+  }
+
+  &.is-short-stage:not(.is-portrait-phone) .adv-choice .adv-option {
+    padding-block: 0.45em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-adv-ui='game'] .adv-choice .adv-option {
+    transition: none;
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "title": "如果全世界都是做题王",
+  "description": "2027 年全国统一生活能力摸底测试（甲卷）——当全世界都陷入题海，戴着云朵发卡的转学生小云闯进了考场。",
+  "entryChapterId": "prologue",
+  "variables": {
+    "playCount": 0,
+    "unlockedEndings": [],
+    "unlockedAchievements": [],
+    "examScore": 60,
+    "syncScore": 0,
+    "rebelScore": 0,
+    "milkTeaOrder": "",
+    "solutionStyle": "",
+    "forgotJie": false,
+    "metaTakeover": false,
+    "ranAway": false,
+    "antiCheatPassed": false,
+    "antiCheatDodgeCount": 0,
+    "ending": ""
+  },
+  "progression": {
+    "id": "exam-world",
+    "version": 1,
+    "keys": [
+      "playCount",
+      "unlockedEndings",
+      "unlockedAchievements"
+    ]
+  },
+  "chapters": [
+    {
+      "id": "prologue",
+      "title": "绝密★启用前：如果电话亭",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "fountain",
+          "src": "/md/chapters/01-prologue.adv.md",
+          "order": 0
+        }
+      ]
+    },
+    {
+      "id": "milktea",
+      "title": "第一考场：饮品需求阅读理解",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "fountain",
+          "src": "/md/chapters/02-milktea.adv.md",
+          "order": 0
+        }
+      ]
+    },
+    {
+      "id": "simple-solution",
+      "title": "第二考场：解法变简单了",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "fountain",
+          "src": "/md/chapters/03-simple-solution.adv.md",
+          "order": 0
+        }
+      ]
+    },
+    {
+      "id": "run-away",
+      "title": "第三考场：跑吧，做题王",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "fountain",
+          "src": "/md/chapters/04-run-away.adv.md",
+          "order": 0
+        }
+      ]
+    },
+    {
+      "id": "meta-exam",
+      "title": "终审考场：引擎防作弊抽查",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "fountain",
+          "src": "/md/chapters/05-meta-exam.adv.md",
+          "order": 0
+        }
+      ]
+    }
+  ],
+  "endings": {
+    "key": "unlockedEndings",
+    "items": [
+      {
+        "id": "simple-solution",
+        "title": "解法变简单了",
+        "hint": "为了让她看懂，把炫技的拉格朗日换成了云朵和糖果。",
+        "description": "你放弃了 150 分的最短证明，换来她在草稿纸边笑出声。原来生活不是比谁写得更快，而是有人愿意把话讲慢一点。"
+      },
+      {
+        "id": "run-away",
+        "title": "跑吧，做题王",
+        "hint": "在夕阳矮墙边折起纸飞机，别被标准答案找到。",
+        "description": "卷子还在风里乱飞，但晚霞没有评分标准。你们翻出考场的那一刻，全世界第一次出现了题干之外的答案。"
+      },
+      {
+        "id": "forgot-jie",
+        "title": "痛失“解：”字",
+        "hint": "压轴大题过程满分，却栽在最古老的全国卷铁律上。",
+        "description": "考官的红叉砸破了草稿纸：结论再对，没写“解：”一律零分！痛失清北，只剩全场最惨烈的红字批注。"
+      },
+      {
+        "id": "new-examiner",
+        "title": "打不过就加入：新任出题人",
+        "hint": "抢过红笔，反向给全世界出题。",
+        "description": "你接管了考场广播和 ADV.JS 的 `.adv.md` 剧本。从今天起，所有不想做题的人，都可以自己写题干。"
+      },
+      {
+        "id": "top-scorer",
+        "title": "全国卷状元·但喝了一辈子白开水",
+        "hint": "严防死守标准答案，稳扎稳打考进人生终点。",
+        "description": "你拿下了毫无瑕疵的高分与绝密红印，只是奶茶店老板至今坚持：按题干推导，你最配常温白开水。"
+      }
+    ]
+  },
+  "achievements": {
+    "key": "unlockedAchievements",
+    "items": [
+      {
+        "id": "milk-tea-logic",
+        "title": "集合论点单大师",
+        "hint": "在第一考场坚持用集合论推导奶茶甜度。",
+        "description": "三分糖 ∩ 去冰 = 常温白开水，这就是应试脑的优雅代价。"
+      },
+      {
+        "id": "simple-proof",
+        "title": "因为这样她才能懂啊",
+        "hint": "在压轴题答题卡上选择「画云朵分糖果」。",
+        "description": "做题王第一次放弃炫技步骤，写出了带温度的证明。"
+      },
+      {
+        "id": "forgot-jie",
+        "title": "过程全对，未写“解：”扣 12 分",
+        "hint": "提交压轴题答题卡时忘记勾选书写「解：」。",
+        "description": "全国卷最经典的童年阴影，跨次元依旧致命。"
+      },
+      {
+        "id": "wall-jumper",
+        "title": "跑吧做题王，别被命运找到",
+        "hint": "在夕阳矮墙前选择陪小云翻墙逃跑。",
+        "description": "拒绝 800 字人生意义申论，奔向没有装订线的傍晚。"
+      },
+      {
+        "id": "meta-cheater",
+        "title": "疑似携带上个周目小抄",
+        "hint": "完成一周目后再次开考，并经过终审防作弊抽查。",
+        "description": "连跨周目进度都被监考系统盯上了，你到底背了多少卷子？"
+      }
+    ]
+  },
+  "musicRoom": {},
+  "requiredPlugins": {
+    "exam-world": "1.0.0"
+  }
+}

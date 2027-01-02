@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-labelledby="title">
+  <title id="title">考官暴怒砸零分印章立绘</title>
+  <defs>
+    <filter id="angry-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="4" dy="6" stdDeviation="4" flood-color="#7f1d1d" flood-opacity="0.32" />
+    </filter>
+  </defs>
+  <g filter="url(#angry-shadow)" font-family="Songti SC, serif">
+    <!-- Alarm burst lines -->
+    <g stroke="#dc2626" stroke-width="7" stroke-linecap="round">
+      <line x1="70" y1="90" x2="148" y2="146" />
+      <line x1="530" y1="90" x2="452" y2="146" />
+      <line x1="52" y1="226" x2="136" y2="236" />
+      <line x1="548" y1="226" x2="464" y2="236" />
+    </g>
+    <text x="300" y="64" text-anchor="middle" font-size="34" font-weight="800" fill="#dc2626">警告！零分警告！</text>
+
+    <!-- Suit body leaning forward -->
+    <path d="M148 392 L106 885 L494 885 L452 392 L364 358 L236 358 Z" fill="#1e2430" stroke="#7f1d1d" stroke-width="7" stroke-linejoin="round" />
+    <polygon points="236,358 300,528 364,358" fill="#fffdf7" stroke="#1e2430" stroke-width="4" />
+    <polygon points="286,386 314,386 322,520 300,552 278,520" fill="#dc2626" stroke="#7f1d1d" stroke-width="3" />
+    <!-- Red invigilator armband -->
+    <rect x="128" y="502" width="84" height="58" rx="4" transform="rotate(-10 170 531)" fill="#dc2626" stroke="#fffdf7" stroke-width="3" />
+    <text x="170" y="540" text-anchor="middle" font-size="24" font-weight="800" fill="#fffdf7" transform="rotate(-10 170 531)">红牌</text>
+
+    <!-- Answer sheet head glowing red -->
+    <rect x="184" y="92" width="232" height="284" rx="10" fill="#fef2f2" stroke="#b91c1c" stroke-width="8" />
+    <!-- Timing marks -->
+    <g fill="#b91c1c">
+      <rect x="198" y="112" width="14" height="9" />
+      <rect x="198" y="142" width="14" height="9" />
+      <rect x="198" y="172" width="14" height="9" />
+      <rect x="198" y="202" width="14" height="9" />
+      <rect x="198" y="232" width="14" height="9" />
+      <rect x="198" y="262" width="14" height="9" />
+      <rect x="198" y="292" width="14" height="9" />
+      <rect x="198" y="322" width="14" height="9" />
+    </g>
+    <!-- Header banner -->
+    <rect x="224" y="112" width="174" height="32" rx="3" fill="#dc2626" />
+    <text x="311" y="135" text-anchor="middle" font-size="19" font-weight="800" fill="#fffdf7">暴走阅卷模式</text>
+
+    <!-- Angry slanted red eyes -->
+    <path d="M232 184 L288 214 L236 218 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="3" />
+    <path d="M388 184 L332 214 L384 218 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="3" />
+    <circle cx="258" cy="208" r="5" fill="#fef08a" />
+    <circle cx="362" cy="208" r="5" fill="#fef08a" />
+
+    <!-- Screaming mouth -->
+    <rect x="236" y="268" width="148" height="68" rx="8" fill="#7f1d1d" stroke="#1e2430" stroke-width="5" />
+    <text x="310" y="314" text-anchor="middle" font-size="36" font-weight="900" fill="#fef08a">× 0分!</text>
+
+    <!-- Giant slamming X stamp in foreground -->
+    <g transform="translate(454 504) rotate(-18)">
+      <rect x="-78" y="-128" width="156" height="156" rx="14" fill="#fffdf7" stroke="#dc2626" stroke-width="10" />
+      <line x1="-44" y1="-94" x2="44" y2="-6" stroke="#dc2626" stroke-width="16" stroke-linecap="round" />
+      <line x1="44" y1="-94" x2="-44" y2="-6" stroke="#dc2626" stroke-width="16" stroke-linecap="round" />
+      <text x="0" y="18" text-anchor="middle" font-size="22" font-weight="900" fill="#dc2626">审题不清</text>
+      <circle cx="0" cy="-12" r="26" fill="none" stroke="#b91c1c" stroke-width="4" opacity="0.45" />
+    </g>
+  </g>
+</svg>
