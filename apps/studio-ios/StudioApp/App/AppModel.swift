@@ -119,6 +119,9 @@ final class AppModel {
     }
 
     func report(_ error: Error) {
+        if case IdentityError.sessionExpired = error, account.isSignedIn {
+            account.markExpired(nil)
+        }
         lastError = StudioAlert(error)
     }
 
@@ -243,6 +246,9 @@ struct StudioAlert: Identifiable {
         }
         if let error = error as? AgentError {
             return error.message
+        }
+        if let error = error as? StudioLibraryError {
+            return error.errorDescription ?? error.localizedDescription
         }
         if let error = error as? CloudSyncError {
             return error.errorDescription ?? error.localizedDescription
