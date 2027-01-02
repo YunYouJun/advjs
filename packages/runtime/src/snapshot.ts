@@ -9,7 +9,14 @@ import { encodeFrames, frameFor } from './checkpoints'
 import { isHistoryValue, isRouteList, TIMELINE_INTERVAL } from './history'
 import { STAGE_FX_PRESETS } from './stage-validation'
 import { getRuntimeNode } from './state'
-import { RUNTIME_SNAPSHOT_SCHEMA_VERSION } from './types'
+import {
+  MAX_READING_ENTRIES,
+  MAX_READING_TITLE_LENGTH,
+  READING_ALIGNS,
+  READING_CHOICE_STYLES,
+  READING_SURFACE_PRESETS,
+  RUNTIME_SNAPSHOT_SCHEMA_VERSION,
+} from './types'
 
 export class RuntimeSnapshotError extends Error {
   constructor(
@@ -64,6 +71,78 @@ function assertJsonData(value: unknown, path: string, ancestors: Set<object>): v
 
 const statuses = new Set(['idle', 'playing', 'waiting-choice', 'waiting-activity', 'ended', 'error'])
 const stageFxPresets = new Set<string>(STAGE_FX_PRESETS)
+const readingSurfaces = new Set<string>(READING_SURFACE_PRESETS)
+const readingAligns = new Set<string>(READING_ALIGNS)
+const readingChoiceStyles = new Set<string>(READING_CHOICE_STYLES)
+const readingKeys = new Set(['mode', 'surface', 'title', 'align', 'choiceStyle', 'echoChoice', 'entries'])
+const readableNodeKinds = new Set(['dialog', 'text', 'narration'])
+
+function resolveOwnedNode(program: RuntimeProgram, address: string) {
+  const hash = address.indexOf('#')
+  if (hash <= 0 || hash === address.length - 1 || address.includes('#', hash + 1))
+    return undefined
+  const chapterId = address.slice(0, hash)
+  const nodeId = address.slice(hash + 1)
+  if (!Object.hasOwn(program.chapters, chapterId))
+    return undefined
+  const chapter = program.chapters[chapterId]
+  if (!chapter || !Object.hasOwn(chapter.nodes, nodeId))
+    return undefined
+  return chapter.nodes[nodeId]
+}
+
+function assertReadingState(reading: unknown, program: RuntimeProgram, path: string): void {
+  if (!isRecord(reading))
+    invalid(`${path}.stage.reading must be an object`)
+  if (Object.keys(reading).some(key => !readingKeys.has(key)))
+    invalid(`${path}.stage.reading contains unsupported fields`)
+  if (reading.mode !== 'nvl')
+    invalid(`${path}.stage.reading.mode must be "nvl"`)
+  if (reading.surface !== undefined && (typeof reading.surface !== 'string' || !readingSurfaces.has(reading.surface)))
+    invalid(`${path}.stage.reading.surface is invalid`)
+  if (reading.title !== undefined && (typeof reading.title !== 'string' || reading.title.length > MAX_READING_TITLE_LENGTH))
+    invalid(`${path}.stage.reading.title is invalid`)
+  if (reading.align !== undefined && (typeof reading.align !== 'string' || !readingAligns.has(reading.align)))
+    invalid(`${path}.stage.reading.align is invalid`)
+  if (reading.choiceStyle !== undefined && (typeof reading.choiceStyle !== 'string' || !readingChoiceStyles.has(reading.choiceStyle)))
+    invalid(`${path}.stage.reading.choiceStyle is invalid`)
+  if (reading.echoChoice !== undefined && typeof reading.echoChoice !== 'boolean')
+    invalid(`${path}.stage.reading.echoChoice must be a boolean`)
+  if (!Array.isArray(reading.entries) || reading.entries.length > MAX_READING_ENTRIES)
+    invalid(`${path}.stage.reading.entries must be an array of at most ${MAX_READING_ENTRIES} items`)
+  reading.entries.forEach((entry, index) => {
+    const entryPath = `${path}.stage.reading.entries[${index}]`
+    if (!isRecord(entry) || typeof entry.kind !== 'string')
+      invalid(`${entryPath} is invalid`)
+    if (entry.kind === 'divider') {
+      if (Object.keys(entry).length !== 1)
+        invalid(`${entryPath} divider must not contain extra fields`)
+      return
+    }
+    if (entry.kind === 'node') {
+      if (Object.keys(entry).some(key => key !== 'kind' && key !== 'address') || typeof entry.address !== 'string')
+        invalid(`${entryPath} node entry is invalid`)
+      const target = resolveOwnedNode(program, entry.address)
+      if (!target || !readableNodeKinds.has(target.kind) || typeof target.data?.text !== 'string')
+        invalid(`${entryPath} references non-readable or unknown node ${entry.address}`)
+      return
+    }
+    if (entry.kind === 'choice') {
+      if (Object.keys(entry).some(key => key !== 'kind' && key !== 'address' && key !== 'choiceId')
+        || typeof entry.address !== 'string' || typeof entry.choiceId !== 'string') {
+        invalid(`${entryPath} choice entry is invalid`)
+      }
+      const target = resolveOwnedNode(program, entry.address)
+      const options = target?.kind === 'choices' && Array.isArray(target.data?.options)
+        ? target.data.options
+        : undefined
+      if (!options || !options.some(option => isRecord(option) && option.id === entry.choiceId))
+        invalid(`${entryPath} references unknown choice ${entry.choiceId} at ${entry.address}`)
+      return
+    }
+    invalid(`${entryPath}.kind is invalid: ${entry.kind}`)
+  })
+}
 
 function assertRuntimeState(value: unknown, program: RuntimeProgram, path: string, history?: RuntimeState, delta = false): void {
   if (!isRecord(value))
@@ -85,7 +164,7 @@ function assertRuntimeState(value: unknown, program: RuntimeProgram, path: strin
   if ((!delta || value.variables !== undefined) && !isRecord(value.variables))
     invalid(`${path}.variables must be an object`)
   if (!delta || value.stage !== undefined)
-    assertStage(value.stage, path)
+    assertStage(value.stage, program, path)
   for (const key of ['visited', 'choices'] as const) {
     if (!isHistoryValue(value[key], history?.[key]))
       invalid(`${path}.${key} history is invalid`)
@@ -109,7 +188,7 @@ function assertRuntimeState(value: unknown, program: RuntimeProgram, path: strin
   }
 }
 
-function assertStage(stage: unknown, path: string): void {
+function assertStage(stage: unknown, program: RuntimeProgram, path: string): void {
   if (!isRecord(stage)
     || typeof stage.background !== 'string'
     || Object.hasOwn(stage, 'bgm')
@@ -170,6 +249,8 @@ function assertStage(stage: unknown, path: string): void {
     if (stage.camera.panY !== undefined && (typeof stage.camera.panY !== 'number' || !Number.isFinite(stage.camera.panY) || stage.camera.panY < -50 || stage.camera.panY > 50))
       invalid(`${path}.stage.camera.panY must be between -50 and 50`)
   }
+  if (stage.reading !== undefined)
+    assertReadingState(stage.reading, program, path)
 }
 
 function compareKeys(left: string, right: string): number {
@@ -223,6 +304,7 @@ export function validateRuntimeSnapshot(snapshot: unknown, program: RuntimeProgr
   const delta = snapshot.schemaVersion === RUNTIME_SNAPSHOT_SCHEMA_VERSION
   if (delta && !isRouteList(snapshot.routes))
     invalid('snapshot.routes is invalid')
+  let previousStage: unknown
   snapshot.checkpoints.forEach((checkpoint, index) => {
     if (!isRecord(checkpoint)
       || typeof checkpoint.id !== 'string'
@@ -235,7 +317,16 @@ export function validateRuntimeSnapshot(snapshot: unknown, program: RuntimeProgr
         invalid(`snapshot.checkpoints[${index}] is invalid`)
       ids.add(checkpoint.id)
     }
-    assertRuntimeState(state, program, `snapshot.checkpoints[${index}].state`, history, delta && index % TIMELINE_INTERVAL !== 0)
+    const isDeltaFrame = delta && index % TIMELINE_INTERVAL !== 0
+    assertRuntimeState(state, program, `snapshot.checkpoints[${index}].state`, history, isDeltaFrame)
+    if (isRecord(state)) {
+      if (state.stage !== undefined)
+        previousStage = state.stage
+      else if (isDeltaFrame && previousStage === undefined)
+        invalid(`snapshot.checkpoints[${index}].state.stage has no preceding frame to inherit from`)
+      else if (isDeltaFrame)
+        assertStage(previousStage, program, `snapshot.checkpoints[${index}].state`)
+    }
   })
 
   return structuredClone(snapshot) as unknown as RuntimeSnapshot

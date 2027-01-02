@@ -47,7 +47,7 @@ export function validateFlowChapter(value: unknown, diagnostics: CompileDiagnost
         break
       case 'stage':
         if (!Array.isArray(node.operations) || node.operations.length > 64
-          || node.operations.some(operation => !record(operation) || !['fx', 'camera', 'transition'].includes(String(operation.type)))) {
+          || node.operations.some(operation => !record(operation) || !['fx', 'camera', 'transition', 'reading'].includes(String(operation.type)))) {
           fail(`Flow stage ${context} requires at most 64 canonical stage operations`)
         }
         break

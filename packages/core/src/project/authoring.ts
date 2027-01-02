@@ -46,6 +46,7 @@ export interface CompileAuthoringProgramOptions {
   plugins?: readonly AdvRuntimePlugin[]
   override?: AuthoringOverride
   resources?: MarkdownResourceCatalog
+  syntaxVersion?: 1 | 2
 }
 
 interface ResolvedChapter {
@@ -144,6 +145,7 @@ export async function compileAuthoringProgram(
       glossarySourcePath: options.glossarySourcePath,
       requiredPlugins: options.requiredPlugins,
       resources: options.resources,
+      ...(options.syntaxVersion === undefined ? {} : { syntaxVersion: options.syntaxVersion }),
     }, options.markdownCompiler)
   }
   catch (error) {

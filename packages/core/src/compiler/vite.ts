@@ -25,6 +25,8 @@ export interface AdvScriptPluginOptions {
   variables?: JsonObject
   /** Default resource catalog when `resolveSource` is not provided or omitted. */
   resources?: MarkdownProgramSource['resources']
+  /** Default AdvScript syntax version when `resolveSource` is not provided or omitted. */
+  syntaxVersion?: 1 | 2
   /** Optional hook to inspect compiler diagnostics (including non-fatal warnings). */
   onDiagnostics?: (diagnostics: CompileDiagnostic[], context: { id: string, path: string }) => void
 }
@@ -123,6 +125,7 @@ export function advScriptPlugin(options: AdvScriptPluginOptions = {}): Plugin {
         }],
         ...(options.requiredPlugins ? { requiredPlugins: options.requiredPlugins } : {}),
         ...(options.resources ? { resources: options.resources } : {}),
+        ...(options.syntaxVersion === undefined ? {} : { syntaxVersion: options.syntaxVersion }),
         ...(options.variables ? { staticAnalysis: { variables: options.variables } } : {}),
       }
 

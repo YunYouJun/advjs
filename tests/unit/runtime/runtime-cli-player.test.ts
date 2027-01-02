@@ -183,4 +183,48 @@ describe('runtimeCliPlayer', () => {
       },
     ])
   })
+
+  it('keeps stage.reading intact for schemaVersion 3 NVL programs across next, choose, back and restore', async () => {
+    const nvlProgram: RuntimeProgram = {
+      schemaVersion: 3,
+      id: 'cli-nvl',
+      hash: 'cli-nvl-v1',
+      entry: { chapterId: 'ch1', nodeId: 'p1' },
+      requiredPlugins: {},
+      chapters: {
+        ch1: {
+          id: 'ch1',
+          entry: 'p1',
+          order: ['p1', 'p2', 'c1', 'end'],
+          reading: { mode: 'nvl', surface: 'letter', title: '来信', echoChoice: true },
+          nodes: {
+            p1: { id: 'p1', kind: 'narration', data: { text: '第一段' }, next: { chapterId: 'ch1', nodeId: 'p2' } },
+            p2: { id: 'p2', kind: 'narration', data: { text: '第二段' }, next: { chapterId: 'ch1', nodeId: 'c1' } },
+            c1: { id: 'c1', kind: 'choices', data: { options: [{ id: 'finish', label: '收信', target: { chapterId: 'ch1', nodeId: 'end' } }] } },
+            end: { id: 'end', kind: 'end' },
+          },
+        },
+      },
+    }
+    const player = new RuntimeCliPlayer({ program: nvlProgram })
+    await player.start()
+    await player.next()
+    const snapshot = player.snapshot()
+    expect(snapshot.state.stage.reading).toEqual({
+      mode: 'nvl',
+      surface: 'letter',
+      title: '来信',
+      echoChoice: true,
+      entries: [
+        { kind: 'node', address: 'ch1#p1' },
+        { kind: 'node', address: 'ch1#p2' },
+      ],
+    })
+    await player.next()
+    await player.choose(1)
+    player.back(2)
+    expect(player.snapshot().state.stage.reading?.entries).toHaveLength(2)
+    player.restore(snapshot)
+    expect(player.snapshot().state.stage.reading?.entries).toHaveLength(2)
+  })
 })

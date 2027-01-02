@@ -39,8 +39,8 @@ export function parseDialogueLineIdentity(text: string): { text: string, lineId?
 
 // Emit literal text, including entities, without creating new Markdown blocks
 // or reinterpreting escapes as formatting. Only an authored break emits LF.
-function writeText(value: string): string {
-  return value
+function writeText(value: string, escapeBraces = false): string {
+  let result = value
     .replace(/[\\\x60*_~[\]<>|]/gu, '\\$&')
     .replace(/^(?:[#=+-]|:(?=-)|\d{1,9}[.)](?=\s|$))/u, token => `${token.slice(0, -1)}\\${token.at(-1)}`)
     // A literal GFM URL would swallow adjacent escapes and character references.
@@ -49,29 +49,86 @@ function writeText(value: string): string {
     .replace(/^[ \t]|[ \t]$/gu, char => char === ' ' ? '&#32;' : '&#9;')
     .replaceAll('\n', '&#10;')
     .replaceAll('\r', '&#13;')
+  if (escapeBraces)
+    result = result.replaceAll('{', '\\{')
+  return result
 }
 
-function dialogueText(node: AdvAst.Dialog): string {
+function writeInlineCode(value: string): string {
+  const runs = value.match(/`+/gu)
+  const longest = runs ? Math.max(...runs.map(run => run.length)) : 0
+  const fence = '`'.repeat(longest + 1)
+  const needsPadding = value.startsWith('`') || value.endsWith('`') || (value.startsWith(' ') && value.endsWith(' ') && value.trim().length > 0)
+  return needsPadding ? `${fence} ${value} ${fence}` : `${fence}${value}${fence}`
+}
+
+function writeInlineParts(children: AdvAst.PhrasingContent[], escapeBraces = false): string {
   let result = ''
-  for (const child of node.children) {
-    if (child.type === 'break')
+  for (const child of children) {
+    if (child.type === 'break') {
       result += '\n'
-    else if (child.type === 'glossaryReference')
+    }
+    else if (child.type === 'glossaryReference') {
       result += `[^${child.sourceLabel ?? child.value.slice(1, -1)}]`
-    else
-      result += writeText(child.value)
+    }
+    else if (child.type === 'strong') {
+      const marker = result.endsWith('*') ? '__' : '**'
+      result += `${marker}${writeInlineParts(child.children, escapeBraces)}${marker}`
+    }
+    else if (child.type === 'emphasis') {
+      const marker = result.endsWith('*') ? '_' : '*'
+      result += `${marker}${writeInlineParts(child.children, escapeBraces)}${marker}`
+    }
+    else if (child.type === 'delete') {
+      result += `~~${writeInlineParts(child.children, escapeBraces)}~~`
+    }
+    else if (child.type === 'inlineCode') {
+      result += writeInlineCode(child.value)
+    }
+    else if (child.type === 'ruby') {
+      result += `{${writeText(child.value, true)}|${writeText(child.annotation, true)}}`
+    }
+    else if (child.type === 'tone') {
+      result += `{${child.role}:${child.children.map(part => ('value' in part ? writeText(part.value, true) : '')).join('')}}`
+    }
+    else if (child.type === 'waitCue') {
+      result += `{wait:${child.durationMs}}`
+    }
+    else if (child.type === 'speedCue') {
+      result += `{speed:${child.rate}}`
+    }
+    else {
+      result += writeText(child.value, escapeBraces)
+    }
   }
   return result
 }
 
+function hasSyntaxV2Nodes(children: AdvAst.PhrasingContent[]): boolean {
+  return children.some(child => (
+    child.type === 'strong' || child.type === 'emphasis' || child.type === 'delete'
+    || child.type === 'inlineCode' || child.type === 'ruby' || child.type === 'tone'
+    || child.type === 'waitCue' || child.type === 'speedCue'
+  ))
+}
+
 /** Authoring serializer used by both hosts when a dialogue is edited or moved. */
-export function stringifyDialogue(node: AdvAst.Dialog | AdvAst.Narration): string {
+export function stringifyDialogue(node: AdvAst.Dialog | AdvAst.Narration, options?: { syntaxVersion?: 1 | 2 }): string {
   if (node.lineId !== undefined && !isDialogueLineId(node.lineId))
     throw new AdvLineIdSyntaxError(`Invalid dialogue line ID: ${node.lineId}`)
   const marker = node.lineId ? ` {#${node.lineId}}` : ''
   if (node.type === 'dialog') {
     const status = node.character.status ? `(${writeText(node.character.status)})` : ''
-    return `@${writeText(node.character.name)}${status}\n${dialogueText(node)}${marker}`
+    const v2 = options?.syntaxVersion === 2
+      || (options?.syntaxVersion === undefined && (node.syntaxVersion === 2 || hasSyntaxV2Nodes(node.children)))
+    return `@${writeText(node.character.name)}${status}\n${writeInlineParts(node.children, v2)}${marker}`
   }
-  return node.children.map(line => `> ${writeText(line)}`).join('\n') + marker
+  if (node.inline?.length) {
+    const v2 = options?.syntaxVersion === 2
+      || (options?.syntaxVersion === undefined && (node.syntaxVersion === 2 || hasSyntaxV2Nodes(node.inline)))
+    return writeInlineParts(node.inline, v2).split('\n').map(line => `> ${line}`).join('\n') + marker
+  }
+  const v2 = options?.syntaxVersion === 2
+    || (options?.syntaxVersion === undefined && node.syntaxVersion === 2)
+  return node.children.map(line => `> ${writeText(line, v2)}`).join('\n') + marker
 }

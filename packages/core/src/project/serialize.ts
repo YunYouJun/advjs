@@ -1,6 +1,6 @@
 import type { AdvProjectFileMap, JsonValue } from '@advjs/types'
 
-const ADV_CONFIG_FIELDS = new Set(['entryChapterId', 'format', 'id', 'plugins', 'root', 'runtimePlugins', 'theme'])
+const ADV_CONFIG_FIELDS = new Set(['advScript', 'entryChapterId', 'format', 'id', 'plugins', 'root', 'runtimePlugins', 'theme'])
 const GAME_CONFIG_FIELDS = new Set([
   'achievements',
   'assets',

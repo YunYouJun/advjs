@@ -50,7 +50,9 @@ describe('advScript inline text', () => {
       throw new Error('Expected a spoken passage')
     const written = stringifyDialogue(node)
     expect(written).toBe(expected)
-    const children = node.type === 'dialog' ? node.children.map(({ type, value }) => ({ type, value })) : node.children
+    const children = node.type === 'dialog'
+      ? node.children.map(part => ({ type: part.type, value: 'value' in part ? part.value : undefined }))
+      : node.children
     expect((await parseAst(written)).children).toMatchObject([{ type: node.type, children }])
   })
 
@@ -60,8 +62,8 @@ describe('advScript inline text', () => {
     const [node] = (await parseAst(source)).children
     if (node.type !== 'dialog')
       throw new Error('Expected dialogue')
-    expect(node.children.map(part => part.value)).toEqual([' 起点  ', '\n', '\t结尾 '])
-    expect((await parseAst(stringifyDialogue(node))).children).toMatchObject([{ lineId: node.lineId, children: node.children.map(({ type, value }) => ({ type, value })) }])
+    expect(node.children.map(part => 'value' in part ? part.value : undefined)).toEqual([' 起点  ', '\n', '\t结尾 '])
+    expect((await parseAst(stringifyDialogue(node))).children).toMatchObject([{ lineId: node.lineId, children: node.children.map(part => ({ type: part.type, value: 'value' in part ? part.value : undefined })) }])
   })
 
   it('preserves escaped glossary keys independently of their decoded display labels', async () => {

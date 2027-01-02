@@ -17,6 +17,9 @@ export interface AdvConfig<ThemeConfig = AdvThemeConfig> {
   /** Author-only voice and music services; excluded from player configuration and exports. */
   authoring?: { voice?: AdvAuthoringVoiceConfig, music?: AdvAuthoringMusicConfig }
 
+  /** Optional project-level AdvScript parsing defaults. Chapter frontmatter overrides this. */
+  advScript?: { syntax?: 1 | 2 }
+
   /** Stable project identity used by the project compiler and workspace. */
   id?: string
 

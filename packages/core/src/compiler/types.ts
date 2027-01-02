@@ -2,6 +2,7 @@ import type {
   JsonObject,
   RuntimeActionCall,
   RuntimeAddress,
+  RuntimeChapterReadingConfig,
   RuntimeExpression,
 } from '@advjs/runtime'
 
@@ -45,6 +46,8 @@ export interface MarkdownChapterSource {
 export interface MarkdownProgramSource {
   id: string
   chapters: MarkdownChapterSource[]
+  /** Optional default AdvScript syntax version (1 or 2). Chapter frontmatter takes precedence. */
+  syntaxVersion?: 1 | 2
   /** Only explicit footnote definitions are projected into referenced dialogue. */
   glossary?: string
   glossarySourcePath?: string
@@ -94,6 +97,7 @@ export interface RuntimeChapterInput {
   title?: string
   entry: string
   nodes: RuntimeNodeInput[]
+  reading?: RuntimeChapterReadingConfig
 }
 
 export interface RuntimeProgramInput {

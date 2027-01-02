@@ -1,7 +1,7 @@
 import type { RuntimeAudioState } from './audio'
 import type { JsonObject } from './json'
 import type { RuntimeAddress, RuntimeEffect } from './program'
-import type { StageFxPreset, TachiePosition } from './stage-types'
+import type { RuntimeReadingState, StageFxPreset, TachiePosition } from './stage-types'
 
 export const RUNTIME_SNAPSHOT_SCHEMA_VERSION = 4 as const
 
@@ -39,6 +39,7 @@ export interface RuntimeStageState {
   tachies: Record<string, RuntimeTachieState>
   fx?: RuntimeStageFxState
   camera?: RuntimeStageCameraState
+  reading?: RuntimeReadingState
 }
 
 export interface RuntimeErrorData {

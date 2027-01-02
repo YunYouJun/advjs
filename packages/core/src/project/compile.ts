@@ -58,6 +58,7 @@ const NONDETERMINISTIC_FIELDS = new Set([
 ])
 const CONFIG_FIELDS = new Set([
   'settings',
+  'advScript',
   'authoring',
   'entryChapterId',
   'format',
@@ -1053,10 +1054,25 @@ export async function compileProject(
       const [entry] = ordered.splice(entryIndex, 1)
       ordered.unshift(entry)
     }
+    let syntaxVersion: 1 | 2 | undefined
+    if (config.advScript !== undefined) {
+      if (!isRecord(config.advScript) || (config.advScript.syntax !== undefined && config.advScript.syntax !== 1 && config.advScript.syntax !== 2)) {
+        diagnostics.push({
+          code: 'ADV_PROJECT_INVALID_CONFIG',
+          severity: 'error',
+          message: 'advScript.syntax must be 1 or 2 when specified.',
+          path: configPath ?? 'adv.config.json',
+        })
+      }
+      else if (config.advScript.syntax === 1 || config.advScript.syntax === 2) {
+        syntaxVersion = config.advScript.syntax
+      }
+    }
     const compiled = await compileMarkdownProgram({
       id: source.id ?? (typeof config.id === 'string' ? config.id : 'adv-project'),
       glossary: files.get(`${root}/glossary.md`),
       glossarySourcePath: `${root}/glossary.md`,
+      ...(syntaxVersion === undefined ? {} : { syntaxVersion }),
       chapters: ordered.map(chapter => ({
         id: chapter.id,
         title: chapter.title,

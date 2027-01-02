@@ -24,7 +24,7 @@ interface ChapterEntry {
 
 /** Own one per workspace and syntax configuration. Only the last revision is retained. */
 export function createMarkdownCompiler({ parser = remarkMarkdownParser }: { parser?: MarkdownParser } = {}): MarkdownCompiler {
-  let previous: { id: string, glossary: string, entries: Map<string, ChapterEntry> } | undefined
+  let previous: { id: string, glossary: string, syntaxVersion: 1 | 2, entries: Map<string, ChapterEntry> } | undefined
   let revision = 0
   let cache = createMarkdownCache()
   let stats = { parsed: 0, reused: 0, cached: 0 }
@@ -34,7 +34,8 @@ export function createMarkdownCompiler({ parser = remarkMarkdownParser }: { pars
     async compile(source) {
       const request = ++revision
       const glossary = normalizeMarkdownSource(source.glossary ?? '')
-      const prior = previous?.id === source.id && previous.glossary === glossary ? previous.entries : undefined
+      const syntaxVersion: 1 | 2 = source.syntaxVersion ?? 1
+      const prior = previous?.id === source.id && previous.glossary === glossary && previous.syntaxVersion === syntaxVersion ? previous.entries : undefined
       const entries = new Map<string, ChapterEntry>()
       let parsed = 0
       let reused = 0
@@ -49,13 +50,13 @@ export function createMarkdownCompiler({ parser = remarkMarkdownParser }: { pars
         const updated = entry && parser === remarkMarkdownParser
           ? await reparseDialogue(entry, content)
           : undefined
-        const ast = updated ?? await parseAst(content, glossary, parser)
+        const ast = updated ?? await parseAst(content, glossary, parser, { syntaxVersion })
         entries.set(id, { content, ast })
         return ast
       }, cache)
       // A superseded request or a closed project cannot repopulate the cache.
       if (request === revision) {
-        previous = { id: source.id, glossary, entries }
+        previous = { id: source.id, glossary, syntaxVersion, entries }
         stats = { parsed, reused, cached: entries.size }
       }
       return result

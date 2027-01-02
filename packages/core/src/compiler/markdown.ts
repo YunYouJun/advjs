@@ -15,22 +15,75 @@ import type {
   RuntimeChapterInput,
   RuntimeNodeInput,
 } from './types'
-import { AdvLineIdSyntaxError, AdvScriptSyntaxError, normalizeMarkdownSource, parseAst } from '@advjs/parser'
+import { AdvLineIdSyntaxError, AdvScriptSyntaxError, loadFrontmatterObject, normalizeMarkdownSource, parseAst } from '@advjs/parser'
 import { createProgramHasher } from './hash'
 import { linkChapters } from './link'
 
 export type { MarkdownChapterSource, MarkdownProgramSource, MarkdownResourceCatalog } from './types'
 
+const MAX_INLINE_CUES = 64
+const MAX_INLINE_WAIT_MS = 15_000
+
 function compileInline(
   children: Array<AdvAst.PhrasingContent | AdvAst.Dialog>,
   diagnostics: CompileDiagnostic[],
   source?: CompileSourceLocation,
-): { text: string, glossary?: JsonObject[] } {
+): { text: string, glossary?: JsonObject[], marks?: JsonObject[], cues?: JsonObject[] } {
   let text = ''
   let glossary: JsonObject[] | undefined
+  let marks: JsonObject[] | undefined
+  let cues: JsonObject[] | undefined
+  let totalWaitMs = 0
+
   function append(child: AdvAst.PhrasingContent | AdvAst.Dialog) {
     if (child.type === 'dialog') {
       child.children.forEach(append)
+      return
+    }
+    if (child.type === 'waitCue') {
+      cues ??= []
+      totalWaitMs += child.durationMs
+      cues.push({ type: 'wait', at: text.length, durationMs: child.durationMs })
+      return
+    }
+    if (child.type === 'speedCue') {
+      cues ??= []
+      cues.push({ type: 'speed', at: text.length, rate: child.rate })
+      return
+    }
+    if (child.type === 'ruby') {
+      const start = text.length
+      text += child.value
+      marks ??= []
+      marks.push({ type: 'ruby', start, end: text.length, annotation: child.annotation })
+      return
+    }
+    if (child.type === 'inlineCode') {
+      const start = text.length
+      text += child.value
+      if (text.length > start) {
+        marks ??= []
+        marks.push({ type: 'code', start, end: text.length })
+      }
+      return
+    }
+    if (child.type === 'strong' || child.type === 'emphasis' || child.type === 'delete') {
+      const start = text.length
+      child.children.forEach(append)
+      if (text.length > start) {
+        const markType = child.type === 'emphasis' ? 'em' : child.type === 'delete' ? 'del' : 'strong'
+        marks ??= []
+        marks.push({ type: markType, start, end: text.length })
+      }
+      return
+    }
+    if (child.type === 'tone') {
+      const start = text.length
+      child.children.forEach(append)
+      if (text.length > start) {
+        marks ??= []
+        marks.push({ type: 'tone', role: child.role, start, end: text.length })
+      }
       return
     }
     if (child.type === 'glossaryReference') {
@@ -57,7 +110,40 @@ function compileInline(
     text += child.value
   }
   children.forEach(append)
-  return glossary ? { text, glossary } : { text }
+
+  if (cues?.length) {
+    if (cues.length > MAX_INLINE_CUES) {
+      diagnostics.push({
+        code: 'ADV_RUNTIME_INVALID_INLINE_DIRECTIVE',
+        severity: 'error',
+        message: `Inline cues exceed the limit of ${MAX_INLINE_CUES} per node (got ${cues.length}).`,
+        source,
+      })
+    }
+    if (totalWaitMs > MAX_INLINE_WAIT_MS) {
+      diagnostics.push({
+        code: 'ADV_RUNTIME_INVALID_INLINE_DIRECTIVE',
+        severity: 'error',
+        message: `Cumulative inline wait duration exceeds ${MAX_INLINE_WAIT_MS} ms per node (got ${totalWaitMs} ms).`,
+        source,
+      })
+    }
+    if (!text.trim().length) {
+      diagnostics.push({
+        code: 'ADV_RUNTIME_INVALID_INLINE_DIRECTIVE',
+        severity: 'error',
+        message: 'A node containing inline cues must also include visible text.',
+        source,
+      })
+    }
+  }
+
+  return {
+    text,
+    ...(glossary ? { glossary } : {}),
+    ...(marks?.length ? { marks } : {}),
+    ...(cues?.length ? { cues } : {}),
+  }
 }
 
 function json(value: unknown): JsonValue {
@@ -330,7 +416,17 @@ function compileNode(
         },
       })
     case 'narration':
-      return withSource({ id, kind: 'narration', data: { text: node.children.join('\n'), speakerId: 'narrator', ...(node.lineId ? { lineId: node.lineId } : {}) } })
+      return withSource({
+        id,
+        kind: 'narration',
+        data: {
+          ...(node.inline
+            ? compileInline(node.inline, diagnostics, source)
+            : { text: node.children.join('\n') }),
+          speakerId: 'narrator',
+          ...(node.lineId ? { lineId: node.lineId } : {}),
+        },
+      })
     case 'text':
       return withSource({ id, kind: 'text', data: { text: node.value } })
     case 'paragraph': {
@@ -371,6 +467,14 @@ function compileNode(
         kind: staticAnalysis && hasExecutableChoice ? '$dynamic' : 'choices',
         choices: node.choices.map((choice, index) => {
           const logic = blockLogic(choice.do?.value)
+          if (logic.operations.some(op => isRecord(op) && op.type === 'reading')) {
+            diagnostics.push({
+              code: 'ADV_RUNTIME_INVALID_READING',
+              severity: 'error',
+              message: 'Reading operations are not allowed inside choice action blocks.',
+              source: sourceLocation(choice, sourcePath),
+            })
+          }
           if (logic.invalidActionCount > 0) {
             diagnostics.push({
               code: 'ADV_RUNTIME_INVALID_ACTION',
@@ -451,7 +555,7 @@ function compileNode(
       return withSource({
         id,
         kind: logic.operations.length ? 'effects' : 'actions',
-        data: logic.operations.length ? { operations: logic.operations } : undefined,
+        ...(node.meta === 'page-break' ? { data: { operations: logic.operations } } : logic.operations.length ? { data: { operations: logic.operations } } : {}),
         when: logic.when,
         actions: logic.actions.length ? logic.actions : undefined,
       })
@@ -465,7 +569,7 @@ function compileNode(
 export function compileMarkdownProgram(source: MarkdownProgramSource, compiler?: MarkdownCompiler): Promise<CompileResult<RuntimeProgram>> {
   return compiler
     ? compiler.compile(source)
-    : compileMarkdownChapters(source, (_id, content) => parseAst(content, source.glossary))
+    : compileMarkdownChapters(source, (_id, content) => parseAst(content, source.glossary, undefined, { syntaxVersion: source.syntaxVersion }))
 }
 
 /** Private, pre-link data. A new AST or a different source layout invalidates it. */
@@ -473,6 +577,7 @@ type PreparedChapters = WeakMap<AdvAst.Root, {
   bindings: string | undefined
   layout: string
   nodes: RuntimeNodeInput[]
+  reading?: AdvAst.RuntimeChapterReadingConfig
 }>
 
 export function createMarkdownCache() {
@@ -547,11 +652,50 @@ export async function compileMarkdownChapters(
           : remap(location),
       })
     }
+    for (const diagnostic of ast.inlineDiagnostics ?? []) {
+      const location = { file: chapterSource.sourcePath, line: diagnostic.position?.start.line, column: diagnostic.position?.start.column }
+      diagnostics.push({
+        code: diagnostic.code,
+        message: diagnostic.message,
+        severity: 'error',
+        source: remap(location),
+      })
+    }
+    if (files && files.length > 1) {
+      for (let fileIndex = 1; fileIndex < files.length; fileIndex++) {
+        const file = files[fileIndex]
+        const match = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/u.exec(file.text)
+        if (!match)
+          continue
+        try {
+          const fm = loadFrontmatterObject(match[1])
+          if (Object.hasOwn(fm, 'reading') || Object.hasOwn(fm, 'syntax')) {
+            diagnostics.push({
+              code: 'ADV_RUNTIME_INVALID_READING',
+              severity: 'error',
+              message: 'Chapter reading/syntax frontmatter is only allowed in the first source file of a chapter.',
+              source: { file: file.path, line: 1, column: 1 },
+            })
+          }
+        }
+        catch {
+          // Ignore unrelated frontmatter YAML errors; chapter parse will surface them.
+        }
+      }
+    }
+    const chapterSourceLocation = remap({ file: chapterSource.sourcePath, line: 1, column: 1 })
     const cache = source.staticAnalysis ? undefined : prepared
-    const layout = cache && JSON.stringify([chapterSource.id, chapterSource.sourcePath, files?.map(file => [file.path, file.lineCount])])
+    const layout = cache && JSON.stringify([chapterSource.id, chapterSource.sourcePath, source.syntaxVersion ?? 1, files?.map(file => [file.path, file.lineCount])])
     const cached = cache?.get(ast)
     if (cached && cached.bindings === bindings && cached.layout === layout) {
-      chapters.push({ id: chapterSource.id, title: chapterSource.title, entry: cached.nodes[0].id, nodes: cached.nodes })
+      chapters.push({
+        id: chapterSource.id,
+        title: chapterSource.title,
+        entry: cached.nodes[0].id,
+        nodes: cached.nodes,
+        ...(chapterSourceLocation ? { source: chapterSourceLocation } : {}),
+        ...(cached.reading ? { reading: cached.reading } : {}),
+      })
       continue
     }
     const diagnosticStart = diagnostics.length
@@ -575,6 +719,16 @@ export async function compileMarkdownChapters(
         return
       }
       if (pendingCondition) {
+        if (node.type === 'code' && node.meta === 'page-break') {
+          diagnostics.push({
+            code: 'ADV_RUNTIME_AMBIGUOUS_PAGE_BREAK',
+            severity: 'error',
+            message: 'A standalone `---` page-break cannot immediately follow a `when` block. Use an explicit `type: reading` block instead.',
+            source: compiled.source,
+          })
+          pendingCondition = undefined
+          return
+        }
         compiled.when = pendingCondition.value
         compiled.whenSource = pendingCondition.source
         pendingCondition = undefined
@@ -610,12 +764,14 @@ export async function compileMarkdownChapters(
       diagnostic.source = remap(diagnostic.source)
 
     if (cache && layout && diagnostics.length === diagnosticStart)
-      cache.set(ast, { bindings, layout, nodes })
+      cache.set(ast, { bindings, layout, nodes, ...(ast.reading ? { reading: ast.reading } : {}) })
     chapters.push({
       id: chapterSource.id,
       title: chapterSource.title,
       entry: nodes[0].id,
       nodes,
+      ...(chapterSourceLocation ? { source: chapterSourceLocation } : {}),
+      ...(ast.reading ? { reading: ast.reading } : {}),
     })
   }
 

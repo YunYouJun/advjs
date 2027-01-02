@@ -1,6 +1,9 @@
 import type { JsonObject, JsonValue } from './json'
+import type { RuntimeChapterReadingConfig } from './stage-types'
 
 export const RUNTIME_SCHEMA_VERSION = 2 as const
+export const RUNTIME_SCHEMA_VERSION_READING = 3 as const
+export type RuntimeProgramSchemaVersion = typeof RUNTIME_SCHEMA_VERSION | typeof RUNTIME_SCHEMA_VERSION_READING
 
 export interface RuntimeAddress {
   chapterId: string
@@ -53,10 +56,11 @@ export interface RuntimeChapter {
   entry: string
   order: string[]
   nodes: Record<string, RuntimeNode>
+  reading?: RuntimeChapterReadingConfig
 }
 
 export interface RuntimeProgram {
-  schemaVersion: typeof RUNTIME_SCHEMA_VERSION
+  schemaVersion: RuntimeProgramSchemaVersion
   id: string
   hash: string
   entry: RuntimeAddress

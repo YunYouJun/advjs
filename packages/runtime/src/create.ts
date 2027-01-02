@@ -22,7 +22,7 @@ import { cloneRuntimeState, createInitialRuntimeState, getRuntimeNode } from './
 import { createTimeline } from './timeline'
 import { diffRuntimeVariables } from './trace'
 import { projectRuntimeNode, transitionRuntime } from './transition'
-import { RUNTIME_SCHEMA_VERSION } from './types'
+import { RUNTIME_SCHEMA_VERSION, RUNTIME_SCHEMA_VERSION_READING } from './types'
 
 export interface AdvRuntimeOptions {
   program: RuntimeProgram
@@ -69,8 +69,8 @@ function runtimeApiError(code: string, message: string): Error {
 
 export function createAdvRuntime(options: AdvRuntimeOptions): AdvRuntime {
   const program = cloneJsonData(options.program)
-  if (program.schemaVersion !== RUNTIME_SCHEMA_VERSION)
-    throw runtimeApiError('ADV_RUNTIME_UNSUPPORTED_PROGRAM', `RuntimeProgram schema ${String(program.schemaVersion)} requires explicit migration to ${RUNTIME_SCHEMA_VERSION}`)
+  if (program.schemaVersion !== RUNTIME_SCHEMA_VERSION && program.schemaVersion !== RUNTIME_SCHEMA_VERSION_READING)
+    throw runtimeApiError('ADV_RUNTIME_UNSUPPORTED_PROGRAM', `RuntimeProgram schema ${String(program.schemaVersion)} requires explicit migration to ${RUNTIME_SCHEMA_VERSION} or ${RUNTIME_SCHEMA_VERSION_READING}`)
   const maxCheckpoints = options.maxCheckpoints
   const maxTraceEntries = options.maxTraceEntries === undefined ? 200 : options.maxTraceEntries
   const now = options.now ?? Date.now

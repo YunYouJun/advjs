@@ -8,11 +8,11 @@ import { tf } from './i18n'
 function extractText(children: AdvAst.PhrasingContent[]): string {
   return children
     .map((child) => {
-      if ('value' in child)
-        return (child as { value: string }).value
+      if (child.type === 'waitCue' || child.type === 'speedCue')
+        return ''
       if ('children' in child)
-        return extractText((child as { children: AdvAst.PhrasingContent[] }).children)
-      return ''
+        return extractText(child.children)
+      return child.value
     })
     .join('')
 }
