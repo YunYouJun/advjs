@@ -102,6 +102,25 @@ export interface AdvGameProgressionConfig {
   keys: string[]
 }
 
+export interface AdvGameShareConfig {
+  /** Canonical share URL used for og:url, share copy text, and QR codes. */
+  url?: string
+  /** Social card title; defaults to `gameConfig.title`. */
+  title?: string
+  /** Social card description; defaults to `gameConfig.description`. */
+  description?: string
+  /** Social preview image URL or project-relative path (prefer 1200x630 PNG/JPEG). */
+  image?: string
+  /** Site name for og:site_name. */
+  siteName?: string
+  /** BCP-47 language tag for `<html lang>` (e.g. `zh-CN`). */
+  locale?: string
+  /** Optional hashtags appended to formatted share copy text. */
+  hashtags?: string[]
+  /** Query parameter name used to prefill a player nickname (default: `name`). */
+  playerNameParam?: string
+}
+
 /**
  * 描述游戏具体内容的配置
  */
@@ -127,6 +146,8 @@ export interface AdvGameConfig {
   musicRoom?: AdvGameMusicRoomConfig
   /** Runtime plugin names and exact versions required by the compiled Program. */
   requiredPlugins?: Record<string, string>
+  /** Optional social sharing and Open Graph metadata. */
+  share?: AdvGameShareConfig
   /**
    * @zh 游戏标题
    * @default 'ADV.JS'

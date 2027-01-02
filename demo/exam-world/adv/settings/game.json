@@ -1,6 +1,19 @@
 {
   "title": "如果全世界都是做题王",
   "description": "2027 年全国统一生活能力摸底测试（甲卷）——当全世界都陷入题海，戴着云朵发卡的转学生小云闯进了考场。",
+  "share": {
+    "url": "https://play.advjs.org/exam/",
+    "title": "如果全世界都是做题王 — ADV.JS Play",
+    "description": "买奶茶要先解集合论、表白做现代文阅读、压轴题漏写「解：」直接倒扣 12 分！3 分钟点开即玩，生成你的绝密联考成绩单。",
+    "image": "/img/og-exam.png",
+    "siteName": "ADV.JS Play",
+    "locale": "zh-CN",
+    "hashtags": [
+      "如果全世界都是做题王",
+      "ADVJS"
+    ],
+    "playerNameParam": "name"
+  },
   "entryChapterId": "prologue",
   "variables": {
     "playCount": 0,
@@ -156,6 +169,18 @@
         "title": "疑似携带上个周目小抄",
         "hint": "完成一周目后再次开考，并经过终审防作弊抽查。",
         "description": "连跨周目进度都被监考系统盯上了，你到底背了多少卷子？"
+      },
+      {
+        "id": "obviously-true",
+        "title": "由题意显然可得",
+        "hint": "在压轴题答题卡上尝试用“显然可得”糊弄阅卷老师。",
+        "description": "考官当场红温，要求把“显然”两个字展开写满三页草稿纸。"
+      },
+      {
+        "id": "blank-chaser",
+        "title": "执着交白卷 · 追按钮跑了 3 圈",
+        "hint": "在终审防作弊抽查中追着逃跑的交白卷按钮点满 3 次。",
+        "description": "这份追着白卷跑三圈的毅力，拿去刷五年真题早保送了。"
       }
     ]
   },

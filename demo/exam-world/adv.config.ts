@@ -41,6 +41,7 @@ const scenes = [
   { id: 'milktea', type: 'image' as const, src: '/img/scenes/milktea.svg' },
   { id: 'classroom', type: 'image' as const, src: '/img/scenes/classroom.svg' },
   { id: 'sunset-wall', type: 'image' as const, src: '/img/scenes/sunset-wall.svg' },
+  { id: 'sunset-wall-aux', type: 'image' as const, src: '/img/scenes/sunset-wall-aux.svg' },
   { id: 'exam-hall', type: 'image' as const, src: '/img/scenes/exam-hall.svg' },
 ]
 

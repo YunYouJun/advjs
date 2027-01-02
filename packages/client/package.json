@@ -59,6 +59,7 @@
     "nprogress": "catalog:frontend",
     "pinia": "catalog:frontend",
     "pixi.js": "catalog:frontend",
+    "qrcode": "catalog:",
     "reka-ui": "catalog:frontend",
     "swiper": "catalog:frontend",
     "unocss": "catalog:build",
@@ -67,6 +68,7 @@
     "vue-router": "catalog:frontend"
   },
   "devDependencies": {
-    "@types/nprogress": "catalog:types"
+    "@types/nprogress": "catalog:types",
+    "@types/qrcode": "catalog:types"
   }
 }

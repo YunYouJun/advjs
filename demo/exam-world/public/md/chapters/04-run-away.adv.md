@@ -89,6 +89,32 @@ duration: 520
 ```
 
 ```yaml
+type: sfx
+action: play
+asset: sfx/shock-sting
+gain: 0.86
+```
+
+```yaml
+type: background
+name: sunset-wall-aux
+transition:
+  name: cut
+```
+
+> 抬头看见晚霞云朵的那一秒，你的视网膜竟然自动弹出了红色虚线——「设云朵为 △ABC，过点 C 作辅助线 CD ⊥ 地平线」！
+
+> 等等！电话亭免责声明第二条应验了！快把脑子里的辅助线擦掉！
+
+```yaml
+type: background
+name: sunset-wall
+transition:
+  name: crossfade
+  duration: 360
+```
+
+```yaml
 type: tachie
 exit:
   - name: 考官

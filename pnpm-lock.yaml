@@ -2199,6 +2199,9 @@ importers:
       pixi.js:
         specifier: catalog:frontend
         version: 8.22.0
+      qrcode:
+        specifier: 'catalog:'
+        version: 1.5.4
       reka-ui:
         specifier: catalog:frontend
         version: 2.11.0(vue@3.5.43(typescript@5.9.3))
@@ -2221,6 +2224,9 @@ importers:
       '@types/nprogress':
         specifier: catalog:types
         version: 0.2.3
+      '@types/qrcode':
+        specifier: catalog:types
+        version: 1.5.6
 
   packages/core:
     dependencies:

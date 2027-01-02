@@ -73,6 +73,11 @@ export function examWorldPlugin() {
           state.variables.syncScore = currentSync + 2
           pushUniqueString(state.variables, 'unlockedAchievements', 'simple-proof')
         }
+        else if (style === 'obvious') {
+          state.variables.examScore = Math.max(0, currentExam + (forgotJie ? -12 : 5))
+          state.variables.rebelScore = currentRebel + 1
+          pushUniqueString(state.variables, 'unlockedAchievements', 'obviously-true')
+        }
         else {
           state.variables.examScore = Math.max(0, currentExam - (forgotJie ? 12 : 5))
           state.variables.rebelScore = currentRebel + 2
@@ -99,6 +104,9 @@ export function examWorldPlugin() {
 
         if (dodgeCount > 0)
           state.variables.rebelScore = currentRebel + Math.min(2, dodgeCount)
+
+        if (dodgeCount >= 3)
+          pushUniqueString(state.variables, 'unlockedAchievements', 'blank-chaser')
 
         if (asNumber(state.variables.playCount, 0) >= 1)
           pushUniqueString(state.variables, 'unlockedAchievements', 'meta-cheater')

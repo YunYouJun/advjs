@@ -30,10 +30,13 @@ run('pnpm', ['-C', 'demo/exam-world', 'exec', 'adv', 'build', '--base=/exam/', '
 
 cpSync(join(hubRoot, 'index.html'), join(distRoot, 'index.html'))
 cpSync(join(hubRoot, '_redirects'), join(distRoot, '_redirects'))
+cpSync(join(hubRoot, 'public/og-play.png'), join(distRoot, 'og-play.png'))
 cpSync(join(repoRoot, 'docs/public/favicon.svg'), join(distRoot, 'favicon.svg'))
 
 if (!existsSync(join(distRoot, 'index.html')))
   throw new Error('Missing play-hub dist/index.html')
+if (!existsSync(join(distRoot, 'og-play.png')))
+  throw new Error('Missing play-hub dist/og-play.png')
 if (!existsSync(join(examDist, 'index.html')))
   throw new Error('Missing play-hub dist/exam/index.html')
 

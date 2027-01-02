@@ -7,6 +7,7 @@ import type {
   AdvGameConfig,
   AdvGameGalleryConfig,
   AdvGameProgressionConfig,
+  AdvGameShareConfig,
   JsonObject,
 } from '@advjs/types'
 import type { AdvGameExtrasConfig } from '../extras/config'
@@ -34,7 +35,7 @@ export interface AuthoringGameGalleryConfig {
 
 export type AuthoringGameSettings = Partial<Pick<
   AdvGameConfig,
-  'title' | 'description' | 'variables' | 'progression' | 'requiredPlugins'
+  'title' | 'description' | 'variables' | 'progression' | 'requiredPlugins' | 'share'
 >> & AdvGameExtrasConfig & { gallery?: AuthoringGameGalleryConfig }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -124,6 +125,17 @@ export function parseAuthoringGameSettings(text: string | undefined): AuthoringG
       throw invalidSettings('requiredPlugins must map plugin names to versions')
     }
     settings.requiredPlugins = structuredClone(value.requiredPlugins) as Record<string, string>
+  }
+  if (value.share !== undefined) {
+    const share = value.share
+    const stringFields = ['url', 'title', 'description', 'image', 'siteName', 'locale', 'playerNameParam'] as const
+    if (!isRecord(share)
+      || stringFields.some(field => share[field] !== undefined && typeof share[field] !== 'string')
+      || (share.hashtags !== undefined
+        && (!Array.isArray(share.hashtags) || share.hashtags.some(tag => typeof tag !== 'string')))) {
+      throw invalidSettings('share must declare valid string fields and optional string[] hashtags')
+    }
+    settings.share = structuredClone(share) as unknown as AdvGameShareConfig
   }
 
   try {

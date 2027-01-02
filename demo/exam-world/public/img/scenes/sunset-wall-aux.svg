@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+  <title id="title">夕阳矮墙与红色几何辅助线彩蛋背景</title>
+  <defs>
+    <linearGradient id="sunset-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="48%" stop-color="#fdba74" />
+      <stop offset="100%" stop-color="#fb7185" />
+    </linearGradient>
+    <pattern id="grid-soft" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.24" />
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sunset-sky)" />
+  <rect width="1600" height="900" fill="url(#grid-soft)" />
+
+  <!-- Big setting sun -->
+  <circle cx="1090" cy="400" r="165" fill="#fffbeb" opacity="0.88" />
+  <circle cx="1090" cy="400" r="195" fill="none" stroke="#fffbeb" stroke-width="3" stroke-dasharray="10 10" opacity="0.6" />
+
+  <!-- Clouds brushed across the sky -->
+  <path d="M160 220 Q260 150 400 200 Q500 175 560 228 Q420 264 160 220 Z" fill="#fff7ed" opacity="0.82" />
+  <path d="M1180 180 Q1260 130 1380 170 Q1460 162 1500 198 Q1340 226 1180 180 Z" fill="#fff7ed" opacity="0.72" />
+
+  <!-- Paper airplanes escaping -->
+  <g fill="#fffdf7" stroke="#1e2430" stroke-width="4" stroke-linejoin="round">
+    <g transform="translate(520 260) rotate(-14)">
+      <polygon points="0,0 130,-22 36,30" />
+      <polygon points="36,30 130,-22 52,18" fill="#fed7aa" />
+      <polygon points="36,30 52,18 46,48" fill="#fecaca" />
+    </g>
+    <g transform="translate(860 175) rotate(-8) scale(0.75)">
+      <polygon points="0,0 130,-22 36,30" />
+      <polygon points="36,30 130,-22 52,18" fill="#fed7aa" />
+    </g>
+    <g transform="translate(300 410) rotate(-20) scale(0.65)">
+      <polygon points="0,0 130,-22 36,30" />
+      <polygon points="36,30 130,-22 52,18" fill="#fed7aa" />
+    </g>
+  </g>
+  <!-- Dashed flight trails -->
+  <path d="M210 530 Q360 390 500 278 M710 260 Q790 218 845 190" fill="none" stroke="#fffdf7" stroke-width="4" stroke-dasharray="14 12" opacity="0.9" />
+
+  <!-- Low school wall breaking the grid -->
+  <path d="M0 595 L1600 545 L1600 900 L0 900 Z" fill="#475569" stroke="#1e2430" stroke-width="6" />
+  <path d="M0 595 L1600 545 L1600 582 L0 632 Z" fill="#94a3b8" stroke="#1e2430" stroke-width="5" />
+  <!-- Brick lines -->
+  <g stroke="#1e2430" stroke-width="2" opacity="0.32">
+    <line x1="0" y1="680" x2="1600" y2="630" />
+    <line x1="0" y1="740" x2="1600" y2="690" />
+    <line x1="280" y1="622" x2="280" y2="672" /><line x1="640" y1="610" x2="640" y2="660" />
+    <line x1="1020" y1="598" x2="1020" y2="648" /><line x1="1380" y1="586" x2="1380" y2="636" />
+  </g>
+
+  <!-- Exam-brain red dashed auxiliary lines gag -->
+  <g fill="none" stroke="#dc2626" stroke-width="5" stroke-dasharray="16 10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Triangle ABC connecting cloud, sun, and horizon -->
+    <polygon points="360,210 1090,400 720,572" />
+    <!-- Altitude CD perpendicular to AB -->
+    <line x1="720" y1="572" x2="808" y2="327" />
+    <!-- Perpendicular line to horizon -->
+    <line x1="360" y1="210" x2="360" y2="583" />
+    <!-- Tangent/chord helper lines across sun -->
+    <line x1="925" y1="400" x2="1255" y2="400" />
+    <line x1="1090" y1="205" x2="1090" y2="561" />
+    <circle cx="1090" cy="400" r="195" stroke-width="4" />
+  </g>
+  <!-- Right-angle markers -->
+  <g fill="none" stroke="#dc2626" stroke-width="4">
+    <polyline points="360,553 390,553 390,582" />
+    <polyline points="798,354 824,363 834,336" />
+    <polyline points="1090,374 1116,374 1116,400" />
+  </g>
+  <!-- Vertex dots -->
+  <g fill="#dc2626" stroke="#fffdf7" stroke-width="3">
+    <circle cx="360" cy="210" r="8" />
+    <circle cx="1090" cy="400" r="8" />
+    <circle cx="720" cy="572" r="8" />
+    <circle cx="360" cy="583" r="8" />
+    <circle cx="808" cy="327" r="8" />
+  </g>
+  <!-- Vertex labels -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="30" font-weight="800" fill="#b91c1c">
+    <text x="322" y="198">A</text>
+    <text x="1108" y="388">B</text>
+    <text x="712" y="618">C</text>
+    <text x="324" y="628">D</text>
+    <text x="822" y="316">E</text>
+    <text x="530" y="360">θ = ?</text>
+    <text x="1126" y="438">r = 夕阳</text>
+  </g>
+  <!-- Red exam callout banner -->
+  <g transform="translate(116 82)">
+    <rect width="930" height="72" rx="8" fill="#fef2f2" fill-opacity="0.94" stroke="#b91c1c" stroke-width="4" />
+    <text x="26" y="47" font-family="Songti SC, serif" font-size="31" font-weight="800" fill="#b91c1c">
+      设晚霞云朵为 △ABC，过点 C 作辅助线 CD ⊥ 地平线（12 分）
+    </text>
+  </g>
+</svg>

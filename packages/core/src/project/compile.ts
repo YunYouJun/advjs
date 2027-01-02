@@ -89,6 +89,7 @@ const GAME_FIELDS = new Set([
   'replays',
   'requiredPlugins',
   'scenes',
+  'share',
   'title',
   'variables',
 ])
@@ -105,6 +106,7 @@ const NORMALIZED_GAME_FIELDS = [
   'musicRoom',
   'progression',
   'replays',
+  'share',
   'title',
   'variables',
 ] as const

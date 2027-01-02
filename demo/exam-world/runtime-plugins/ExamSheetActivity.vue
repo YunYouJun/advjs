@@ -2,7 +2,7 @@
 import type { JsonValue, RuntimePendingActivity } from '@advjs/types'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-type SolutionKey = 'lagrange' | 'simple' | 'blank'
+type SolutionKey = 'lagrange' | 'simple' | 'blank' | 'obvious'
 
 const props = defineProps<{
   activity: RuntimePendingActivity
@@ -45,6 +45,12 @@ const options: Array<{
     code: 'C',
     label: '把压轴题折成一只纸飞机',
     detail: '物理意义上的交白卷，反骨值 UP，顺便省一支 2B 铅笔。',
+  },
+  {
+    key: 'obvious',
+    code: 'D',
+    label: '直接写「由题意显然可得」跳过步骤',
+    detail: '做题王终极神词，省纸省墨，但 99% 会让阅卷老师当场红温。',
   },
 ]
 
@@ -116,6 +122,10 @@ function submitSheet() {
   if (forgotJie) {
     stampTone.value = 'bad'
     stampText.value = '× 未写「解：」扣 12 分！'
+  }
+  else if (selected.value === 'obvious') {
+    stampTone.value = 'bad'
+    stampText.value = '× 「显然」？展开写三页！'
   }
   else if (selected.value === 'simple') {
     stampTone.value = 'good'
@@ -190,6 +200,10 @@ function submitSheet() {
       <div v-if="stampVisible" class="exam-stamp-overlay" :class="`is-${stampTone}`" role="status" aria-live="polite">
         <span class="exam-stamp-box">{{ stampText }}</span>
       </div>
+
+      <p class="exam-notice-line">
+        考场须知：新高考多选漏选得 2 分、错选 0 分；草稿纸不够请举手，严禁在桌面写拉格朗日。
+      </p>
 
       <footer class="exam-sheet__foot">
         <button type="button" class="btn-secondary" :disabled="submitting" @click="emit('back')">
@@ -452,6 +466,13 @@ function submitSheet() {
   70% {
     transform: translateX(-5px);
   }
+}
+
+.exam-notice-line {
+  margin: 0.7rem 0 0;
+  color: #64748b;
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
 .exam-sheet__foot {

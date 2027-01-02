@@ -102,6 +102,7 @@ export function createProjectGameConfig(compilation: AdvProjectCompileResult, fi
   const bgm = isRecord(game.bgm) ? game.bgm : {}
   const gallery = isRecord(game.gallery) ? game.gallery : undefined
   const progression = isRecord(game.progression) ? game.progression : undefined
+  const share = isRecord(game.share) ? game.share : undefined
   const variables = isRecord(game.variables) ? game.variables : undefined
   let extras: ReturnType<typeof parseGameExtras> = {}
   try {
@@ -158,6 +159,7 @@ export function createProjectGameConfig(compilation: AdvProjectCompileResult, fi
     requiredPlugins: Object.fromEntries(project.plugins.map(plugin => [plugin.name, plugin.version])),
     gallery: gallery as AdvGameConfig['gallery'],
     progression: progression as AdvGameConfig['progression'],
+    ...(share ? { share: share as AdvGameConfig['share'] } : {}),
     ...extras,
     variables,
   }
