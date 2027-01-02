@@ -11,7 +11,7 @@ interface CollabScenarioResult {
 }
 
 async function runCollabScenario(page: Page, scenario: CollabScenario) {
-  await page.goto('/')
+  await page.goto('/tabs/workspace')
   return page.evaluate(async (requestedScenario) => {
     const { runCollabScenario } = await import('/tests/e2e/fixtures/collab-harness.ts')
     return runCollabScenario(requestedScenario)

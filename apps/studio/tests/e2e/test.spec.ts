@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test'
 
 test.describe('App launch', () => {
-  test('redirects root to /tabs/workspace', async ({ page }) => {
+  test('renders the iOS landing page at root with Editor and Web workbench links', async ({ page }) => {
     await page.goto('/')
+    await expect(page.locator('h1')).toBeVisible()
+    await expect(page.locator('a[href="https://editor.advjs.org"]').first()).toBeVisible()
+    await page.locator('a[href="/tabs/workspace"]').first().click()
     await page.waitForURL(/\/tabs\/workspace/)
     await expect(page).toHaveURL(/\/tabs\/workspace/)
   })

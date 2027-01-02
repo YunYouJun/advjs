@@ -8054,6 +8054,236 @@
           }
         }
       }
+    },
+    "Account Management": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账号管理"
+          }
+        }
+      }
+    },
+    "Complete sign-in in the browser sheet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在弹出的浏览器页面中完成登录"
+          }
+        }
+      }
+    },
+    "Copied “%@”. Search for it in WeChat.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制「%@」，可在微信中搜索关注。"
+          }
+        }
+      }
+    },
+    "Copy User UID": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制用户 UID"
+          }
+        }
+      }
+    },
+    "Delete Account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注销账号"
+          }
+        }
+      }
+    },
+    "Delete account on the local server": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注销当前本地服务的账号"
+          }
+        }
+      }
+    },
+    "Developer Resources": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开发者资源"
+          }
+        }
+      }
+    },
+    "GitHub Issues": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub Issues"
+          }
+        }
+      }
+    },
+    "In-App Support": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用内支持"
+          }
+        }
+      }
+    },
+    "Manage Account & Security": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理账号与安全设置"
+          }
+        }
+      }
+    },
+    "Permanently delete your YunleFun account (30-day grace period)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永久注销整个云乐坊统一账号（30 天冷静期）"
+          }
+        }
+      }
+    },
+    "Profile & Sync": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资料与同步"
+          }
+        }
+      }
+    },
+    "Reconnect your YunleFun account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新连接你的云乐坊账号"
+          }
+        }
+      }
+    },
+    "Support & Feedback": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持与反馈"
+          }
+        }
+      }
+    },
+    "Support Center": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持中心"
+          }
+        }
+      }
+    },
+    "Switch Account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换账号"
+          }
+        }
+      }
+    },
+    "Sync personal characters and private scene assets": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步个人角色库与私有场景素材"
+          }
+        }
+      }
+    },
+    "UID Copied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制 UID"
+          }
+        }
+      }
+    },
+    "UID: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UID：%@"
+          }
+        }
+      }
+    },
+    "Web Studio": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网页版 Studio"
+          }
+        }
+      }
+    },
+    "Your local projects stored on this device will not be automatically deleted and remain available offline.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机已保存的项目不会被自动删除，仍可离线使用。"
+          }
+        }
+      }
+    },
+    "YunleFun Account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云乐坊账号"
+          }
+        }
+      }
+    },
+    "YunleFun Apps": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云乐坊作品"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

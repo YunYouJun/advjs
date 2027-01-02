@@ -6,6 +6,12 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ADV.JS is a front-end ADV (Adventure/Visual Novel) game engine built with Vue 3, Vite, and TypeScript. It uses a Markdown-based scripting language (`.adv.md`) parsed into an AST for game dialogue and scenes. Licensed under MPL-2.0.
 
+## Product Positioning & Scope
+
+- **ADV.JS** (`packages/`, `plugins/`, `themes/`, `editor/`, `apps/desktop/`) is an open-source project (MPL-2.0). Desktop and Web professional authoring is handled by **ADV.JS Editor** (`editor.advjs.org` / `apps/desktop/`).
+- **ADV.JS Studio** (`apps/studio-ios/`, `apps/studio/`) is positioned as a commercial product integrated with the YunLeFun (云乐坊) account system. Current priority is native iOS (`apps/studio-ios/`) for mobile C-end users; `apps/studio/` serves the `studio.advjs.org` iOS App landing page while keeping `/tabs/*` and secondary routes (`/privacy`, `/share/*`, etc.) for compatibility.
+- Cloud todos for ADV.JS are managed in the personal `开源社区 → advjs` list. Reuse the existing list and do not create new per-round lists.
+
 ## Common Commands
 
 ```bash

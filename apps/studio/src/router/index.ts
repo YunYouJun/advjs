@@ -6,7 +6,8 @@ import TabsPage from '../views/TabsPage.vue'
 const routes: Array<RouteRecordRaw> = [
   {
     path: '/',
-    redirect: '/tabs/workspace',
+    name: 'landing',
+    component: () => import('@/views/LandingPage.vue'),
   },
   {
     path: '/tabs/',
@@ -191,7 +192,11 @@ const router = createRouter({
 
 /* Update OG meta tags on navigation for better share link previews */
 router.afterEach((to) => {
-  if (to.path === '/tabs/workspace' || to.path === '/') {
+  if (to.path === '/') {
+    resetOgMeta()
+    return
+  }
+  if (to.path === '/tabs/workspace') {
     // Try to read current project from localStorage for OG meta
     try {
       const saved = localStorage.getItem('advjs-studio-projects')
