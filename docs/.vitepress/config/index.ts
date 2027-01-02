@@ -446,6 +446,7 @@ function sidebarGuide(): DefaultTheme.SidebarItem[] {
         { text: '条件与动作', link: '/guide/runtime/conditions-and-actions' },
         { text: '跨周目进度', link: '/guide/runtime/meta-progression' },
         { text: '附录：结局、成就与回想', link: '/guide/runtime/extras' },
+        { text: '分享与社交卡片', link: '/guide/share' },
       ],
     },
     {

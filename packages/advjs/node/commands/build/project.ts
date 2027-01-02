@@ -113,6 +113,8 @@ export async function prepareProjectGame(loaded: LoadedProject, options: { publi
   }
   if (game.cover)
     game.cover = await localSource(game.cover)
+  if (game.share?.image)
+    game.share = { ...game.share, image: await localSource(game.share.image) }
   const authored = loaded.result.project.game.favicon
   if (typeof authored === 'string' && authored) {
     const src = await localSource(authored)
