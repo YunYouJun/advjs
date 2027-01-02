@@ -11,8 +11,10 @@ import { useAdvAuto } from '../../../packages/client/composables/useAdvAuto'
 
 const { next, notifyPrintDone } = vi.hoisted(() => ({ next: vi.fn(), notifyPrintDone: vi.fn() }))
 const voiceHighlight = shallowRef<{ lineId: string, text: string, unit?: { start: number, end: number } }>()
+const app = { showGlossary: false, glossaryTerm: undefined as unknown }
 vi.mock('@advjs/client', () => ({
   useAdvContext: () => ({ $adv: { runtime: { next }, $auto: { notifyPrintDone }, $audio: { voiceHighlight } } }),
+  useAppStore: () => app,
   useSettingsStore: () => ({ storage: { text: { curFontSize: 'normal' } } }),
 }))
 
@@ -46,22 +48,14 @@ it('maps real voice offsets across narration lines and reveals the spoken senten
   expect(wrapper.findAll('[data-voice-active]')).toHaveLength(0)
 })
 
-it('waits for all staggered sentences, including empty lines, before notifying once', async () => {
+it('waits for the whole narration node, including empty lines, before notifying once', async () => {
   render('AB\n\nCDE')
   await nextTick()
-  // Three visual rows remain present even before their typing begins.
-  expect(wrapper.findAll('.print-words')).toHaveLength(3)
+  expect(wrapper.findAllComponents(PrintWords)).toHaveLength(1)
   expect(notifyPrintDone).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(100)
-  expect(wrapper.findAllComponents(PrintWords)).toHaveLength(1)
-  expect(wrapper.getComponent(PrintWords).emitted('end')).toHaveLength(1)
   expect(notifyPrintDone).not.toHaveBeenCalled()
-  await vi.advanceTimersByTimeAsync(50)
-  expect(wrapper.findAllComponents(PrintWords)).toHaveLength(2)
-  expect(notifyPrintDone).not.toHaveBeenCalled()
-  await vi.advanceTimersByTimeAsync(50)
-  expect(wrapper.findAllComponents(PrintWords)).toHaveLength(3)
-  await vi.advanceTimersByTimeAsync(149)
+  await vi.advanceTimersByTimeAsync(249)
   expect(notifyPrintDone).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
   expect(notifyPrintDone).toHaveBeenCalledOnce()
@@ -70,11 +64,11 @@ it('waits for all staggered sentences, including empty lines, before notifying o
   expect(vi.getTimerCount()).toBe(0)
 })
 
-it('manually reveals every pending sentence and only advances on the next click', async () => {
+it('manually reveals the full narration and only advances on the next click', async () => {
   render('ABCD\n\nEFGH')
   await vi.advanceTimersByTimeAsync(50)
   await wrapper.trigger('click')
-  expect(wrapper.findAllComponents(PrintWords)).toHaveLength(3)
+  expect(wrapper.findAllComponents(PrintWords)).toHaveLength(1)
   expect(wrapper.findAll('.invisible')).toHaveLength(0)
   expect(notifyPrintDone).toHaveBeenCalledOnce()
   expect(next).not.toHaveBeenCalled()
@@ -85,13 +79,26 @@ it('manually reveals every pending sentence and only advances on the next click'
   expect(next).toHaveBeenCalledOnce()
 })
 
-it('can reveal everything before the first sentence starts', async () => {
+it('can reveal everything immediately on first click', async () => {
   render('first\nsecond')
   await wrapper.trigger('click')
-  expect(wrapper.findAllComponents(PrintWords)).toHaveLength(2)
+  expect(wrapper.findAllComponents(PrintWords)).toHaveLength(1)
   expect(wrapper.findAll('.invisible')).toHaveLength(0)
   expect(notifyPrintDone).toHaveBeenCalledOnce()
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('blocks subsequent narration lines during an inline wait cue on an earlier line', async () => {
+  const withCue: RuntimeNode = {
+    id: 'narration-wait',
+    kind: 'narration',
+    data: { text: '一\n二', cues: [{ type: 'wait', at: 1, durationMs: 500 }] },
+  }
+  wrapper = mount(AdvBlack, { props: { node: withCue }, global: { components: { PrintWords } } })
+  await vi.advanceTimersByTimeAsync(400)
+  expect(notifyPrintDone).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(250)
+  expect(notifyPrintDone).toHaveBeenCalledOnce()
 })
 
 it.each(['', '\n\n'])('completes an empty narration %j exactly once', async (text) => {

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { RuntimeNode } from '@advjs/types'
-import { useAdvContext, useSettingsStore } from '@advjs/client'
-import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+import type { GlossaryReference } from '../../utils/glossary'
+import { useAdvContext, useAppStore, useSettingsStore } from '@advjs/client'
+import { computed, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue'
 import { useAdvAdvanceHandler } from '../../composables/useAdvKeys'
+import { useAdvMotionPreference } from '../../composables/useAdvMotionPreference'
 import { nextReadingPage } from '../../utils/reading-page'
 
 const props = defineProps<{
@@ -10,101 +12,44 @@ const props = defineProps<{
 }>()
 
 const { $adv } = useAdvContext()
+const app = useAppStore()
 const settings = useSettingsStore()
+const motion = useAdvMotionPreference()
 const fontSizeClass = computed(() => `text-${settings.storage.text.curFontSize}`)
+const words = useTemplateRef<HTMLElement>('words')
+const printed = shallowRef(false)
+const printRun = shallowRef(0)
 
-interface Sentence {
-  text: string
-  start: number
-  started: boolean
-  run: number
+function openGlossary(reference: GlossaryReference) {
+  app.glossaryTerm = reference
+  app.showGlossary = true
 }
 
-const displaySentences = shallowRef<Sentence[]>([])
-const revealAll = shallowRef(false)
-const completed = new Set<number>()
-let run = 0
-const words = useTemplateRef<HTMLElement>('words')
+onBeforeUnmount(() => {
+  app.showGlossary = false
+  app.glossaryTerm = undefined
+})
+
+const narrationText = computed(() => typeof props.node.data?.text === 'string' ? props.node.data.text : '')
+const highlight = computed(() => {
+  const value = $adv.$audio?.voiceHighlight?.value
+  if (!value || value.lineId !== props.node.data?.lineId || value.text !== narrationText.value)
+    return undefined
+  return value
+})
+
 function nextPage() {
   return nextReadingPage(words.value)
 }
 
-const printed = shallowRef(false)
-const typeInterval = 50
-const timers = new Set<ReturnType<typeof setTimeout>>()
-
-function sentenceHighlight(sentence: Sentence) {
-  const highlight = $adv.$audio?.voiceHighlight?.value
-  if (!highlight || highlight.lineId !== props.node.data?.lineId || highlight.text !== props.node.data?.text)
-    return undefined
-  const unit = highlight.unit
-  return { text: sentence.text, ...(unit && unit.start >= sentence.start && unit.end <= sentence.start + sentence.text.length ? { unit: { start: unit.start - sentence.start, end: unit.end - sentence.start } } : {}) }
-}
-
-watch(() => $adv.$audio?.voiceHighlight?.value, (highlight) => {
-  if (highlight?.lineId === props.node.data?.lineId && highlight?.text === props.node.data?.text && highlight?.unit)
-    displaySentences.value = displaySentences.value.map(sentence => sentence.start < highlight.unit!.end ? { ...sentence, started: true } : sentence)
-})
-
-function sentences(): string[] {
-  const text = props.node.data?.text
-  return typeof text === 'string' ? text.split('\n') : []
-}
-
-function clearTimers() {
-  for (const timer of timers)
-    clearTimeout(timer)
-  timers.clear()
-}
-
-function finishSentence(index: number, sentenceRun: number) {
-  if (sentenceRun !== run || printed.value)
-    return
-  completed.add(index)
-  if (completed.size === displaySentences.value.length) {
-    printed.value = true
-    $adv.$auto.notifyPrintDone(nextPage)
-  }
-}
-
-function playSentencesAnimation() {
-  clearTimers()
-  if (words.value)
-    words.value.scrollTop = 0
-  run++
-  completed.clear()
-  printed.value = false
-  revealAll.value = false
-  const values = sentences()
-  let offset = 0
-  displaySentences.value = values.map((text) => {
-    const sentence = { text, start: offset, started: false, run }
-    offset += text.length + 1
-    return sentence
-  })
-  if (!values.length) {
-    printed.value = true
-    $adv.$auto.notifyPrintDone(nextPage)
-    return
-  }
-  let beforeLength = 0
-  values.forEach((value, index) => {
-    const timer = setTimeout(() => {
-      displaySentences.value = displaySentences.value.map((sentence, sentenceIndex) => (
-        sentenceIndex === index ? { ...sentence, started: true } : sentence
-      ))
-      timers.delete(timer)
-    }, beforeLength * typeInterval)
-    timers.add(timer)
-    beforeLength += value.length + 1
-  })
+function handleEnd() {
+  printed.value = true
+  $adv.$auto.notifyPrintDone(nextPage)
 }
 
 function next() {
   if (!printed.value) {
-    clearTimers()
-    revealAll.value = true
-    displaySentences.value = displaySentences.value.map(sentence => ({ ...sentence, started: true }))
+    printed.value = true
   }
   else if (!nextPage()) {
     return $adv.runtime.next()
@@ -113,12 +58,14 @@ function next() {
 
 useAdvAdvanceHandler($adv, next)
 
-onMounted(playSentencesAnimation)
-onBeforeUnmount(() => {
-  run++
-  clearTimers()
+watch(() => props.node, () => {
+  printed.value = false
+  app.showGlossary = false
+  app.glossaryTerm = undefined
+  printRun.value++
+  if (words.value)
+    words.value.scrollTop = 0
 })
-watch(() => props.node, playSentencesAnimation)
 </script>
 
 <template>
@@ -131,18 +78,19 @@ watch(() => props.node, playSentencesAnimation)
     @click="next"
   >
     <div ref="words" class="words-wrapper relative" text="left">
-      <template v-for="(item, index) in displaySentences" :key="`${item.run}:${index}`">
-        <PrintWords
-          v-if="item.started"
-          :printed="revealAll"
-          :type-interval="typeInterval"
-          m="2"
-          :words="item.text"
-          :highlight="sentenceHighlight(item)"
-          @end="finishSentence(index, item.run)"
-        />
-        <div v-else class="print-words" m="2" />
-      </template>
+      <PrintWords
+        :key="printRun"
+        v-model:printed="printed"
+        :type-interval="50"
+        :motion="motion"
+        :words="narrationText"
+        :glossary="node.data?.glossary"
+        :marks="node.data?.marks"
+        :cues="node.data?.cues"
+        :highlight="highlight"
+        @glossary="openGlossary"
+        @end="handleEnd"
+      />
     </div>
   </div>
 </template>
@@ -171,6 +119,11 @@ watch(() => props.node, playSentencesAnimation)
     overscroll-behavior: contain;
     overflow-wrap: anywhere;
     scrollbar-width: thin;
+  }
+
+  :deep(.print-words) {
+    white-space: pre-wrap;
+    margin: 0.75rem 0;
   }
 
   :deep(p) {

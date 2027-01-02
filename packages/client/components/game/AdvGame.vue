@@ -38,8 +38,24 @@ const { $adv } = useAdvContext()
 provide(injectionAdvPlayer, true)
 
 const curNode = computed(() => $adv.store.current)
+const isNvl = computed(() => $adv.store.state.stage.reading?.mode === 'nvl')
+const nvlReviewing = shallowRef(false)
+watch(isNvl, (active) => {
+  if (!active)
+    nvlReviewing.value = false
+})
+const choiceMotion = useAdvMotionPreference()
+const nvlFadeEnabled = computed(() => {
+  const cue = $adv.resources.readingCueRef?.value
+  return choiceMotion.value !== 'none' && cue?.value.transition === 'fade' && !cue.value.instant
+})
+const showsInlineNvlChoices = computed(() => (
+  isNvl.value
+  && curNode.value?.kind === 'choices'
+  && $adv.store.state.stage.reading?.choiceStyle !== 'overlay'
+))
 const showsDialog = computed(() => (
-  curNode.value?.kind === 'dialog' || curNode.value?.kind === 'text'
+  !isNvl.value && (curNode.value?.kind === 'dialog' || curNode.value?.kind === 'text')
 ))
 
 // 添加提示，防止意外退出
@@ -52,8 +68,8 @@ const container = useTemplateRef<{ $el: HTMLElement }>('container')
 useAdvKeys($adv, { root: () => container.value?.$el, scope: () => props.keyControls })
 
 const menuOpen = computed(() => app.menus.settings || app.showGlossary || app.showHistory || app.showSaveMenu || app.showLoadMenu)
-watch(menuOpen, (paused) => {
-  $adv.$auto.paused.value = paused
+watch([menuOpen, nvlReviewing], ([menu, reviewing]) => {
+  $adv.$auto.paused.value = menu || reviewing
 }, { immediate: true, flush: 'sync' })
 onBeforeUnmount(() => {
   quickSave.cancel()
@@ -61,7 +77,6 @@ onBeforeUnmount(() => {
   void $adv.$audio.reset()
 })
 
-const choiceMotion = useAdvMotionPreference()
 const choiceHeight = shallowRef(0)
 const dialogHeight = shallowRef(0)
 const toolbarHeight = shallowRef(0)
@@ -201,14 +216,18 @@ const stageViewportStyle = computed(() => {
     <div class="adv-ui absolute" w="full" h="full">
       <BaseLayer v-if="!app.showUi" />
 
-      <AdvBlack v-if="curNode?.kind === 'narration'" class="z-9" :node="curNode" />
+      <AdvBlack v-if="!isNvl && curNode?.kind === 'narration'" class="z-9" :node="curNode" />
+
+      <Transition name="adv-nvl-fade" :css="nvlFadeEnabled">
+        <AdvNvlBox v-if="isNvl" v-show="app.showUi" class="z-4" @reviewing="nvlReviewing = $event" />
+      </Transition>
 
       <Transition enter-active-class="animate-fade-in-up" leave-active-class="animate-fade-out-down">
         <AdvDialogBox v-if="curNode && showsDialog" v-show="app.showUi" :node="curNode" class="z-2 animate-duration-200" @resize="dialogHeight = $event" />
       </Transition>
 
       <Transition name="adv-choice" :css="choiceMotion !== 'none'">
-        <AdvChoice v-if="curNode" v-show="curNode.kind === 'choices'" :node="curNode" class="z-3" @resize="choiceHeight = $event" />
+        <AdvChoice v-if="curNode && !showsInlineNvlChoices" v-show="curNode.kind === 'choices'" :node="curNode" class="z-10" @resize="choiceHeight = $event" />
       </Transition>
 
       <Transition enter-active-class="animate-fade-in-up" leave-active-class="animate-fade-out-down">
@@ -233,6 +252,16 @@ const stageViewportStyle = computed(() => {
 </template>
 
 <style scoped>
+.adv-nvl-fade-enter-active,
+.adv-nvl-fade-leave-active {
+  transition: opacity 220ms ease;
+}
+
+.adv-nvl-fade-enter-from,
+.adv-nvl-fade-leave-to {
+  opacity: 0;
+}
+
 .adv-game-root:focus:not(:focus-visible) {
   outline: none;
 }

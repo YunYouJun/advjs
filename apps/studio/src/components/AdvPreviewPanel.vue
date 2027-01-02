@@ -15,6 +15,21 @@ defineProps<{
 
 const { t } = useI18n()
 
+function phrasingText(parts: readonly AdvAst.PhrasingContent[]): string {
+  let result = ''
+  for (const part of parts) {
+    if (part.type === 'waitCue' || part.type === 'speedCue')
+      continue
+    if (part.type === 'break')
+      result += '\n'
+    else if ('children' in part)
+      result += phrasingText(part.children)
+    else if ('value' in part && typeof part.value === 'string')
+      result += part.value
+  }
+  return result
+}
+
 function codeOperations(node: AdvAst.Item): AdvAst.CodeOperation[] {
   if (node.type !== 'code' || !Array.isArray(node.value))
     return []
@@ -86,9 +101,7 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
             {{ node.character.name || '???' }}
           </div>
           <div class="preview-dialog__bubble">
-            <template v-for="(child, ci) in node.children" :key="ci">
-              {{ child.value }}
-            </template>
+            {{ phrasingText(node.children) }}
           </div>
         </div>
 
@@ -132,7 +145,7 @@ function operationSummary(operation: AdvAst.CodeOperation): string {
         <div v-else class="preview-text">
           <template v-if="node.type === 'paragraph'">
             <template v-for="(child, ci) in node.children" :key="ci">
-              {{ child.type === 'dialog' ? child.children.map(part => part.value).join('') : child.value }}
+              {{ child.type === 'dialog' ? phrasingText(child.children) : phrasingText([child]) }}
             </template>
           </template>
           <template v-else-if="node.type === 'words'">

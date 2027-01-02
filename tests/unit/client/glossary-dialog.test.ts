@@ -22,7 +22,7 @@ const adv = {
 }
 const settings = { storage: { speech: false, text: { curSpeed: 'normal', curFontSize: 'normal', curDisplayMode: 'type' } } }
 vi.mock('@advjs/client', () => ({ speak: vi.fn(), useAdvContext: () => ({ $adv: adv }), useSettingsStore: () => settings, useAppStore: () => app }))
-vi.mock('../../../packages/client/composables/useAdvMotionPreference', () => ({ useAdvMotionPreference: () => shallowRef('none') }))
+vi.mock('../../../packages/client/composables/useAdvMotionPreference', () => ({ useAdvMotionPreference: () => shallowRef('full') }))
 
 let wrapper: ReturnType<typeof mount>
 afterEach(() => {
