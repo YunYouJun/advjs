@@ -5,8 +5,23 @@ import YunleAuth
 import YunleAuthBrowser
 #endif
 
-public enum StudioLibraryError: Error, Equatable {
+public enum StudioLibraryError: LocalizedError, Equatable, Sendable {
     case conflict, invalidSource, quota, integrity, unavailable
+
+    public var errorDescription: String? {
+        switch self {
+        case .conflict:
+            String(localized: "The item changed in the cloud. Refresh and check the latest version.")
+        case .invalidSource:
+            String(localized: "The file path or content is invalid.")
+        case .quota:
+            String(localized: "This file is too large or your account storage is full.")
+        case .integrity:
+            String(localized: "The file could not be verified. Please try again.")
+        case .unavailable:
+            String(localized: "Cloud storage is temporarily unavailable. Check your connection and try again.")
+        }
+    }
 }
 
 public struct LibraryCharacter: Decodable, Equatable, Identifiable, Sendable {
@@ -75,11 +90,39 @@ public final class StudioLibraryClient: CloudAssetsService, Sendable {
         return AccountProfile(uid: uid, displayName: snapshot.displayName ?? uid)
     }
 
+    static func resolveRestoreState(
+        snapshot: AuthSnapshot,
+        healthCheck: @Sendable () async throws -> Void
+    ) async throws -> AccountState {
+        if snapshot.status == .reauthRequired {
+            return .expired(IdentityError.sessionExpired.errorDescription)
+        }
+        guard snapshot.status == .authenticated, let uid = snapshot.uid else {
+            return .signedOut
+        }
+        let cachedProfile = AccountProfile(uid: uid, displayName: snapshot.displayName ?? uid)
+        do {
+            try await healthCheck()
+            return .signedIn(cachedProfile)
+        }
+        catch IdentityError.sessionExpired, IdentityError.unauthorized {
+            return .expired(IdentityError.sessionExpired.errorDescription)
+        }
+        catch is URLError, StudioLibraryError.unavailable {
+            // Keep the persisted Keychain session visible offline; requests revalidate when online.
+            return .signedIn(cachedProfile)
+        }
+    }
+
     public func restoreSession() async throws -> AccountState {
         let snapshot = await auth.currentSnapshot()
-        guard snapshot.status == .authenticated else { return .signedOut }
-        _ = try await health()
-        return .signedIn(try profile(await auth.currentSnapshot()))
+        let resolved = try await Self.resolveRestoreState(snapshot: snapshot) {
+            _ = try await health()
+        }
+        if case .signedIn = resolved {
+            return .signedIn(try profile(await auth.currentSnapshot()))
+        }
+        return resolved
     }
 
     public func refreshProfile() async throws -> AccountProfile {

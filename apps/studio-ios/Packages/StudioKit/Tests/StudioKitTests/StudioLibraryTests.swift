@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import YunleAuth
 @testable import StudioKit
 
 @MainActor
@@ -257,5 +258,35 @@ struct StudioLibraryTests {
         await #expect(throws: StudioLibraryError.unavailable) { try await other.download(key: uploaded.key) }
         try await client.deleteAsset(key: uploaded.key)
         await session.close()
+    }
+
+    @Test("StudioLibraryError exposes localized messages and restore preserves offline sessions")
+    func errorDescriptionsAndOfflineRestore() async throws {
+        for error in [StudioLibraryError.conflict, .invalidSource, .quota, .integrity, .unavailable] {
+            let message = try #require(error.errorDescription)
+            #expect(!message.isEmpty)
+            #expect(!message.contains("StudioLibraryError"))
+        }
+
+        let guest = try await StudioLibraryClient.resolveRestoreState(snapshot: AuthSnapshot(status: .guest)) { @Sendable in
+            Issue.record("Guest restore should not call health")
+        }
+        #expect(guest == .signedOut)
+
+        let reauth = try await StudioLibraryClient.resolveRestoreState(snapshot: AuthSnapshot(status: .reauthRequired, uid: "u1", displayName: "Author")) { @Sendable in
+            Issue.record("Reauth-required restore should not call health")
+        }
+        #expect(reauth == .expired(IdentityError.sessionExpired.errorDescription))
+
+        let authenticated = AuthSnapshot(status: .authenticated, uid: "u1", sessionID: "s1", displayName: "Author")
+        let offline = try await StudioLibraryClient.resolveRestoreState(snapshot: authenticated) { @Sendable in
+            throw URLError(.notConnectedToInternet)
+        }
+        #expect(offline == .signedIn(AccountProfile(uid: "u1", displayName: "Author")))
+
+        let expired = try await StudioLibraryClient.resolveRestoreState(snapshot: authenticated) { @Sendable in
+            throw IdentityError.sessionExpired
+        }
+        #expect(expired == .expired(IdentityError.sessionExpired.errorDescription))
     }
 }
