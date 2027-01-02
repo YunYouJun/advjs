@@ -6,10 +6,10 @@ ADV.JS 由 TypeScript 构建，面向配置组装、客户端扩展、运行时�
 
 在开始编写类型代码前，先区分**可信宿主代码**与**可移植剧情数据**：
 
-| 层级 | 代表文件或入口 | 是否执行 TypeScript | 说明 |
-| --- | --- | --- | --- |
-| 可信宿主与构建期 | `adv.config.ts`、`game.config.ts`、`theme.config.ts`、`setups/*.ts`、自定义 Vue 组件与活动渲染器、运行时插件、基于 `@advjs/core/vite` 或 `@advjs/core/compiler` 的嵌入宿主 | 是 | 运行在 Node 构建期或受信任的浏览器宿主中，可完整使用 TypeScript 类型推导与检查 |
-| 可移植内容层 | `.adv.md`、Flow `.chapter.json`、`adv.config.json`、`adv/settings/game.json`、`adv/assets.json` | 否 | 保证浏览器、CLI、Studio、存档和回退语义一致；跨 Studio 与正式游戏共享的数据必须保持纯 JSON |
+| 层级             | 代表文件或入口                                                                                                                                                             | 是否执行 TypeScript | 说明                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------ |
+| 可信宿主与构建期 | `adv.config.ts`、`game.config.ts`、`theme.config.ts`、`setups/*.ts`、自定义 Vue 组件与活动渲染器、运行时插件、基于 `@advjs/core/vite` 或 `@advjs/core/compiler` 的嵌入宿主 | 是                  | 运行在 Node 构建期或受信任的浏览器宿主中，可完整使用 TypeScript 类型推导与检查             |
+| 可移植内容层     | `.adv.md`、Flow `.chapter.json`、`adv.config.json`、`adv/settings/game.json`、`adv/assets.json`                                                                            | 否                  | 保证浏览器、CLI、Studio、存档和回退语义一致；跨 Studio 与正式游戏共享的数据必须保持纯 JSON |
 
 ::: warning 不要在剧本中编写 JS/TS
 `.adv.md` 和 Flow 章节中的可执行 JavaScript/TypeScript 代码块不会被执行，`adv check` 会报告 `ADV_RUNTIME_EXECUTABLE_SCRIPT`。动态逻辑请放到运行时插件或宿主活动中，详见[扩展语法](/guide/advscript/code)和[项目结构](/guide/project-structure)。
@@ -19,13 +19,13 @@ Studio 也不会执行 `adv.config.ts`。需要在 Studio 和正式游戏之间�
 
 ## 配置文件与辅助函数
 
-| 辅助函数 | 导入包 | 适用位置与用途 |
-| --- | --- | --- |
-| `defineAdvConfig` | `advjs` | `adv.config.ts`：应用级配置（主题、特性开关、`settings`、`plugins`、预加载策略等） |
-| `defineGameConfig` | `advjs` | `game.config.ts`：游戏内容配置（标题、角色、场景、章节、音频等） |
-| `defineThemeConfig` | `advjs` | `theme.config.ts`：在保留 `ThemeConfig['ui']` 契约的前提下推导自定义主题字段 |
-| `defineUnoSetup` | `@advjs/types` | UnoCSS 配置扩展 |
-| `defineAdvChapter` / `defineAdvCharacter` / `defineAdvScene` | `@advjs/types` | 模块化 TypeScript 项目（自定义 `*.chapter.ts`、`*.character.ts`、`*.scene.ts`） |
+| 辅助函数                                                     | 导入包         | 适用位置与用途                                                                     |
+| ------------------------------------------------------------ | -------------- | ---------------------------------------------------------------------------------- |
+| `defineAdvConfig`                                            | `advjs`        | `adv.config.ts`：应用级配置（主题、特性开关、`settings`、`plugins`、预加载策略等） |
+| `defineGameConfig`                                           | `advjs`        | `game.config.ts`：游戏内容配置（标题、角色、场景、章节、音频等）                   |
+| `defineThemeConfig`                                          | `advjs`        | `theme.config.ts`：在保留 `ThemeConfig['ui']` 契约的前提下推导自定义主题字段       |
+| `defineUnoSetup`                                             | `@advjs/types` | UnoCSS 配置扩展                                                                    |
+| `defineAdvChapter` / `defineAdvCharacter` / `defineAdvScene` | `@advjs/types` | 模块化 TypeScript 项目（自定义 `*.chapter.ts`、`*.character.ts`、`*.scene.ts`）    |
 
 ::: tip 与 Studio 协作的格式选择
 `defineAdvChapter`、`defineAdvCharacter`、`defineAdvScene` 适用于纯 TypeScript 模块化项目。需要同时在 Studio 中编辑和预览的项目，请继续使用 `.adv.md`、`.character.md`、场景 Markdown 以及 `adv/settings/game.json` 等纯数据格式。
