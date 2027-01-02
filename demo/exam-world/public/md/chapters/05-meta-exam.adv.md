@@ -63,6 +63,23 @@ use: exam-world/anti-cheat
 
 ```yaml
 type: actions
+when: antiCheatDodgeCount >= 3
+actions:
+  - type: variables/push-unique
+    key: unlockedAchievements
+    value: blank-chaser
+```
+
+```yaml
+type: when
+condition: antiCheatDodgeCount >= 3
+```
+
+@考官
+你追着交白卷按钮跑了整整三圈……这份执着拿去刷五年真题早保送了！
+
+```yaml
+type: actions
 when: playCount >= 1
 actions:
   - type: variables/push-unique

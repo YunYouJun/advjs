@@ -161,6 +161,15 @@ actions:
     value: simple-proof
 ```
 
+```yaml
+type: actions
+when: solutionStyle == "obvious"
+actions:
+  - type: variables/push-unique
+    key: unlockedAchievements
+    value: obviously-true
+```
+
 ## 漏写“解：”暴击判定 {#check-forgot-jie}
 
 ```yaml
@@ -343,6 +352,75 @@ condition: solutionStyle == "lagrange"
 
 @卷王同桌
 漂亮！三行拉格朗日直接封神，全场考官起立鼓掌——就是小云好像已经趴在桌上数起绵羊了。
+
+```yaml
+type: when
+condition: solutionStyle == "obvious"
+```
+
+```yaml
+type: sfx
+action: play
+asset: sfx/red-stamp
+gain: 0.92
+```
+
+```yaml
+type: when
+condition: solutionStyle == "obvious"
+```
+
+```yaml
+type: tachie
+exit:
+  - name: 卷王同桌
+    motion: fade
+enter:
+  - name: 考官
+    status: angry
+    position: left
+    motion: emphasis
+```
+
+```yaml
+type: when
+condition: solutionStyle == "obvious"
+```
+
+```yaml
+type: camera
+action: flash
+color: red
+duration: 360
+```
+
+```yaml
+type: when
+condition: solutionStyle == "obvious"
+```
+
+```yaml
+type: camera
+action: shake
+intensity: hard
+duration: 420
+```
+
+```yaml
+type: when
+condition: solutionStyle == "obvious"
+```
+
+@考官
+【红笔狂批】「显然」？**你给我把“显然”两个字展开写三页！** 草稿纸全批满之前不许离开座位！
+
+```yaml
+type: when
+condition: solutionStyle == "obvious"
+```
+
+@小云
+诶……原来课本里写“留作习题”的时候，老师也是这样气呼呼的吗？
 
 ```yaml
 type: when
