@@ -17,7 +17,7 @@ let package = Package(
         // Reads and writes `.advpkg.zip` packages in the layout Web Studio uses (`manifest.json` at the root).
         // The system offers no ZIP writer with a flat root; pinned, MIT licensed.
         .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.20"),
-        .package(url: "https://github.com/YunLeFun/ylf.git", revision: "d11a0df98f989ab421e2685782387bb0b4efe5e1"),
+        .package(url: "https://github.com/YunLeFun/ylf.git", revision: "976787788ed6f3be4a51897e9bfd5ff98654d3bc"),
     ],
     targets: [
         .target(
