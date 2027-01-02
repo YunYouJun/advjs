@@ -2362,5 +2362,118 @@
     "mdSaved": "Native chapter music operation saved.",
     "mdPreview": "Pending native chapter source",
     "mdHint": "Review the native source below and explicitly save. Prose and dialogue line IDs remain intact; changes use conflict checks."
+  },
+  "landing": {
+    "navFeatures": "Features",
+    "navDesktop": "Desktop editor",
+    "navPrivacy": "Privacy",
+    "toggleTheme": "Toggle light or dark theme",
+    "toggleLang": "中",
+    "heroTitle": "Write interactive stories on iPhone and iPad",
+    "heroSubtitle": "Native SwiftUI authoring, offline playback, and private cloud sync for visual novels anywhere.",
+    "ctaDownload": "Download for iOS & iPadOS",
+    "ctaComingSoon": "iOS & iPadOS TestFlight coming soon",
+    "ctaComingSoonHint": "Public TestFlight is preparing. Create on desktop today with ADV.JS Editor.",
+    "stageTablistLabel": "Product preview modes",
+    "stageModes": {
+      "script": "Script & preview",
+      "characters": "Characters",
+      "sync": "Cloud sync"
+    },
+    "script": {
+      "fileName": "harbor-morning.adv.md",
+      "sceneLine": "[Harbor Cafe, Morning, Interior]",
+      "stageTitle": "Harbor Cafe live preview",
+      "tapHint": "Tap dialogue to continue",
+      "beats": [
+        {
+          "speaker": "Mei",
+          "text": "The tide went out early and the ferry docked ten minutes ahead. Want to check the ticket inside?"
+        },
+        {
+          "speaker": "Lu",
+          "text": "Half the date is smudged away, yet the lighthouse stamp on the back is still sharp."
+        },
+        {
+          "speaker": "Mei",
+          "text": "Then we leave before the rain starts. Every script edit plays back right here."
+        }
+      ]
+    },
+    "characters": {
+      "archiveTitle": "Character archive",
+      "name": "Mei",
+      "role": "Harbor courier",
+      "summary": "Knows every ferry timetable and back alley by heart, carrying a waxed canvas mailbag.",
+      "traitLabel": "Traits",
+      "traitValue": "Observant, punctual, nostalgic",
+      "locationLabel": "Location",
+      "locationValue": "Harbor Cafe",
+      "relationLabel": "Connections",
+      "relationValue": "Lu (old friend) / Uncle Zhou (ferry keeper)",
+      "sceneTitle": "Linked scenes & assets",
+      "scenes": [
+        {
+          "name": "Harbor Cafe",
+          "detail": "Morning, interior, background and BGM ready"
+        },
+        {
+          "name": "North Breakwater",
+          "detail": "Dusk, exterior, three sprite expressions"
+        },
+        {
+          "name": "Old Lighthouse Stairs",
+          "detail": "Rainy night, interior, branching choices"
+        }
+      ]
+    },
+    "sync": {
+      "mobileTitle": "iPhone & iPad",
+      "mobileDesc": "Draft on the move, tune scenes, playtest offline",
+      "cloudTitle": "YunLeFun private cloud",
+      "cloudDesc": "Account-isolated character library and SHA-256 verified assets",
+      "desktopTitle": "ADV.JS Editor",
+      "desktopDesc": "Wide-screen arranging, packaging, and release on desktop or web",
+      "sharedNote": "Both apps read and write the exact same open Markdown and .advpkg project format."
+    },
+    "featuresTitle": "Built for touch and mobile authoring",
+    "features": [
+      {
+        "icon": "apple",
+        "title": "Native iPhone and iPad feel",
+        "description": "Crafted with SwiftUI and TextKit 2, integrated with the Files app, hardware keyboards, and multi-window layouts."
+      },
+      {
+        "icon": "playCircle",
+        "title": "Offline engine and playback",
+        "description": "Runs the shared JavaScriptCore compiler and offline player locally so you can validate and test branches without Wi-Fi."
+      },
+      {
+        "icon": "documentText",
+        "title": "Open files you own",
+        "description": "Scripts, characters, and scenes stay plain Markdown and JSON inside .advpkg packages ready for Git or backup."
+      },
+      {
+        "icon": "cloudDone",
+        "title": "Private cross-device sync",
+        "description": "Sign in with a YunLeFun account to sync characters and media with per-account isolation and checksum verification."
+      }
+    ],
+    "desktopTitle": "On desktop, create with ADV.JS Editor",
+    "desktopDescription": "iOS Studio focuses on mobile writing and playtesting, while ADV.JS Editor handles full desktop and web authoring. Both share the same project format and cloud sync.",
+    "desktopCta": "Open ADV.JS Editor",
+    "desktopLegacyLabel": "Need the legacy Web workspace? Open compatibility workbench",
+    "desktopCardTitle": "How Studio and Editor work together",
+    "desktopCardMobileLabel": "iPhone / iPad",
+    "desktopCardMobileValue": "ADV.JS Studio native app",
+    "desktopCardDesktopLabel": "macOS / Windows / Web",
+    "desktopCardDesktopValue": "ADV.JS Editor workspace",
+    "desktopCardFormatLabel": "Shared format",
+    "desktopCardFormatValue": "Markdown / .advpkg + /v1/advjs/* sync",
+    "footerEditor": "ADV.JS Editor",
+    "footerWebLegacy": "Web workbench",
+    "footerPrivacy": "Privacy",
+    "footerGithub": "GitHub",
+    "footerCopyright": "ADV.JS Studio, maintained by YunYouJun"
   }
 }

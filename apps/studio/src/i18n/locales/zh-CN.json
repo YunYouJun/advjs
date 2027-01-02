@@ -2362,5 +2362,118 @@
     "mdSaved": "已保存原生章节音乐指令。",
     "mdPreview": "待保存的章节源码",
     "mdHint": "审核下方原生源码后明确保存；已有文字和对白 lineId 保持，变更会进行并发检查。"
+  },
+  "landing": {
+    "navFeatures": "核心特性",
+    "navDesktop": "桌面与网页端",
+    "navPrivacy": "隐私政策",
+    "toggleTheme": "切换浅色或深色主题",
+    "toggleLang": "EN",
+    "heroTitle": "在 iPhone 与 iPad 上，写下你的互动故事",
+    "heroSubtitle": "原生 SwiftUI 创作、离线试玩与云端同步，随时推进剧本、角色与演出。",
+    "ctaDownload": "下载 iOS / iPadOS 版",
+    "ctaComingSoon": "iOS / iPadOS 版 TestFlight 筹备中",
+    "ctaComingSoonHint": "原生版即将开放公开测试；电脑端现在即可打开 ADV.JS Editor。",
+    "stageTablistLabel": "产品能力预览",
+    "stageModes": {
+      "script": "剧本与试玩",
+      "characters": "角色与设定",
+      "sync": "跨端云同步"
+    },
+    "script": {
+      "fileName": "harbor-morning.adv.md",
+      "sceneLine": "【海港咖啡厅，早晨，内景】",
+      "stageTitle": "海港咖啡厅 · 实时预览",
+      "tapHint": "轻点对话继续",
+      "beats": [
+        {
+          "speaker": "梅",
+          "text": "潮水刚退，这班渡轮比平时早了十分钟。你要不要先看看信封里的车票？"
+        },
+        {
+          "speaker": "陆",
+          "text": "上面的日期被划掉了一半，但背面还留着灯塔印章。"
+        },
+        {
+          "speaker": "梅",
+          "text": "那我们就在雨停之前出发。脚本改动会即时同步到你的播放器。"
+        }
+      ]
+    },
+    "characters": {
+      "archiveTitle": "角色档案",
+      "name": "梅",
+      "role": "港口信使",
+      "summary": "熟悉每班渡轮时刻与旧城巷道，随身带着防水牛皮纸信袋。",
+      "traitLabel": "属性",
+      "traitValue": "敏锐 · 守时 · 念旧",
+      "locationLabel": "常驻地点",
+      "locationValue": "海港咖啡厅",
+      "relationLabel": "关系网",
+      "relationValue": "陆（旧友） / 周伯（渡口管理员）",
+      "sceneTitle": "关联场景与资产",
+      "scenes": [
+        {
+          "name": "海港咖啡厅",
+          "detail": "早晨 · 内景 · 已有背景与 BGM"
+        },
+        {
+          "name": "北防波堤",
+          "detail": "黄昏 · 外景 · 立绘差分 3 组"
+        },
+        {
+          "name": "旧灯塔阶梯",
+          "detail": "雨夜 · 内景 · 含分支选择支"
+        }
+      ]
+    },
+    "sync": {
+      "mobileTitle": "iPhone 与 iPad",
+      "mobileDesc": "通勤写作、触控调参、离线试玩",
+      "cloudTitle": "云乐坊私有云",
+      "cloudDesc": "账号隔离角色库，SHA-256 校验资产",
+      "desktopTitle": "ADV.JS Editor",
+      "desktopDesc": "桌面与网页端大屏编排、打包与发布",
+      "sharedNote": "两端共享开放 Markdown 与 .advpkg 项目格式，无需搬运文件即可无缝衔接。"
+    },
+    "featuresTitle": "为触控与移动创作而生",
+    "features": [
+      {
+        "icon": "apple",
+        "title": "原生 iPhone 与 iPad 体验",
+        "description": "基于 SwiftUI 与 TextKit 2 构建，深度接入「文件」App、外接键盘与多窗口布局，随手写下每一句对白。"
+      },
+      {
+        "icon": "playCircle",
+        "title": "离线引擎即时试玩",
+        "description": "内置与桌面端同源的 JavaScriptCore 编译引擎与离线播放器，没有网络也能校验诊断并完整运行分支演出。"
+      },
+      {
+        "icon": "documentText",
+        "title": "开放格式掌握在自己手中",
+        "description": "剧本、角色与场景全部存为可读的 Markdown 与 JSON 文件，支持导入导出 .advpkg，随时放进 Git 管理。"
+      },
+      {
+        "icon": "cloudDone",
+        "title": "私有账号云同步",
+        "description": "登录云乐坊账号即可同步角色库与项目资产，全量走账号隔离存储与摘要校验，手机改完电脑接着写。"
+      }
+    ],
+    "desktopTitle": "在电脑上，用 ADV.JS Editor",
+    "desktopDescription": "iOS 端专注移动写作与随身试玩，桌面与网页专业编排由 ADV.JS Editor 承担。两端读写同一套开放项目结构，配合云乐坊账号实现跨端接力。",
+    "desktopCta": "前往 ADV.JS Editor",
+    "desktopLegacyLabel": "仍需访问旧版 Web 工作台？打开网页兼容入口",
+    "desktopCardTitle": "studio.advjs.org 与 editor.advjs.org 分工",
+    "desktopCardMobileLabel": "iPhone / iPad",
+    "desktopCardMobileValue": "ADV.JS Studio 原生 App",
+    "desktopCardDesktopLabel": "macOS / Windows / Web",
+    "desktopCardDesktopValue": "ADV.JS Editor 专业编辑器",
+    "desktopCardFormatLabel": "互通协议",
+    "desktopCardFormatValue": "Markdown / .advpkg + /v1/advjs/* 云同步",
+    "footerEditor": "ADV.JS Editor",
+    "footerWebLegacy": "Web 兼容工作台",
+    "footerPrivacy": "隐私政策",
+    "footerGithub": "GitHub",
+    "footerCopyright": "ADV.JS Studio · 由 YunYouJun 维护"
   }
 }
