@@ -58,9 +58,9 @@ struct StudioSupportView: View {
 
             Section("Developer Resources") {
                 Link(destination: URL(string: "https://github.com/YunYouJun/advjs/issues/new")!) {
-                    SupportMenuLabel(String(localized: "GitHub Issues"), icon: .brand(.github), external: true)
+                    SupportAboutLabel(String(localized: "GitHub Issues"), subtitle: "", icon: .brand(.github))
                 }
-                .supportMenuRow()
+                .foregroundStyle(.primary)
 
                 Link(destination: URL(string: "https://advjs.org")!) {
                     HStack(spacing: 12) {

@@ -66,9 +66,9 @@ struct StudioAboutView: View {
                 .foregroundStyle(.primary)
 
                 Link(destination: URL(string: "https://github.com/YunYouJun/advjs")!) {
-                    SupportMenuLabel("GitHub", icon: .brand(.github), external: true)
+                    SupportAboutLabel(String(localized: "GitHub"), subtitle: "", icon: .brand(.github))
                 }
-                .supportMenuRow()
+                .foregroundStyle(.primary)
 
                 Button {
                     showsPrivacy = true
