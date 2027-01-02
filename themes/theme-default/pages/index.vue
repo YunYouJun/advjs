@@ -16,7 +16,7 @@ function onLoaded() {
   <main
     class="animate__animated animate__fadeIn h-screen w-screen flex flex-col items-center justify-center opacity-90"
   >
-    <NewYunLogo class="h-40 w-40" />
+    <AdvBrandLogo class="h-28 w-28" />
     <div class="font-bold">
       Made with <a href="https://advjs.org/" target="_blank">ADV.JS</a>
     </div>
