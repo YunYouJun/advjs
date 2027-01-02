@@ -4,5 +4,5 @@ export type { RuntimeTargetParseResult, RuntimeTargetReference } from './address
 export { validateAudioOperation } from './audio-validation'
 export { isHistoryValue, isRouteList, TIMELINE_INTERVAL } from './history'
 export { cloneJsonData } from './json'
-export { STAGE_FX_PRESETS, validateStageOperation } from './stage-validation'
+export { resolveReadingAction, STAGE_FX_PRESETS, validateChapterReadingConfig, validateStageOperation } from './stage-validation'
 export type { RuntimeValidationDiagnostic, RuntimeValidationSourceLocation } from './validation-types'

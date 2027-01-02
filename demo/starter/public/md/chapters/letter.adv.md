@@ -1,5 +1,6 @@
 ---
 title: 窗边的来信
+syntax: 2
 ---
 
 ## 午后的演示室 {#window}
@@ -24,6 +25,15 @@ title: 窗边的来信
 
   ```yaml
   id: read-faint-writing
+  actions:
+    - type: variables/increment
+      key: readCount
+  ```
+
+- [以书信长文模式细读来信](#letter-nvl)
+
+  ```yaml
+  id: read-letter-nvl
   actions:
     - type: variables/increment
       key: readCount
@@ -64,6 +74,11 @@ actions:
   ```
 
 ## 可以回头的地方 {#revisit}
+
+```yaml
+type: reading
+mode: adv
+```
 
 > 你把信纸摊在笔记旁。回看并不会让故事失去方向；想离开时，收好来信的路一直在这里。
 
@@ -125,4 +140,37 @@ actions:
 
   ```yaml
   id: confirm-letter
+  ```
+
+## 书信长文阅读 {#letter-nvl}
+
+```yaml
+type: reading
+action: enter
+surface: letter
+title: 窗边的来信
+choiceStyle: inline
+echoChoice: true
+transition: fade
+```
+
+> 你展开折痕，窗边的光把信纸照成温暖的浅色。**致明天的你**：{wait:250}如果此刻还在读这一行，说明故事已经越过了第一页。
+
+> 偶尔抬头看看远处的{星海|せいかい}，不必急着把所有答案一次性写完。
+
+---
+
+> 第二页只有两句话。
+
+```yaml
+type: reading
+action: divider
+```
+
+> 你折好信纸，决定带着这份微光回到笔记旁。
+
+- [收好信纸，返回整理思路](#revisit)
+
+  ```yaml
+  id: exit-letter-nvl
   ```

@@ -21,6 +21,10 @@ function normalizeDefinition(children: JsonValue | undefined) {
   }
 }
 
+function shiftOffsetForLf(text: string, offset: number): number {
+  return offset - (offset - lf(text.slice(0, offset)).length)
+}
+
 function normalizeDisplay(node: RuntimeNode) {
   if (node.kind === 'choices') {
     for (const option of records(node.data?.options)) {
@@ -34,6 +38,16 @@ function normalizeDisplay(node: RuntimeNode) {
 
   const text = node.data.text
   node.data.text = lf(text)
+  for (const mark of records(node.data.marks)) {
+    if (typeof mark.start === 'number' && typeof mark.end === 'number' && mark.start >= 0 && mark.end <= text.length) {
+      mark.start = shiftOffsetForLf(text, mark.start)
+      mark.end = shiftOffsetForLf(text, mark.end)
+    }
+  }
+  for (const cue of records(node.data.cues)) {
+    if (typeof cue.at === 'number' && cue.at >= 0 && cue.at <= text.length)
+      cue.at = shiftOffsetForLf(text, cue.at)
+  }
   for (const ref of records(node.data.glossary)) {
     // These are display offsets, unrelated to Markdown source coordinates.
     if (typeof ref.start === 'number' && typeof ref.end === 'number' && text.slice(ref.start, ref.end) === ref.label) {
@@ -108,9 +122,17 @@ export async function migrateStoryText(
           option.label = next.label
       }
     }
-    if (['dialog', 'text', 'narration'].includes(node.kind) && !data.glossary
+    if (['dialog', 'text', 'narration'].includes(node.kind) && !data.glossary && !target.data.glossary
       && typeof data.text === 'string' && typeof target.data.text === 'string') {
       data.text = target.data.text
+      if (target.data.marks !== undefined)
+        data.marks = structuredClone(target.data.marks)
+      else
+        delete data.marks
+      if (target.data.cues !== undefined)
+        data.cues = structuredClone(target.data.cues)
+      else
+        delete data.cues
     }
   }, 'dialogue and choice labels')
   return { backup: backup as RuntimeSnapshot, migrated }

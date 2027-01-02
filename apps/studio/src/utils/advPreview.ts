@@ -7,7 +7,13 @@ export interface RenderableNodeInfo {
 }
 
 function phrasingToText(children: AdvAst.PhrasingContent[]): string {
-  return children.map(child => child.value).join('').replaceAll('\n', ' ')
+  return children.map((child) => {
+    if (child.type === 'waitCue' || child.type === 'speedCue')
+      return ''
+    if ('children' in child)
+      return phrasingToText(child.children)
+    return child.value
+  }).join('').replaceAll('\n', ' ')
 }
 
 function previewFor(node: AdvAst.Item): string {
@@ -30,7 +36,7 @@ function previewFor(node: AdvAst.Item): string {
         const d = c as AdvAst.Dialog
         return `${d.character.name}: ${phrasingToText(d.children)}`
       }
-      return c.value
+      return phrasingToText([c])
     }).join('').replaceAll('\n', ' ')
     return text.slice(0, 30) + (text.length > 30 ? '...' : '')
   }

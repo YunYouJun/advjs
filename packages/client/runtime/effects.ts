@@ -21,6 +21,7 @@ import type {
   CameraShakePresentation,
   CgPresentation,
   PresentationCue,
+  ReadingPresentation,
   StageFxPresentation,
   TachiePresentation,
   TachieState,
@@ -41,6 +42,7 @@ export interface AdvPresentationResources {
   cameraCueRef?: ReturnType<typeof ref<PresentationCue<CameraPresentation> | undefined>>
   cameraShakeCueRef?: ReturnType<typeof ref<PresentationCue<CameraShakePresentation> | undefined>>
   cameraFlashCueRef?: ReturnType<typeof ref<PresentationCue<CameraFlashPresentation> | undefined>>
+  readingCueRef?: ReturnType<typeof ref<PresentationCue<ReadingPresentation> | undefined>>
 }
 
 function record(value: unknown): JsonObject | undefined {
@@ -139,6 +141,13 @@ export function applyRuntimePresentationEffects(
         instant: true,
       })
     }
+    if (resources.readingCueRef) {
+      resources.readingCueRef.value = nextCue(resources.readingCueRef.value, {
+        action: state.stage.reading?.mode === 'nvl' ? 'enter' : 'exit',
+        transition: 'cut',
+        instant: true,
+      })
+    }
     return
   }
 
@@ -218,6 +227,12 @@ export function applyRuntimePresentationEffects(
         ...(typeof payload.duration === 'number' ? { duration: payload.duration } : {}),
       }
       resources.stageFxCueRef.value = nextCue(resources.stageFxCueRef.value, cue)
+    }
+    else if (effect.type === 'stage.reading' && resources.readingCueRef) {
+      resources.readingCueRef.value = nextCue(resources.readingCueRef.value, {
+        action: typeof payload.action === 'string' ? payload.action : 'enter',
+        ...(payload.transition === 'cut' || payload.transition === 'fade' ? { transition: payload.transition } : {}),
+      })
     }
     else if (effect.type === 'stage.camera') {
       const action = typeof payload.action === 'string' ? payload.action as CameraAction : 'set'

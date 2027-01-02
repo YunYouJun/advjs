@@ -17,10 +17,10 @@ import type {
   RuntimeTargetInput,
 } from './types'
 import { isDialogueLineId } from '@advjs/parser'
-import { RUNTIME_SCHEMA_VERSION } from '@advjs/runtime'
+import { RUNTIME_SCHEMA_VERSION, RUNTIME_SCHEMA_VERSION_READING } from '@advjs/runtime'
 import { validateAudioOperation } from '../runtime/audio-validation'
 import { parseRuntimeExpression, RuntimeExpressionError } from '../runtime/expression'
-import { validateStageOperation } from '../runtime/stage-validation'
+import { resolveReadingAction, validateChapterReadingConfig, validateStageOperation } from '../runtime/stage-validation'
 import { cloneJsonData } from '../utils/json'
 import { isRuntimeIdentifier, parseRuntimeTarget } from './address'
 import { analyzeRuntimeProgram, isDynamicRuntimeTarget } from './analyze'
@@ -80,6 +80,7 @@ export function linkRuntimeProgram(input: RuntimeProgramInput): Promise<CompileR
 export async function linkChapters(input: RuntimeProgramInput, hashProgram = hashRuntimeProgram): Promise<CompileResult<RuntimeProgram>> {
   const diagnostics: CompileDiagnostic[] = input.staticAnalysis ? analyzeRuntimeProgram(input) : []
   let dynamicTarget = false
+  let usesReading = false
   const chapters = Object.create(null) as Record<string, RuntimeChapter>
   const chapterInputs = new Map<string, RuntimeProgramInput['chapters'][number]>()
   const nodeInputs = new Map<string, Map<string, RuntimeNodeInput>>()
@@ -139,6 +140,8 @@ export async function linkChapters(input: RuntimeProgramInput, hashProgram = has
         node.data.operations.forEach((operation) => {
           validateAudioOperation(operation, diagnostics, node.source)
           validateStageOperation(operation, diagnostics, node.source)
+          if (operation && typeof operation === 'object' && !Array.isArray(operation) && operation.type === 'reading')
+            usesReading = true
         })
       }
       if (Object.hasOwn(nodes, node.id)) {
@@ -165,12 +168,18 @@ export async function linkChapters(input: RuntimeProgramInput, hashProgram = has
       order.push(node.id)
     }
 
+    if (chapterInput.reading !== undefined) {
+      usesReading = true
+      validateChapterReadingConfig(chapterInput.reading, diagnostics, chapterInput.source)
+    }
+
     chapters[chapterInput.id] = {
       id: chapterInput.id,
       title: chapterInput.title,
       entry: chapterInput.entry,
       nodes,
       order,
+      ...(chapterInput.reading ? { reading: cloneJsonData(chapterInput.reading) } : {}),
     }
     chapterInputs.set(chapterInput.id, chapterInput)
     nodeInputs.set(chapterInput.id, inputs)
@@ -326,11 +335,59 @@ export async function linkChapters(input: RuntimeProgramInput, hashProgram = has
     }
   }
 
+  if (input.staticAnalysis) {
+    const readable = new Set(['dialog', 'text', 'narration'])
+    for (const chapter of Object.values(chapters)) {
+      let inNvl = chapter.reading?.mode === 'nvl'
+      let count = 0
+      for (const nodeId of chapter.order) {
+        const node = chapter.nodes[nodeId]
+        if (!node)
+          continue
+        if (node.kind === 'effects' && Array.isArray(node.data?.operations)) {
+          for (const op of node.data.operations) {
+            if (op && typeof op === 'object' && !Array.isArray(op) && op.type === 'reading') {
+              const resolved = resolveReadingAction(op)
+              if (resolved.ok) {
+                if (resolved.action === 'exit') {
+                  inNvl = false
+                  count = 0
+                }
+                else if (resolved.action === 'enter') {
+                  inNvl = true
+                  if (op.keep !== true)
+                    count = 0
+                }
+                else if (resolved.action === 'clear' || resolved.action === 'page-break') {
+                  count = 0
+                }
+              }
+            }
+          }
+        }
+        if (inNvl && node.kind === 'choices') {
+          count = 0
+        }
+        else if (inNvl && readable.has(node.kind)) {
+          count++
+          if (count === 33) {
+            diagnostics.push({
+              code: 'ADV_RUNTIME_READING_PAGE_OVERFLOW',
+              severity: 'warning',
+              message: `NVL page in chapter "${chapter.id}" exceeds 32 consecutive readable nodes without a clear or page-break.`,
+              source: nodeInputs.get(chapter.id)?.get(nodeId)?.source,
+            })
+          }
+        }
+      }
+    }
+  }
+
   if (dynamicTarget || diagnostics.some(item => item.severity === 'error'))
     return { diagnostics }
 
   const withoutHash: Omit<RuntimeProgram, 'hash'> = {
-    schemaVersion: RUNTIME_SCHEMA_VERSION,
+    schemaVersion: usesReading ? RUNTIME_SCHEMA_VERSION_READING : RUNTIME_SCHEMA_VERSION,
     id: input.id,
     entry: cloneJsonData(input.entry),
     chapters,

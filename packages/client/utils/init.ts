@@ -90,6 +90,12 @@ export interface CameraFlashPresentation {
   instant?: boolean
 }
 
+export interface ReadingPresentation {
+  action: string
+  transition?: 'cut' | 'fade'
+  instant?: boolean
+}
+
 /**
  * 运行时变量
  */
@@ -112,6 +118,7 @@ export const ADV_RUNTIME: {
   cameraCueRef: Ref<PresentationCue<CameraPresentation> | undefined>
   cameraShakeCueRef: Ref<PresentationCue<CameraShakePresentation> | undefined>
   cameraFlashCueRef: Ref<PresentationCue<CameraFlashPresentation> | undefined>
+  readingCueRef: Ref<PresentationCue<ReadingPresentation> | undefined>
 } = {
   charactersMap: new Map(),
   tachiesMapRef: ref(new Map()),
@@ -123,6 +130,7 @@ export const ADV_RUNTIME: {
   cameraCueRef: ref(),
   cameraShakeCueRef: ref(),
   cameraFlashCueRef: ref(),
+  readingCueRef: ref(),
 }
 
 /**
@@ -158,6 +166,7 @@ export async function initGameRuntime($adv: AdvContext) {
   ADV_RUNTIME.cameraCueRef.value = undefined
   ADV_RUNTIME.cameraShakeCueRef.value = undefined
   ADV_RUNTIME.cameraFlashCueRef.value = undefined
+  ADV_RUNTIME.readingCueRef.value = undefined
 
   consola.debug('Game presentation resources initialized')
   return ADV_RUNTIME

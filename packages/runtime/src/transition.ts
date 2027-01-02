@@ -10,8 +10,9 @@ import type {
   RuntimeUpdate,
 } from './types'
 import { runtimeConditionMatches } from './expression'
-import { applyRuntimeStageOperation } from './presentation'
+import { appendReadingEntry, applyChapterReadingTransition, applyRuntimeStageOperation } from './presentation'
 import { createRuntimeRegistry } from './registry'
+import { resolveReadingAction } from './stage-validation'
 import { cloneRuntimeState, getRuntimeNode, runtimeAddressKey } from './state'
 
 export type RuntimeCommand
@@ -33,11 +34,15 @@ function transitionPayload(value: JsonValue | undefined): JsonValue | undefined 
   return undefined
 }
 
-function moveToNext(state: RuntimeState, next?: RuntimeAddress): void {
-  if (next)
+function moveToNext(program: RuntimeProgram, state: RuntimeState, next?: RuntimeAddress): void {
+  if (next) {
+    if (next.chapterId !== state.cursor.chapterId)
+      applyChapterReadingTransition(state.stage, program.chapters[next.chapterId]?.reading)
     state.cursor = structuredClone(next)
-  else
+  }
+  else {
     state.status = 'ended'
+  }
 }
 
 function applyOperation(state: RuntimeState, operation: Operation): RuntimeEffect {
@@ -108,6 +113,17 @@ function applyOperation(state: RuntimeState, operation: Operation): RuntimeEffec
     }
   }
 
+  if (operation.type === 'reading') {
+    const resolved = resolveReadingAction(operation)
+    return {
+      type: 'stage.reading',
+      payload: {
+        action: resolved.ok ? resolved.action : String(operation.action ?? ''),
+        ...(typeof operation.transition === 'string' ? { transition: operation.transition } : {}),
+      },
+    }
+  }
+
   return { type: `stage.${operation.type}`, payload: structuredClone(operation) }
 }
 
@@ -132,7 +148,7 @@ function enterUntilPause(
     }
 
     if (!runtimeConditionMatches(node.when, state.variables)) {
-      moveToNext(state, node.next)
+      moveToNext(program, state, node.next)
       if (state.status === 'ended')
         return { state, effects }
       silentSteps++
@@ -151,7 +167,7 @@ function enterUntilPause(
     if (registry.runNode(state, node, effects)) {
       if (state.status === 'waiting-activity')
         return { state, effects }
-      moveToNext(state, node.next)
+      moveToNext(program, state, node.next)
       if (state.status === 'ended')
         return { state, effects }
       silentSteps++
@@ -168,7 +184,7 @@ function enterUntilPause(
     }
 
     if (node.kind === 'anchor' || node.kind === 'scene') {
-      moveToNext(state, node.next)
+      moveToNext(program, state, node.next)
       if (state.status === 'ended')
         return { state, effects }
       silentSteps++
@@ -181,7 +197,7 @@ function enterUntilPause(
         if (value && typeof value === 'object' && !Array.isArray(value))
           effects.push(applyOperation(state, value as Operation))
       }
-      moveToNext(state, node.next)
+      moveToNext(program, state, node.next)
       if (state.status === 'ended')
         return { state, effects }
       silentSteps++
@@ -189,7 +205,7 @@ function enterUntilPause(
     }
 
     if (node.kind === 'actions') {
-      moveToNext(state, node.next)
+      moveToNext(program, state, node.next)
       if (state.status === 'ended')
         return { state, effects }
       silentSteps++
@@ -197,7 +213,7 @@ function enterUntilPause(
     }
 
     if (node.kind === 'choices' && visibleRuntimeChoices(node.data, state).length === 0) {
-      moveToNext(state, node.next)
+      moveToNext(program, state, node.next)
       if (state.status === 'ended')
         return { state, effects }
       silentSteps++
@@ -210,6 +226,9 @@ function enterUntilPause(
       state.status = 'ended'
     else
       state.status = 'playing'
+
+    if ((node.kind === 'dialog' || node.kind === 'text' || node.kind === 'narration') && state.stage.reading?.mode === 'nvl')
+      appendReadingEntry(state.stage, { kind: 'node', address })
 
     if (node.kind === 'dialog' || node.kind === 'narration') {
       effects.push({
@@ -273,13 +292,24 @@ export function transitionRuntime(
 ): RuntimeUpdate {
   const state = cloneRuntimeState(previous)
 
-  if (command.type === 'start')
+  if (command.type === 'start') {
+    const startChapter = program.chapters[state.cursor.chapterId]
+    if (startChapter?.reading)
+      applyChapterReadingTransition(state.stage, startChapter.reading)
     return enterUntilPause(program, state, registry, routes)
+  }
 
   if (command.type === 'go') {
+    const wasIdle = state.status === 'idle'
+    const changedChapter = command.target.chapterId !== state.cursor.chapterId
     state.status = 'playing'
     delete state.pendingActivity
     delete state.error
+    if (changedChapter || wasIdle) {
+      const targetChapter = program.chapters[command.target.chapterId]
+      if (changedChapter || targetChapter?.reading)
+        applyChapterReadingTransition(state.stage, targetChapter?.reading)
+    }
     state.cursor = structuredClone(command.target)
     return enterUntilPause(program, state, registry, routes)
   }
@@ -300,7 +330,7 @@ export function transitionRuntime(
       },
     })
     const activityNode = getRuntimeNode(program, pending.node)
-    moveToNext(state, activityNode?.next)
+    moveToNext(program, state, activityNode?.next)
     if (!activityNode?.next)
       return { state, effects }
     const next = enterUntilPause(program, state, registry, routes)
@@ -316,7 +346,7 @@ export function transitionRuntime(
       throw new Error('A choice must be selected before advancing')
     if (state.status === 'waiting-activity')
       throw new Error('ADV_RUNTIME_ACTIVITY_PENDING: The activity must be completed before advancing')
-    moveToNext(state, current.next)
+    moveToNext(program, state, current.next)
     return state.status === 'ended' ? { state, effects: [] } : enterUntilPause(program, state, registry, routes)
   }
 
@@ -327,13 +357,20 @@ export function transitionRuntime(
   if (!choice)
     throw new Error(`Unknown choice: ${command.choiceId}`)
 
+  if (state.stage.reading?.mode === 'nvl' && state.stage.reading.echoChoice) {
+    appendReadingEntry(state.stage, {
+      kind: 'choice',
+      address: runtimeAddressKey(state.cursor),
+      choiceId: choice.id,
+    })
+  }
   state.choices.push({
     node: structuredClone(state.cursor),
     choiceId: choice.id,
   })
   if (choice.actions?.length)
     registry.runActions(state, choice.actions)
-  moveToNext(state, choice.target ?? current.next)
+  moveToNext(program, state, choice.target ?? current.next)
   return state.status === 'ended' ? { state, effects: [] } : enterUntilPause(program, state, registry, routes)
 }
 

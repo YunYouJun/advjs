@@ -50,6 +50,7 @@ export async function createAdvMarkdownRuntime(
     resources,
     glossary,
     glossarySourcePath,
+    syntaxVersion,
     initialVariables,
     maxCheckpoints,
     maxTraceEntries,
@@ -63,6 +64,7 @@ export async function createAdvMarkdownRuntime(
     resources,
     glossary,
     glossarySourcePath,
+    ...(syntaxVersion === undefined ? {} : { syntaxVersion }),
   }, options.markdownCompiler)
 
   if (!compiled.program)

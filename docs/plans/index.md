@@ -40,6 +40,7 @@
 
 ## 运行时、阅读体验与示例
 
+- [NVL 模式与长文本阅读表现层实施计划](./2027-01-02-nvl-and-long-text-presentation)（已完成，[报告](/reports/2027-01-02-nvl-and-long-text-presentation)）：前置基线冻结、可逆行内调度、`stage.reading` 状态机／`v3` 门禁、`AdvNvlBox` 与 Starter／Editor／CLI／iOS 本地验证通过。
 - [交互叙事与视频演化实验计划](./2026-12-24-interactive-narrative-video-experiments)（基础底座已合入，实验一待手工执行）：确立可执行交互叙事定位、暂缓公共 Shot IR、补齐可重放执行记录底座并定义四项可终止视频验证实验。
 - [《仓鼠》第一章视频改编实验包](./2026-12-24-hamster-ch1-video-experiment-kit)（待执行）：实验一手工改编材料包，提供第一章锚点、建议镜头表与返工记录表。
 - [阅读跳过与玩家操作移植](./2026-11-18-reading-skip-controls)（已完成，[报告](/reports/2026-11-18-reading-skip-controls)）：浏览器、Editor、Studio 内嵌预览与 Extras 回想控制。

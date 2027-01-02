@@ -295,6 +295,7 @@ const silentPreviewKinds = new Set(['anchor', 'scene', 'effects', 'actions'])
 const previewDiagnosticCodes = new Set([
   'ADV_RUNTIME_PREVIEW_SCENE_BASELINE_MISSING',
   'ADV_RUNTIME_PREVIEW_BACKGROUND_MISSING',
+  'ADV_RUNTIME_PREVIEW_READING_INCOMPLETE',
   'ADV_RUNTIME_PREVIEW_DERIVATION_FAILED',
 ])
 

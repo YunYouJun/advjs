@@ -17,6 +17,7 @@ export interface CompileClientRuntimeProgramOptions {
   markdownCompiler?: MarkdownCompiler
   glossary?: string
   glossarySourcePath?: string
+  syntaxVersion?: 1 | 2
   fetcher?: (url: string) => Promise<RuntimeChapterFetchResponse>
 }
 
@@ -109,5 +110,6 @@ export async function compileClientRuntimeProgram(
     resources: options.resources,
     glossary: options.glossary,
     glossarySourcePath: options.glossarySourcePath,
+    ...(options.syntaxVersion === undefined ? {} : { syntaxVersion: options.syntaxVersion }),
   }, options.markdownCompiler)
 }

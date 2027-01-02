@@ -1,7 +1,27 @@
-import type { StageFxPreset, TachiePosition } from '@advjs/runtime'
+import type {
+  ReadingAction,
+  ReadingAlign,
+  ReadingChoiceStyle,
+  ReadingMode,
+  ReadingSurfacePreset,
+  ReadingTransition,
+  RuntimeChapterReadingConfig,
+  StageFxPreset,
+  TachiePosition,
+} from '@advjs/runtime'
 import type * as MdAst from 'mdast'
 
-export type { StageFxPreset, TachiePosition }
+export type {
+  ReadingAction,
+  ReadingAlign,
+  ReadingChoiceStyle,
+  ReadingMode,
+  ReadingSurfacePreset,
+  ReadingTransition,
+  RuntimeChapterReadingConfig,
+  StageFxPreset,
+  TachiePosition,
+}
 
 type SourcePosition = NonNullable<MdAst.Root['position']>
 
@@ -185,6 +205,8 @@ export interface Dialog extends Node {
   type: 'dialog'
   /** Stable, author-owned dialogue identity, independent of node position. */
   lineId?: string
+  /** Originating AdvScript syntax version when parsed under syntax: 2. */
+  syntaxVersion?: 1 | 2
   character: Character
   children: PhrasingContent[]
 }
@@ -220,13 +242,29 @@ export interface SceneInfo extends Node {
   locationId?: string
 }
 
+export type InlineToneRole = 'accent' | 'muted' | 'whisper' | 'shout' | 'danger'
+export type InlineSpeedRate = 'slow' | 'normal' | 'fast' | 'instant'
+
+export type RuntimeInlineMark
+  = | { type: 'strong' | 'em' | 'del' | 'code', start: number, end: number }
+    | { type: 'ruby', start: number, end: number, annotation: string }
+    | { type: 'tone', role: InlineToneRole, start: number, end: number }
+
+export type RuntimeInlineCue
+  = | { type: 'wait', at: number, durationMs: number }
+    | { type: 'speed', at: number, rate: InlineSpeedRate }
+
 /**
  * 旁白
  */
 export interface Narration extends Node {
   type: 'narration'
   lineId?: string
+  /** Originating AdvScript syntax version when parsed under syntax: 2. */
+  syntaxVersion?: 1 | 2
   children: string[]
+  /** Optional structured inline AST when syntax: 2 formatting or directives are present. */
+  inline?: PhrasingContent[]
 }
 
 export interface Code extends Omit<MdAst.Code, 'value' | 'position'>, Node {
@@ -316,6 +354,29 @@ export interface Delete extends Node {
 
 export interface InlineCode extends Node {
   type: 'inlineCode'
+  value: string
+}
+
+export interface Ruby extends Node {
+  type: 'ruby'
+  value: string
+  annotation: string
+}
+
+export interface InlineTone extends Node {
+  type: 'tone'
+  role: InlineToneRole
+  children: PhrasingContent[]
+}
+
+export interface InlineWaitCue extends Node {
+  type: 'waitCue'
+  durationMs: number
+}
+
+export interface InlineSpeedCue extends Node {
+  type: 'speedCue'
+  rate: InlineSpeedRate
 }
 
 /** A physical Markdown line ending within a single spoken or written passage. */
@@ -348,17 +409,34 @@ export interface PhrasingContentMap {
   text: Text
   break: Break
   glossaryReference: GlossaryReference
-  // emphasis: Emphasis
-  // strong: Strong
-  // delete: Delete
+  emphasis: Emphasis
+  strong: Strong
+  delete: Delete
+  inlineCode: InlineCode
+  ruby: Ruby
+  tone: InlineTone
+  waitCue: InlineWaitCue
+  speedCue: InlineSpeedCue
   html: HTML
-  // inlineCode: InlineCode
   // image: Image
 }
 
 export type PhrasingContent = PhrasingContentMap[keyof PhrasingContentMap]
 
-export type CodeOperation = Camera | StageFx | Tachie | Background | Bgm | Ambience | Sfx | Cg | Transition | Go
+export interface Reading extends Node {
+  type: 'reading'
+  action?: ReadingAction
+  mode?: ReadingMode
+  surface?: ReadingSurfacePreset
+  title?: string
+  align?: ReadingAlign
+  choiceStyle?: ReadingChoiceStyle
+  echoChoice?: boolean
+  keep?: boolean
+  transition?: ReadingTransition
+}
+
+export type CodeOperation = Camera | StageFx | Tachie | Background | Bgm | Ambience | Sfx | Cg | Transition | Go | Reading
 export type Item = Unknown | Paragraph | Narration | Character | Words | Text | SceneInfo | Dialog | Choices | Code | Heading
 
 export type Child = Item
@@ -366,7 +444,10 @@ export type ChildWithMd = Item | MdAst.Content
 
 export interface Root {
   type: 'adv-root'
+  syntaxVersion?: 1 | 2
+  reading?: RuntimeChapterReadingConfig
   glossaryDiagnostics?: Array<{ code: string, message: string, position?: SourcePosition, source?: 'glossary' }>
+  inlineDiagnostics?: Array<{ code: string, message: string, position?: SourcePosition }>
   children: Child[]
   scene: Record<string, number>
   /**

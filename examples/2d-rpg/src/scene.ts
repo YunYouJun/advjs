@@ -1,4 +1,4 @@
-import type { createExtensionLayer } from './extensions'
+import type { HarborExtensionManager, ResolvedMapOverlays } from './extensions'
 import type { Point, Signal } from './map'
 import type { createWalker } from './walker'
 import { places } from './map'
@@ -57,7 +57,7 @@ export function actor(ctx: CanvasRenderingContext2D, keeper: boolean, stride = 0
   ctx.restore()
 }
 
-export function createScene(canvas: HTMLCanvasElement, layer: ReturnType<typeof createExtensionLayer>) {
+export function createScene(canvas: HTMLCanvasElement, extensions: Pick<HarborExtensionManager, 'render' | 'getMapOverlays'>) {
   const ctx = canvas.getContext('2d')!
   const backdrop = document.createElement('canvas')
   const { box, oval, glow } = brushes(ctx)
@@ -142,6 +142,78 @@ export function createScene(canvas: HTMLCanvasElement, layer: ReturnType<typeof 
     }
   }
 
+  function drawWaypoints(waypoints: ResolvedMapOverlays['waypoints'], time: number) {
+    for (const waypoint of waypoints) {
+      if (waypoint.style === 'line' && waypoint.points.length >= 2) {
+        ctx.save()
+        ctx.strokeStyle = waypoint.color
+        ctx.lineWidth = 1.5
+        ctx.setLineDash([3, 3])
+        ctx.beginPath()
+        ctx.moveTo(waypoint.points[0].x, waypoint.points[0].y)
+        for (let i = 1; i < waypoint.points.length; i++)
+          ctx.lineTo(waypoint.points[i].x, waypoint.points[i].y)
+        ctx.stroke()
+        ctx.restore()
+        continue
+      }
+      for (const [index, point] of waypoint.points.entries()) {
+        if (waypoint.style === 'lantern') {
+          const lit = time === 0 || (index + 5 - Math.floor(time * 4) % 5) % 5 < 2
+          box('#493448', point.x - 2, point.y, 5, 2)
+          box(waypoint.color, point.x - 1, point.y - 1, 3, 2)
+          box(lit ? '#fff7c6' : '#edd19e', point.x, point.y - 1, 1, 2)
+        }
+        else {
+          oval('#2b203a', point.x, point.y, 2)
+          oval(waypoint.color, point.x, point.y, 1)
+        }
+      }
+    }
+  }
+
+  function drawCustomMarkers(markers: ResolvedMapOverlays['markers'], time: number) {
+    for (const markerItem of markers) {
+      const x = Math.round(markerItem.x)
+      const y = Math.round(markerItem.y + (time === 0 ? 0 : Math.sin(time * 2.5) * 1))
+      if (markerItem.shape === 'dot') {
+        oval('#231b35', x, y, 4)
+        oval(markerItem.color, x, y, 3)
+      }
+      else if (markerItem.shape === 'beacon') {
+        glow(x, y, 10, `${markerItem.color.slice(0, 7)}66`)
+        box('#241a36', x - 3, y - 5, 6, 8)
+        box(markerItem.color, x - 2, y - 4, 4, 6)
+        box('#fffbe0', x - 1, y - 3, 2, 2)
+      }
+      else {
+        box('#241a36', x - 4, y - 1, 9, 3)
+        box('#241a36', x - 1, y - 4, 3, 9)
+        box(markerItem.color, x - 3, y, 7, 1)
+        box(markerItem.color, x, y - 3, 1, 7)
+        box('#fff7c6', x, y, 1, 1)
+      }
+      if (markerItem.label) {
+        ctx.save()
+        ctx.font = 'bold 8px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        const tw = Math.ceil(ctx.measureText(markerItem.label).width) + 8
+        const th = 12
+        const lx = Math.max(left + tw / 2 + 2, Math.min(left + canvas.width - tw / 2 - 2, x))
+        const topY = Math.round(y - 7 - th)
+        ctx.fillStyle = '#191730e8'
+        ctx.fillRect(Math.round(lx - tw / 2), topY, tw, th)
+        ctx.strokeStyle = markerItem.color
+        ctx.lineWidth = 1
+        ctx.strokeRect(Math.round(lx - tw / 2) + 0.5, topY + 0.5, tw - 1, th - 1)
+        ctx.fillStyle = '#fff4d6'
+        ctx.fillText(markerItem.label, Math.round(lx), topY + th / 2 + 0.5)
+        ctx.restore()
+      }
+    }
+  }
+
   function draw(walker: ReturnType<typeof createWalker>, walking: boolean, task: 'talk' | 'signal' | 'done', signal: Signal | null, time: number, tap?: TapFeedback) {
     const { player, facing, trail } = walker
     const width = canvas.width
@@ -194,7 +266,9 @@ export function createScene(canvas: HTMLCanvasElement, layer: ReturnType<typeof 
     for (let i = 0; i < 12; i++)
       box(i < 8 ? '#e85850' : '#ffc36a', 376 + i, 36 + Math.sin(time * 3 - i * 0.36), 1, 5 - i / 4)
 
-    layer.draw(ctx, walker.position, task, time)
+    const overlays = extensions.getMapOverlays()
+    extensions.render(ctx, 'world', time)
+    drawWaypoints(overlays.waypoints, time)
     drawTrail(trail, tap)
     ctx.save()
     ctx.translate(places.keeper.x, places.keeper.y)
@@ -206,8 +280,12 @@ export function createScene(canvas: HTMLCanvasElement, layer: ReturnType<typeof 
       marker(375, 102, time)
       marker(132, 170, time)
     }
+    ctx.save()
     ctx.translate(Math.round(player.x), Math.round(player.y))
     actor(ctx, false, walking ? Math.round(Math.sin(time * 14)) : 0, facing)
+    ctx.restore()
+    drawCustomMarkers(overlays.markers, time)
+    extensions.render(ctx, 'overlay', time)
     ctx.restore()
   }
 

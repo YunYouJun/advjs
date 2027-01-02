@@ -507,6 +507,16 @@ postToHost({ type: 'ready' })
   background: none;
 }
 
+.native-player[data-fold-layout] :deep(.adv-nvl-box) {
+  padding-top: max(1rem, var(--adv-stage-top, 0px));
+  padding-inline: 0.75rem;
+}
+
+.native-player[data-fold-layout] :deep(.adv-nvl-choice-btn) {
+  width: 100%;
+  margin: 0;
+}
+
 .native-player[data-fold-layout] :deep(.adv-option) {
   width: min(calc(100% - 2rem), 27rem);
   margin: 0.4rem 1rem;

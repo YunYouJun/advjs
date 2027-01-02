@@ -207,6 +207,7 @@ function createContext(ctx: SetupAdvContextOptions) {
       fetcher: ctx.fetcher,
       requiredPlugins: gameConfig.requiredPlugins,
       resources: markdownResources(gameConfig),
+      ...(ctx.config.value.advScript?.syntax === undefined ? {} : { syntaxVersion: ctx.config.value.advScript.syntax }),
     })
   }
   let compiledProgram: { config: AdvGameConfig, program: Promise<RuntimeProgram | undefined> } | undefined

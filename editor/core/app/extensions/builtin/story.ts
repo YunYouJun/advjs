@@ -21,4 +21,16 @@ export const storyCommands: readonly EditorCommand[] = [
     enabled: () => useMonacoStore().canInsertStory,
     run: ctx => useMonacoStore().insertStory('choice', ctx.locale.value),
   },
+  {
+    id: 'insert-nvl-letter',
+    title: { 'zh-CN': '插入书信长文块', 'en': 'Insert NVL letter block' },
+    enabled: () => useMonacoStore().canInsertStory,
+    run: ctx => useMonacoStore().insertStory('nvl-letter', ctx.locale.value),
+  },
+  {
+    id: 'insert-page-break',
+    title: { 'zh-CN': '插入 NVL 分页线', 'en': 'Insert NVL page break' },
+    enabled: () => useMonacoStore().canInsertStory,
+    run: ctx => useMonacoStore().insertStory('page-break', ctx.locale.value),
+  },
 ]

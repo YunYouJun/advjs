@@ -94,6 +94,7 @@ interface SourceFile {
 }
 
 interface SourceCacheEntry {
+  syntaxVersion: 1 | 2
   sources: readonly SourceFile[]
   locations: Map<string, NodeSource>
 }
@@ -199,7 +200,7 @@ function normalizedPath(path: string): string {
   return path.replaceAll('\\', '/').split('/').filter(part => part && part !== '.').join('/')
 }
 
-async function chapterSources(sources: readonly SourceFile[]): Promise<Map<string, NodeSource>> {
+async function chapterSources(sources: readonly SourceFile[], syntaxVersion: 1 | 2 = 1): Promise<Map<string, NodeSource>> {
   const content = sources.map(file => file.content).join('\n\n')
   const locations = new Map<string, NodeSource>()
   if (!sources.length)
@@ -236,7 +237,7 @@ async function chapterSources(sources: readonly SourceFile[]): Promise<Map<strin
   }
 
   try {
-    const ast = await parseAst(content)
+    const ast = await parseAst(content, '', undefined, { syntaxVersion })
     ast.children.forEach((node, index) => {
       const location = range(node)
       if (!location)
@@ -529,6 +530,16 @@ export function createProjectFlowBuilder(): ProjectFlowBuilder {
       const configured = new Map(project.chapters.map(chapter => [chapter.id, chapter]))
       const chapterIds = [...new Set([...configured.keys(), ...Object.keys(project.program?.chapters ?? {})])]
       const files = new Map(Object.entries(model.files).map(([path, content]) => [normalizedPath(path), content]))
+      let syntaxVersion: 1 | 2 = 1
+      const rawConfig = files.get('adv.config.json')
+      if (rawConfig) {
+        try {
+          const parsed = JSON.parse(rawConfig) as { advScript?: { syntax?: unknown } }
+          if (parsed?.advScript?.syntax === 2)
+            syntaxVersion = 2
+        }
+        catch {}
+      }
       const nextCache = new Map<string, SourceCacheEntry>()
       const locations = new Map(await Promise.all(chapterIds.map(async (chapterId) => {
         const paths = sourceMap.chapters[chapterId] ?? configured.get(chapterId)?.sources ?? []
@@ -538,13 +549,13 @@ export function createProjectFlowBuilder(): ProjectFlowBuilder {
         })
         const existing = cache.get(chapterId)
         let entry: SourceCacheEntry
-        if (existing && existing.sources.length === sources.length && existing.sources.every((file, index) => file.path === sources[index].path && file.content === sources[index].content)) {
+        if (existing && existing.syntaxVersion === syntaxVersion && existing.sources.length === sources.length && existing.sources.every((file, index) => file.path === sources[index].path && file.content === sources[index].content)) {
           sourceHits++
           entry = existing
         }
         else {
           sourceMisses++
-          entry = { sources, locations: await chapterSources(sources) }
+          entry = { syntaxVersion, sources, locations: await chapterSources(sources, syntaxVersion) }
         }
         nextCache.set(chapterId, entry)
         return [chapterId, entry.locations] as const

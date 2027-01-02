@@ -6,19 +6,15 @@
 
 剧本文件基于 Markdown 编写，因此可使用 `adv.md` 作为后缀。
 
-Front Matter 用户配置剧本文件内容。
+Front Matter 用于配置剧本文件内容。
 
 用户可以在 `adv.config.ts` 中配置游戏。
 
-- 每个游戏剧本应当有且仅有一个主入口文件，可在入口文件中配置其由那些子剧本组成。
+- 每个游戏剧本应当有且仅有一个主入口文件，可在入口文件中配置其由哪些子剧本组成。
 
 :::
 
-`@advjs/parser` 将根据对应语法解析为语法树中的节点。
-
-```ts
-export type Child = Unknown | Paragraph | Narration | Character | Words | Text | SceneInfo | Dialog | Choice | Code
-```
+`@advjs/parser` 将根据对应语法解析为语法树中的节点，完整类型定义见 `packages/types/src/ast/index.ts`。
 
 ## 段落 Paragraph
 
@@ -196,19 +192,24 @@ export interface Character extends Node {
 }
 ```
 
-想要执行操作？
+想要执行操作？在选项下缩进 `yaml` 声明式代码块（如 `actions` 或 `variables/set`）：
 
 ````adv
-- [ ] 好的！
+- [打开信封](#open)
 
-  ```ts
-  $adv.$nav.next()
+  ```yaml
+  id: open-letter
+  actions:
+    - type: variables/set
+      args:
+        key: opened
+        value: true
   ```
 
-- [ ] 抱歉……
+- [暂时收起](#later)
 
-  ```ts
-  // ...
+  ```yaml
+  id: skip-letter
   ```
 ````
 
@@ -231,3 +232,24 @@ export interface Character extends Node {
 ## 代码块 Code
 
 代码块被用于实现扩展逻辑，更多内容请参见[「代码块」](/guide/advscript/code)。
+
+## 行内富文本、注音与节奏指令（`syntax: 2`）
+
+默认语法版本为 `syntax: 1`，保持历史剧本的纯文本压平行为与程序哈希不变。在章节 Frontmatter 中显式声明 `syntax: 2` 后，可在对话、段落与旁白中启用以下行内表达：
+
+- **标准 Markdown 格式**：`**加粗**`、`*斜体*`、`~~删除线~~` 与 `` `行内代码` ``（行内代码内部不解析花括号指令）；
+- **注音／旁注**：`{正文|注音}`，渲染为原生 `<ruby>`，正文与注音均不可为空，注音不超过 `64` 个 UTF-16 代码单元，不以 `{#` 开头（避让锚点与配音行 ID）；
+- **语义语气区间**：`{accent:...}`、`{muted:...}`、`{whisper:...}`、`{shout:...}` 与 `{danger:...}`，颜色通过公共 `--adv-text-*` token 定制；
+- **节奏点位指令**：`{wait:400}`／`{wait:0.4s}`（`50`–`5000` ms，单节点累计上限 `15000` ms）与 `{speed:slow|normal|fast|instant}`（单节点指令上限 `64` 条，不可生成仅含指令而无正文文本的节点）；
+- **转义与透传**：`\{` 与 `&#123;` 保留字面花括号；角色头、标题、选项与词条定义中不解析指令；未匹配已知关键字或合法注音的 `{...}` 原样保留为普通文本。
+- **顶层分页线与章节阅读预设**：`syntax: 2` 下，独占一行且前后空行分隔的顶层 `---` 编译为 NVL `page-break`（`syntax: 1` 保持忽略，排除 Setext 标题、`***` 与 `___`）；紧跟 `when` 代码块时会报错 `ADV_RUNTIME_AMBIGUOUS_PAGE_BREAK`。章节 Frontmatter 可同时声明 `reading: nvl` 或完整阅读预设对象，详见[场景演出、立绘、CG 与音频](/guide/runtime/presentation#长文本阅读-nvl-与表面预设)。
+
+```adv
+---
+title: 冬夜来信
+syntax: 2
+---
+
+@小云
+**欢迎回来**，{星海|せいかい}{wait:400}{speed:fast}一直都在等你。
+```

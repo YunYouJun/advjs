@@ -8,6 +8,8 @@ export {
   RuntimeExpressionError,
 } from './expression'
 export {
+  appendReadingEntry,
+  applyChapterReadingTransition,
   applyRuntimeStageOperation,
   derivePresentationState,
 } from './presentation'

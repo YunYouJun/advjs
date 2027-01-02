@@ -3439,7 +3439,9 @@
                   "backlog",
                   "save",
                   "long-dialogue",
-                  "long-choice"
+                  "long-choice",
+                  "nvl",
+                  "letter"
                 ]
               },
               "viewport": {
@@ -3472,7 +3474,9 @@
                   "backlog",
                   "save",
                   "long-dialogue",
-                  "long-choice"
+                  "long-choice",
+                  "nvl",
+                  "letter"
                 ]
               },
               "viewport": {

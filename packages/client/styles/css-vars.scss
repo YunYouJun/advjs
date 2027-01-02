@@ -8,6 +8,19 @@
   --adv-border-strong: color-mix(in srgb, var(--adv-c-text) 24%, transparent);
   --adv-surface-hover: color-mix(in srgb, var(--adv-c-text) 10%, transparent);
   --adv-motion-duration: 120ms;
+  --adv-text-accent-color: #7cc4ff;
+  --adv-text-muted-color: #c4cad4;
+  --adv-text-danger-color: #ff8a8a;
+  --adv-nvl-bg: rgb(14 16 22 / 86%);
+  --adv-nvl-color: #f5f7fb;
+  --adv-nvl-history-color: #c8d0dc;
+  --adv-nvl-name-color: #93c5fd;
+  --adv-nvl-border: rgb(255 255 255 / 16%);
+  --adv-nvl-max-width: min(100%, 42em);
+  --adv-nvl-padding-inline: clamp(1.25rem, 6cqi, 3.5rem);
+  --adv-nvl-line-height: 1.8;
+  --adv-nvl-paragraph-gap: 0.9em;
+  --adv-nvl-radius: 8px;
 }
 
 // colors

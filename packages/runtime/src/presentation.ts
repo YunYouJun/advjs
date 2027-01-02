@@ -3,17 +3,27 @@ import type {
   AudioTrackState,
   JsonObject,
   JsonValue,
+  ReadingAlign,
+  ReadingChoiceStyle,
+  ReadingSurfacePreset,
   RuntimeAddress,
+  RuntimeChapterReadingConfig,
   RuntimeProgram,
+  RuntimeReadingEntry,
+  RuntimeReadingState,
   RuntimeStageState,
   StageFxPreset,
 } from './types'
 import { validateAudioOperation } from './audio-validation'
 import { runtimeConditionMatches } from './expression'
-import { validateStageOperation } from './stage-validation'
+import { resolveReadingAction, validateStageOperation } from './stage-validation'
+import { MAX_READING_ENTRIES } from './types'
 
 export interface RuntimePresentationDiagnostic {
-  code: 'ADV_RUNTIME_PREVIEW_SCENE_BASELINE_MISSING' | 'ADV_RUNTIME_PREVIEW_BACKGROUND_MISSING'
+  code:
+    | 'ADV_RUNTIME_PREVIEW_SCENE_BASELINE_MISSING'
+    | 'ADV_RUNTIME_PREVIEW_BACKGROUND_MISSING'
+    | 'ADV_RUNTIME_PREVIEW_READING_INCOMPLETE'
   severity: 'warning'
   message: string
   address: RuntimeAddress
@@ -29,6 +39,7 @@ interface CachedAnchor {
   index: number
   address: RuntimeAddress
   stage: RuntimeStageState
+  readingUncertain: boolean
 }
 
 const anchorCache = new WeakMap<RuntimeProgram, Map<string, CachedAnchor[]>>()
@@ -45,6 +56,55 @@ function record(value: JsonValue | undefined): JsonObject | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? value
     : undefined
+}
+
+/** Append one reading entry under the unified MAX_READING_ENTRIES FIFO cap. */
+export function appendReadingEntry(stage: RuntimeStageState, entry: RuntimeReadingEntry): void {
+  const reading = stage.reading
+  if (!reading || reading.mode !== 'nvl')
+    return
+  if (entry.kind === 'divider') {
+    if (!reading.entries.length || reading.entries.at(-1)?.kind === 'divider')
+      return
+  }
+  reading.entries.push(entry)
+  while (reading.entries.length > MAX_READING_ENTRIES)
+    reading.entries.shift()
+  while (reading.entries[0]?.kind === 'divider')
+    reading.entries.shift()
+}
+
+function buildReadingStateFromConfig(
+  config: Extract<RuntimeChapterReadingConfig, { mode: 'nvl' }>,
+): RuntimeReadingState {
+  return {
+    mode: 'nvl',
+    ...(config.surface !== undefined ? { surface: config.surface } : {}),
+    ...(config.title !== undefined && config.title !== '' ? { title: config.title } : {}),
+    ...(config.align !== undefined ? { align: config.align } : {}),
+    ...(config.choiceStyle !== undefined ? { choiceStyle: config.choiceStyle } : {}),
+    ...(config.echoChoice !== undefined ? { echoChoice: config.echoChoice } : {}),
+    entries: [],
+  }
+}
+
+/** Apply chapter reading defaults when entering a chapter (including direct anchor jumps). */
+export function applyChapterReadingTransition(
+  stage: RuntimeStageState,
+  config?: RuntimeChapterReadingConfig,
+): void {
+  if (!config) {
+    if (stage.reading?.mode === 'nvl') {
+      stage.reading.entries = []
+      delete stage.reading.title
+    }
+    return
+  }
+  if (config.mode === 'adv') {
+    delete stage.reading
+    return
+  }
+  stage.reading = buildReadingStateFromConfig(config)
 }
 
 /** Apply only durable presentation state. One-shot motion and transitions are intentionally ignored. */
@@ -146,6 +206,54 @@ export function applyRuntimeStageOperation(
     return
   }
 
+  if (operation.type === 'reading') {
+    const resolved = resolveReadingAction(operation)
+    if (!resolved.ok)
+      throw new Error(`ADV_RUNTIME_INVALID_READING: ${resolved.message}`)
+    const { action } = resolved
+    if (action === 'exit') {
+      delete stage.reading
+      return
+    }
+    if (action === 'enter') {
+      const keep = operation.keep === true && stage.reading?.mode === 'nvl'
+      const base: RuntimeReadingState = keep
+        ? stage.reading!
+        : { mode: 'nvl', entries: [] }
+      if (operation.surface !== undefined)
+        base.surface = operation.surface as ReadingSurfacePreset
+      if (operation.title !== undefined) {
+        if (operation.title === '')
+          delete base.title
+        else
+          base.title = String(operation.title)
+      }
+      if (operation.align !== undefined)
+        base.align = operation.align as ReadingAlign
+      if (operation.choiceStyle !== undefined)
+        base.choiceStyle = operation.choiceStyle as ReadingChoiceStyle
+      if (operation.echoChoice !== undefined)
+        base.echoChoice = operation.echoChoice as boolean
+      stage.reading = base
+      return
+    }
+    if (stage.reading?.mode !== 'nvl')
+      return
+    if (action === 'clear' || action === 'page-break') {
+      stage.reading.entries = []
+      if (action === 'clear' && operation.title !== undefined) {
+        if (operation.title === '')
+          delete stage.reading.title
+        else
+          stage.reading.title = String(operation.title)
+      }
+      return
+    }
+    if (action === 'divider')
+      appendReadingEntry(stage, { kind: 'divider' })
+    return
+  }
+
   if (operation.type === 'camera') {
     const action = typeof operation.action === 'string' ? operation.action : 'set'
     if (action === 'shake' || action === 'flash')
@@ -220,21 +328,51 @@ export function derivePresentationState(
   const stage = cached ? structuredClone(cached.stage) : emptyStage()
   let anchor = cached ? structuredClone(cached.address) : undefined
   const startIndex = cached ? cached.index + 1 : 0
+  if (!cached && chapter.reading)
+    applyChapterReadingTransition(stage, chapter.reading)
+
+  let readingUncertain = cached?.readingUncertain ?? false
+  const readableKinds = new Set(['dialog', 'text', 'narration'])
 
   for (let index = startIndex; index <= targetIndex; index++) {
     const nodeId = chapter.order[index]
     const node = chapter.nodes[nodeId]
-    if (!node || !runtimeConditionMatches(node.when, variables))
+    if (!node)
       continue
+    if (node.when && !runtimeConditionMatches(node.when, variables)) {
+      if (stage.reading?.mode === 'nvl')
+        readingUncertain = true
+      continue
+    }
 
     if (node.kind === 'effects') {
       const data = record(node.data)
       const operations = Array.isArray(data?.operations) ? data.operations : []
       for (const value of operations) {
         const operation = record(value)
-        if (operation)
-          applyRuntimeStageOperation(stage, operation)
+        if (!operation)
+          continue
+        applyRuntimeStageOperation(stage, operation)
+        if (operation.type === 'reading') {
+          const resolved = resolveReadingAction(operation)
+          if (resolved.ok && (resolved.action === 'enter' || resolved.action === 'clear' || resolved.action === 'page-break' || resolved.action === 'exit')) {
+            if (!(resolved.action === 'enter' && operation.keep === true))
+              readingUncertain = false
+          }
+        }
       }
+    }
+
+    if (stage.reading?.mode === 'nvl') {
+      if (index < targetIndex && (node.actions?.length || node.kind === 'choices' || node.kind === 'end' || !node.next)) {
+        readingUncertain = true
+      }
+      else if (readableKinds.has(node.kind) && typeof node.data?.text === 'string' && !readingUncertain) {
+        appendReadingEntry(stage, { kind: 'node', address: `${chapter.id}#${nodeId}` })
+      }
+      const nextNodeId = chapter.order[index + 1]
+      if (index < targetIndex && node.next && (node.next.chapterId !== chapter.id || node.next.nodeId !== nextNodeId))
+        readingUncertain = true
     }
 
     if (node.kind === 'scene') {
@@ -243,14 +381,27 @@ export function derivePresentationState(
       if (existing) {
         existing.stage = structuredClone(stage)
         existing.address = structuredClone(anchor)
+        existing.readingUncertain = readingUncertain
       }
       else {
-        anchors.push({ index, address: structuredClone(anchor), stage: structuredClone(stage) })
+        anchors.push({ index, address: structuredClone(anchor), stage: structuredClone(stage), readingUncertain })
       }
     }
   }
 
   const diagnostics: RuntimePresentationDiagnostic[] = []
+  if (stage.reading?.mode === 'nvl' && readingUncertain) {
+    stage.reading.entries = []
+    const targetNode = chapter.nodes[target.nodeId]
+    if (targetNode && readableKinds.has(targetNode.kind) && typeof targetNode.data?.text === 'string')
+      appendReadingEntry(stage, { kind: 'node', address: `${chapter.id}#${target.nodeId}` })
+    diagnostics.push({
+      code: 'ADV_RUNTIME_PREVIEW_READING_INCOMPLETE',
+      severity: 'warning',
+      message: `Reading page history before ${target.chapterId}#${target.nodeId} depends on branches, loops, or actions; preview shows only the target entry`,
+      address: structuredClone(target),
+    })
+  }
   if (!anchor) {
     diagnostics.push({
       code: 'ADV_RUNTIME_PREVIEW_SCENE_BASELINE_MISSING',

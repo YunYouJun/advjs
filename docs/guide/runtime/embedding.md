@@ -32,7 +32,7 @@ pnpm -C examples/2d-rpg dev
 
 在[在线试玩](https://advjs-fog-harbor.pages.dev/)中，邮船靠岸后点「送信给小云」，就能从《雾灯港》接到云乐坊的《窗边的来信》。这段续读在构建时复用 Starter 的来信和结局两章，进入时才加载。宿主把引航信号传给新剧本作为初始变量，保留玩家选择结局的自由。两份剧本各自校验快照，同一个地图存档可以暂停和恢复读信。
 
-示例使用原生 Canvas 2D。已有 Phaser 或 PixiJS 场景可以沿用构建期编译和剧情适配代码，保留自己的地图、输入、碰撞检测及存档规则。
+示例使用原生 Canvas 2D，并内置可扩展的 2D 像素冒险扩展系统（`guide-lights` 引路灯、`harbor-compass` 航向小地图、`quest-tracker` 航行日志与辅助提示，以及游戏内扩展管理面板、权限边界、异常自动禁用与受控 JSON 扩展导入）。扩展开关与自定义定义独立存储，不改变核心剧情分支或存档格式，详见 [`examples/2d-rpg/README.md`](https://github.com/YunYouJun/advjs/blob/main/examples/2d-rpg/README.md)。已有 Phaser 或 PixiJS 场景可以沿用构建期编译和剧情适配代码，保留自己的地图、输入、碰撞检测及存档规则。
 
 ## 选择接入范围
 

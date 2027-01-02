@@ -121,7 +121,7 @@ export interface AdvAudioNode extends AdvBaseNode {
 
 export interface AdvStageNode extends AdvBaseNode {
   type: 'stage'
-  operations: Array<AdvAst.StageFx | AdvAst.Camera | AdvAst.Transition>
+  operations: Array<AdvAst.StageFx | AdvAst.Camera | AdvAst.Transition | AdvAst.Reading>
 }
 
 export interface AdvNarrationNode extends AdvBaseNode {

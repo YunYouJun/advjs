@@ -111,6 +111,44 @@ duration: 360
 - 编译期校验：非法动作、参数越界、非法强度/颜色返回 `ADV_RUNTIME_INVALID_CAMERA`。
 - 动态效果偏好：系统或设置设为“关闭”（`motion: 'none'`）时直接应用最终状态并跳过震屏/闪光；设为“减少动态效果”（`motion: 'reduced'`）时过渡时长上限为 `140` ms。
 
+## 长文本阅读（NVL）与表面预设
+
+除了底部对话框（`adv`）与全屏黑底旁白外，ADV.JS 支持通过声明式 `reading` 指令或章节 Frontmatter 开启多段累积阅读模式（`nvl`）。
+
+在章节 Frontmatter 中启用：
+
+```adv
+---
+title: 窗边的来信
+syntax: 2
+reading:
+  mode: nvl
+  surface: letter
+  title: 窗边的来信
+  choiceStyle: inline
+  echoChoice: true
+---
+```
+
+也可在正文中通过 `yaml` 代码块显式切换、清屏、插入分隔线或退出：
+
+```yaml
+type: reading
+action: enter # enter | clear | page-break | divider | exit
+surface: letter # overlay | paper | letter | journal | terminal
+title: 窗边的来信
+align: left # left | center
+choiceStyle: inline # inline | overlay
+echoChoice: true
+keep: false
+transition: fade # cut | fade
+```
+
+- **版本门禁**：含 `reading` 操作或章节 `reading` 元数据的程序输出 `schemaVersion: 3`，旧版 `v2` Runtime 会拒绝加载，避免静默丢失阅读状态。
+- **跨章规则**：进入另一章时默认自动清屏（清空 `entries` 与 `title`）并继承当前阅读模式与表面预设；目标章声明 `reading` 时以目标章配置为准。
+- **分页与上限**：`syntax: 2` 下独占一行、前后空行分隔的顶层 `---` 编译为 `page-break`。单页最多保留 `64` 条地址引用（超出按先进先出淘汰并清理页首孤立分隔线）。
+- **表面预设**：`overlay`、`paper`、`letter` 为主预设（`paper` 与 `letter` 响应局部明暗模式）；`journal` 与 `terminal` 提供纯 CSS 档案／终端样式。公共 token 见[游戏 UI 设计规范](/about/design/game-ui)。
+
 ## 立绘调度与逐帧动画
 
 ### 跟随对白切换角色
