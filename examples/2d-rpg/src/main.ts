@@ -1,8 +1,18 @@
+import type { CustomExtensionSpec, HarborTask, ReadonlyHarborState } from './extensions'
 import type { Destination, Point } from './map'
 import type { Frame, Quest } from './quest'
 import type { TapFeedback } from './scene'
-import { createExtensionLayer } from './extensions'
-import { guideLights } from './guide-lights'
+import {
+  createBuiltinExtensions,
+  createExtensionHud,
+  createExtensionManager,
+  createExtensionPanel,
+  parseCustomExtensionJson,
+  readExtensionPrefs,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+  writeExtensionPrefs,
+} from './extensions'
 import { approach, near, places } from './map'
 import { fresh, readProgress, saveKey } from './save'
 import { actor, createScene } from './scene'
@@ -16,9 +26,8 @@ const canvas = element<HTMLCanvasElement>('world')
 const story = element<HTMLDialogElement>('story')
 const mail = element<HTMLDialogElement>('mail')
 const menu = element<HTMLDialogElement>('menu')
-const extensions = [guideLights(import.meta.env.VITE_HARBOR_GUIDE === '1')]
-const layer = createExtensionLayer(extensions)
-const scene = createScene(canvas, layer)
+const extensionsDialog = element<HTMLDialogElement>('extensions-dialog')
+const extensionHudEl = element('extension-hud')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const controller = new AbortController()
 const events = { signal: controller.signal }
@@ -28,23 +37,8 @@ let frame: Frame | undefined
 let busy = false
 let redraw = true
 let noticeTimer: number
-
-// Local authors can compare the same saved quest with and without a visual extension.
-if (import.meta.env.DEV) {
-  for (const extension of extensions) {
-    const label = document.createElement('label')
-    const checkbox = document.createElement('input')
-    checkbox.type = 'checkbox'
-    checkbox.checked = layer.isEnabled(extension.id)
-    checkbox.addEventListener('change', () => {
-      layer.setEnabled(extension.id, checkbox.checked)
-      redraw = true
-    }, events)
-    label.append(checkbox, ` 作者扩展 · ${extension.name}`)
-    element('instructions').append(label)
-    import.meta.hot?.dispose(() => label.remove())
-  }
-}
+let wasMoving = false
+let lastTimeSeconds = 0
 
 function notify(text: string) {
   const notice = element('notice')
@@ -62,11 +56,132 @@ try {
 catch {
   notify('无法读取进度，已从邮局重新开始。')
 }
+
 let walker = createWalker(progress.position)
 let destination: Destination | undefined
 let tap: (TapFeedback & { until: number }) | undefined
 let press: PointerEvent | undefined
 let tappedMarker: Destination | undefined
+
+function task(): HarborTask {
+  return progress.signal ? 'done' : frame?.kind === 'explore' ? 'signal' : 'talk'
+}
+function canWalk() {
+  return !busy && !menu.open && !story.open && !mail.open && !extensionsDialog.open
+}
+function destinations(): Destination[] {
+  if (progress.signal)
+    return []
+  return task() === 'signal' ? ['lamp', 'bell'] : ['keeper']
+}
+
+function getExtensionState(): ReadonlyHarborState {
+  return {
+    position: { x: walker.position.x, y: walker.position.y },
+    facing: walker.facing >= 0 ? 1 : -1,
+    moving: wasMoving,
+    task: task(),
+    signal: progress.signal,
+    activeDestinations: destinations(),
+    places,
+    approach,
+    worldSize: { width: WORLD_WIDTH, height: WORLD_HEIGHT },
+    reducedMotion: reduced.matches,
+    dialogOpen: story.open || menu.open || extensionsDialog.open,
+    mailOpen: mail.open,
+    time: lastTimeSeconds,
+  }
+}
+
+const { prefs: extensionPrefs } = readExtensionPrefs()
+const builtins = createBuiltinExtensions({
+  guideLightsEnabled: import.meta.env.VITE_HARBOR_GUIDE === '1',
+})
+const reservedExtensionIds = new Set(builtins.map(extension => extension.manifest.id))
+const extensionHud = createExtensionHud(extensionHudEl)
+
+function persistExtensionPrefs() {
+  writeExtensionPrefs(extensionPrefs)
+}
+
+const extensionManager = createExtensionManager({
+  stateProvider: { getState: getExtensionState },
+  initialPreferences: extensionPrefs.enabled,
+  onPreferenceChange(id, enabled) {
+    extensionPrefs.enabled[id] = enabled
+    persistExtensionPrefs()
+  },
+  onChange() {
+    extensionHud.render(extensionManager.getHudWidgets())
+  },
+  onVisualChange() {
+    redraw = true
+  },
+})
+
+for (const builtin of builtins)
+  extensionManager.register(builtin, { source: 'builtin', removable: false })
+
+// Re-validate persisted custom specs before registering them.
+const validCustomSpecs: CustomExtensionSpec[] = []
+for (const rawSpec of extensionPrefs.customSpecs) {
+  let serialized = ''
+  try {
+    serialized = JSON.stringify(rawSpec)
+  }
+  catch {
+    continue
+  }
+  const parsed = parseCustomExtensionJson(serialized, reservedExtensionIds)
+  if (!parsed.ok)
+    continue
+  try {
+    extensionManager.register(parsed.extension, {
+      source: 'custom-json',
+      removable: true,
+    })
+    validCustomSpecs.push(parsed.spec)
+  }
+  catch {
+    // Ignore duplicate or incompatible persisted custom specs without blocking boot.
+  }
+}
+extensionPrefs.customSpecs = validCustomSpecs
+
+const extensionPanel = createExtensionPanel({
+  dialog: extensionsDialog,
+  manager: extensionManager,
+  reservedIds: reservedExtensionIds,
+  onCustomRegister(spec) {
+    extensionPrefs.customSpecs = [
+      ...extensionPrefs.customSpecs.filter(item => item.manifest.id !== spec.manifest.id),
+      spec,
+    ]
+    extensionPrefs.enabled[spec.manifest.id] = spec.manifest.defaultEnabled
+    persistExtensionPrefs()
+  },
+  onCustomRemove(id) {
+    extensionPrefs.customSpecs = extensionPrefs.customSpecs.filter(item => item.manifest.id !== id)
+    delete extensionPrefs.enabled[id]
+    persistExtensionPrefs()
+  },
+  onFeedback(message) {
+    notify(message)
+  },
+})
+
+const scene = createScene(canvas, extensionManager)
+let lastTask: HarborTask = task()
+let lastReportedPosition: Point = { ...walker.position }
+
+function syncTaskEvent() {
+  const nextTask = task()
+  if (nextTask !== lastTask) {
+    const previousTask = lastTask
+    lastTask = nextTask
+    extensionManager.emit({ type: 'quest:phase', from: previousTask, to: nextTask })
+  }
+}
 
 function save() {
   progress.position = walker.position
@@ -78,12 +193,6 @@ function save() {
   }
 }
 
-function task() {
-  return progress.signal ? 'done' : frame?.kind === 'explore' ? 'signal' : 'talk'
-}
-function canWalk() {
-  return !busy && !menu.open && !story.open && !mail.open
-}
 function button(label: string, action: () => void) {
   const el = document.createElement('button')
   el.textContent = label
@@ -104,11 +213,6 @@ const controls = {
 const replay = button('再玩一次', () => openMenu(true))
 const deliver = button('', visit)
 deliver.className = 'primary'
-function destinations(): Destination[] {
-  if (progress.signal)
-    return []
-  return task() === 'signal' ? ['lamp', 'bell'] : ['keeper']
-}
 
 function touchHint(walking: boolean, ready?: Destination) {
   if (tap?.blocked)
@@ -145,7 +249,9 @@ function walkTo(point: Point, place?: Destination) {
   const target = walker.walkTo(point)
   if (target)
     destination = place
-  tap = { point: target ?? point, blocked: !target, until: performance.now() + (target ? 600 : 1400) }
+  const blocked = !target
+  tap = { point: target ?? point, blocked, until: performance.now() + (target ? 600 : 1400) }
+  extensionManager.emit({ type: 'map:tap', point: target ?? point, blocked })
   updateLabels()
   redraw = true
 }
@@ -171,6 +277,7 @@ function show() {
     signal: '点亮灯塔或敲响雾钟',
     done: progress.signal === 'lamp' ? '灯火引航 · 邮船已靠岸' : '钟声引航 · 邮船已靠岸',
   }[task()]
+  syncTaskEvent()
   updateLabels()
   deliver.textContent = !progress.mail ? '送信给小云' : progress.mail.snapshot.state?.status === 'ended' ? '重读来信' : '继续读信'
   const actions = progress.signal ? [deliver, replay] : destinations().map(place => controls[place])
@@ -194,12 +301,17 @@ function show() {
       next.className = 'next'
       answers.replaceChildren(next)
     }
-    if (!story.open)
+    if (!story.open) {
       story.showModal()
+      extensionManager.emit({ type: 'dialog:open', target: 'story' })
+    }
     answers.querySelector('button')?.focus({ preventScroll: true })
   }
   else {
-    story.close()
+    if (story.open) {
+      story.close()
+      extensionManager.emit({ type: 'dialog:close', target: 'story' })
+    }
     canvas.focus({ preventScroll: true })
   }
 }
@@ -207,7 +319,7 @@ function show() {
 // Only stable states are saved. During a pending activity the map owns input
 // again. No promise needs to survive a page reload.
 async function run(action: () => Promise<unknown>) {
-  if (busy || menu.open)
+  if (busy || menu.open || extensionsDialog.open)
     return
   busy = true
   stop()
@@ -259,6 +371,7 @@ async function visit() {
     return
   stop()
   busy = true
+  extensionManager.emit({ type: 'dialog:open', target: 'mail' })
   try {
     const { showLetter } = await import('./mail')
     if (controller.signal.aborted)
@@ -287,6 +400,7 @@ function leaveLetter() {
   progress.mail.open = false
   save()
   mail.close()
+  extensionManager.emit({ type: 'dialog:close', target: 'mail' })
   show()
 }
 mail.oncancel = (event) => {
@@ -306,13 +420,16 @@ function interact(place: Destination) {
     walkTo(approach[place], place)
     return
   }
+  extensionManager.emit({ type: 'player:interact', target: place, position: walker.position })
   if (place === 'keeper')
     return void talk()
   const active = frame
   if (active?.kind === 'explore') {
     void run(async () => {
-      if (await quest?.signal(active.requestId, place, walker.position))
+      if (await quest?.signal(active.requestId, place, walker.position)) {
         progress.signal = place
+        extensionManager.emit({ type: 'quest:signal', signal: place, position: walker.position })
+      }
     })
   }
 }
@@ -395,6 +512,7 @@ story.onclose = () => {
   // A native close may skip cancel. The host also closes the dialog to explore.
   if (story.open || (frame?.kind !== 'dialog' && frame?.kind !== 'choice'))
     return
+  extensionManager.emit({ type: 'dialog:close', target: 'story' })
   void run(async () => {
     quest = undefined
   })
@@ -414,17 +532,34 @@ function openMenu(restart: boolean) {
   element('back').textContent = restart ? '取消' : '继续探索'
   element('confirm').hidden = !restart
   menu.showModal()
+  extensionManager.emit({ type: 'dialog:open', target: 'menu' })
+}
+element('extensions-btn').onclick = () => {
+  if (!canWalk())
+    return
+  stop()
+  extensionPanel.open()
+  extensionManager.emit({ type: 'dialog:open', target: 'extensions' })
+}
+extensionsDialog.onclose = () => {
+  extensionManager.emit({ type: 'dialog:close', target: 'extensions' })
+  canvas.focus({ preventScroll: true })
 }
 element('help').onclick = () => openMenu(false)
 element('restart').onclick = () => openMenu(true)
 element('back').onclick = () => menu.close()
-menu.onclose = () => canvas.focus({ preventScroll: true })
+menu.onclose = () => {
+  extensionManager.emit({ type: 'dialog:close', target: 'menu' })
+  canvas.focus({ preventScroll: true })
+}
 element('confirm').onclick = () => {
   menu.close()
   quest = undefined
   frame = undefined
   progress = fresh()
   walker = createWalker(progress.position)
+  lastReportedPosition = { ...walker.position }
+  extensionManager.emit({ type: 'player:move', from: lastReportedPosition, to: walker.position })
   save()
   show()
 }
@@ -432,23 +567,29 @@ element('confirm').onclick = () => {
 let previous = performance.now()
 let handle = 0
 let lastTile = walker.position
-let wasMoving = false
 function draw(now: number, moving: boolean) {
-  scene.draw(walker, moving, task(), progress.signal, reduced.matches ? 0 : now / 1000, tap)
+  lastTimeSeconds = reduced.matches ? 0 : now / 1000
+  scene.draw(walker, moving, task(), progress.signal, lastTimeSeconds, tap)
   redraw = false
 }
 function paint(now: number) {
-  const moving = canWalk() && walker.tick(Math.min((now - previous) / 1000, 0.05))
+  const dt = Math.min((now - previous) / 1000, 0.05)
+  const moving = canWalk() && walker.tick(dt)
   previous = now
+  lastTimeSeconds = reduced.matches ? 0 : now / 1000
   if (tap && now >= tap.until) {
     tap = undefined
     updateLabels()
     redraw = true
   }
   if (walker.position !== lastTile) {
+    const previousPos = lastReportedPosition
     lastTile = walker.position
+    lastReportedPosition = { x: walker.position.x, y: walker.position.y }
+    extensionManager.emit({ type: 'player:move', from: previousPos, to: lastReportedPosition })
     updateLabels()
   }
+  extensionManager.update(dt)
   if (wasMoving && !moving)
     save()
   if (!mail.open && (redraw || moving || wasMoving || !reduced.matches))
@@ -466,6 +607,7 @@ const resize = new ResizeObserver(() => {
 })
 resize.observe(canvas)
 scene.resize()
+extensionHud.render(extensionManager.getHudWidgets())
 draw(previous, false)
 handle = requestAnimationFrame(paint)
 if (progress.story) {
@@ -482,4 +624,6 @@ import.meta.hot?.dispose(() => {
   cancelAnimationFrame(handle)
   resize.disconnect()
   clearTimeout(noticeTimer)
+  extensionPanel.dispose()
+  extensionManager.disposeAll()
 })

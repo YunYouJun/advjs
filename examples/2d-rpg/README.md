@@ -20,13 +20,26 @@ pnpm -C examples/2d-rpg dev
 
 访问 [本地雾灯港](http://127.0.0.1:3357/)。右上角的问号可以随时查看地图操作。
 
-### 作者扩展 · 引路灯
+### 扩展系统与扩展管理
 
-开发服务器里，点右上角「操作说明」，勾选「作者扩展 · 引路灯」，继续探索。与阿汐交谈并选择「交给我吧」，沿着金色灯点前往灯塔，或沿蓝色灯点前往雾钟。两条路线都能完成任务，靠近目标或完成引航后，相应灯点消失。关掉开关即可对比同一进度，刷新会恢复作者配置。
+点击右上角「扩展管理」按钮（拼图图标），可在桌面与手机视口下管理所有已安装扩展、查看权限标签与运行状态、导入自定义 JSON 扩展或一键全部停用。扩展开关与自定义定义保存在独立的本地存储键（`advjs:example:fog-harbor:extensions:1`），不会修改剧情分支或游戏存档（`advjs:example:fog-harbor:1`）。
 
-普通构建默认关闭引路灯。希望玩家看到它时，用 `VITE_HARBOR_GUIDE=1 pnpm -C examples/2d-rpg build` 构建，或在本示例目录的 `.env.local` 设置 `VITE_HARBOR_GUIDE=1` 后重新启动。构建版不会显示作者开关。
+内置三类示范扩展（均默认关闭，保留纯净港口体验；`VITE_HARBOR_GUIDE=1` 可让「引路灯」默认开启）：
 
-要添加另一个绘制扩展，在 [main.ts](./src/main.ts) 的 `extensions` 数组注册唯一 ID、名称、开关和 `draw` 函数。参见 [引路灯实现](./src/guide-lights.ts)。[扩展层](./src/extensions.ts) 在角色下方绘制，传入当前格、任务阶段和秒数的只读快照，减少动效时秒数为零。绘制异常会停用该扩展并继续游戏。只注册随项目构建的可信代码，扩展在宿主页面中执行，无独立沙箱。
+| 扩展 ID          | 名称               | 声明权限                                                                      | 说明                                                     |
+| ---------------- | ------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `guide-lights`   | 引路灯             | `world:render`、`state:read`、`events:subscribe`                              | 引航阶段在可行走地面绘制通往灯塔与雾钟的像素灯路         |
+| `harbor-compass` | 航向小地图         | `hud:widget`、`state:read`、`events:subscribe`                                | 展示像素坐标、最近目标方位/距离与港口缩略小地图          |
+| `quest-tracker`  | 航行日志与辅助提示 | `world:render`、`map:markers`、`hud:widget`、`state:read`、`events:subscribe` | 标注目标名称与高对比辅助光环，显示步骤清单与互动事件计数 |
+
+扩展架构位于 [src/extensions/](./src/extensions/)：
+
+- **清单与生命周期**：`manifest`（`id`、`name`、`version`、`description`、`capabilities`、`defaultEnabled`）与 `setup` / `onUpdate` / `onRender` / `onEvent` / `dispose`。
+- **能力边界**：只读冻结快照与事件（`state:read`、`events:subscribe`）、世界/前景层绘制（`world:render`）、结构化 HUD 组件（`hud:widget`）、地图标记与路径点（`map:markers`）。未声明权限的钩子或 API 调用会被直接拦截并抛出 `HarborPermissionError`。
+- **故障隔离**：任意生命周期抛错时自动停用该扩展、清理其监听器/HUD/地图标记、记录异常阶段与信息，并提供「重试启用」入口，不中断主循环或其他扩展。
+- **自定义声明式扩展**：支持粘贴或选择 `.json` 文件导入 `schemaVersion: 1` 的受控定义（可点「填入示例」体验），会校验权限声明、坐标边界、颜色格式与保留 ID；浏览器端明确拒绝执行 `.js`/`.mjs` 等本地脚本。
+
+扩展开发与类型导出入口为 [src/extensions.ts](./src/extensions.ts)，内置示例见 [src/extensions/builtins/](./src/extensions/builtins/)。
 
 ### 地图操作
 
@@ -51,7 +64,7 @@ pnpm -C examples/2d-rpg dev
 ```sh
 pnpm -C examples/2d-rpg typecheck
 pnpm -C examples/2d-rpg build
-pnpm exec vitest run tests/unit/runtime/2d-rpg.test.ts
+pnpm exec vitest run tests/unit/runtime/2d-rpg.test.ts tests/unit/runtime/harbor-extensions.test.ts
 pnpm exec playwright test --config examples/2d-rpg/playwright.config.ts
 ```
 

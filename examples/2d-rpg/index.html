@@ -30,6 +30,13 @@
           </div>
         </div>
         <nav aria-label="游戏菜单">
+          <button id="extensions-btn" class="round" aria-label="扩展管理" title="扩展管理">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M14 4a2 2 0 1 1 4 0v2h2a1 1 0 0 1 1 1v4h-2a2 2 0 1 0 0 4h2v4a1 1 0 0 1-1 1h-4v-2a2 2 0 1 0-4 0v2H6a1 1 0 0 1-1-1v-4h2a2 2 0 1 0 0-4H5V7a1 1 0 0 1 1-1h4V4a2 2 0 1 1 4 0Z"
+              />
+            </svg>
+          </button>
           <button id="help" class="round" aria-label="操作说明" title="操作说明">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 1 6 3.5Q12 12.5 12 15m0 4v-.5" /></svg>
           </button>
@@ -38,6 +45,7 @@
           </button>
         </nav>
       </header>
+      <aside id="extension-hud" aria-label="扩展状态信息" hidden></aside>
       <footer>
         <p class="hints"><kbd>WASD</kbd> 移动 <kbd>E</kbd> 互动 <span>或点击地图行走</span></p>
         <p class="touch-hint">
@@ -48,6 +56,46 @@
         </p>
         <div id="actions"></div>
       </footer>
+      <dialog id="extensions-dialog" aria-labelledby="ext-heading">
+        <div class="ext-dialog-head">
+          <div>
+            <h2 id="ext-heading">扩展管理</h2>
+            <p id="ext-summary" role="status"></p>
+          </div>
+          <button id="ext-close" type="button" class="ext-inline-btn" aria-label="关闭扩展管理">关闭</button>
+        </div>
+        <div class="ext-dialog-body">
+          <div id="ext-list" class="ext-list"></div>
+          <details class="ext-import">
+            <summary>导入自定义扩展（声明式 JSON）</summary>
+            <p class="ext-import-note">
+              仅加载符合权限边界的 JSON 扩展定义，不会执行任意本地脚本；所有扩展异常均会自动隔离并停用。
+            </p>
+            <textarea
+              id="ext-json-input"
+              rows="7"
+              spellcheck="false"
+              aria-label="自定义扩展 JSON 定义"
+              placeholder='{"schemaVersion":1,"manifest":{"id":"my-mod",...}}'
+            ></textarea>
+            <div class="ext-import-actions">
+              <label class="ext-file-btn">
+                选择文件
+                <input id="ext-file-input" type="file" accept=".json,.js,.mjs,application/json" />
+              </label>
+              <button id="ext-sample-btn" type="button" class="ext-inline-btn">填入示例</button>
+              <button id="ext-import-btn" type="button" class="ext-inline-btn ext-primary-btn">校验并注册</button>
+            </div>
+            <p id="ext-import-status" hidden></p>
+          </details>
+        </div>
+        <div class="buttons ext-dialog-foot">
+          <button id="ext-disable-all" type="button" class="ext-inline-btn">全部停用</button>
+          <form method="dialog">
+            <button type="submit">继续探索</button>
+          </form>
+        </div>
+      </dialog>
       <p id="notice" role="alert" hidden></p>
       <dialog id="story" aria-labelledby="speaker" aria-describedby="line">
         <div class="conversation">
