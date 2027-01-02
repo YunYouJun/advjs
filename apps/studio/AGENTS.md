@@ -1,5 +1,9 @@
 # ADV.JS Studio — Agent Guidelines
 
+## Product Scope
+
+`studio.advjs.org` root (`/`) serves as the iOS App landing page for ADV.JS Studio and directs desktop/Web creators to `editor.advjs.org`. Existing `/tabs/*` and secondary routes (`/privacy`, `/editor`, `/login`, `/auth/callback`, `/share/:projectId`, `/s/:code`, `/creator/:uid`) are preserved for compatibility.
+
 ## UI Design Scope
 
 Studio is the mobile-first creation-tool variant of [the ADV.JS design system](../../docs/about/design/design-system.md). Follow [Studio visual rules](../../docs/about/design/studio-design.md) and [component rules](../../docs/about/design/studio-components.md) for authoring UI. Embedded player content follows [the game UI contract](../../docs/about/design/game-ui.md); keep preview controls outside its theme scope. Do not apply Studio brand tokens to game themes or AGUI desktop controls.

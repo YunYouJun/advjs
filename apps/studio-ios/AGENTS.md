@@ -2,6 +2,10 @@
 
 Scope, acceptance (N1–N16) and phase status live in [the implementation plan](../../docs/plans/2026-10-21-studio-native-ios.md); feature inventory and architecture decisions in [the design spec](../../docs/specs/2026-10-21-studio-native-ios-design.md); evidence in [the acceptance report](../../docs/reports/studio-native-ios-acceptance.md). Update all three when a phase changes.
 
+## Product Positioning
+
+ADV.JS Studio is a commercial product integrated with the YunLeFun (云乐坊) account system. Current priority is native iOS for mobile C-end users, while ADV.JS core remains open source and desktop/Web professional authoring lives in ADV.JS Editor (`editor.advjs.org` / `apps/desktop/`).
+
 ## Interface
 
 - Follow [the native Studio specification](../../docs/about/design/studio-native.md): SwiftUI and system components only, brand through `AccentColor`/`StudioTheme`, system text styles, `FormatStyle` for dates and numbers.
