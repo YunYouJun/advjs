@@ -46,6 +46,8 @@
     "createDialogue": "对话",
     "createMusic": "音乐",
     "createChoice": "选项",
+    "createNvlLetter": "书信长文块",
+    "createPageBreak": "NVL 分页线",
     "documentation": "文档",
     "reportIssues": "报告问题",
     "releaseNotes": "发行说明",

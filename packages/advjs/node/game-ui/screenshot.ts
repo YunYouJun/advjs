@@ -1,10 +1,10 @@
 import type { Browser, Locator, Page } from '@playwright/test'
 import type { ViteDevServer } from 'vite'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'pathe'
 import { AdvCommandError } from '../commands/errors'
 
-export const gameUiScreenshotStates = ['title', 'dialogue', 'choice', 'backlog', 'save', 'long-dialogue', 'long-choice'] as const
+export const gameUiScreenshotStates = ['title', 'dialogue', 'choice', 'backlog', 'save', 'long-dialogue', 'long-choice', 'nvl', 'letter'] as const
 export type GameUiScreenshotState = typeof gameUiScreenshotStates[number]
 
 export interface GameUiViewport {
@@ -64,12 +64,18 @@ export function parseGameUiViewport(value: string): GameUiViewport {
 }
 
 async function importPlaywright(): Promise<typeof import('@playwright/test')> {
+  let fallback: typeof import('@playwright/test') | undefined
   for (const specifier of ['playwright', '@playwright/test']) {
     try {
-      return await import(/* @vite-ignore */ specifier)
+      const mod = await import(/* @vite-ignore */ specifier) as typeof import('@playwright/test')
+      fallback ??= mod
+      if (existsSync(mod.chromium.executablePath()))
+        return mod
     }
     catch {}
   }
+  if (fallback)
+    return fallback
   throw new AdvCommandError('ADV_USAGE', 'Theme screenshots need Playwright. Install it in the project with "npm i -D playwright" and run "npx playwright install chromium".')
 }
 
@@ -93,7 +99,7 @@ async function visible(locator: Locator): Promise<boolean> {
 /** Advance like a player: Space, with a click on the text every few steps in case keys are rebound. */
 async function advance(page: Page, step: number) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.())
-  const target = page.locator('.adv-dialog-box .dialog-content, .adv-black').first()
+  const target = page.locator('.adv-dialog-box .dialog-content, .adv-black, .adv-nvl-box').first()
   if (step % 4 === 3 && await visible(target))
     await target.click({ timeout: 2000 }).catch(() => {})
   else
@@ -217,6 +223,44 @@ async function captureViewport(browser: Browser, url: string, viewport: GameUiVi
       await shoot('long-dialogue')
     else
       miss('long-dialogue', 'No dialogue line was on screen.')
+
+    // Capture NVL and letter surface frames when the story exposes a reachable NVL route.
+    const nvlBox = page.locator('.adv-nvl-box').first()
+    const nvlLetter = page.locator('.adv-nvl-box[data-surface="letter"]').first()
+    await startGame()
+    await play()
+    let capturedNvl = false
+    let capturedLetter = false
+    for (let step = 0; step < maxSteps && (!capturedNvl || !capturedLetter); step++) {
+      if (!capturedNvl && await visible(nvlBox)) {
+        await shoot('nvl')
+        capturedNvl = true
+      }
+      if (!capturedLetter && await visible(nvlLetter)) {
+        await shoot('letter')
+        capturedLetter = true
+      }
+      if (capturedNvl && capturedLetter)
+        break
+      const nvlTrigger = page.getByRole('button', { name: /书信长文|NVL/iu }).first()
+      if (await visible(nvlTrigger)) {
+        await nvlTrigger.click()
+        await page.waitForTimeout(260)
+        continue
+      }
+      if (await visible(choice)) {
+        // Re-check nvlTrigger after choices become visible so a render race never takes the default loop branch.
+        const target = (await visible(nvlTrigger)) ? nvlTrigger : choice
+        await target.click()
+        await page.waitForTimeout(260)
+        continue
+      }
+      await advance(page, step)
+    }
+    if (!capturedNvl)
+      miss('nvl', 'No NVL reading screen was reached within the story walkthrough.')
+    if (!capturedLetter)
+      miss('letter', 'No letter-surface NVL screen was reached within the story walkthrough.')
   }
   finally {
     await context.close()

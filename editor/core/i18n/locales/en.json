@@ -46,6 +46,8 @@
     "createDialogue": "Dialogue",
     "createMusic": "Music",
     "createChoice": "Choice",
+    "createNvlLetter": "NVL Letter Block",
+    "createPageBreak": "NVL Page Break",
     "documentation": "Documentation",
     "reportIssues": "Report Issues",
     "releaseNotes": "Release Notes",

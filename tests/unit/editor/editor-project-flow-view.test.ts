@@ -82,7 +82,7 @@ describe('editor hierarchical flow views', () => {
   it('groups headings and adjacent scenes while keeping each choice with its runtime owner', async () => {
     const graph = await starterGraph()
     const letter = getProjectFlowSections(graph, 'letter')
-    expect(letter.map(section => section.label)).toEqual(['午后的演示室', '邮戳上的日期', '信纸上的淡字', '可以回头的地方', '写给明天的自己'])
+    expect(letter.map(section => section.label)).toEqual(['午后的演示室', '邮戳上的日期', '信纸上的淡字', '可以回头的地方', '写给明天的自己', '书信长文阅读'])
     const first = letter[0]
     expect(first.nodeIds.map(id => graph.nodes.find(node => node.id === id)!.runtimeKind)).toContain('scene')
     expect(first.source).toEqual(graph.nodes.find(node => node.address?.nodeId === 'window' && node.kind === 'story')!.source)
@@ -91,7 +91,7 @@ describe('editor hierarchical flow views', () => {
       expect(getProjectFlowSections(graph).find(section => section.nodeIds.includes(choice.id))?.nodeIds).toContain(owner)
     }
     const view = buildProjectFlowView(graph, { level: 'sections', chapterId: 'letter' })
-    expect(view.nodes.filter(node => !node.portal)).toHaveLength(5)
+    expect(view.nodes.filter(node => !node.portal)).toHaveLength(6)
     const endingTitle = graph.chapters.find(chapter => chapter.id === 'ending')!.title
     const endingSections = getProjectFlowSections(graph, 'ending')
     expect(view.nodes.filter(node => node.portal && node.chapterId === 'ending').map(node => node.label).sort()).toEqual(endingSections.map(section => `${endingTitle} · ${section.label}`).sort())

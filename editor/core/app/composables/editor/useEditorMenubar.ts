@@ -15,7 +15,7 @@ export function useEditorMenubar() {
   const extensions = useEditorExtensionHost()
   const layout = useEditorLayoutState()
 
-  function insertStory(command: 'insert-dialogue' | 'insert-choice') {
+  function insertStory(command: 'insert-dialogue' | 'insert-choice' | 'insert-nvl-letter' | 'insert-page-break') {
     layout.select('main', 'advjs.core/file')
     return extensions.execute(`advjs.core/${command}`)
   }
@@ -311,6 +311,16 @@ export function useEditorMenubar() {
               label: t('menu.createChoice'),
               disabled: !extensions.canExecute('advjs.core/insert-choice'),
               onClick: () => { void insertStory('insert-choice') },
+            },
+            {
+              label: t('menu.createNvlLetter'),
+              disabled: !extensions.canExecute('advjs.core/insert-nvl-letter'),
+              onClick: () => { void insertStory('insert-nvl-letter') },
+            },
+            {
+              label: t('menu.createPageBreak'),
+              disabled: !extensions.canExecute('advjs.core/insert-page-break'),
+              onClick: () => { void insertStory('insert-page-break') },
             },
             { type: 'separator' },
             {
