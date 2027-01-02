@@ -1,0 +1,8 @@
+node_modules
+dist
+
+.adv
+.tmp-audio
+
+auto-imports.d.ts
+components.d.ts

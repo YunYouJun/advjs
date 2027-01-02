@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+  <title id="title">夕阳矮墙与纸飞机背景</title>
+  <defs>
+    <linearGradient id="sunset-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="48%" stop-color="#fdba74" />
+      <stop offset="100%" stop-color="#fb7185" />
+    </linearGradient>
+    <pattern id="grid-soft" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.24" />
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sunset-sky)" />
+  <rect width="1600" height="900" fill="url(#grid-soft)" />
+
+  <!-- Big setting sun -->
+  <circle cx="1090" cy="400" r="165" fill="#fffbeb" opacity="0.88" />
+  <circle cx="1090" cy="400" r="195" fill="none" stroke="#fffbeb" stroke-width="3" stroke-dasharray="10 10" opacity="0.6" />
+
+  <!-- Clouds brushed across the sky -->
+  <path d="M160 220 Q260 150 400 200 Q500 175 560 228 Q420 264 160 220 Z" fill="#fff7ed" opacity="0.82" />
+  <path d="M1180 180 Q1260 130 1380 170 Q1460 162 1500 198 Q1340 226 1180 180 Z" fill="#fff7ed" opacity="0.72" />
+
+  <!-- Paper airplanes escaping -->
+  <g fill="#fffdf7" stroke="#1e2430" stroke-width="4" stroke-linejoin="round">
+    <g transform="translate(520 260) rotate(-14)">
+      <polygon points="0,0 130,-22 36,30" />
+      <polygon points="36,30 130,-22 52,18" fill="#fed7aa" />
+      <polygon points="36,30 52,18 46,48" fill="#fecaca" />
+    </g>
+    <g transform="translate(860 175) rotate(-8) scale(0.75)">
+      <polygon points="0,0 130,-22 36,30" />
+      <polygon points="36,30 130,-22 52,18" fill="#fed7aa" />
+    </g>
+    <g transform="translate(300 410) rotate(-20) scale(0.65)">
+      <polygon points="0,0 130,-22 36,30" />
+      <polygon points="36,30 130,-22 52,18" fill="#fed7aa" />
+    </g>
+  </g>
+  <!-- Dashed flight trails -->
+  <path d="M210 530 Q360 390 500 278 M710 260 Q790 218 845 190" fill="none" stroke="#fffdf7" stroke-width="4" stroke-dasharray="14 12" opacity="0.9" />
+
+  <!-- Low school wall breaking the grid -->
+  <path d="M0 595 L1600 545 L1600 900 L0 900 Z" fill="#475569" stroke="#1e2430" stroke-width="6" />
+  <path d="M0 595 L1600 545 L1600 582 L0 632 Z" fill="#94a3b8" stroke="#1e2430" stroke-width="5" />
+  <!-- Brick lines -->
+  <g stroke="#1e2430" stroke-width="2" opacity="0.32">
+    <line x1="0" y1="680" x2="1600" y2="630" />
+    <line x1="0" y1="740" x2="1600" y2="690" />
+    <line x1="280" y1="622" x2="280" y2="672" /><line x1="640" y1="610" x2="640" y2="660" />
+    <line x1="1020" y1="598" x2="1020" y2="648" /><line x1="1380" y1="586" x2="1380" y2="636" />
+  </g>
+
+  <!-- Floating note -->
+  <text x="190" y="138" font-family="Songti SC, serif" font-size="38" font-weight="700" fill="#9a3412" opacity="0.88">今天的晚霞，没有标准答案</text>
+</svg>

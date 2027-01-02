@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" role="img" aria-labelledby="title">
+  <title id="title">做题王震惊差分立绘</title>
+  <defs>
+    <filter id="paper-shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="4" dy="6" stdDeviation="3" flood-color="#1e2430" flood-opacity="0.18" />
+    </filter>
+  </defs>
+  <g filter="url(#paper-shadow)" font-family="Songti SC, serif">
+    <!-- Shock burst lines -->
+    <g stroke="#b91c1c" stroke-width="5" stroke-linecap="round">
+      <line x1="120" y1="110" x2="176" y2="150" />
+      <line x1="480" y1="108" x2="424" y2="148" />
+      <line x1="90" y1="210" x2="158" y2="216" />
+      <line x1="512" y1="212" x2="444" y2="218" />
+    </g>
+    <text x="108" y="96" font-size="64" font-weight="700" fill="#b91c1c" transform="rotate(-14 108 96)">?!</text>
+    <text x="438" y="94" font-size="56" font-weight="700" fill="#b91c1c" transform="rotate(14 438 94)">!</text>
+    <text x="300" y="66" text-anchor="middle" font-size="28" font-weight="700" fill="#b91c1c">解法怎么变简单了？</text>
+
+    <!-- Flying red pen -->
+    <g transform="translate(495 360) rotate(52)">
+      <rect x="-8" y="-64" width="16" height="108" rx="4" fill="#dc2626" stroke="#1e2430" stroke-width="4" />
+      <polygon points="-8,-64 8,-64 0,-88" fill="#f8fafc" stroke="#1e2430" stroke-width="3" />
+    </g>
+
+    <!-- Uniform body slightly raised shoulders -->
+    <path d="M158 390 Q130 425 112 620 L128 885 L472 885 L488 620 Q470 425 442 390 L370 362 L230 362 Z" fill="#f8fafc" stroke="#1e2430" stroke-width="6" stroke-linejoin="round" />
+    <path d="M158 390 Q130 450 116 620 L188 628 L206 466 Z" fill="#dbeafe" stroke="#1e2430" stroke-width="5" stroke-linejoin="round" />
+    <path d="M442 390 Q470 450 484 620 L412 628 L394 466 Z" fill="#dbeafe" stroke="#1e2430" stroke-width="5" stroke-linejoin="round" />
+    <path d="M154 492 L188 498 M446 492 L412 498" stroke="#1d4ed8" stroke-width="5" stroke-linecap="round" />
+    <path d="M230 362 L300 442 L370 362" fill="#e2e8f0" stroke="#1e2430" stroke-width="5" />
+    <line x1="300" y1="442" x2="300" y2="885" stroke="#1e2430" stroke-width="4" />
+    <rect x="336" y="486" width="66" height="44" rx="4" fill="#fffdf7" stroke="#b91c1c" stroke-width="3" />
+    <text x="369" y="514" text-anchor="middle" font-size="18" font-weight="700" fill="#b91c1c">甲卷</text>
+
+    <!-- Neck -->
+    <rect x="268" y="318" width="64" height="62" rx="14" fill="#f6e7d3" stroke="#1e2430" stroke-width="5" />
+    <!-- Head -->
+    <ellipse cx="300" cy="232" rx="92" ry="104" fill="#fff6ea" stroke="#1e2430" stroke-width="6" />
+    <ellipse cx="206" cy="242" rx="14" ry="22" fill="#fff6ea" stroke="#1e2430" stroke-width="5" />
+    <ellipse cx="394" cy="242" rx="14" ry="22" fill="#fff6ea" stroke="#1e2430" stroke-width="5" />
+    <path d="M208 214 Q212 122 300 116 Q388 122 392 214 Q366 168 300 166 Q234 168 208 214 Z" fill="#1e2430" stroke="#1e2430" stroke-width="4" />
+
+    <!-- Sweat drop -->
+    <path d="M368 176 Q382 198 368 212 Q354 198 368 176 Z" fill="#93c5fd" stroke="#1e2430" stroke-width="3" />
+
+    <!-- Wide shocked eyes -->
+    <circle cx="258" cy="222" r="14" fill="#ffffff" stroke="#1e2430" stroke-width="4" />
+    <circle cx="342" cy="222" r="14" fill="#ffffff" stroke="#1e2430" stroke-width="4" />
+    <circle cx="258" cy="222" r="4.5" fill="#1e2430" />
+    <circle cx="342" cy="222" r="4.5" fill="#1e2430" />
+
+    <!-- Slipping crooked glasses -->
+    <g transform="translate(0 22) rotate(5 300 234)">
+      <rect x="226" y="212" width="62" height="44" rx="6" fill="none" stroke="#1e2430" stroke-width="7" />
+      <rect x="312" y="212" width="62" height="44" rx="6" fill="none" stroke="#1e2430" stroke-width="7" />
+      <line x1="288" y1="230" x2="312" y2="230" stroke="#1e2430" stroke-width="6" />
+    </g>
+
+    <!-- Raised surprised eyebrows -->
+    <path d="M236 188 Q258 172 280 184" fill="none" stroke="#1e2430" stroke-width="5" stroke-linecap="round" />
+    <path d="M320 184 Q342 172 364 188" fill="none" stroke="#1e2430" stroke-width="5" stroke-linecap="round" />
+
+    <!-- Open shocked mouth -->
+    <ellipse cx="300" cy="296" rx="22" ry="18" fill="#fecaca" stroke="#1e2430" stroke-width="5" />
+
+    <!-- Raised hands -->
+    <circle cx="158" cy="526" r="28" fill="#fff6ea" stroke="#1e2430" stroke-width="5" />
+    <circle cx="442" cy="526" r="28" fill="#fff6ea" stroke="#1e2430" stroke-width="5" />
+  </g>
+</svg>

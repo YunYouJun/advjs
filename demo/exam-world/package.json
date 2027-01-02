@@ -1,0 +1,30 @@
+{
+  "name": "@advjs/demo-exam-world",
+  "type": "module",
+  "private": true,
+  "author": {
+    "url": "https://www.yunyoujun.cn",
+    "name": "YunYouJun",
+    "email": "me@yunyoujun.cn"
+  },
+  "scripts": {
+    "assets:audio": "node scripts/generate-audio.mjs",
+    "build": "adv build",
+    "build:singlefile": "adv build --singlefile",
+    "check": "adv check",
+    "dev": "adv --open=false --log=info",
+    "preview": "vite preview --host"
+  },
+  "devDependencies": {
+    "@advjs/client": "workspace:*",
+    "@advjs/core": "workspace:*",
+    "@advjs/plugin-three": "workspace:*",
+    "@advjs/theme-default": "workspace:*",
+    "@advjs/types": "workspace:*",
+    "@types/three": "catalog:types",
+    "advjs": "workspace:*",
+    "three": "catalog:frontend",
+    "vue": "catalog:frontend",
+    "vue-router": "catalog:frontend"
+  }
+}

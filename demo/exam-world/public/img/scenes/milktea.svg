@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title">
+  <title id="title">饮品需求理解考场奶茶店背景</title>
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#e4dac2" stroke-width="1.5" />
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="#faf6ec" />
+  <rect width="1600" height="900" fill="url(#grid)" />
+
+  <!-- Binding margin -->
+  <line x1="112" y1="0" x2="112" y2="900" stroke="#b91c1c" stroke-width="3" stroke-dasharray="14 10" opacity="0.6" />
+
+  <!-- Signboard -->
+  <rect x="260" y="70" width="1080" height="128" rx="12" fill="#1e2430" stroke="#b91c1c" stroke-width="6" />
+  <text x="800" y="130" text-anchor="middle" font-family="Songti SC, serif" font-size="46" font-weight="700" fill="#faf6ec">2027 饮品需求理解考场（第一考点）</text>
+  <text x="800" y="176" text-anchor="middle" font-family="monospace" font-size="24" fill="#fca5a5">点单即交卷 · 严禁夹带“随便”</text>
+
+  <!-- Menu boards styled like exam questions -->
+  <g transform="translate(260 236)" font-family="Songti SC, serif">
+    <rect width="340" height="250" rx="8" fill="#fffdf7" stroke="#1e2430" stroke-width="5" />
+    <text x="170" y="48" text-anchor="middle" font-size="28" font-weight="700" fill="#b91c1c">题一 · 甜度集合</text>
+    <line x1="24" y1="68" x2="316" y2="68" stroke="#1e2430" stroke-width="2" />
+    <text x="32" y="114" font-size="26" fill="#1e2430">三分糖 ∩ 去冰 = ?</text>
+    <text x="32" y="160" font-size="22" fill="#475569">A. 正常甜 B. 半糖</text>
+    <text x="32" y="200" font-size="22" fill="#475569">C. 白开水 D. 不好说</text>
+  </g>
+  <g transform="translate(630 236)" font-family="Songti SC, serif">
+    <rect width="340" height="250" rx="8" fill="#fffdf7" stroke="#1e2430" stroke-width="5" />
+    <text x="170" y="48" text-anchor="middle" font-size="28" font-weight="700" fill="#1d4ed8">题二 · 珍珠概率</text>
+    <line x1="24" y1="68" x2="316" y2="68" stroke="#1e2430" stroke-width="2" />
+    <text x="32" y="114" font-size="24" fill="#1e2430">求最后一颗被吸到的</text>
+    <text x="32" y="152" font-size="24" fill="#1e2430">数学期望 E(X)</text>
+    <text x="32" y="204" font-size="22" fill="#b91c1c">（本小题 12 分）</text>
+  </g>
+  <g transform="translate(1000 236)" font-family="Songti SC, serif">
+    <rect width="340" height="250" rx="8" fill="#fffdf7" stroke="#1e2430" stroke-width="5" />
+    <text x="170" y="48" text-anchor="middle" font-size="28" font-weight="700" fill="#1e2430">标准答案区</text>
+    <line x1="24" y1="68" x2="316" y2="68" stroke="#1e2430" stroke-width="2" />
+    <circle cx="170" cy="158" r="56" fill="none" stroke="#b91c1c" stroke-width="6" opacity="0.8" />
+    <text x="170" y="168" text-anchor="middle" font-size="30" font-weight="700" fill="#b91c1c">审题!</text>
+  </g>
+
+  <!-- Counter -->
+  <rect x="180" y="590" width="1240" height="310" fill="#f1e9d8" stroke="#1e2430" stroke-width="6" />
+  <rect x="160" y="566" width="1280" height="34" rx="6" fill="#d6c8aa" stroke="#1e2430" stroke-width="5" />
+
+  <!-- Giant sketch milk tea cup on counter -->
+  <g transform="translate(1200 416)">
+    <polygon points="10,40 130,40 112,158 28,158" fill="#fef3c7" stroke="#1e2430" stroke-width="5" stroke-linejoin="round" />
+    <rect x="0" y="28" width="140" height="16" rx="8" fill="#fffdf7" stroke="#1e2430" stroke-width="4" />
+    <rect x="64" y="-28" width="14" height="72" transform="rotate(8 71 8)" fill="#dc2626" stroke="#1e2430" stroke-width="3" />
+    <g fill="#1e2430">
+      <circle cx="48" cy="136" r="9" /><circle cx="72" cy="142" r="9" /><circle cx="94" cy="135" r="9" />
+      <circle cx="60" cy="120" r="8" /><circle cx="84" cy="122" r="8" />
+    </g>
+  </g>
+</svg>

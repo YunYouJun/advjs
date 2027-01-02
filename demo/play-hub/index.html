@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ADV.JS Play — 点开即玩的文字冒险与整活合集</title>
+    <meta
+      name="description"
+      content="ADV.JS 官方游戏合集大厅：收录《如果全世界都是做题王》等可玩演示与破圈小作品，免登录打开即玩。"
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root {
+        --bg: #0b1020;
+        --bg-elevated: #121a30;
+        --bg-card: #151f38;
+        --line: rgb(148 163 184 / 22%);
+        --line-strong: rgb(56 189 248 / 48%);
+        --ink: #f8fafc;
+        --muted: #b6c2d6;
+        --cyan: #22ffe9;
+        --blue: #2595e9;
+        --paper: #faf6ec;
+        --paper-ink: #1e2430;
+        --paper-red: #b91c1c;
+        color-scheme: dark;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at 18% 8%, rgb(34 255 233 / 12%), transparent 38%),
+          radial-gradient(circle at 86% 18%, rgb(37 149 233 / 18%), transparent 42%), var(--bg);
+        line-height: 1.6;
+      }
+
+      .page {
+        width: min(100%, 70rem);
+        margin: 0 auto;
+        padding: clamp(1.25rem, 4vw, 2.75rem) clamp(1rem, 3.5vw, 2rem) 3rem;
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-bottom: 1.25rem;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.7rem;
+        color: var(--ink);
+        text-decoration: none;
+        font-weight: 800;
+        font-size: 1.15rem;
+        letter-spacing: 0.04em;
+      }
+
+      .brand svg {
+        width: 2rem;
+        height: 2rem;
+        flex-shrink: 0;
+      }
+
+      .brand span small {
+        font-weight: 600;
+        color: var(--cyan);
+        margin-left: 0.35rem;
+        letter-spacing: 0.08em;
+      }
+
+      .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .nav-links a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        padding: 0 0.75rem;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 0.92rem;
+        font-weight: 600;
+        transition:
+          color 140ms ease,
+          border-color 140ms ease,
+          background-color 140ms ease;
+      }
+
+      .nav-links a:hover,
+      .nav-links a:focus-visible {
+        color: var(--ink);
+        border-color: var(--line);
+        background: rgb(255 255 255 / 6%);
+      }
+
+      .nav-links a:focus-visible,
+      .btn-primary:focus-visible,
+      .btn-secondary:focus-visible,
+      .card-link:focus-visible {
+        outline: 2px solid var(--cyan);
+        outline-offset: 2px;
+      }
+
+      .hero {
+        padding: clamp(2rem, 5vw, 3.5rem) 0 clamp(1.75rem, 4vw, 2.5rem);
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.25rem 0.7rem;
+        border: 1px solid rgb(34 255 233 / 36%);
+        border-radius: 999px;
+        background: rgb(34 255 233 / 8%);
+        color: var(--cyan);
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+
+      h1 {
+        margin: 0.9rem 0 0.6rem;
+        font-size: clamp(2rem, 5vw, 3.35rem);
+        line-height: 1.12;
+        letter-spacing: -0.01em;
+      }
+
+      .hero p {
+        max-width: 42rem;
+        margin: 0;
+        color: var(--muted);
+        font-size: clamp(1rem, 2vw, 1.15rem);
+      }
+
+      .featured {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+        gap: clamp(1.25rem, 3vw, 2.25rem);
+        padding: clamp(1.25rem, 3.2vw, 2rem);
+        border: 2px solid var(--paper-ink);
+        border-radius: 14px;
+        background:
+          repeating-linear-gradient(to right, transparent 0 31px, rgb(229 220 197 / 70%) 31px 32px),
+          repeating-linear-gradient(to bottom, transparent 0 31px, rgb(229 220 197 / 70%) 31px 32px), var(--paper);
+        color: var(--paper-ink);
+        box-shadow: 0 24px 56px rgb(0 0 0 / 34%);
+        font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', serif;
+      }
+
+      .featured-kicker {
+        display: inline-block;
+        padding: 0.18rem 0.65rem;
+        border: 2px solid var(--paper-red);
+        border-radius: 4px;
+        color: var(--paper-red);
+        font-size: 0.84rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        transform: rotate(-1.5deg);
+      }
+
+      .featured h2 {
+        margin: 0.7rem 0 0.5rem;
+        font-size: clamp(1.7rem, 3.6vw, 2.45rem);
+        line-height: 1.18;
+      }
+
+      .featured-desc {
+        margin: 0;
+        color: #334155;
+        font-size: 1rem;
+        line-height: 1.7;
+      }
+
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin: 1rem 0 1.25rem;
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+      }
+
+      .tags span {
+        padding: 0.2rem 0.6rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background: #fffdf7;
+        color: #334155;
+        font-size: 0.82rem;
+        font-weight: 600;
+      }
+
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.7rem;
+      }
+
+      .btn-primary,
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 46px;
+        padding: 0.55rem 1.35rem;
+        border-radius: 6px;
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 1rem;
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+      }
+
+      .btn-primary {
+        border: 2px solid var(--paper-red);
+        background: var(--paper-red);
+        color: #ffffff;
+        box-shadow: 3px 3px 0 var(--paper-ink);
+      }
+
+      .btn-primary:hover {
+        background: #991b1b;
+      }
+
+      .btn-secondary {
+        border: 1.5px solid var(--paper-ink);
+        background: #fffdf7;
+        color: var(--paper-ink);
+      }
+
+      .btn-secondary:hover {
+        background: #fee2e2;
+        border-color: var(--paper-red);
+      }
+
+      .featured-visual {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.85rem;
+        padding: 1.25rem;
+        border: 2px dashed rgb(185 28 28 / 55%);
+        border-radius: 10px;
+        background: rgb(255 253 247 / 88%);
+      }
+
+      .quote-box {
+        padding: 0.75rem 0.9rem;
+        border-left: 4px solid var(--paper-red);
+        background: #fef2f2;
+        color: #7f1d1d;
+        font-weight: 700;
+        font-size: 0.98rem;
+      }
+
+      .mini-sheet {
+        display: grid;
+        gap: 0.45rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.85rem;
+        color: #334155;
+      }
+
+      .mini-sheet div {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.35rem 0.55rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background: #faf6ec;
+      }
+
+      .section-title {
+        margin: 2.6rem 0 1rem;
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+      }
+
+      .card {
+        display: flex;
+        flex-direction: column;
+        padding: 1.25rem;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--bg-card);
+      }
+
+      .card-tag {
+        align-self: flex-start;
+        padding: 0.15rem 0.5rem;
+        border-radius: 4px;
+        background: rgb(37 149 233 / 18%);
+        color: #93c5fd;
+        font-size: 0.78rem;
+        font-weight: 700;
+      }
+
+      .card h3 {
+        margin: 0.7rem 0 0.4rem;
+        font-size: 1.15rem;
+      }
+
+      .card p {
+        margin: 0 0 1rem;
+        color: var(--muted);
+        font-size: 0.94rem;
+        flex: 1;
+      }
+
+      .card-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        align-self: flex-start;
+        color: var(--cyan);
+        font-weight: 700;
+        text-decoration: none;
+        font-size: 0.94rem;
+      }
+
+      .card-link:hover {
+        text-decoration: underline;
+        text-underline-offset: 0.22em;
+      }
+
+      footer {
+        margin-top: 3rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.75rem;
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+
+      footer a {
+        color: #bae6fd;
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        text-decoration: underline;
+      }
+
+      @media (max-width: 860px) {
+        .featured {
+          grid-template-columns: 1fr;
+        }
+
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <a class="brand" href="/">
+          <svg viewBox="0 0 24 24" role="img" aria-label="ADV.JS">
+            <defs>
+              <linearGradient id="advjs-play-logo" x1="4" y1="4" x2="18" y2="21" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#22ffe9" />
+                <stop offset="1" stop-color="#2595e9" />
+              </linearGradient>
+            </defs>
+            <path
+              fill="url(#advjs-play-logo)"
+              d="M14 10.25 17 8v6l-3-2.25V14H7V8h7v2.25ZM5.763 17H20V5H4v13.385L5.763 17Zm.692 2L2 22.5V4a1 1 0 0 1 1-1h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6.455Z"
+            />
+          </svg>
+          <span>ADV.JS<small>PLAY</small></span>
+        </a>
+        <nav class="nav-links" aria-label="站点导航">
+          <a href="https://advjs.org/">官网</a>
+          <a href="https://docs.advjs.org/">文档</a>
+          <a href="https://studio.advjs.org/">Studio 创作</a>
+          <a href="https://editor.advjs.org/">Editor</a>
+          <a href="https://github.com/YunYouJun/advjs" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </header>
+
+      <section class="hero">
+        <span class="eyebrow">play.advjs.org · 游乐场大厅</span>
+        <h1>点开即玩的文字冒险与整活合集</h1>
+        <p>
+          免登录、秒开即玩。每一部作品都由 Markdown 剧本（<code>.adv.md</code>）和 ADV.JS 运行时驱动，笑完还能偷看源码。
+        </p>
+      </section>
+
+      <section class="featured" aria-labelledby="featured-exam-title">
+        <div>
+          <span class="featured-kicker">绝密 ★ 主打新作 · 01</span>
+          <h2 id="featured-exam-title">如果全世界都是做题王</h2>
+          <p class="featured-desc">
+            买奶茶要先解集合论，表白要写现代文阅读，压轴题漏写「解：」直接倒扣 12
+            分——直到戴着云朵发卡的转学生小云闯进了考场。
+          </p>
+          <div class="tags">
+            <span>2D 试卷手绘风</span>
+            <span>5 个互斥结局</span>
+            <span>15s 倒计时答题卡</span>
+            <span>3D 鬼畜印章彩蛋</span>
+            <span>一键导出 PNG 成绩单</span>
+          </div>
+          <div class="cta-row">
+            <a class="btn-primary" href="/exam/">立即拆封开考</a>
+            <a
+              class="btn-secondary"
+              href="https://github.com/YunYouJun/advjs/tree/main/demo/exam-world"
+              target="_blank"
+              rel="noopener noreferrer"
+              >查看剧本源码</a
+            >
+          </div>
+        </div>
+        <aside class="featured-visual" aria-label="作品看点速览">
+          <div class="quote-box">
+            “做题王，你的解法怎么变简单了？”<br />
+            “……因为这样，她才能懂啊。”
+          </div>
+          <div class="mini-sheet">
+            <div><span>考场路径</span><strong>/exam/</strong></div>
+            <div><span>音频配置</span><strong>2 BGM + 5 SFX</strong></div>
+            <div><span>跨周目彩蛋</span><strong>二周目防作弊预警</strong></div>
+            <div><span>预计时长</span><strong>3 – 5 分钟</strong></div>
+          </div>
+        </aside>
+      </section>
+
+      <h2 class="section-title">更多作品与创作入口</h2>
+      <section class="grid" aria-label="更多作品">
+        <article class="card">
+          <span class="card-tag">最小模板</span>
+          <h3>ADV.JS Starter</h3>
+          <p>一份最精简的三章分支故事模板，适合想了解 <code>.adv.md</code> 基本结构与术语脚注的开发者。</p>
+          <a class="card-link" href="https://demo.advjs.org/" target="_blank" rel="noopener noreferrer"
+            >前往 demo.advjs.org →</a
+          >
+        </article>
+
+        <article class="card">
+          <span class="card-tag">官网互动</span>
+          <h3>云乐坊环游票</h3>
+          <p>六部短篇故事串联成的交互式导览，边玩边对照 RuntimeProgram、配音与舞台转场。</p>
+          <a class="card-link" href="https://advjs.org/#play" target="_blank" rel="noopener noreferrer"
+            >前往官网试玩 →</a
+          >
+        </article>
+
+        <article class="card">
+          <span class="card-tag">筹备中 · 创作</span>
+          <h3>下一款脑洞，也可以由你来写</h3>
+          <p>
+            后续破圈合集会持续挂到 <code>play.advjs.org/&lt;slug&gt;/</code>。现在就可以去 Studio
+            零门槛写自己的第一部剧本。
+          </p>
+          <a class="card-link" href="https://studio.advjs.org/" target="_blank" rel="noopener noreferrer"
+            >打开 Studio 创作 →</a
+          >
+        </article>
+      </section>
+
+      <footer>
+        <span>小云形象设计：云游君 · Powered by <a href="https://advjs.org/">ADV.JS</a></span>
+        <span
+          >MIT / MPL-2.0 ·
+          <a href="https://github.com/YunYouJun/advjs" target="_blank" rel="noopener noreferrer"
+            >YunYouJun/advjs</a
+          ></span
+        >
+      </footer>
+    </main>
+  </body>
+</html>
